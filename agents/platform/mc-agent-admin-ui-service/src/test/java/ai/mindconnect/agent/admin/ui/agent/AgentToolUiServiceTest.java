@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -45,7 +45,7 @@ class AgentToolUiServiceTest {
         registry.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        service = new AgentToolUiService(new AgentService(registry), noTools, json, new AgentDetailLoader(registry,
+        service = new AgentToolUiService(new AgentEditingService(registry), noTools, json, new AgentDetailLoader(registry,
                 Optional::empty,
                 mappers, noTools), mappers);
     }

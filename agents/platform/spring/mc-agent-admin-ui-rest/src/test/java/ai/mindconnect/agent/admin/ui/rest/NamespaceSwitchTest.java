@@ -6,7 +6,7 @@ import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;

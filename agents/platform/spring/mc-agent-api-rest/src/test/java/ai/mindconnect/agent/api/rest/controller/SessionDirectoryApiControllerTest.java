@@ -2,9 +2,9 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.SessionDirectoryChange;
+import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
@@ -34,8 +34,8 @@ class SessionDirectoryApiControllerTest {
 
     private MockMvc mvc(WorkingDirPolicy policy) {
         SessionDirectoryApiController controller = new SessionDirectoryApiController(
-                new SessionDirectoryChange(policy, sessions.registry()),
-                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())), sessions.registry(),
+                new SessionDirectoryApiService(policy, sessions.registry()),
+                new SessionAccess(sessions.runtime(), new CallerAccess(sessions.runtime())), sessions.registry(),
                 org.mockito.Mockito.mock(ai.mindconnect.agent.management.port.in.ScopedManagement.class),
                 new WorkingDirBrowser(policy));
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())

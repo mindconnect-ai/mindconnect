@@ -1,30 +1,18 @@
 package ai.mindconnect.agent.api.rest.controller;
-
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.SessionDirectoryChange;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.dto.SessionSummary;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.TurnHandle;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.api.service.session.ChangeDirectoriesRequest;
+import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
+import ai.mindconnect.agent.api.service.session.SessionSummary;
+import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.lang.Nullable;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,8 +24,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * The directories a chat works in: the server's tree the caller may choose from, and changing a
- * session's working and additional directories ({@link SessionDirectoryChange}, which the chat UI uses too).
- * Someone else's session answers 404, like one that does not exist ({@link SessionAccess}).
+ * session's working and additional directories ({@link SessionDirectoryApiService}).
+ * Someone else's session answers 404, like one that does not exist.
  */
 @RestController
 @RequestMapping("/api")
@@ -45,22 +33,10 @@ public class SessionDirectoryApiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionDirectoryApiController.class);
 
-    private final SessionDirectoryChange sessionDirectoryChange;
-    private final SessionAccess sessionAccess;
-    private final PluginRegistry registry;
-    /** The runtime in the request's scope: where a session is opened as a handle for its turn underway. */
-    private final ScopedManagement scopedManagement;
-    private final WorkingDirBrowser dirBrowser;
+    private final SessionDirectoryApiService sessionDirectoryApiService;
 
-    public SessionDirectoryApiController(SessionDirectoryChange sessionDirectoryChange, SessionAccess sessionAccess,
-                                         PluginRegistry registry, ScopedManagement scopedManagement,
-                                         @Nullable WorkingDirBrowser dirBrowser) {
-        this.sessionDirectoryChange = sessionDirectoryChange;
-        this.sessionAccess = sessionAccess;
-        this.registry = registry;
-        this.scopedManagement = scopedManagement;
-        // A host that defines no browser gets one over the directory policy — the same tree, without a bean.
-        this.dirBrowser = dirBrowser != null ? dirBrowser : new WorkingDirBrowser(registry.get(WorkingDirPolicy.class));
+    public SessionDirectoryApiController(SessionDirectoryApiService sessionDirectoryApiService) {
+        this.sessionDirectoryApiService = sessionDirectoryApiService;
     }
 
     /** A directory that does not exist, lies outside the root or may not be chosen at all: the caller's mistake. */
@@ -75,9 +51,9 @@ public class SessionDirectoryApiController {
                     + "parent, its sub-directories. Without `path`, the root. 400 when `path` lies "
                     + "outside the root or is no directory.")
     @GetMapping("/directories")
-    public WorkingDirBrowser.Listing listDirectories(
+    public WorkingDirectoryListing listDirectories(
             @RequestParam(required = false) String path, @CurrentUser UserId caller) {
-        return dirBrowser.list(caller.value(), path);
+        return sessionDirectoryApiService.listDirectories(path == null ? "" : path, caller);
     }
 
     @Operation(tags = "Sessions", summary = "Change a session's working directory",
@@ -89,26 +65,10 @@ public class SessionDirectoryApiController {
                     + "404 when the session is not the caller's.")
     @PutMapping("/sessions/{sessionId}/directories")
     public SessionSummary changeDirectories(@PathVariable String sessionId,
-                                          @RequestBody Map<String, Object> body,
-                                          @CurrentUser UserId caller) {
-        ManagedSession current = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE);
-        Object dir = body == null ? null : body.get("workingDirectory");
-        String workingDir = dir == null ? null : dir.toString();
-        List<String> additionalDirs = null;
-        if (body != null && body.get("additionalDirectories") instanceof List<?> raw) {
-            additionalDirs = raw.stream().filter(java.util.Objects::nonNull).map(Object::toString).toList();
-        }
-        log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", current.id(),
-                workingDir, additionalDirs);
-        return answered(sessionDirectoryChange.changeDirectories(current.id(), new SessionDirectories(
-                workingDir == null || workingDir.isBlank() ? Optional.empty() : Optional.of(Path.of(workingDir)),
-                additionalDirs == null ? current.directories().additionalDirectories()
-                        : additionalDirs.stream().filter(each -> !each.isBlank()).map(Path::of).toList())));
-    }
-
-    /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
-    private SessionSummary answered(ManagedSession session) {
-        return SessionSummary.of(session, scopedManagement
-                .openExistingSession(session.id()).flatMap(SessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn));
+                                            @RequestBody ChangeDirectoriesRequest request,
+                                            @CurrentUser UserId caller) {
+        log.info("PUT /api/sessions/{}/directories workingDirectory={} additionalDirectories={}", sessionId,
+                request.workingDirectory(), request.additionalDirectories());
+        return sessionDirectoryApiService.changeDirectories(SessionId.of(sessionId), request, caller);
     }
 }

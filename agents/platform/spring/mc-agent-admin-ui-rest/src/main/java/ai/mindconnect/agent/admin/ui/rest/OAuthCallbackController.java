@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.admin.setup.PendingAuthorization;
 import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
@@ -61,7 +60,7 @@ public class OAuthCallbackController {
                                           @RequestParam(value = "connection", required = false) String connection,
                                           HttpServletRequest request) {
         OAuthConnections service = oauth.getIfAvailable();
-        ConnectionSpec spec = toolConnectionService.spec(provider).orElse(null);
+        ConnectionSpec spec = toolConnectionService.connectionSpecOf(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
@@ -110,7 +109,7 @@ public class OAuthCallbackController {
                             .withLabel(label(pending))
                             .withCodeVerifier(pending.codeVerifier())
                             .withRedirectUri(pending.redirectUri()));
-            ToolConnectionService.Arrival arrival = toolConnectionService.arrived(created);
+            ToolConnectionService.AcceptedConnection arrival = toolConnectionService.acceptNewConnection(created);
             return back("\"" + arrival.connection().label() + "\" is connected."
                     + arrival.test().map(test -> " " + test.message()).orElse(""));
         } catch (OAuthException e) {
@@ -160,13 +159,13 @@ public class OAuthCallbackController {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return toolConnectionService.service().flatMap(store -> store.find(user, connectionId))
+        return toolConnectionService.findConnection(user, connectionId)
                 .filter(connection -> connection.provider().equals(provider))
                 .filter(connection -> connection.credentials() instanceof OAuth2UserCreds);
     }
 
     private String label(PendingAuthorization pending) {
-        return toolConnectionService.spec(pending.connectionProvider())
+        return toolConnectionService.connectionSpecOf(pending.connectionProvider())
                 .map(ConnectionSpec::title)
                 .orElse(pending.connectionProvider());
     }

@@ -6,19 +6,18 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.scope.Scope;
 
 import java.util.Optional;
 
 /**
  * Chat UI: the runtime as the chat reaches it — sessions and agents in the scope of the calling thread, a chat as the
- * system of that namespace holds it for its stream, and working memory.
+ * system of that namespace holds it for its stream.
  */
-public record ChatRuntime(ManagementRuntime runtime, Optional<MemoryInspection> memoryInspection) {
+public record ChatRuntime(ManagementRuntime runtime) {
 
     public static ChatRuntime of(ManagementRuntime runtime) {
-        return new ChatRuntime(runtime, runtime.find(MemoryInspection.class));
+        return new ChatRuntime(runtime);
     }
 
     public ScopedManagement management() {

@@ -1,12 +1,15 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
+import ai.mindconnect.agent.api.service.NotConfiguredException;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -23,13 +26,16 @@ import java.util.Map;
         routes = "ai.mindconnect.agent.admin.ui.route")
 public class VectorStoreTemplateUiService {
 
-    private final VectorStoreManagementService vectorStoreService;
+    private final VectorStoreEditingService editing;
+    private final ManagementRuntime runtime;
     private final LlmConfigService llmConfigService;
     private final VectorStoreUiService overview;
 
-    public VectorStoreTemplateUiService(VectorStoreManagementService vectorStoreService, LlmConfigService llmConfigService,
+    public VectorStoreTemplateUiService(VectorStoreEditingService editing, ManagementRuntime runtime,
+                                        LlmConfigService llmConfigService,
                                         VectorStoreUiService overview) {
-        this.vectorStoreService = vectorStoreService;
+        this.editing = editing;
+        this.runtime = runtime;
         this.llmConfigService = llmConfigService;
         this.overview = overview;
     }
@@ -41,7 +47,7 @@ public class VectorStoreTemplateUiService {
 
     @UiGet("/{name}/edit")
     public UiPage editForm(String name) {
-        return form(vectorStoreService.template(name).orElse(null), VectorStoreTemplate.DEFAULT.equals(name));
+        return form(vectorStoreService().findTemplate(name).orElse(null), VectorStoreTemplate.DEFAULT.equals(name));
     }
 
     @UiPost
@@ -68,7 +74,7 @@ public class VectorStoreTemplateUiService {
             template = template.withVersion(version);
         }
         try {
-            vectorStoreService.saveTemplate(template);
+            vectorStoreService().saveTemplate(template);
         } catch (StaleVersionException e) {
             if (e.expectedVersion() == 0) {
                 return UiResponse.patch(UiPatch.of().toast(UiToast.error("A template named '"
@@ -78,7 +84,7 @@ public class VectorStoreTemplateUiService {
             if (e.storedVersion() != 0) {
                 return UiResponse.patch(VersionedForm.changedMeanwhile("Template '" + templateName + "'"));
             }
-            vectorStoreService.saveTemplate(template.withVersion(0L));
+            vectorStoreService().saveTemplate(template.withVersion(0L));
         }
         return UiResponse.page(overview.overview("templates")
                 .toast(UiToast.success("Template '" + templateName + "' saved.")));
@@ -89,7 +95,7 @@ public class VectorStoreTemplateUiService {
         if (VectorStoreTemplate.DEFAULT.equals(name)) {
             return overview.overview("templates").toast(UiToast.error(VectorStoreTemplateFormPage.BUILT_IN_NOTE));
         }
-        vectorStoreService.deleteTemplate(name);
+        vectorStoreService().deleteTemplate(name);
         return overview.overview("templates");
     }
 
@@ -106,6 +112,11 @@ public class VectorStoreTemplateUiService {
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
                 llmConfigService.getConfigs().stream().map(config -> config.name()).toList(),
-                vectorStoreService.indexes().stream().map(i -> i.definition().name()).toList()).render();
+                editing.indexes().stream().map(i -> i.definition().name()).toList()).render();
+    }
+
+    /** @throws NotConfiguredException where the application has no vector stores */
+    private VectorStoreService vectorStoreService() {
+        return runtime.find(VectorStoreService.class).orElseThrow(() -> new NotConfiguredException("Vector stores"));
     }
 }

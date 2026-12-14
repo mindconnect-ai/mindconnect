@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -17,9 +17,9 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceGroupUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUsageUiService;
 import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.api.service.auth.CallerSessionAccess;
+import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
-import ai.mindconnect.agent.api.service.SessionCostService;
+import ai.mindconnect.agent.admin.session.SessionCostService;
 import ai.mindconnect.agent.admin.service.SessionServiceStub;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -31,7 +31,7 @@ import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.SkillService;
+import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
@@ -68,7 +68,7 @@ class SignedOutCallerTest {
         CurrentCaller nobody = new CurrentCaller(() -> Optional.of(noCaller), true, "dev");
 
         SkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-        var skills = new SkillUiService(new SkillService(repository, () -> Optional.of(UserSkillDirectory.of("off"))),
+        var skills = new SkillUiService(new SkillEditingService(repository, () -> Optional.of(UserSkillDirectory.of("off"))),
                 TestAccess.none());
 
         PluginRegistry registry = new DefaultPluginRegistry();
@@ -80,7 +80,7 @@ class SignedOutCallerTest {
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
         var usage = new SessionUsageUiService(registry, costs,
                 new CallerSessionAccess(new SessionAccess(registry,
-                        new Oversight(registry)), nobody));
+                        new CallerAccess(registry)), nobody));
         NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
         var groups = new NamespaceGroupUiService(
                 TestAccess.accessService(namespaces, () -> Scope.of(Namespace.DEFAULT)), namespaces);

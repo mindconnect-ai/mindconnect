@@ -8,8 +8,8 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -25,10 +25,11 @@ import java.util.Optional;
  * runtime's turn handling are the same for both.
  *
  * @param registry      where the session's agent and voice settings are found, in the scope of the calling thread
+ * @param runtime       where a new conversation's session is opened on its agent, in the scope of the calling thread
  * @param sessionAccess where a conversation's session is checked and opened as a handle for the caller
  */
 public record VoiceContext(PluginRegistry registry,
-                           SessionStarter sessionStarter,
+                           ManagementRuntime runtime,
                            SessionAccess sessionAccess,
                            TurnFrameStream frameStream,
                            LlmTranscriptionGateway transcription,

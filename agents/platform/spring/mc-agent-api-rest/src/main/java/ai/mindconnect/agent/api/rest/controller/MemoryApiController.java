@@ -1,15 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,9 +14,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.Map;
-import ai.mindconnect.plugin.PluginRegistry;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
+import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 
 /**
  * What agents remember about the caller across chats — read and delete, for
@@ -38,16 +38,10 @@ import ai.mindconnect.plugin.PluginRegistry;
 @RequestMapping("/api/memories")
 public class MemoryApiController {
 
-    /** Null on a runtime without the memory: every call answers 404. */
-    private final UserMemoryService memory;
+    private final ManagementRuntime runtime;
 
-    @Autowired
-    public MemoryApiController(ObjectProvider<PluginRegistry> registry) {
-        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null));
-    }
-
-    MemoryApiController(UserMemoryService memory) {
-        this.memory = memory;
+    public MemoryApiController(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     @Operation(summary = "List your memory entries",
@@ -96,9 +90,10 @@ public class MemoryApiController {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
     }
 
+    /** The runtime's memory; on a runtime without it every call answers 404. */
     private UserMemoryService service() {
-        if (memory == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory");
-        return memory;
+        return runtime.find(UserMemoryService.class)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory"));
     }
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */

@@ -18,7 +18,7 @@ import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -49,7 +49,7 @@ final class TurnPatchPublisher implements TurnListener {
     private final ChatStreamPublisher streamPublisher;
     private final ChatStreamBusRegistry streamBusRegistry;
     private final ObjectMapper objectMapper;
-    private final SessionHandle chatHandle;
+    private final ManagedSessionHandle chatHandle;
     private final SessionId chat;
     private final TurnId turn;
     private final String channelId;
@@ -69,7 +69,7 @@ final class TurnPatchPublisher implements TurnListener {
     private boolean heardStretch = true;
 
     TurnPatchPublisher(ChatStreamPublisher streamPublisher, ChatStreamBusRegistry streamBusRegistry,
-                       ObjectMapper objectMapper, SessionHandle chatHandle,
+                       ObjectMapper objectMapper, ManagedSessionHandle chatHandle,
                 TurnId turn, RunningTurnStreamRegistry.Handle handle, ChatConversationComponent view) {
         this.streamPublisher = streamPublisher;
         this.streamBusRegistry = streamBusRegistry;

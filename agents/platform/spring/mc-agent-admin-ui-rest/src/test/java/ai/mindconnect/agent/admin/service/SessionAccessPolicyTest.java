@@ -26,7 +26,7 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageReposit
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -81,31 +81,31 @@ class SessionAccessPolicyTest {
         registry.provide(NamespaceService.class, () -> namespaceService);
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.start();
-        return new SessionAccess(registry, new Oversight(registry));
+        return new SessionAccess(registry, new CallerAccess(registry));
     }
 
     @Test
     void a_rule_a_plugin_contributes_lets_support_read_a_session_and_not_chat_in_it() {
         SessionAccess access = sessionAccess(false);
 
-        assertThat(access.ownedOrAdministered(ALICES, SAM)).isPresent();
-        assertThat(access.owned(ALICES, SAM)).isEmpty();
-        assertThat(access.ownedOrAdministered(ALICES, BOB)).isEmpty();
+        assertThat(access.openForInspecting(ALICES, SAM)).isPresent();
+        assertThat(access.openForWriting(ALICES, SAM)).isEmpty();
+        assertThat(access.openForInspecting(ALICES, BOB)).isEmpty();
     }
 
     @Test
     void the_admin_reads_another_users_session_and_works_in_it_only_where_the_installation_lets_admins_write() {
-        assertThat(sessionAccess(false).ownedOrAdministered(ALICES, CAROL)).isPresent();
-        assertThat(sessionAccess(false).owned(ALICES, CAROL)).isEmpty();
-        assertThat(sessionAccess(true).owned(ALICES, CAROL)).isPresent();
-        assertThat(sessionAccess(true).owned(ALICES, ALICE)).isPresent();
+        assertThat(sessionAccess(false).openForInspecting(ALICES, CAROL)).isPresent();
+        assertThat(sessionAccess(false).openForWriting(ALICES, CAROL)).isEmpty();
+        assertThat(sessionAccess(true).openForWriting(ALICES, CAROL)).isPresent();
+        assertThat(sessionAccess(true).openForWriting(ALICES, ALICE)).isPresent();
     }
 
     @Test
     void a_request_without_a_caller_reaches_no_session() {
         SessionAccess access = sessionAccess(true);
 
-        assertThat(access.ownedOrAdministered(ALICES, null)).isEmpty();
-        assertThat(access.owned(ALICES, null)).isEmpty();
+        assertThat(access.openForInspecting(ALICES, null)).isEmpty();
+        assertThat(access.openForWriting(ALICES, null)).isEmpty();
     }
 }

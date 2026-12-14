@@ -8,7 +8,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -41,15 +41,15 @@ public class AgentToolUiService {
     private final ToolRegistry toolRegistry;
     private final AgentFormReader form;
     private final AgentDetailLoader detail;
-    private final AgentService agentService;
+    private final AgentEditingService agentEditingService;
     private final ObjectMapper json;
 
-    public AgentToolUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+    public AgentToolUiService(AgentEditingService agentEditingService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
                               AgentDetailLoader detail, JsonMapperFactory json) {
         this.toolRegistry = toolRegistry;
         this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
-        this.agentService = agentService;
+        this.agentEditingService = agentEditingService;
         this.json = json.create();
     }
 
@@ -69,7 +69,7 @@ public class AgentToolUiService {
         List<String> names = bundles().expand(body.strList("bundles"));
         boolean needsApproval = Boolean.TRUE.equals(body.bool("needsApproval"));
         boolean deferred = Boolean.TRUE.equals(body.bool("deferred"));
-        agentService.changeTools(agent(id).id(), null, tools -> {
+        agentEditingService.changeTools(agent(id).id(), tools -> {
             Set<String> present = new HashSet<>();
             tools.forEach(t -> present.add(t.name()));
             List<ToolBinding> next = new ArrayList<>(tools);
@@ -138,14 +138,14 @@ public class AgentToolUiService {
     @UiDelete("/{toolId}")
     public UiPatch deleteTool(String id, String toolId, @UiValue UserId user) {
         ToolBindingId binding = ToolBindingId.of(toolId);
-        ManagedAgent updated = agentService.changeTools(agent(id).id(), null, tools -> tools.stream()
+        ManagedAgent updated = agentEditingService.changeTools(agent(id).id(), tools -> tools.stream()
                 .filter(t -> !ToolBindingId.ofOrRandom(t).equals(binding)).toList());
         return detail.of(updated, user).refreshTools();
     }
 
     private UiResponse saved(AgentId agentId, UnaryOperator<List<ToolBinding>> change, Supplier<UiPage> page) {
         try {
-            agentService.changeTools(agentId, null, change);
+            agentEditingService.changeTools(agentId, change);
         } catch (DomainException e) {
             if (!"INVALID".equals(e.code())) throw e;
             return UiResponse.patch(UiPatch.of().toast(UiToast.error(e.getMessage()).title("Tool not saved")));
@@ -154,7 +154,7 @@ public class AgentToolUiService {
     }
 
     private ManagedAgent agent(String idValue) {
-        return agentService.getAgent(AgentId.of(idValue));
+        return agentEditingService.getAgent(AgentId.of(idValue));
     }
 
     static ToolBinding tool(ManagedAgent agent, ToolBindingId toolId) {

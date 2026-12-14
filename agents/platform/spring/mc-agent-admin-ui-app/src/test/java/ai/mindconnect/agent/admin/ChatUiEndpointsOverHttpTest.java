@@ -30,7 +30,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -72,7 +72,8 @@ class ChatUiEndpointsOverHttpTest {
 
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
-    @Autowired SessionFileService sessionFiles;
+    @Autowired
+    SessionAttachmentService sessionFiles;
     @Autowired ChatUi chatUi;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;

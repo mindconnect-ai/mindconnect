@@ -72,9 +72,9 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
         for (Connection connection : stored(user, providers)) {
             Instant last = tested.get(connection.id());
             if (last != null && last.plus(RECHECK_AFTER).isAfter(now)) continue;
-            if (toolConnectionService.tester(connection.provider()).isEmpty()) continue;
+            if (toolConnectionService.testerOf(connection.provider()).isEmpty()) continue;
             tested.put(connection.id(), now);
-            running.add(CompletableFuture.runAsync(() -> toolConnectionService.test(connection), testRunner));
+            running.add(CompletableFuture.runAsync(() -> toolConnectionService.testAndRecord(connection), testRunner));
         }
         await(running);
         return of(user, providers);
@@ -82,7 +82,7 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
 
     @Override
     public String connectHref() {
-        return toolConnectionService.available() ? CONNECTIONS_HREF : null;
+        return toolConnectionService.keepsConnections() ? CONNECTIONS_HREF : null;
     }
 
     private void await(List<CompletableFuture<?>> running) {
@@ -101,7 +101,7 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
 
     private List<Connection> stored(UserId user, Set<String> providers) {
         if (user == null || providers == null) return List.of();
-        return providers.stream().flatMap(provider -> toolConnectionService.of(user, provider).stream()).toList();
+        return providers.stream().flatMap(provider -> toolConnectionService.connectionsOf(user, provider).stream()).toList();
     }
 
     private static Account account(Connection connection) {

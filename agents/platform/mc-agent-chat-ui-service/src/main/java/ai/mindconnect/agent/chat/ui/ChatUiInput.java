@@ -1,12 +1,10 @@
 package ai.mindconnect.agent.chat.ui;
 
-import ai.mindconnect.agent.api.service.SessionDirectoryChange;
-import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionChatStoreService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
-import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
@@ -15,13 +13,13 @@ import java.util.function.Supplier;
 
 /**
  * Chat UI: what a host hands the chat — its runtime, the LLM configs as the caller may read them, its session
- * services, the ownership check, the tools the plugins offer — and, left null, the environment of the process,
+ * services, the tools the plugins offer — and, left null, the environment of the process,
  * no host links, no connections and no voice.
  */
 public record ChatUiInput(ManagementRuntime runtime, LlmConfigService llmConfigService,
-                          SessionStarter sessionStarter,
-                          SessionFileService sessionFileService, SessionDirectoryChange sessionDirectoryChange,
-                          SessionOwnership sessionOwnership, Supplier<Set<String>> offeredPluginTools,
+                          SessionAttachmentService sessionAttachmentService,
+                          SessionChatStoreService sessionChatStoreService,
+                          Supplier<Set<String>> offeredPluginTools,
                           EnvVarResolver environment, ChatHost chatHost, ChatConnectionSource chatConnectionSource,
                           String voicePath) {
 

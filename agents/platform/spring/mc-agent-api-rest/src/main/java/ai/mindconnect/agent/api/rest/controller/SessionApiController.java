@@ -1,54 +1,40 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.dto.*;
-import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.session.domain.TurnRefusedException;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
-import ai.mindconnect.agent.session.port.in.TurnHandle;
-import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryInspection;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.stream.AttachedFrame;
-import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
-import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.stream.UserEventFrame;
-import ai.mindconnect.agent.api.service.stream.TurnFrame;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import io.swagger.v3.oas.annotations.Operation;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import ai.mindconnect.plugin.PluginRegistry;
+import io.swagger.v3.oas.annotations.Operation;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.CurrentUser;
+import ai.mindconnect.agent.api.service.session.SessionApiService;
+import ai.mindconnect.agent.api.service.session.SessionSummary;
+import ai.mindconnect.agent.api.service.session.StartSessionRequest;
+import ai.mindconnect.agent.api.service.session.SubmitTurnRequest;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
+import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 
 /**
  * External REST API for the chat sessions on agents: session lifecycle, chat
@@ -58,7 +44,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * <p>Sessions belong to the authenticated caller ({@link CurrentUser}): one is
  * opened for the caller and listed for the caller — for an admin of the
  * namespace with {@code all=true}, the namespace's — and every
- * {@code /sessions/{sessionId}/…} endpoint asks {@link SessionAccess} before
+ * {@code /sessions/{sessionId}/…} endpoint asks {@link SessionApiService} before
  * it does anything: someone else's session answers 404, exactly like one
  * that does not exist, unless the caller administers the namespace.
  */
@@ -68,29 +54,12 @@ public class SessionApiController {
 
     private static final Logger log = LoggerFactory.getLogger(SessionApiController.class);
 
-    /** The runtime in the request's scope: where a session is opened as a handle for its turns. */
-    private final ScopedManagement scopedManagement;
-    private final TurnFrameStream frameStream;
-    private final SessionManagement management;
-    /** Asked for what only some assemblies have: a service is looked up when it is needed. */
-    private final PluginRegistry registry;
-    private final SessionStarter sessionStarter;
-    private final SessionFileService sessionFileService;
-    private final SessionAccess sessionAccess;
-    private final ObjectMapper compactMapper;
-    private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
+    private final SessionApiService sessionApiService;
+    private final SessionSse sse;
 
-    public SessionApiController(ScopedManagement scopedManagement, TurnFrameStream frameStream, PluginRegistry registry,
-                                SessionStarter sessionStarter, SessionFileService sessionFileService, SessionAccess sessionAccess,
-                                ObjectMapper objectMapper) {
-        this.scopedManagement = scopedManagement;
-        this.frameStream = frameStream;
-        this.management = registry.get(SessionManagement.class);
-        this.registry = registry;
-        this.sessionStarter = sessionStarter;
-        this.sessionFileService = sessionFileService;
-        this.sessionAccess = sessionAccess;
-        this.compactMapper = objectMapper.copy().disable(SerializationFeature.INDENT_OUTPUT);
+    SessionApiController(SessionApiService sessionApiService, SessionSse sse) {
+        this.sessionApiService = sessionApiService;
+        this.sse = sse;
     }
 
     /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
@@ -113,16 +82,9 @@ public class SessionApiController {
     public SessionSummary startSession(@RequestBody StartSessionRequest req, @CurrentUser UserId caller) {
         log.info("POST /api/sessions agentId={} user={} workingDirectory={}",
                 req.agentId(), caller, req.workingDirectory());
-        ManagedSession opened = sessionStarter.startSession(
-                AgentId.of(req.agentId()), caller, null, req.workingDirectory(), req.additionalDirectories());
-        log.info("Session started: {}", opened.id().value());
-        return answered(opened);
-    }
-
-    /** The session with the turn underway in it: what a list of sessions shows as busy or waiting. */
-    private SessionSummary answered(ManagedSession session) {
-        return SessionSummary.of(session, scopedManagement.openExistingSession(session.id())
-                .flatMap(SessionHandle::findUnfinishedTurn).map(TurnHandle::getTurn));
+        SessionSummary started = sessionApiService.startSession(req, caller);
+        log.info("Session started: {}", started.id());
+        return started;
     }
 
     @Operation(tags = "Sessions", summary = "Read one of the caller's sessions",
@@ -133,7 +95,7 @@ public class SessionApiController {
                     + "not the caller's.")
     @GetMapping("/sessions/{sessionId}")
     public SessionSummary getSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return answered(sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ));
+        return sessionApiService.getSession(SessionId.of(sessionId), caller);
     }
 
     @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent",
@@ -144,9 +106,8 @@ public class SessionApiController {
                                               @RequestParam(defaultValue = "false") boolean all,
                                               @CurrentUser UserId caller) {
         log.info("GET /api/sessions agentId={} all={} user={}", agentId, all, caller);
-        List<SessionSummary> sessions = sessionAccess
-                .getSessions(caller, AgentId.of(agentId), all).stream()
-                .map(this::answered).toList();
+        List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId), caller)
+                : sessionApiService.getOwnSessions(AgentId.of(agentId), caller);
         log.info("Found {} session(s)", sessions.size());
         return sessions;
     }
@@ -161,13 +122,11 @@ public class SessionApiController {
     @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message,
                                 @CurrentUser UserId caller) {
-        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
-        log.info("POST /api/sessions/{}/chat message=\"{}\"", sessionId,
-                message.length() > 80 ? message.substring(0, 80) + "…" : message);
-        return streamTurn(session, List.of(new ContentPart.Text(message)));
+        SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), message, caller);
+        log.info("POST /api/sessions/{}/chat ({} characters)", sessionId, message.length());
+        return sse.turn(turn.session(), turn.request());
     }
 
-    /** What a model does not read stands in as a placeholder line. */
     @Operation(tags = "Sessions", summary = "Send a chat message with files (SSE stream)",
             description = "JSON body {message, parts:[{kind:image|file, fileId}]}. The files were "
                     + "uploaded through POST /api/files; the message carries them as content "
@@ -179,78 +138,11 @@ public class SessionApiController {
     public SseEmitter submitWithParts(@PathVariable String sessionId,
                                       @RequestBody SubmitTurnRequest request,
                                       @CurrentUser UserId caller) {
-        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
-        String message = request.message() == null ? "" : request.message();
-        log.info("POST /api/sessions/{}/chat (json) message=\"{}\" parts={}", sessionId,
-                message.length() > 80 ? message.substring(0, 80) + "…" : message,
+        SessionApiService.TurnToRun turn = sessionApiService.submitWithParts(SessionId.of(sessionId), request, caller);
+        log.info("POST /api/sessions/{}/chat (json, {} characters, {} parts)", sessionId,
+                request.message() == null ? 0 : request.message().length(),
                 request.parts() == null ? 0 : request.parts().size());
-        List<ContentPart> files = (request.parts() == null ? List.<SubmitTurnRequest.Part>of() : request.parts()).stream()
-                .map(part -> sessionFileService.partOf(part.fileId(), part.kind(), caller)).toList();
-        return streamTurn(session, sessionFileService.message(message, files));
-    }
-
-    /**
-     * Starts the turn and streams it as Server-Sent Events until it ends. A turn
-     * that waits for an answer ends the stream with an {@code incomplete}
-     * frame; the session's stream carries it on once it is answered.
-     */
-    private SseEmitter streamTurn(SessionHandle session, List<ContentPart> parts) {
-        // No time limit: a turn takes as long as it takes; the heartbeat notices a client that left.
-        SseEmitter emitter = new SseEmitter(0L);
-        var following = frameStream.stream(listener -> session.submit(SessionTurnRequest.of(parts), listener),
-                sinkTo(emitter, session));
-        heartbeat.keep(emitter, following::close);
-        return emitter;
-    }
-
-    /** The emitter as where a turn's stream goes; a turn that asks is told with what it waits for. */
-    private TurnFrameStream.Sink sinkTo(SseEmitter emitter, SessionHandle session) {
-        return new TurnFrameStream.Sink() {
-            @Override
-            public void frame(TurnFrame frame) {
-                sendFrame(emitter, frame);
-            }
-
-            @Override
-            public void asked(TurnId turnId) {
-                sendFrame(emitter, IncompleteFrame.of(turnId.value(), session.getOpenInterruptions()));
-            }
-
-            @Override
-            public void ended(String error) {
-                endStream(emitter, session.sessionId(), error);
-            }
-        };
-    }
-
-    /** One frame as JSON; a stream that broke is closed with the failure. */
-    private void sendFrame(SseEmitter emitter, Object frame) {
-        try {
-            emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame),
-                    MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            emitter.completeWithError(e);
-        }
-    }
-
-    /**
-     * Ends the stream of a turn, a failed one after its {@code error} frame. Completed either way: the
-     * failure is the turn's and the client has read it, so it is none of the request's for the
-     * container to answer again.
-     */
-    private void endStream(SseEmitter emitter, SessionId sessionId, String error) {
-        if (error != null) {
-            log.error("Chat error for session {}: {}", sessionId, error);
-            try {
-                emitter.send(SseEmitter.event().data(
-                        compactMapper.writeValueAsString(TurnFrame.error(error)), MediaType.APPLICATION_JSON));
-            } catch (Exception gone) {
-                // The client left before the frame: nobody is there to tell, and the stream ends below.
-            }
-        } else {
-            log.info("Chat complete for session {}", sessionId);
-        }
-        emitter.complete();
+        return sse.turn(turn.session(), turn.request());
     }
 
     @Operation(tags = "Sessions", summary = "Attach to the caller's event stream",
@@ -265,31 +157,7 @@ public class SessionApiController {
     public SseEmitter userStream(@PathVariable String userId, @CurrentUser UserId caller) {
         UserId user = UserPaths.requireSelf(userId, caller);
         log.info("GET /api/users/{}/stream", user);
-        // No time limit: the stream is the user's, not a turn's; the heartbeat notices a client that left.
-        SseEmitter emitter = new SseEmitter(0L);
-
-        var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var subscription = management.listen(user, event -> {
-            try {
-                attachedSent.await();
-                emitter.send(SseEmitter.event().data(
-                        compactMapper.writeValueAsString(UserEventFrame.of(event)), MediaType.APPLICATION_JSON));
-            } catch (Exception e) {
-                emitter.completeWithError(e);
-            }
-        });
-        try {
-            emitter.send(SseEmitter.event().data(
-                    compactMapper.writeValueAsString(UserEventFrame.Attached.now()), MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            subscription.close();
-            emitter.completeWithError(e);
-            return emitter;
-        } finally {
-            attachedSent.countDown();
-        }
-        heartbeat.keep(emitter, subscription::close);
-        return emitter;
+        return sse.userEvents(user);
     }
 
     @Operation(tags = "Sessions", summary = "Cancel the running chat turn",
@@ -298,8 +166,7 @@ public class SessionApiController {
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
     public ResponseEntity<Void> cancel(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        boolean cancelled = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE).cancel()
-                .isPresent();
+        boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId), caller);
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
@@ -323,49 +190,9 @@ public class SessionApiController {
                                     @RequestParam(defaultValue = "0") long lastSeq,
                                     @RequestParam(defaultValue = "true") boolean deltas,
                                     @CurrentUser UserId caller) {
-        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.READ);
-        SessionId id = session.sessionId();
+        ManagedSessionHandle session = sessionApiService.sessionStream(SessionId.of(sessionId), caller);
         log.info("GET /api/sessions/{}/stream lastSeq={} deltas={}", sessionId, lastSeq, deltas);
-        // No time limit: the stream is the session's, not a turn's; the heartbeat notices a client that left.
-        SseEmitter emitter = new SseEmitter(0L);
-
-        // The replay runs on the channel's drain thread and could outrun the
-        // attached frame below — the latch holds event frames until it is out.
-        var attachedSent = new java.util.concurrent.CountDownLatch(1);
-        var attachment = frameStream.attach(session, lastSeq, deltas, frame -> {
-            try {
-                attachedSent.await();
-                emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame),
-                        MediaType.APPLICATION_JSON));
-            } catch (Exception e) {
-                emitter.completeWithError(e);
-            }
-        });
-        try {
-            emitter.send(SseEmitter.event().data(
-                    compactMapper.writeValueAsString(new AttachedFrame("attached",
-                            attachment.firstBufferedSeq(), attachment.latestSeq(),
-                            attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
-                            session.getOpenInterruptions())),
-                    MediaType.APPLICATION_JSON));
-        } catch (Exception e) {
-            attachment.subscription().close();
-            emitter.completeWithError(e);
-            return emitter;
-        } finally {
-            attachedSent.countDown();
-        }
-        // A session that is deleted has nothing more to say: its stream ends.
-        var deleted = management.listen(caller, event -> {
-            if (event instanceof SessionLifecycleEvent.Deleted gone && gone.sessionId().equals(id)) {
-                heartbeat.end(emitter);
-            }
-        });
-        heartbeat.keep(emitter, () -> {
-            attachment.subscription().close();
-            deleted.close();
-        });
-        return emitter;
+        return sse.sessionEvents(session, lastSeq, deltas, caller);
     }
 
     @Operation(tags = "Sessions", summary = "Load the session's message history",
@@ -374,9 +201,7 @@ public class SessionApiController {
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/history")
     public List<ManagedMessage> getMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ).id();
-        log.info("GET /api/sessions/{}/history", sessionId);
-        List<ManagedMessage> history = management.getMessages(id);
+        List<ManagedMessage> history = sessionApiService.getMessages(SessionId.of(sessionId), caller);
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
         return history;
     }
@@ -384,9 +209,8 @@ public class SessionApiController {
     @Operation(tags = "Sessions", summary = "Delete a session")
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<Void> deleteSession(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.DELETE).id();
+        sessionApiService.deleteSession(SessionId.of(sessionId), caller);
         log.info("DELETE /api/sessions/{}", sessionId);
-        management.delete(id);
         return ResponseEntity.noContent().build();
     }
 
@@ -396,10 +220,9 @@ public class SessionApiController {
                     + "on only in this session.")
     @PostMapping("/sessions/{sessionId}/fork-as-child")
     public SessionSummary forkAsChild(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        ManagedSession forked = management.forkAsChild(
-                sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id());
-        log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id().value());
-        return SessionSummary.of(forked, Optional.empty());
+        SessionSummary forked = sessionApiService.forkAsChild(SessionId.of(sessionId), caller);
+        log.info("POST /api/sessions/{}/fork-as-child → {}", sessionId, forked.id());
+        return forked;
     }
 
     @Operation(tags = "Sessions", summary = "Delete a range of messages",
@@ -411,15 +234,8 @@ public class SessionApiController {
                                                                @RequestParam int fromSeq,
                                                                @RequestParam int toSeq,
                                                                @CurrentUser UserId caller) {
-        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id();
         log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
-        if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
-        int deleted;
-        try {
-            deleted = management.deleteMessagesInRange(id, fromSeq, toSeq);
-        } catch (IllegalStateException turnUnderWay) {
-            throw new ConflictException(ApiError.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
-        }
+        int deleted = sessionApiService.deleteMessages(SessionId.of(sessionId), fromSeq, toSeq, caller);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "deletedMessages", deleted));
@@ -431,9 +247,8 @@ public class SessionApiController {
                     + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
     @GetMapping("/sessions/{sessionId}/memory")
     public WorkingMemory getWorkingMemory(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.READ).id();
         log.info("GET /api/sessions/{}/memory", sessionId);
-        return registry.get(MemoryInspection.class).inspect(id);
+        return sessionApiService.getWorkingMemory(SessionId.of(sessionId), caller);
     }
 
     @Operation(tags = "Sessions", summary = "Compress the session's working memory",
@@ -442,9 +257,8 @@ public class SessionApiController {
     @PostMapping("/sessions/{sessionId}/compress")
     public ResponseEntity<Map<String, Object>> compressMemory(@PathVariable String sessionId,
                                                               @CurrentUser UserId caller) {
-        SessionId id = sessionAccess.requireSession(SessionId.of(sessionId), caller, AccessAction.WRITE).id();
         log.info("POST /api/sessions/{}/compress", sessionId);
-        int compressed = registry.get(MemoryCompaction.class).compact(id);
+        int compressed = sessionApiService.compressMemory(SessionId.of(sessionId), caller);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "compressedMessages", compressed));
@@ -458,8 +272,7 @@ public class SessionApiController {
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
     public List<Interruption> openInterruptions(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        List<Interruption> open = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.READ)
-                .getOpenInterruptions();
+        List<Interruption> open = sessionApiService.openInterruptions(SessionId.of(sessionId), caller);
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
         return open;
     }
@@ -480,16 +293,10 @@ public class SessionApiController {
                                                              @PathVariable String interruptionId,
                                                              @RequestBody Map<String, Object> answer,
                                                              @CurrentUser UserId caller) {
-        ManagedSessionHandle session = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE);
-        InterruptionAnswer given = InterruptionAnswer.of(interruptionId, answer);
-        AnswerDelivery delivery = ConflictException.requireRightKind(session.submitResume(List.of(given)), given);
+        AnswerDelivery delivery = sessionApiService.answerInterruption(SessionId.of(sessionId), interruptionId, answer,
+                caller);
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);
         return ResponseEntity.status(delivered ? HttpStatus.OK : HttpStatus.NOT_FOUND).body(delivery);
-    }
-
-    @jakarta.annotation.PreDestroy
-    void stopHeartbeat() {
-        heartbeat.close();
     }
 }

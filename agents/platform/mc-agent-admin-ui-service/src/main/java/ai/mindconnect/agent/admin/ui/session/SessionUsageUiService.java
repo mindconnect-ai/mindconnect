@@ -1,27 +1,27 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.api.service.auth.CallerSessionAccess;
-import ai.mindconnect.agent.api.service.SessionCost;
-import ai.mindconnect.agent.api.service.SessionCostService;
+import java.util.List;
+
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.session.CallerSessionAccess;
+import ai.mindconnect.agent.admin.session.SessionCost;
+import ai.mindconnect.agent.admin.session.SessionCostService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-
-import java.util.List;
 
 /** Session usage dialog: what one session, or all of a user's sessions of an agent, used and cost. */
 @UiEndpoint(name = "SessionUsage", value = "/admin", routes = "ai.mindconnect.agent.admin.ui.route")
@@ -34,10 +34,10 @@ public class SessionUsageUiService {
     private final SessionCostService sessionCostService;
     private final CallerSessionAccess sessionAccess;
 
-    public SessionUsageUiService(PluginRegistry registry, SessionCostService sessionCostService,
+    public SessionUsageUiService(ManagementRuntime runtime, SessionCostService sessionCostService,
                                  CallerSessionAccess sessionAccess) {
-        this.sessionManagement = registry.get(SessionManagement.class);
-        this.agentManagement = registry.get(AgentManagement.class);
+        this.sessionManagement = runtime.current().sessionManagement();
+        this.agentManagement = runtime.current().agentManagement();
         this.sessionCostService = sessionCostService;
         this.sessionAccess = sessionAccess;
     }
@@ -45,7 +45,7 @@ public class SessionUsageUiService {
     @UiGet("/sessions/{sessionId}/usage")
     public UiResponse sessionUsage(String sessionId, @UiQuery boolean dialog) {
         SessionId id = SessionId.of(sessionId);
-        if (sessionAccess.ownedOrAdministered(id).isEmpty()) {
+        if (sessionAccess.findForInspecting(id).isEmpty()) {
             throw DomainException.notFound("Session", sessionId);
         }
         SessionCost cost = sessionCostService.costOf(id)

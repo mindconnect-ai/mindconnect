@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -73,7 +75,7 @@ public final class VoiceConversation {
             return;
         }
         context.scope().runIn(scope, () -> {
-            session = context.sessionAccess().require(sessionToTalkIn(command), user, AccessAction.WRITE);
+            session = context.sessionAccess().openOrRefuse(sessionToTalkIn(command), user, AccessAction.WRITE);
             start = command;
             sessionId = session.sessionId();
             findVoiceSetting();
@@ -200,7 +202,7 @@ public final class VoiceConversation {
         }
         stopGreeting();
         context.scope().runIn(scope, () ->
-                context.sessionAccess().requireSession(sessionId, user, AccessAction.WRITE));
+                context.sessionAccess().openOrRefuse(sessionId, user, AccessAction.WRITE));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
             Thread.ofVirtual().name("voice-answer-" + sessionId.value())
@@ -335,6 +337,10 @@ public final class VoiceConversation {
         if (command.agentId() == null || command.agentId().isBlank()) {
             throw new IllegalArgumentException("Name an agentId or a sessionId to continue");
         }
-        return context.sessionStarter().startSession(AgentId.of(command.agentId()), user, null, null, List.of()).id();
+        ScopedManagement management = context.runtime().current();
+        AgentId agentId = AgentId.of(command.agentId());
+        ManagedAgent agent = management.agentManagement().findAgentById(agentId)
+                .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));
+        return management.sessionManagement().createSession(agent.sessionSpec(user)).id();
     }
 }

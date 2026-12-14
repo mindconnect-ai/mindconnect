@@ -43,13 +43,13 @@ class CurrentCallerTest {
         var sessions = new SessionFixture();
         var alices = sessions.open("alice", null);
         var id = alices.id();
-        var access = new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime()));
+        var access = new SessionAccess(sessions.runtime(), new CallerAccess(sessions.runtime()));
 
         assertThat(access.requireOwnedOrAdministered(id, UserId.of("alice"))).isEqualTo(alices);
-        assertThat(access.owned(id, UserId.of("bob"))).isEmpty();
+        assertThat(access.openForWriting(id, UserId.of("bob"))).isEmpty();
         assertThatThrownBy(() -> access.requireOwnedOrAdministered(id, UserId.of("bob")))
                 .isInstanceOfSatisfying(RequestRefusedException.class,
                         e -> assertThat(e.reason()).isEqualTo(RequestRefusedException.Reason.NOT_FOUND));
-        assertThat(access.owned(SessionId.random(), UserId.of("alice"))).isEmpty();
+        assertThat(access.openForWriting(SessionId.random(), UserId.of("alice"))).isEmpty();
     }
 }

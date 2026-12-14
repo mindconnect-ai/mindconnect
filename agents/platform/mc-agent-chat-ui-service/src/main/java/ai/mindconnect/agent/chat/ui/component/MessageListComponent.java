@@ -3,7 +3,7 @@ package ai.mindconnect.agent.chat.ui.component;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;

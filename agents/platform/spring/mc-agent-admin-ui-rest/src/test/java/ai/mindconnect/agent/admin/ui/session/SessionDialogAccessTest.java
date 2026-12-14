@@ -3,8 +3,8 @@ package ai.mindconnect.agent.admin.ui.session;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin;
-import ai.mindconnect.agent.api.service.auth.CallerSessionAccess;
-import ai.mindconnect.agent.api.service.SessionCostService;
+import ai.mindconnect.agent.admin.session.CallerSessionAccess;
+import ai.mindconnect.agent.admin.session.SessionCostService;
 import ai.mindconnect.agent.admin.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -18,7 +18,7 @@ import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
@@ -34,7 +34,7 @@ import ai.mindconnect.agent.plugin.llmtrace.domain.TraceContext;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.namespace.domain.Email;
@@ -141,7 +141,7 @@ class SessionDialogAccessTest {
         var costs = new SessionCostService(sessionService,
                 new ai.mindconnect.llm.management.service.DefaultLlmCostService(new InMemoryLlmPriceRepository(
                         TenantScope.local()), new InMemoryLlmConfigRepository(TenantScope.local())));
-        var access = new CallerSessionAccess(new SessionAccess(registry, new Oversight(registry)),
+        var access = new CallerSessionAccess(new SessionAccess(registry, new CallerAccess(registry)),
                 currentCaller());
         InMemoryLlmCallTraceRepository traces = traceRepository;
         sessionUiService = new SessionUiService(registry,

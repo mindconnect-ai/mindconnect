@@ -3,14 +3,16 @@ package ai.mindconnect.agent.api.rest.controller;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService;
-import ai.mindconnect.vectorstore.domain.EntitySelector;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.CreateStoreRequest;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.DocumentRequest;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.IngestRequest;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.IngestResult;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.SearchRequest;
+import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.StoreView;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
-import ai.mindconnect.vectorstore.domain.MetadataFilter;
-import ai.mindconnect.vectorstore.domain.StoreScope;
-import ai.mindconnect.vectorstore.domain.TextChunk;
-import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,15 +28,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 /**
- * External REST API for vector stores, a thin shell over
- * {@link VectorStoreManagementService}.
+ * External REST API for vector stores, a thin shell over {@link VectorStoreApiService}.
  *
  * <p>The vector store service asks the installation's access policy itself, in
  * the request's scope: a store the caller may not read — a chat's upload store
@@ -53,52 +51,9 @@ import java.util.Optional;
 @RequestMapping("/api/vector-stores")
 public class VectorStoreApiController {
 
-    /**
-     * @param entities  only these entries of the store — {@code {"id": …}} plus {@code type},
-     *                  {@code source}, {@code container} where the id alone is ambiguous; omit for all
-     * @param filters   metadata conditions: {@code EQ} on any key; {@code IN}, {@code GTE}, {@code LTE}
-     *                  on keys declared as metadata fields
-     */
-    public record SearchRequest(String query, Integer topK, List<EntitySelector> entities, List<MetadataFilter> filters) {}
+    private final VectorStoreApiService service;
 
-    public record CreateStoreRequest(String name, String template) {}
-
-    public record IngestRequest(String fileId) {}
-
-    public record IngestResult(String fileId, String summary) {}
-
-    public record DocumentRequest(List<TextChunk> chunks) {}
-
-    /**
-     * A store as the API shows it: the scope as {@code GLOBAL}, {@code AGENT} or {@code SESSION} with the
-     * agent's or session's id as {@code scopeRef}.
-     */
-    public record StoreView(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
-                            Map<String, String> metadata, String scope, String scopeRef, String owner,
-                            Instant createdAt, String index) {
-
-        static StoreView of(VectorStoreDefinition definition) {
-            String scope = switch (definition.scope()) {
-                case StoreScope.Global global -> "GLOBAL";
-                case StoreScope.Agent agent -> "AGENT";
-                case StoreScope.Session session -> "SESSION";
-            };
-            String scopeRef = switch (definition.scope()) {
-                case StoreScope.Global global -> null;
-                case StoreScope.Agent agent -> agent.id().value();
-                case StoreScope.Session session -> session.id().value();
-            };
-            return new StoreView(definition.name(), definition.templateName().orElse(null),
-                    definition.embeddingConfig(), definition.ingestionWorkflow().orElse(null), definition.metadata(),
-                    scope, scopeRef,
-                    definition.owner().map(UserId::value).orElse(null), definition.createdAt(),
-                    definition.effectiveIndex());
-        }
-    }
-
-    private final VectorStoreManagementService service;
-
-    public VectorStoreApiController(VectorStoreManagementService service) {
+    public VectorStoreApiController(VectorStoreApiService service) {
         this.service = service;
     }
 
@@ -134,20 +89,15 @@ public class VectorStoreApiController {
                     + "template cannot be overwritten.")
     @PostMapping("/templates")
     public ResponseEntity<VectorStoreTemplate> saveTemplate(@RequestBody VectorStoreTemplate template) {
-        if (template.name() == null || template.name().isBlank()
-                || VectorStoreTemplate.DEFAULT.equals(template.name())) {
-            return ResponseEntity.badRequest().build();
-        }
-        return ResponseEntity.ok(service.saveTemplate(template));
+        return service.saveTemplate(template).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.badRequest().build());
     }
 
     @Operation(summary = "Delete a template",
             description = "Existing stores keep their copied settings.")
     @DeleteMapping("/templates/{name}")
     public ResponseEntity<Void> deleteTemplate(@PathVariable String name) {
-        if (VectorStoreTemplate.DEFAULT.equals(name)) return ResponseEntity.badRequest().build();
-        service.deleteTemplate(name);
-        return ResponseEntity.noContent().build();
+        return service.deleteTemplate(name) ? ResponseEntity.noContent().build() : ResponseEntity.badRequest().build();
     }
 
     // ── Stores ─────────────────────────────────────────────────────────────
@@ -157,13 +107,13 @@ public class VectorStoreApiController {
                     + "and of the chat upload stores only the caller's own.")
     @GetMapping("/stores")
     public List<StoreView> listStores() {
-        return service.definitions().stream().map(StoreView::of).toList();
+        return service.listStores().stream().map(StoreView::of).toList();
     }
 
     @Operation(summary = "Get a store instance")
     @GetMapping("/stores/{name}")
     public ResponseEntity<StoreView> getStore(@PathVariable String name) {
-        return service.definition(name)
+        return service.getStore(name)
                 .map(StoreView::of)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
@@ -237,7 +187,7 @@ public class VectorStoreApiController {
             return ResponseEntity.badRequest().build();
         }
         try {
-            String summary = service.ingestStoredFile(name, request.fileId(), caller);
+            String summary = service.ingest(name, request.fileId(), caller);
             return ResponseEntity.ok(new IngestResult(request.fileId(), summary));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
@@ -249,19 +199,16 @@ public class VectorStoreApiController {
                     + "document {id} of this store — text with no file behind it — replacing what the "
                     + "document had. The same chunks again are not embedded again.")
     @PutMapping("/stores/{name}/documents/{id}")
-    public ResponseEntity<VectorStoreManagementService.UpsertedDocument> putDocument(
+    public ResponseEntity<VectorStoreApiService.UpsertedDocument> putDocument(
             @PathVariable String name, @PathVariable String id, @RequestBody DocumentRequest request) {
-        if (request.chunks() == null || request.chunks().isEmpty()
-                || request.chunks().stream().anyMatch(c -> c.text() == null || c.text().isBlank())) {
-            return ResponseEntity.badRequest().build();
-        }
-        return ResponseEntity.ok(service.upsertDocument(name, id, request.chunks()));
+        return service.putDocument(name, id, request.chunks()).map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.badRequest().build());
     }
 
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
-    public ResponseEntity<List<VectorStoreManagementService.Entry>> entries(@PathVariable String name) {
+    public ResponseEntity<List<VectorStoreContentService.Entry>> entries(@PathVariable String name) {
         return ResponseEntity.ok(service.entries(name));
     }
 
@@ -282,14 +229,13 @@ public class VectorStoreApiController {
                     + "similarity) — among the given entities only (id, plus type/source/container where needed), and passing the metadata filters. "
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
-    public ResponseEntity<List<VectorStoreManagementService.Hit>> search(@PathVariable String name,
-                                                               @RequestBody SearchRequest request) {
+    public ResponseEntity<List<VectorStoreContentService.Hit>> search(@PathVariable String name,
+                                                                  @RequestBody SearchRequest request) {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        int topK = request.topK() == null || request.topK() <= 0 ? 5 : request.topK();
-        return ResponseEntity.ok(service.search(name, request.query(), topK, 0,
-                Optional.ofNullable(request.entities()).filter(entities -> !entities.isEmpty()),
+        return ResponseEntity.ok(service.search(name, request.query(), request.topK() == null ? 0 : request.topK(),
+                request.entities() == null ? List.of() : request.entities(),
                 request.filters() == null ? List.of() : request.filters()));
     }
 }

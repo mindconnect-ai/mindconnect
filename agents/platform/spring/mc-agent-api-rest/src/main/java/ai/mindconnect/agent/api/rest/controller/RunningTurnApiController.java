@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.access.domain.AccessAction;
 import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.ApiError;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
@@ -26,11 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * What a client does with a session while a turn runs in it, beside sending the next message
  * ({@code POST …/chat}, which waits as a follow-up) and cancelling: say something into the running
- * turn, see and take back what waits to be taken up — on the session's handle
- * ({@link ManagedSessionHandle}), which {@link SessionAccess} hands out opened for the caller.
+ * turn, see and take back what waits to be taken up ({@link RunningTurnApiService}).
  *
  * <p>Every endpoint answers only the session's owner and the namespace's admins — anyone else's
- * session is a 404, like a missing one ({@link SessionAccess}).
+ * session is a 404, like a missing one.
  */
 @RestController
 @RequestMapping("/api/sessions/{sessionId}")
@@ -38,10 +35,10 @@ public class RunningTurnApiController {
 
     private static final Logger log = LoggerFactory.getLogger(RunningTurnApiController.class);
 
-    private final SessionAccess sessionAccess;
+    private final RunningTurnApiService runningTurnApiService;
 
-    public RunningTurnApiController(SessionAccess sessionAccess) {
-        this.sessionAccess = sessionAccess;
+    public RunningTurnApiController(RunningTurnApiService runningTurnApiService) {
+        this.runningTurnApiService = runningTurnApiService;
     }
 
     @Operation(tags = "Sessions", summary = "Say something into the running turn",
@@ -53,7 +50,7 @@ public class RunningTurnApiController {
     @PostMapping("/steer")
     public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message,
                                           @CurrentUser UserId caller) {
-        boolean steered = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE).steer(message).isPresent();
+        boolean steered = runningTurnApiService.steer(SessionId.of(sessionId), message, caller);
         log.info("POST /api/sessions/{}/steer → steered={}", sessionId, steered);
         return steered ? ResponseEntity.noContent().build()
                 : ResponseEntity.status(HttpStatus.NOT_FOUND)
@@ -66,7 +63,7 @@ public class RunningTurnApiController {
                     + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
     public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId, @CurrentUser UserId caller) {
-        return sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.READ).getWaitingMessages();
+        return runningTurnApiService.getWaitingMessages(SessionId.of(sessionId), caller);
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",
@@ -75,8 +72,7 @@ public class RunningTurnApiController {
     @DeleteMapping("/waiting-messages/{messageId}")
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId,
                                                 @CurrentUser UserId caller) {
-        boolean withdrawn = sessionAccess.require(SessionId.of(sessionId), caller, AccessAction.WRITE)
-                .withdrawMessage(messageId);
+        boolean withdrawn = runningTurnApiService.withdrawMessage(SessionId.of(sessionId), messageId, caller);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
         return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }

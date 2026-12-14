@@ -1,12 +1,17 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.OwnRow;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -15,11 +20,6 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiToast;
-
-import java.util.List;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 /**
  * Profile page, Memory tab: what agents remember about the signed-in user, shown and deleted by
@@ -30,17 +30,14 @@ public class UserMemoryUiService {
 
     public static final String API = "/admin/profile/memory";
 
-    private final Supplier<Optional<UserMemoryService>> memoryIfAvailable;
-    private final Supplier<Optional<AgentManagement>> agentManagement;
+    private final ManagementRuntime runtime;
 
-    public UserMemoryUiService(Supplier<Optional<UserMemoryService>> memoryIfAvailable,
-                               Supplier<Optional<AgentManagement>> agentManagement) {
-        this.memoryIfAvailable = memoryIfAvailable;
-        this.agentManagement = agentManagement;
+    public UserMemoryUiService(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     public Optional<UiNode> tab(UserId userId) {
-        if (memoryIfAvailable.get().isEmpty()) return Optional.empty();
+        if (userMemoryService().isEmpty()) return Optional.empty();
         return Optional.of(UiStack.of("profile-memory").gap(12)
                 .child(UserMemoryComponent.profileHelp())
                 .child(table(userId)));
@@ -48,7 +45,7 @@ public class UserMemoryUiService {
 
     @UiGet("/{row}")
     public UiPatch detail(@UiValue UserId me, String row) {
-        return memoryIfAvailable.get().flatMap(store -> OwnRow.parse(row)
+        return userMemoryService().flatMap(store -> OwnRow.parse(row)
                         .flatMap(r -> store.read(me, r.agentId(), r.name())))
                 .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(), UserMemoryComponent.detail(entry,
                 agentNames())))
@@ -57,7 +54,7 @@ public class UserMemoryUiService {
 
     @UiDelete("/{row}")
     public UiPatch delete(@UiValue UserId me, String row) {
-        boolean deleted = memoryIfAvailable.get().flatMap(store -> OwnRow.parse(row)
+        boolean deleted = userMemoryService().flatMap(store -> OwnRow.parse(row)
                 .map(r -> store.delete(me, r.agentId(), r.name()))).orElse(false);
         UiPatch patch = UiPatch.of()
                 .patch(UiPatch.Operation.replace(UserMemoryComponent.PROFILE_TABLE_ID, table(me)));
@@ -67,11 +64,19 @@ public class UserMemoryUiService {
     }
 
     private UiNode table(UserId userId) {
-        List<MemoryEntry> entries = memoryIfAvailable.get().map(store -> store.list(userId)).orElse(List.of());
+        List<MemoryEntry> entries = userMemoryService().map(store -> store.list(userId)).orElse(List.of());
         return UserMemoryComponent.table(UserMemoryComponent.PROFILE_TABLE_ID, API, entries, agentNames(), false);
     }
 
     private Function<AgentId, String> agentNames() {
-        return UserMemoryComponent.agentNames(agentManagement.get().orElse(null));
+        return UserMemoryComponent.agentNames(agentManagement());
+    }
+
+    private Optional<UserMemoryService> userMemoryService() {
+        return runtime.find(UserMemoryService.class);
+    }
+
+    private AgentManagement agentManagement() {
+        return runtime.current().agentManagement();
     }
 }

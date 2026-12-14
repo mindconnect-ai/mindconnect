@@ -3,7 +3,7 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -226,7 +226,7 @@ class VoiceSpeechConfigTest {
         }
 
         @Override
-        public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+        public ManagedSession openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
             return new ManagedSession(sessionId, caller, Optional.empty(), Optional.empty(), Optional.empty(),
                     ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
         }

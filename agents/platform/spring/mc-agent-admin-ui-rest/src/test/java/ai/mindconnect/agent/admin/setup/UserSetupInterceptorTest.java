@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.setup;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.connection.SetupCheck;
-import ai.mindconnect.agent.api.service.connection.UserSetup;
+import ai.mindconnect.agent.api.service.connection.UserSetupService;
 import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.service.DefaultNotificationService;
@@ -29,7 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class UserSetupInterceptorTest {
 
     private final List<UserId> checked = new ArrayList<>();
-    private final UserSetupInterceptor interceptor = new UserSetupInterceptor(new UserSetup(List.of(new SetupCheck() {
+    private final UserSetupInterceptor interceptor = new UserSetupInterceptor(new UserSetupService(List.of(new SetupCheck() {
         @Override
         public String keyPrefix() {
             return "test.";

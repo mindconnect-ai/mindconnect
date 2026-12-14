@@ -5,7 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import org.junit.jupiter.api.Test;
@@ -88,8 +88,8 @@ class RequestRefusedAdviceTest {
                 case "unauthenticated" -> refusalOf(() -> new CurrentCaller(Optional::empty, true, "dev").require());
                 case "not-found" -> refusalOf(() -> {
                     var sessions = new SessionFixture();
-                    new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime()))
-                            .require(SessionId.random(), UserId.of("bob"), AccessAction.WRITE);
+                    new SessionAccess(sessions.runtime(), new CallerAccess(sessions.runtime()))
+                            .openOrRefuse(SessionId.random(), UserId.of("bob"), AccessAction.WRITE);
                 });
                 default -> new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN,
                         "You may not write this session");

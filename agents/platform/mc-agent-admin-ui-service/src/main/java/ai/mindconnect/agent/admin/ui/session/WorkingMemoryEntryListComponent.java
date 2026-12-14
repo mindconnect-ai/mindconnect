@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.session;
 
 import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.ui.model.UiList;
 
 import ai.mindconnect.agent.SessionId;

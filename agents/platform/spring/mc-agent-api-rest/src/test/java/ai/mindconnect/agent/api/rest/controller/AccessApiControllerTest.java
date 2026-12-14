@@ -29,13 +29,13 @@ import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.api.service.AccessService;
+import ai.mindconnect.agent.api.service.access.AccessEditingService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 
-/** The JSON face of {@link AccessService}: what it keeps, and 403, 404 and 400 for what it refuses. */
+/** The JSON face of {@link AccessEditingService}: what it keeps, and 403, 404 and 400 for what it refuses. */
 class AccessApiControllerTest {
 
     /** A namespace kept in memory; {@code manager} false refuses every call, as the policy does a user. */
@@ -113,7 +113,7 @@ class AccessApiControllerTest {
                     getClass().getClassLoader(), new Class<?>[] {ScopedManagement.class},
                     (scoped, call, none) -> call.getName().equals("accessManagement") ? access : null));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(
-                    new AccessService(runtime, () -> Scope.of(new Namespace("acme"), UserId.of("carol")))))
+                    new AccessEditingService(runtime, () -> Scope.of(new Namespace("acme"), UserId.of("carol")))))
             .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test

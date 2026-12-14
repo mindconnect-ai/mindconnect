@@ -66,28 +66,28 @@ class SessionOwnershipTest {
 
     @Test
     void theOwnerReachesTheSessionAndNobodyElseDoes() {
-        assertThat(ownership.owned(id(alices), user("alice"))).contains(alices);
-        assertThat(ownership.owned(id(alices), user("bob"))).isEmpty();
-        assertThat(ownership.owned(SessionId.random(), user("alice"))).isEmpty();
+        assertThat(ownership.openForWriting(id(alices), user("alice"))).contains(alices);
+        assertThat(ownership.openForWriting(id(alices), user("bob"))).isEmpty();
+        assertThat(ownership.openForWriting(SessionId.random(), user("alice"))).isEmpty();
     }
 
     @Test
     void withoutACallerNoSessionIsOwned() {
         opened("mc_user");
-        assertThat(ownership.owned(id(alices), null)).isEmpty();
+        assertThat(ownership.openForWriting(id(alices), null)).isEmpty();
     }
 
     @Test
     void aChannelIsOwnedExactlyWhenItsSessionIs() {
         String channel = SessionOwnership.channelOf(id(alices));
         assertThat(SessionOwnership.sessionIdOf(channel)).contains(id(alices));
-        assertThat(ownership.ownedByChannel(channel, user("alice"))).contains(alices);
-        assertThat(ownership.ownedByChannel(channel, user("bob"))).isEmpty();
+        assertThat(ownership.findForWritingByChannel(channel, user("alice"))).contains(alices);
+        assertThat(ownership.findForWritingByChannel(channel, user("bob"))).isEmpty();
 
         assertThat(SessionOwnership.sessionIdOf("msg-list-Not A Session")).isEmpty();
         assertThat(SessionOwnership.sessionIdOf("user-stream")).isEmpty();
         assertThat(SessionOwnership.sessionIdOf(null)).isEmpty();
-        assertThat(ownership.ownedByChannel("user-stream", user("alice"))).isEmpty();
+        assertThat(ownership.findForWritingByChannel("user-stream", user("alice"))).isEmpty();
     }
 
     private static ai.mindconnect.agent.UserId user(String name) {

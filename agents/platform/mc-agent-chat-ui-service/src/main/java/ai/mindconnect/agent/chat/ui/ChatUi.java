@@ -1,7 +1,10 @@
 package ai.mindconnect.agent.chat.ui;
 
-import ai.mindconnect.agent.access.port.in.AccessGuard;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import java.util.Optional;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
@@ -30,12 +33,9 @@ import ai.mindconnect.agent.chat.ui.turn.ChatStreamPublisher;
 import ai.mindconnect.agent.chat.ui.turn.ChatTurnControl;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
@@ -44,9 +44,6 @@ import ai.mindconnect.common.Facade;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import java.util.Optional;
 
 /**
  * Chat UI of one host: builds the chat's parts and its eleven UI services once, in order, from what the host hands in
@@ -77,44 +74,35 @@ public final class ChatUi implements AutoCloseable {
         ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
         ToolRegistry toolRegistry = runtime.get(ToolRegistry.class);
         FileStore fileStore = runtime.get(FileStore.class);
-        WorkingDirPolicy workingDirPolicy = runtime.find(WorkingDirPolicy.class)
-                .orElseGet(WorkingDirPolicy::unrestricted);
-        WorkingDirBrowser workingDirBrowser = runtime.find(WorkingDirBrowser.class)
-                .orElseGet(() -> new WorkingDirBrowser(workingDirPolicy));
-        SessionDirectoryPolicy directoryPolicy = runtime.find(SessionDirectoryPolicy.class)
-                .orElseGet(SessionDirectoryPolicy::unrestricted);
-        Optional<AccessGuard> accessGuard = runtime.find(AccessGuard.class);
         Optional<LlmTranscriptionGateway> transcription = runtime.find(LlmTranscriptionGateway.class);
         LlmConfigService llmConfigService = input.llmConfigService();
-        SessionFileService sessionFileService = input.sessionFileService();
-        SessionOwnership ownership = input.sessionOwnership();
+        SessionAttachmentService sessionAttachmentService = input.sessionAttachmentService();
+        SessionOwnership ownership = new SessionOwnership(runtime);
         ChatConnectionSource connectionSource = input.chatConnectionSource();
 
-        ChatSetup setup = new ChatSetup(llmConfigService, input.environment(), input.voicePath(), workingDirPolicy,
+        ChatSetup setup = new ChatSetup(llmConfigService, input.environment(), input.voicePath(), chatRuntime,
                 input.chatHost(), new ConnectionChipComponent(toolRegistry, connectionSource),
                 new ChatToolCatalog(toolRegistry, input.offeredPluginTools()));
 
         this.streamBusRegistry = new ChatStreamBusRegistry();
         this.runningTurnStreamRegistry = new RunningTurnStreamRegistry();
         ChatConversationLoader conversationLoader = new ChatConversationLoader(chatRuntime, objectMapper,
-                runningTurnStreamRegistry, streamBusRegistry, sessionFileService, setup);
+                runningTurnStreamRegistry, streamBusRegistry, setup);
         ChatStreamPublisher streamPublisher = new ChatStreamPublisher(chatRuntime, runningTurnStreamRegistry,
                 streamBusRegistry, conversationLoader, objectMapper);
-        ChatTurnControl turnControl = new ChatTurnControl(chatRuntime, streamBusRegistry, conversationLoader,
+        ChatTurnControl turnControl = new ChatTurnControl(streamBusRegistry, conversationLoader,
                 streamPublisher);
 
-        DefaultChat defaultChat = new DefaultChat(agentManagement, sessionManagement, input.sessionStarter(),
-                accessGuard, setup);
+        DefaultChat defaultChat = new DefaultChat(chatRuntime, setup);
         ChatSessionLifecycle lifecycle = new ChatSessionLifecycle(sessionManagement, defaultChat);
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
         ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader, streamBusRegistry, setup);
-        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, sessionFileService,
+        ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, input.sessionChatStoreService(),
                 runningTurnStreamRegistry, setup);
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
         ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement, subAgentTest);
-        ChatDirectoryDialog directoryDialog = new ChatDirectoryDialog(workingDirBrowser, input.sessionDirectoryChange(),
-                directoryPolicy, composer);
+        ChatDirectoryDialog directoryDialog = new ChatDirectoryDialog(runtime, composer);
         ChatFileAccess fileAccess = new ChatFileAccess(fileStore, sessionManagement, ownership);
 
         this.chatSessionUiService = new ChatSessionUiService(ownership, shellPage, lifecycle, agentCopyEditor,
@@ -127,9 +115,9 @@ public final class ChatUi implements AutoCloseable {
         this.subAgentUiService = new SubAgentUiService(ownership, toolDialog);
         this.toolConnectionUiService = new ToolConnectionUiService(toolRegistry, Optional.of(connectionSource));
         this.chatDirectoryUiService = new ChatDirectoryUiService(ownership, directoryDialog);
-        this.chatFileUiService = new ChatFileUiService(sessionFileService, sessionManagement, ownership, composer,
-                fileAccess);
-        this.dictationUiService = new DictationUiService(() -> transcription, ownership, runningTurnStreamRegistry,
+        this.chatFileUiService = new ChatFileUiService(sessionAttachmentService, input.sessionChatStoreService(),
+                sessionManagement, ownership, composer, fileAccess);
+        this.dictationUiService = new DictationUiService(transcription, ownership, runningTurnStreamRegistry,
                 llmConfigService);
 
         streamPublisher.watchSessions();

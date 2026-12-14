@@ -22,24 +22,31 @@ public final class OwnedChat {
 
     public static UiResponse answer(SessionOwnership ownership, String sessionId, UserId user,
                                     Function<ManagedSession, UiResponse> answer) {
-        return ownership.ownedSession(SessionId.of(sessionId), user).map(answer).orElseGet(UiResponse::notFound);
+        return ownership.findForWriting(SessionId.of(sessionId), user).map(answer).orElseGet(UiResponse::notFound);
     }
 
     public static UiResponse opened(SessionOwnership ownership, String sessionId, UserId user,
                                     Function<ManagedSessionHandle, UiResponse> answer) {
-        return ownership.owned(SessionId.of(sessionId), user).map(answer).orElseGet(UiResponse::notFound);
+        return ownership.openForWriting(SessionId.of(sessionId), user).map(answer).orElseGet(UiResponse::notFound);
     }
 
     public static UiResponse patch(SessionOwnership ownership, String sessionId, UserId user,
                                    Function<ManagedSession, UiPatch> answer) {
-        return ownership.ownedSession(SessionId.of(sessionId), user)
+        return ownership.findForWriting(SessionId.of(sessionId), user)
+                .map(session -> UiResponse.patch(answer.apply(session)))
+                .orElseGet(UiResponse::notFound);
+    }
+
+    public static UiResponse patchOpened(SessionOwnership ownership, String sessionId, UserId user,
+                                         Function<ManagedSessionHandle, UiPatch> answer) {
+        return ownership.openForWriting(SessionId.of(sessionId), user)
                 .map(session -> UiResponse.patch(answer.apply(session)))
                 .orElseGet(UiResponse::notFound);
     }
 
     public static UiResponse page(SessionOwnership ownership, String sessionId, UserId user,
                                   Function<ManagedSession, UiPage> answer) {
-        return ownership.ownedSession(SessionId.of(sessionId), user)
+        return ownership.findForWriting(SessionId.of(sessionId), user)
                 .map(session -> UiResponse.page(answer.apply(session)))
                 .orElseGet(UiResponse::notFound);
     }

@@ -1,0 +1,183 @@
+package ai.mindconnect.agent.api.rest.controller;
+
+import java.util.Optional;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.service.stream.AttachedFrame;
+import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
+import ai.mindconnect.agent.api.service.stream.TurnFrame;
+import ai.mindconnect.agent.api.service.stream.UserEventFrame;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Component;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+
+import java.util.concurrent.CountDownLatch;
+
+/**
+ * The Server-Sent Events of {@link SessionApiController}: a turn as it runs, a session's events with their replay,
+ * and what changes about a user's sessions — each frame as compact JSON, each stream kept alive by a heartbeat
+ * that notices a client that left. None has a time limit: a turn takes as long as it takes, and the session's and
+ * the user's streams are theirs, not a turn's. The application context closes it, and the heartbeat with it.
+ */
+@Component
+final class SessionSse implements AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(SessionSse.class);
+
+    private final ManagementRuntime runtime;
+    private final TurnFrameStream frameStream;
+    private final ObjectMapper compactMapper;
+    private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
+
+    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, ObjectMapper objectMapper) {
+        this.runtime = runtime;
+        this.frameStream = frameStream;
+        this.compactMapper = objectMapper.copy().disable(SerializationFeature.INDENT_OUTPUT);
+    }
+
+    /**
+     * Starts the turn and streams it until it ends. A turn that waits for an answer ends the stream with an
+     * {@code incomplete} frame; the session's stream carries it on once it is answered.
+     */
+    SseEmitter turn(ManagedSessionHandle session, SessionTurnRequest request) {
+        SseEmitter emitter = new SseEmitter(0L);
+        var following = frameStream.stream(listener -> session.submit(request, listener), sinkTo(emitter, session));
+        heartbeat.keep(emitter, following::close);
+        return emitter;
+    }
+
+    /** What changes about {@code user}'s sessions, as the calling thread's scope hears it, after an {@code attached} frame. */
+    SseEmitter userEvents(UserId user) {
+        SseEmitter emitter = new SseEmitter(0L);
+        var attachedSent = new CountDownLatch(1);
+        var subscription = runtime.current().sessionManagement().listen(user, event -> {
+            try {
+                attachedSent.await();
+                send(emitter, UserEventFrame.of(event));
+            } catch (Exception e) {
+                emitter.completeWithError(e);
+            }
+        });
+        try {
+            send(emitter, UserEventFrame.Attached.now());
+        } catch (Exception e) {
+            subscription.close();
+            emitter.completeWithError(e);
+            return emitter;
+        } finally {
+            attachedSent.countDown();
+        }
+        heartbeat.keep(emitter, subscription::close);
+        return emitter;
+    }
+
+    /**
+     * The session's events after {@code lastSeq}, replayed, then live, after an {@code attached} frame with the
+     * buffer bounds, the live turn and what waits for an answer; the stream ends when the session is deleted, as
+     * its owner hears of their sessions in the calling thread's scope — a session under another is not heard of, so
+     * its stream ends only when the client goes.
+     */
+    SseEmitter sessionEvents(ManagedSessionHandle session, long lastSeq, boolean deltas, UserId caller) {
+        UserId owner = Optional.ofNullable(session.getManagedSession().userId()).orElse(caller);
+        SessionId id = session.sessionId();
+        SseEmitter emitter = new SseEmitter(0L);
+        // The replay runs on the channel's drain thread and could outrun the
+        // attached frame below — the latch holds event frames until it is out.
+        var attachedSent = new CountDownLatch(1);
+        var attachment = frameStream.attach(session, lastSeq, deltas, frame -> {
+            try {
+                attachedSent.await();
+                send(emitter, frame);
+            } catch (Exception e) {
+                emitter.completeWithError(e);
+            }
+        });
+        try {
+            send(emitter, new AttachedFrame("attached", attachment.firstBufferedSeq(), attachment.latestSeq(),
+                    attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
+                    session.getOpenInterruptions()));
+        } catch (Exception e) {
+            attachment.subscription().close();
+            emitter.completeWithError(e);
+            return emitter;
+        } finally {
+            attachedSent.countDown();
+        }
+        var deleted = runtime.current().sessionManagement().listen(owner, event -> {
+            if (event instanceof SessionLifecycleEvent.Deleted gone && gone.sessionId().equals(id)) {
+                heartbeat.end(emitter);
+            }
+        });
+        heartbeat.keep(emitter, () -> {
+            attachment.subscription().close();
+            deleted.close();
+        });
+        return emitter;
+    }
+
+    @Override
+    public void close() {
+        heartbeat.close();
+    }
+
+    /** The emitter as where a turn's stream goes; a turn that asks is told with what it waits for. */
+    private TurnFrameStream.Sink sinkTo(SseEmitter emitter, ManagedSessionHandle session) {
+        return new TurnFrameStream.Sink() {
+            @Override
+            public void frame(TurnFrame frame) {
+                sendFrame(emitter, frame);
+            }
+
+            @Override
+            public void asked(TurnId turnId) {
+                sendFrame(emitter, IncompleteFrame.of(turnId.value(), session.getOpenInterruptions()));
+            }
+
+            @Override
+            public void ended(String error) {
+                endStream(emitter, session.sessionId(), error);
+            }
+        };
+    }
+
+    /** One frame as JSON; a stream that broke is closed with the failure. */
+    private void sendFrame(SseEmitter emitter, Object frame) {
+        try {
+            send(emitter, frame);
+        } catch (Exception e) {
+            emitter.completeWithError(e);
+        }
+    }
+
+    private void send(SseEmitter emitter, Object frame) throws Exception {
+        emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame), MediaType.APPLICATION_JSON));
+    }
+
+    /**
+     * Ends the stream of a turn, a failed one after its {@code error} frame. Completed either way: the
+     * failure is the turn's and the client has read it, so it is none of the request's for the
+     * container to answer again.
+     */
+    private void endStream(SseEmitter emitter, SessionId sessionId, String error) {
+        if (error != null) {
+            log.error("Chat error for session {}: {}", sessionId, error);
+            try {
+                send(emitter, TurnFrame.error(error));
+            } catch (Exception gone) {
+                // The client left before the frame: nobody is there to tell, and the stream ends below.
+            }
+        } else {
+            log.info("Chat complete for session {}", sessionId);
+        }
+        emitter.complete();
+    }
+}

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.SkillService;
+import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
@@ -21,7 +21,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -50,7 +49,7 @@ class SkillApiControllerTest {
     Path dir;
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(new SkillService(
+    private final SkillApiController controller = new SkillApiController(new SkillEditingService(
             repository,
             () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))),
             AgentApiControllerAgentTest.JSON);

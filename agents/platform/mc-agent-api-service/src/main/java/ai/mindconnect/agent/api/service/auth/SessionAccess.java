@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.service.auth;
 
-import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -10,7 +9,6 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -20,92 +18,62 @@ import java.util.Optional;
  * it travels in URLs, logs and client state — so the id alone must not open a
  * session. A session the caller may not see is reported exactly like one that
  * does not exist; one they see but may not change is refused as forbidden. The answers are the installation's access
- * policy's ({@link Oversight#allows}); the refusals are {@link RequestRefusedException}s.
+ * policy's ({@link CallerAccess#mayDo}); the refusals are {@link RequestRefusedException}s.
  *
  * <p>Where the caller may, the session is handed out as a {@link ManagedSessionHandle} opened for exactly that
- * caller ({@link Oversight#scopeOf}): what is done through it asks the access policy again, for them.
+ * caller ({@link CallerAccess#scopeOf}): what is done through it asks the access policy again, for them.
  */
 public class SessionAccess {
 
     private final ManagementRuntime runtime;
-    private final Oversight oversight;
+    private final CallerAccess callerAccess;
 
-    public SessionAccess(ManagementRuntime runtime, Oversight oversight) {
+    public SessionAccess(ManagementRuntime runtime, CallerAccess callerAccess) {
         this.runtime = runtime;
-        this.oversight = oversight;
+        this.callerAccess = callerAccess;
     }
 
     /**
-     * The sessions on {@code agent} that {@code caller} lists, newest first: their own, or — asking
-     * for {@code all} as one who oversees others in the namespace ({@link Oversight}) — every
-     * user's. Who does not oversee others gets their own, {@code all} or not.
+     * Empty where the session does not exist or the caller may not write it: by the default rules it is their own,
+     * another user's only for an admin where the installation lets admins write into other users' sessions.
      */
-    public List<ManagedSession> getSessions(UserId caller, AgentId agent, boolean all) {
-        SessionManagement management = sessionManagement();
-        if (!all || !oversight.overseesOthers(caller)) return management.getSessions(caller, agent);
-        return management.getSessions().stream()
-                .filter(session -> session.agentId().filter(agent::equals).isPresent())
-                .toList();
+    public Optional<ManagedSessionHandle> openForWriting(SessionId sessionId, UserId caller) {
+        return findAllowed(sessionId, caller, AccessAction.WRITE).flatMap(session -> openFor(caller, session));
     }
 
     /**
-     * The session, if it exists and {@code caller} may work in it ({@link AccessAction#WRITE}): by the
-     * default rules their own, and another user's only for an admin where the installation lets admins
-     * write into other users' sessions.
+     * For what an operator inspects — usage, memory, traces: empty unless the caller owns the session or may see
+     * other users' data ({@link CallerAccess}). Only sessions of the namespace the request works in are found.
      */
-    public Optional<ManagedSession> ownedSession(SessionId sessionId, UserId caller) {
-        return sessionManagement().findSession(sessionId)
-                .filter(session -> oversight.allows(caller, AccessAction.WRITE, resource(session)));
-    }
-
-    /** The session {@code caller} may work in ({@link #ownedSession}), opened for them. */
-    public Optional<ManagedSessionHandle> owned(SessionId sessionId, UserId caller) {
-        return ownedSession(sessionId, caller).flatMap(session -> openFor(caller, session));
+    public Optional<ManagedSessionHandle> openForInspecting(SessionId sessionId, UserId caller) {
+        return findAllowed(sessionId, caller, AccessAction.READ).flatMap(session -> openFor(caller, session));
     }
 
     /**
-     * The session, if it exists and {@code caller} owns it or oversees others
-     * in its namespace ({@link Oversight}) — for what an operator inspects
-     * (usage, memory, traces) and what the REST API does to a session. A
-     * session is found only in the namespace the request works in, so that
-     * namespace is the session's.
-     */
-    public Optional<ManagedSession> ownedOrAdministered(SessionId sessionId, UserId caller) {
-        return sessionManagement().findSession(sessionId)
-                .filter(session -> oversight.allows(caller, AccessAction.READ, resource(session)));
-    }
-
-    /**
-     * The session, once {@code caller} may do {@code action} with it: not found when it does not exist or
-     * the caller may not read it, as if it did not exist; forbidden when they may read it but not do
-     * {@code action} — an overseer who may not write into another user's session.
+     * Refused as not found where the session does not exist or the caller may not read it, as forbidden where they
+     * may read it but not do {@code action} — an overseer who may not write into another user's session.
      *
      * @throws RequestRefusedException {@link RequestRefusedException.Reason#NOT_FOUND} or
      *                                 {@link RequestRefusedException.Reason#FORBIDDEN}
      */
-    public ManagedSession requireSession(SessionId sessionId, UserId caller, AccessAction action) {
-        ManagedSession session = ownedOrAdministered(sessionId, caller).orElseThrow(SessionAccess::notFound);
-        if (action != AccessAction.READ && !oversight.allows(caller, action, resource(session))) {
+    public ManagedSessionHandle openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
+        ManagedSession session = findAllowed(sessionId, caller, AccessAction.READ).orElseThrow(SessionAccess::notFound);
+        if (action != AccessAction.READ && !callerAccess.mayDo(caller, action, resource(session))) {
             throw new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN,
                     "You may not " + action.name().toLowerCase(Locale.ROOT) + " this session");
         }
-        return session;
+        return openFor(caller, session).orElseThrow(SessionAccess::notFound);
     }
 
-    /**
-     * The session opened for {@code caller}, once they may do {@code action} with it ({@link #requireSession}),
-     * refused as there.
-     *
-     * @throws RequestRefusedException {@link RequestRefusedException.Reason#NOT_FOUND} or
-     *                                 {@link RequestRefusedException.Reason#FORBIDDEN}
-     */
-    public ManagedSessionHandle require(SessionId sessionId, UserId caller, AccessAction action) {
-        return openFor(caller, requireSession(sessionId, caller, action)).orElseThrow(SessionAccess::notFound);
+    /** The session, if it exists and {@code caller} may do {@code action} with it. */
+    private Optional<ManagedSession> findAllowed(SessionId sessionId, UserId caller, AccessAction action) {
+        return sessionManagement().findSession(sessionId)
+                .filter(session -> callerAccess.mayDo(caller, action, resource(session)));
     }
 
-    /** The session opened in the scope the access policy was asked about {@code caller} in ({@link Oversight#scopeOf}). */
+    /** The session opened in the scope the access policy was asked about {@code caller} in ({@link CallerAccess#managementOf}). */
     private Optional<ManagedSessionHandle> openFor(UserId caller, ManagedSession session) {
-        return runtime.in(oversight.scopeOf(caller)).openExistingSession(session.id());
+        return callerAccess.managementOf(caller).openExistingSession(session.id());
     }
 
     private SessionManagement sessionManagement() {

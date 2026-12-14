@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.namespace.PersonalNamespace;

@@ -1,13 +1,11 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -28,14 +26,12 @@ public final class ChatTurnControl {
 
     private static final Logger log = LoggerFactory.getLogger(ChatTurnControl.class);
 
-    private final SessionManagement sessionManagement;
     private final ChatStreamBusRegistry streamBusRegistry;
     private final ChatConversationLoader conversationLoader;
     private final ChatStreamPublisher streamPublisher;
 
-    public ChatTurnControl(ChatRuntime runtime, ChatStreamBusRegistry streamBusRegistry,
-                           ChatConversationLoader conversationLoader, ChatStreamPublisher streamPublisher) {
-        this.sessionManagement = runtime.sessionManagement();
+    public ChatTurnControl(ChatStreamBusRegistry streamBusRegistry, ChatConversationLoader conversationLoader,
+                           ChatStreamPublisher streamPublisher) {
         this.streamBusRegistry = streamBusRegistry;
         this.conversationLoader = conversationLoader;
         this.streamPublisher = streamPublisher;
@@ -76,7 +72,7 @@ public final class ChatTurnControl {
 
     public boolean regenerate(ManagedSessionHandle chat, long seq) {
         SessionId sessionId = chat.sessionId();
-        List<ContentPart> parts = sessionManagement.getMessages(sessionId).stream()
+        List<ContentPart> parts = chat.getManagedMessages().stream()
                 .filter(m -> m.sequence() == seq)
                 .filter(m -> m.message().type() == TurnMessage.Type.USER)
                 .map(m -> m.message().content())
@@ -88,7 +84,7 @@ public final class ChatTurnControl {
         if (parts == null || (text.isBlank() && parts.size() == 1)) {
             return false;
         }
-        sessionManagement.deleteMessagesFrom(sessionId, seq);
+        chat.deleteMessagesInRange(seq, Long.MAX_VALUE);
         log.info("Regenerate session={} from seq={} (deleted to end, re-running turn)", sessionId, seq);
         streamPublisher.publish(sessionId, conversationLoader.load(chat).headerOnly());
         submit(chat, SessionTurnRequest.of(parts));
@@ -100,7 +96,7 @@ public final class ChatTurnControl {
         if (toSeq != Integer.MAX_VALUE) {
             throw new IllegalArgumentException("Messages are deleted from one on to the end of the conversation");
         }
-        sessionManagement.deleteMessagesFrom(chat.sessionId(), fromSeq);
+        chat.deleteMessagesInRange(fromSeq, Long.MAX_VALUE);
         return conversationLoader.load(chat).headerOnly();
     }
 

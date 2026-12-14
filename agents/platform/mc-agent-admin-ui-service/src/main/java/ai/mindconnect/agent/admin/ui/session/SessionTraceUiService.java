@@ -1,35 +1,34 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiPath;
-import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.api.service.auth.CallerSessionAccess;
-import ai.mindconnect.agent.api.service.SessionCostService;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.admin.session.CallerSessionAccess;
+import ai.mindconnect.agent.admin.session.SessionCostService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPath;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Session traces dialog: the list, table and single call of a session's LLM call traces, sub-
@@ -44,16 +43,16 @@ public class SessionTraceUiService {
     private static final Logger log = LoggerFactory.getLogger(SessionTraceUiService.class);
 
     private final SessionManagement sessionManagement;
-    private final Supplier<Optional<LlmCallTraceRepository>> traceRepository;
+    private final ManagementRuntime runtime;
     private final ObjectMapper json;
     private final SessionCostService sessionCostService;
     private final CallerSessionAccess sessionAccess;
 
-    public SessionTraceUiService(PluginRegistry registry, Supplier<Optional<LlmCallTraceRepository>> traceRepository,
+    public SessionTraceUiService(ManagementRuntime runtime,
                                  SessionCostService sessionCostService, CallerSessionAccess sessionAccess) {
-        this.sessionManagement = registry.get(SessionManagement.class);
-        this.traceRepository = traceRepository;
-        this.json = registry.get(ObjectMapper.class);
+        this.sessionManagement = runtime.current().sessionManagement();
+        this.runtime = runtime;
+        this.json = runtime.get(ObjectMapper.class);
         this.sessionCostService = sessionCostService;
         this.sessionAccess = sessionAccess;
     }
@@ -61,7 +60,7 @@ public class SessionTraceUiService {
     @UiGet
     public UiResponse list(@UiPath("sessionId") String sessionIdValue, @UiQuery boolean dialog) {
         SessionId sessionId = SessionId.of(sessionIdValue);
-        LlmCallTraceRepository repository = traceRepository();
+        LlmCallTraceRepository repository = traceRepositoryOrUnavailable();
         ManagedSession session = ownedOrAdministeredElseNotFound(sessionId);
         List<LlmCallTraceHeader> traces = loadTraceHeaders(repository, sessionId);
         String agentName = sessionManagement.findAgent(session.id()).map(AgentDefinition::name).orElse("(no agent)");
@@ -73,7 +72,7 @@ public class SessionTraceUiService {
     @UiGet("/table")
     public UiPatch tracesTable(@UiPath("sessionId") String sessionIdValue, @UiQuery String q, @UiQuery Integer page,
                                @UiQuery String sort, @UiQuery String dir) {
-        LlmCallTraceRepository repository = traceRepository();
+        LlmCallTraceRepository repository = traceRepositoryOrUnavailable();
         SessionId sessionId = SessionId.of(sessionIdValue);
         ownedOrAdministeredElseNotFound(sessionId);
         var query = TraceTableComponent.Query.of(q, page, sort, dir);
@@ -91,7 +90,7 @@ public class SessionTraceUiService {
 
     @UiGet("/{traceId}")
     public UiPatch detail(@UiPath("sessionId") String sessionIdValue, @UiPath("traceId") String traceIdValue) {
-        LlmCallTraceRepository repository = traceRepository();
+        LlmCallTraceRepository repository = traceRepositoryOrUnavailable();
         SessionId sessionId = SessionId.of(sessionIdValue);
         ownedOrAdministeredElseNotFound(sessionId);
         var trace = repository.findById(TraceId.of(traceIdValue))
@@ -112,12 +111,12 @@ public class SessionTraceUiService {
     }
 
     private ManagedSession ownedOrAdministeredElseNotFound(SessionId sessionId) {
-        return sessionAccess.ownedOrAdministered(sessionId)
+        return sessionAccess.findForInspecting(sessionId)
                 .orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
     }
 
-    private LlmCallTraceRepository traceRepository() {
-        return traceRepository.get().orElseThrow(() ->
+    private LlmCallTraceRepository traceRepositoryOrUnavailable() {
+        return runtime.find(LlmCallTraceRepository.class).orElseThrow(() ->
                 new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
     }
 
@@ -142,4 +141,5 @@ public class SessionTraceUiService {
         }
         return ordered;
     }
+
 }

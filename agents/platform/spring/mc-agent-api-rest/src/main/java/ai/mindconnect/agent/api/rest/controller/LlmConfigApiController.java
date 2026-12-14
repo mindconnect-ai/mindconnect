@@ -1,13 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiError;
-import ai.mindconnect.agent.api.service.ConflictException;
-import ai.mindconnect.agent.api.service.LlmConfigTestService;
-import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.llm.management.domain.LlmConfigId;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
@@ -20,9 +15,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.util.List;
-import java.util.Map;
-import java.util.function.Supplier;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
 /**
  * External REST API for LLM configs. Saving goes through the same
@@ -43,43 +43,33 @@ public class LlmConfigApiController {
 
     public record TestRequest(String message) {}
 
-    private final LlmConfigTestService testService;
-    private final LlmConfigService llmConfigService;
+    private final LlmConfigApiService llmConfigApiService;
 
-    public LlmConfigApiController(LlmConfigTestService testService, LlmConfigService llmConfigService) {
-        this.testService = testService;
-        this.llmConfigService = llmConfigService;
+    public LlmConfigApiController(LlmConfigApiService llmConfigApiService) {
+        this.llmConfigApiService = llmConfigApiService;
     }
-
-    /** One provider with the additional-parameter fields its chat model understands. */
-    public record ProviderInfo(String name,
-                               List<ai.mindconnect.llm.management.domain.AdditionalParamSpec> additionalParams) {}
 
     @Operation(summary = "List providers and their additional parameters",
             description = "Every supported provider plus the catalog of keys its chat model reads "
                     + "from a config's generic additionalParams map (label, kind, allowed "
                     + "values, config type they apply to).")
     @GetMapping("/providers")
-    public List<ProviderInfo> providers() {
-        return java.util.Arrays.stream(ai.mindconnect.llm.management.domain.StandardLlmModelProvider.values())
-                .map(p -> new ProviderInfo(p.name(), p.additionalParams()))
-                .toList();
+    public List<LlmConfigApiService.ProviderInfo> getProviders() {
+        return llmConfigApiService.getProviders();
     }
 
     @Operation(summary = "List LLM configs")
     @GetMapping
-    public List<LlmConfig> findAll() {
+    public List<LlmConfig> getConfigs() {
         log.info("GET /api/llm-configs");
-        return llmConfigService.getConfigs().stream().map(LlmConfig::withMaskedApiKey).toList();
+        return llmConfigApiService.getConfigs();
     }
 
     @Operation(summary = "Get an LLM config")
     @GetMapping("/{id}")
-    public ResponseEntity<LlmConfig> findById(@PathVariable String id) {
+    public ResponseEntity<LlmConfig> findConfig(@PathVariable String id) {
         log.info("GET /api/llm-configs/{}", id);
-        return llmConfigService.findConfig(LlmConfigId.of(id))
-                .map(config -> ResponseEntity.ok(config.withMaskedApiKey()))
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.of(llmConfigApiService.findConfig(LlmConfigId.of(id)));
     }
 
     @Operation(summary = "Create or replace an LLM config",
@@ -92,7 +82,7 @@ public class LlmConfigApiController {
     @PostMapping
     public ResponseEntity<Void> save(@RequestBody LlmConfig config) {
         log.info("POST /api/llm-configs name={} provider={}", config.name(), config.provider());
-        changing(() -> llmConfigService.save(config));
+        llmConfigApiService.save(config);
         return ResponseEntity.ok().build();
     }
 
@@ -100,7 +90,7 @@ public class LlmConfigApiController {
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) {
         log.info("DELETE /api/llm-configs/{}", id);
-        return changing(() -> llmConfigService.delete(LlmConfigId.of(id)))
+        return llmConfigApiService.delete(LlmConfigId.of(id))
                 ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
     }
 
@@ -115,23 +105,12 @@ public class LlmConfigApiController {
         if (request.message() == null || request.message().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        return llmConfigService.findConfig(LlmConfigId.of(id))
-                .map(config -> ResponseEntity.ok(testService.test(config, request.message())))
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.of(llmConfigApiService.test(LlmConfigId.of(id), request.message()));
     }
 
     /** A config the service refuses, such as the masked key with a new base URL: the client fixes the request. */
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
-    }
-
-    /** A config of the application's configuration is changed where it is written, not here. */
-    private static <T> T changing(Supplier<T> change) {
-        try {
-            return change.get();
-        } catch (UnsupportedOperationException readOnly) {
-            throw new ConflictException(ApiError.Code.READ_ONLY, readOnly.getMessage());
-        }
     }
 }

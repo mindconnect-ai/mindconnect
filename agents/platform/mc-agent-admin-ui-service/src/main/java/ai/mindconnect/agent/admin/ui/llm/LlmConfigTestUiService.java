@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.agent.api.service.LlmConfigTestService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.management.domain.LlmConfig;

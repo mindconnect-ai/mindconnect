@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.skill;
 
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
+import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.domain.Skill;
@@ -32,8 +33,8 @@ class SkillUiServiceTest {
         return new SkillUiService(skillService(repository), TestAccess.none());
     }
 
-    private static ai.mindconnect.agent.api.service.SkillService skillService(SkillRepository repository) {
-        return new ai.mindconnect.agent.api.service.SkillService(repository,
+    private static SkillEditingService skillApiService(SkillRepository repository) {
+        return new SkillEditingService(repository,
                 () -> Optional.of(ai.mindconnect.agent.session.directory.UserSkillDirectory.of("off")));
     }
 

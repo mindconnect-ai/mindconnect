@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.namespace.domain.Email;

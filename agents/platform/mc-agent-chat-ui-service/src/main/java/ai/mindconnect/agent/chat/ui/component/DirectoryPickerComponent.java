@@ -5,7 +5,7 @@ import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
+import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -28,7 +28,7 @@ public final class DirectoryPickerComponent {
     private DirectoryPickerComponent() {}
 
     public static UiForm form(SessionId sessionId, ManagedSession session, Optional<String> ownDirectory,
-                              WorkingDirBrowser.Listing listing) {
+                              WorkingDirectoryListing listing) {
         var form = UiForm.of(ID, null)
                 .field(UiField.text(PATH_FIELD, "Working directory", listing.current())
                         .asEditable()
@@ -48,7 +48,7 @@ public final class DirectoryPickerComponent {
         return form;
     }
 
-    private static UiNode folders(SessionId sessionId, WorkingDirBrowser.Listing listing) {
+    private static UiNode folders(SessionId sessionId, WorkingDirectoryListing listing) {
         var list = UiList.of(ID + "-folders", "Folders in " + DirectoryLabel.label(listing.current(), sessionId)).icon("folder");
         if (listing.parent() != null) {
             list.action(UiAction.secondary("up", "Up").icon("corner-left-up")
@@ -68,7 +68,7 @@ public final class DirectoryPickerComponent {
                 .trailing(UiAction.secondary("create", "Create").icon("folder-plus")
                         .onClick(ChatDirectoryRoutes.createDirectory(ID, sessionId.value()))));
         if (listing.truncated()) {
-            stack.child(UiText.of(ID + "-more", "Only the first " + WorkingDirBrowser.MAX_ENTRIES
+            stack.child(UiText.of(ID + "-more", "Only the first " + WorkingDirectoryListing.MAX_ENTRIES
                     + " folders are shown — type the path instead."));
         }
         if (listing.root() != null) {
@@ -78,7 +78,7 @@ public final class DirectoryPickerComponent {
     }
 
     private static UiNode additional(SessionId sessionId, ManagedSession session, Optional<String> ownDirectory,
-                                     WorkingDirBrowser.Listing listing) {
+                                     WorkingDirectoryListing listing) {
         var list = UiList.of(ID + "-extra", "Additional directories").icon("folder-plus")
                 .action(UiAction.secondary("add", "Add " + DirectoryLabel.label(listing.current(), sessionId)).icon("add")
                         .onClick(ChatDirectoryRoutes.addDirectory(ID, sessionId.value())));

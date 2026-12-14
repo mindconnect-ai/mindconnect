@@ -24,7 +24,7 @@ class ChatStreamUiServiceTest {
     @Test
     void a_page_whose_attaching_fails_is_not_kept_on_the_stream() {
         SessionOwnership ownership = mock(SessionOwnership.class);
-        when(ownership.ownedByChannel("chat", ADA)).thenReturn(Optional.of(mock(ManagedSession.class)));
+        when(ownership.findForWritingByChannel("chat", ADA)).thenReturn(Optional.of(mock(ManagedSession.class)));
         ChatSessionTreeWatcher watch = mock(ChatSessionTreeWatcher.class);
         doThrow(new IllegalStateException("The store hiccups")).when(watch).pageAttached(any());
         ChatStreamBusRegistry streams = new ChatStreamBusRegistry();

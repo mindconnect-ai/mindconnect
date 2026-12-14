@@ -1,37 +1,38 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
-import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
-import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiDelete;
-import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.api.service.ToolTestService;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.loop.domain.ToolDefinition;
-import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
-import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
-import ai.mindconnect.ui.model.UiAction;
-import ai.mindconnect.ui.model.UiPage;
-import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.admin.tool.ToolTestService;
+import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.FormBody;
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiPatch;
 
 /** Tool catalog screen: every tool the runtime can provide, with its test and settings dialogs. */
 @UiEndpoint(name = "ToolCatalog", value = "/admin/tools", routes = "ai.mindconnect.agent.admin.ui.route")
@@ -41,20 +42,16 @@ public class ToolCatalogUiService {
 
     private final ToolRegistry toolRegistry;
     private final ToolTestService toolTestService;
-    private final Supplier<Optional<McpRegistryAdmin>> mcpRegistryAdmin;
-    private final Supplier<Optional<ToolRepository>> toolRepository;
+    private final ManagementRuntime runtime;
     private final ToolRegistry sourceRegistry;
     private final ObjectMapper json;
 
     public ToolCatalogUiService(ToolRegistry toolRegistry,
                                 ToolTestService toolTestService,
-                                Supplier<Optional<McpRegistryAdmin>> mcpRegistryAdmin,
-                                Supplier<Optional<ToolRepository>> toolRepository,
-                                JsonMapperFactory json) {
+                                ManagementRuntime runtime, JsonMapperFactory json) {
         this.toolRegistry = toolRegistry;
         this.toolTestService = toolTestService;
-        this.mcpRegistryAdmin = mcpRegistryAdmin;
-        this.toolRepository = toolRepository;
+        this.runtime = runtime;
         this.json = json.create();
         this.sourceRegistry = toolRegistry instanceof OverlayToolRegistry overlay
                 ? overlay.source()
@@ -62,7 +59,7 @@ public class ToolCatalogUiService {
     }
 
     private List<UiAction> registerActions() {
-        if (mcpRegistryAdmin.get().isEmpty()) {
+        if (mcpRegistryAdmin().isEmpty()) {
             return List.of();
         }
         return List.of(UiAction.primary("register-mcp", "Register MCP Server").icon("plug")
@@ -123,7 +120,7 @@ public class ToolCatalogUiService {
 
     @UiPost("/{name}/settings")
     public UiPatch saveSettings(String name, Map<String, Object> raw) {
-        Optional<ToolRepository> repository = toolRepository.get();
+        Optional<ToolRepository> repository = toolRepository();
         if (repository.isEmpty()) {
             return settingsDialog(name, "This installation stores no tool settings.");
         }
@@ -145,12 +142,12 @@ public class ToolCatalogUiService {
 
     @UiDelete("/{name}/settings")
     public UiPatch resetSettings(String name) {
-        toolRepository.get().ifPresent(repository -> repository.delete(name));
+        toolRepository().ifPresent(repository -> repository.delete(name));
         return settingsDialog(name, "Reset — the tool describes itself again.");
     }
 
     private UiPatch settingsDialog(String name, String message) {
-        ToolSettings settings = toolRepository.get()
+        ToolSettings settings = toolRepository()
                 .map(repository -> repository.getSettings(name))
                 .orElseGet(ToolSettings::none);
 
@@ -211,6 +208,14 @@ public class ToolCatalogUiService {
     }
 
     private Map<String, ToolSettings> storedSettings() {
-        return toolRepository.get().map(ToolRepository::getAllSettings).orElse(Map.of());
+        return toolRepository().map(ToolRepository::getAllSettings).orElse(Map.of());
+    }
+
+    private Optional<McpRegistryAdmin> mcpRegistryAdmin() {
+        return runtime.find(McpRegistryAdmin.class);
+    }
+
+    private Optional<ToolRepository> toolRepository() {
+        return runtime.find(ToolRepository.class);
     }
 }

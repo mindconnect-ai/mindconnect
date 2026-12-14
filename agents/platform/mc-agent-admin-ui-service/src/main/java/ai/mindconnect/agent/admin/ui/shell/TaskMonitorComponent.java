@@ -2,10 +2,10 @@ package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.admin.ui.route.TaskMonitorRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.agent.api.service.TaskMonitor;
-import ai.mindconnect.agent.api.service.TaskMonitor.TaskCount;
-import ai.mindconnect.agent.api.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
+import ai.mindconnect.agent.admin.task.TaskMonitor;
+import ai.mindconnect.agent.admin.task.TaskMonitor.TaskCount;
+import ai.mindconnect.agent.admin.task.TaskMonitor.Snapshot;
+import ai.mindconnect.agent.admin.task.TaskMonitor.TaskEntry;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.ui.model.UiAction;

@@ -66,7 +66,7 @@ class DictationSpeechConfigTest {
                 Optional.of(new SessionAgent(agent, false, Optional.empty())), Optional.empty(), ManagedSession.CHAT,
                 SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
         SessionOwnership ownership = mock(SessionOwnership.class);
-        when(ownership.owned(CHAT, ANN)).thenReturn(Optional.of(chat));
+        when(ownership.openForWriting(CHAT, ANN)).thenReturn(Optional.of(chat));
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.findResolvedConfig(anyString())).thenReturn(Optional.empty());
         when(configs.findResolvedConfig("agent-stt")).thenReturn(Optional.of(LlmConfig.alias("agent-stt", "whisper")));

@@ -13,7 +13,7 @@ import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -200,7 +200,7 @@ class UserMemoryAdminUiServiceTest {
         return new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     }
 
-    private static Oversight oversight(NamespaceService namespaces, boolean authEnabled) {
+    private static CallerAccess oversight(NamespaceService namespaces, boolean authEnabled) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(NamespaceService.class, () -> namespaces);
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(Namespace.DEFAULT));
@@ -208,7 +208,7 @@ class UserMemoryAdminUiServiceTest {
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
         registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
-        return new Oversight(registry);
+        return new CallerAccess(registry);
     }
 
     private static String json(Object node) throws Exception {

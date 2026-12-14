@@ -16,9 +16,9 @@ import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Turn;
-import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -84,11 +84,11 @@ public final class ChatStreamPublisher {
         }
     }
 
-    UiPatch waitingList(SessionHandle chat) {
+    UiPatch waitingList(ManagedSessionHandle chat) {
         return WaitingMessagesComponent.replace(chat.sessionId(), chat.getWaitingMessages());
     }
 
-    boolean callsClosed(SessionHandle chat, TurnId turn) {
+    boolean callsClosed(ManagedSessionHandle chat, TurnId turn) {
         return TurnHistory.allToolCallDone(chat.findTurn(turn).map(TurnHandle::getMessages).orElse(List.of()));
     }
 
@@ -97,7 +97,7 @@ public final class ChatStreamPublisher {
                 .map(TurnPatchPublisher::taskOf).orElse(null);
     }
 
-    ChatConversationComponent storedConversation(SessionHandle chat) {
+    ChatConversationComponent storedConversation(ManagedSessionHandle chat) {
         return conversationLoader.load(chat);
     }
 
@@ -111,7 +111,7 @@ public final class ChatStreamPublisher {
                 .orElseGet(() -> view.userSaid(MessageComponent.userBubble(chat, message)));
     }
 
-    private ChatSessionTreeWatcher.Publisher publisherOf(SessionHandle chatHandle) {
+    private ChatSessionTreeWatcher.Publisher publisherOf(ManagedSessionHandle chatHandle) {
         SessionId chat = chatHandle.sessionId();
         return new ChatSessionTreeWatcher.Publisher() {
             @Override
@@ -149,7 +149,7 @@ public final class ChatStreamPublisher {
         };
     }
 
-    private TurnListener drawTurn(SessionHandle chat, TurnHandle turn, boolean late) {
+    private TurnListener drawTurn(ManagedSessionHandle chat, TurnHandle turn, boolean late) {
         Optional<ManagedSession> stored = sessionManagement.findSession(chat.sessionId());
         if (stored.isEmpty()) {
             return event -> { };

@@ -31,8 +31,8 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.LlmConfigTestService;
-import ai.mindconnect.agent.api.service.SkillService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.api.service.skill.SkillEditingService;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
@@ -81,7 +81,7 @@ class ReadAccessOverRestTest {
         LlmConfig open = stored.save(config("open"));
         LlmConfig secret = stored.save(config("secret"));
         LlmConfig premium = stored.save(config("premium"));
-        LlmConfigTestService tests = new LlmConfigTestService(mock(DefaultLlmChatGateway.class),
+        LlmConfigApiService tests = new LlmConfigApiService(mock(DefaultLlmChatGateway.class),
                 Optional::<LlmEmbeddingGateway>empty, Optional::<LlmTranscriptionGateway>empty,
                 Optional::<LlmSpeechGateway>empty, () -> Optional.of(registry));
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(tests,
@@ -110,7 +110,7 @@ class ReadAccessOverRestTest {
         SkillRepository stored = new InMemorySkillRepository(ScopeSupplier.local());
         Skill secret = stored.save(Skill.create("secret", "Hides.", "Hide.", List.of()));
         stored.save(Skill.create("open", "Shows.", "Show.", List.of()));
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillService(
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new SkillApiController(new SkillEditingService(
                         new AccessCheckedSkillRepository(stored, guard, UNFOLLOWED), Optional::empty),
                         AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(

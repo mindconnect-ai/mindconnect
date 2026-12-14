@@ -27,7 +27,7 @@ import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -382,7 +382,7 @@ class VoiceAnswerQuestionTest {
         }
 
         @Override
-        public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+        public ManagedSession openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
             if (lost) {
                 throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
             }

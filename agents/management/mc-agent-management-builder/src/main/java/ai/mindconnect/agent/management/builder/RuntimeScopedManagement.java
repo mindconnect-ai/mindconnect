@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
+
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
@@ -75,6 +80,17 @@ final class RuntimeScopedManagement implements ScopedManagement {
         return new RuntimeAccessManagement(runtime, this::scope);
     }
 
+    /** The registry's guard, asked in the view's scope; where none is installed, one that allows everything. */
+    @Override
+    public AccessGuard accessGuard() {
+        return inScope(AccessGuard.class, runtime.find(AccessGuard.class).orElseGet(AllowingEverything::new));
+    }
+
+    @Override
+    public WorkingDirectoryBrowser workingDirectoryBrowser() {
+        return new RuntimeWorkingDirectoryBrowser(runtime, this::scope);
+    }
+
     @Override
     public OwnToolService ownToolService() {
         return new RuntimeOwnToolService(runtime, this::scope);
@@ -127,5 +143,23 @@ final class RuntimeScopedManagement implements ScopedManagement {
 
     private static UserId user(Scope scope) {
         return scope.userIfAny().orElseThrow(() -> new IllegalStateException("The scope " + scope + " has no user"));
+    }
+
+    /** What a runtime without an access plugin checks: nothing. */
+    private static final class AllowingEverything implements AccessGuard {
+
+        @Override
+        public boolean allows(AccessAction action, AccessResource what) {
+            return true;
+        }
+
+        @Override
+        public boolean allows(UserId user, AccessAction action, AccessResource what) {
+            return true;
+        }
+
+        @Override
+        public void require(AccessAction action, AccessResource what) {
+        }
     }
 }

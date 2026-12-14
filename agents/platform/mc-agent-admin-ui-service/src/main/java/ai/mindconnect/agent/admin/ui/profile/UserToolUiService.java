@@ -1,30 +1,29 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.connection.UserToolAccount;
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.service.ToolBundles;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.FormBody;
+import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiValue;
-import java.util.Set;
-import ai.mindconnect.agent.tool.service.ToolBundles;
-import ai.mindconnect.agent.api.service.connection.UserToolAccount;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tool.domain.ConnectionSpec;
-import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolChange;
 import ai.mindconnect.user.domain.UserToolId;
-import ai.mindconnect.user.port.in.UserToolService;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
 
 /**
  * Profile page, Tools tab: adds, changes, switches off and removes the user's own tools, adding in
@@ -73,21 +72,20 @@ public class UserToolUiService {
 
     @UiPost("/add-many")
     public UiPatch addMany(@UiValue UserId me, Map<String, Object> raw) {
-        UserToolService service = userToolAccount.service().orElse(null);
         FormBody body = new FormBody(raw);
         String picked = body.str("picks");
         List<String> names = picked == null ? List.of()
                 : java.util.Arrays.stream(picked.split(",")).map(String::strip)
                         .filter(userToolAccount::isKnown).toList();
-        if (service == null || names.isEmpty()) {
+        if (!userToolAccount.keepsUserTools() || names.isEmpty()) {
             return UiPatch.of().toast(UiToast.error("Nothing to add.").title("Nothing added"));
         }
         Set<String> present = new java.util.HashSet<>();
-        userToolAccount.of(me).forEach(tool -> present.add(tool.effectiveName()));
+        userToolAccount.toolsOf(me).forEach(tool -> present.add(tool.effectiveName()));
         int added = 0;
         for (String name : names) {
             if (!present.add(name)) continue;
-            service.create(me, NewUserTool.of(name)
+            userToolAccount.addTool(me, NewUserTool.of(name)
                     .withParams(params(body))
                     .withNeedsApproval(body.bool("needsApproval"))
                     .withMembers(members(body, name)));
@@ -136,13 +134,12 @@ public class UserToolUiService {
     @UiPost("/add/{toolName}")
     public UiPatch add(@UiValue UserId me, String toolName,
                        Map<String, Object> raw) {
-        UserToolService service = userToolAccount.service().orElse(null);
-        if (service == null || !userToolAccount.isKnown(toolName)) {
+        if (!userToolAccount.keepsUserTools() || !userToolAccount.isKnown(toolName)) {
             return UiPatch.of().toast(UiToast.error("No such tool: " + toolName).title("Nothing added"));
         }
         FormBody body = new FormBody(raw);
         try {
-            UserTool created = service.create(me, NewUserTool.of(toolName)
+            UserTool created = userToolAccount.addTool(me, NewUserTool.of(toolName)
                     .withAlias(body.str("alias"))
                     .withDescription(body.str("description"))
                     .withParams(params(body))
@@ -159,7 +156,7 @@ public class UserToolUiService {
 
     @UiGet("/{id}/edit")
     public UiPatch edit(@UiValue UserId me, String id) {
-        return userToolAccount.find(me, UserToolId.of(id))
+        return userToolAccount.findTool(me, UserToolId.of(id))
                 .map(tool -> DialogPatch.open(DIALOG_ID, "Edit " + rowName(tool), UserToolListComponent.form(
                         tool.toolName(), userToolAccount.connectionSpecOf(tool.toolName()),
                         userToolAccount.connectionsFor(me, tool.toolName()), tool, null, userToolAccount.bundles())))
@@ -169,20 +166,19 @@ public class UserToolUiService {
     @UiPost("/{id}")
     public UiPatch update(@UiValue UserId me, String id,
                           Map<String, Object> raw) {
-        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
-        UserToolService service = userToolAccount.service().orElse(null);
-        if (stored == null || service == null) {
+        UserTool stored = userToolAccount.findTool(me, UserToolId.of(id)).orElse(null);
+        if (stored == null) {
             return UiPatch.of().toast(gone());
         }
         FormBody body = new FormBody(raw);
         try {
-            service.update(me, stored.id(), UserToolChange.of(stored)
+            userToolAccount.changeTool(me, stored.id(), UserToolChange.of(stored)
                     .withAlias(body.str("alias"))
                     .withDescription(body.str("description"))
                     .withParams(params(body))
                     .withNeedsApproval(body.bool("needsApproval")));
             if (ToolBundles.isSet(stored.toolName())) {
-                service.updateMembers(me, stored.id(), members(body, stored.toolName()));
+                userToolAccount.changeMembers(me, stored.id(), members(body, stored.toolName()));
             }
             return refreshed(me).toast(UiToast.success("Saved.").title(stored.effectiveName()));
         } catch (IllegalArgumentException e) {
@@ -194,23 +190,27 @@ public class UserToolUiService {
 
     @UiPost("/{id}/toggle")
     public UiPatch toggle(@UiValue UserId me, String id) {
-        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
+        UserTool stored = userToolAccount.findTool(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
         boolean nowOn = !stored.offered();
-        userToolAccount.service().ifPresent(service -> service.setEnabled(me, stored.id(), nowOn));
+        if (nowOn) {
+            userToolAccount.offerInChats(me, stored.id());
+        } else {
+            userToolAccount.takeOutOfChats(me, stored.id());
+        }
         return refreshed(me).toast(UiToast.success("\"" + stored.effectiveName() + "\" is now "
                 + (nowOn ? "offered in your chats." : "out of your chats.")).title("Changed"));
     }
 
     @UiDelete("/{id}")
     public UiPatch remove(@UiValue UserId me, String id) {
-        UserTool stored = userToolAccount.find(me, UserToolId.of(id)).orElse(null);
+        UserTool stored = userToolAccount.findTool(me, UserToolId.of(id)).orElse(null);
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        userToolAccount.service().ifPresent(service -> service.delete(me, stored.id()));
+        userToolAccount.removeTool(me, stored.id());
         return refreshed(me).toast(UiToast.success("\"" + stored.effectiveName() + "\" is gone from your chats.")
                 .title("Removed"));
     }
@@ -232,11 +232,11 @@ public class UserToolUiService {
     }
 
     public boolean available() {
-        return userToolAccount.available();
+        return userToolAccount.keepsUserTools();
     }
 
     public List<UserToolListComponent.Row> rows(UserId user) {
-        return userToolAccount.of(user).stream().map(tool -> {
+        return userToolAccount.toolsOf(user).stream().map(tool -> {
             Optional<ConnectionSpec> spec = userToolAccount.connectionSpecOf(tool.toolName());
             List<Connection> available = userToolAccount.connectionsFor(user, tool.toolName());
             String pinned = UserToolListComponent.pinnedAccount(tool);

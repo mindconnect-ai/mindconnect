@@ -12,12 +12,9 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.service.AgentVoiceSetting;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
-import ai.mindconnect.llm.gateway.domain.LlmSpeechGatewayRequest;
-import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
-import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 

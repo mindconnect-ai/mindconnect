@@ -2,7 +2,8 @@ package ai.mindconnect.agent.responses.config;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -51,8 +52,9 @@ public class ResponsesApiConfiguration {
      */
     @Bean
     @ConditionalOnMissingBean
-    public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, CurrentCaller currentCaller,
-                                                       org.springframework.beans.factory.ObjectProvider<SessionFileService> sessionFiles) {
+    public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, ManagementRuntime runtime,
+                                                       CurrentCaller currentCaller,
+                                                       org.springframework.beans.factory.ObjectProvider<SessionAttachmentService> sessionFiles) {
         AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentCaller));
         var store = registry.find(ai.mindconnect.filestore.port.out.FileStore.class);
         var attach = sessionFiles.getIfAvailable();
@@ -60,7 +62,9 @@ public class ResponsesApiConfiguration {
             return backend;
         }
         return backend.withFiles(store.get(), (sessionId, stored) -> {
-            var result = attach.attach(sessionId, stored);
+            var result = runtime.current().openExistingSession(sessionId)
+                    .map(session -> attach.attach(session, stored))
+                    .orElseThrow(() -> new IllegalArgumentException(stored.name() + ": unknown session " + sessionId));
             if (!result.success()) {
                 throw new IllegalArgumentException(result.message());
             }

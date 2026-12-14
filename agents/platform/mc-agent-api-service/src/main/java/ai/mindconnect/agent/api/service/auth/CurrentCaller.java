@@ -3,7 +3,6 @@ package ai.mindconnect.agent.api.service.auth;
 import ai.mindconnect.agent.UserId;
 
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * The caller of the current request, for controllers ({@code @CurrentUser})
@@ -18,15 +17,16 @@ import java.util.function.Supplier;
  */
 public class CurrentCaller {
 
-    private final Supplier<Optional<CurrentUserResolver>> resolver;
+    private final Optional<CurrentUserResolver> resolver;
     private final boolean authEnabled;
     private final UserId devUser;
 
     /**
+     * @param resolver    the host's way to tell who calls, if it has one
      * @param authEnabled {@code mindconnect.auth.enabled}
      * @param devUser     {@code mindconnect.auth.dev-user}: who calls while authentication is off and no resolver says
      */
-    public CurrentCaller(Supplier<Optional<CurrentUserResolver>> resolver, boolean authEnabled, String devUser) {
+    public CurrentCaller(Optional<CurrentUserResolver> resolver, boolean authEnabled, String devUser) {
         this.resolver = resolver;
         this.authEnabled = authEnabled;
         this.devUser = UserId.of(devUser);
@@ -34,11 +34,8 @@ public class CurrentCaller {
 
     /** The authenticated caller; empty when there is none. */
     public Optional<UserId> current() {
-        CurrentUserResolver host = resolver.get().orElse(null);
-        if (host != null) {
-            return host.currentUser();
-        }
-        return authEnabled ? Optional.empty() : Optional.of(devUser);
+        return resolver.map(CurrentUserResolver::currentUser)
+                .orElseGet(() -> authEnabled ? Optional.empty() : Optional.of(devUser));
     }
 
     /**

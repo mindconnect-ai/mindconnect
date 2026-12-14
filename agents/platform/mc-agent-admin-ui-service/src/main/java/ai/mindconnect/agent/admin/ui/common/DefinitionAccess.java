@@ -4,9 +4,9 @@ import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.api.service.GrantEdit;
-import ai.mindconnect.agent.api.service.Group;
+import ai.mindconnect.agent.api.service.access.AccessEditingService;
+import ai.mindconnect.agent.api.service.access.GrantEdit;
+import ai.mindconnect.agent.api.service.access.Group;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.AccessGrant;
@@ -35,22 +35,22 @@ public class DefinitionAccess {
     static final String EVERYONE = "EVERYONE";
     public static final String SELECTED = "SELECTED";
 
-    private final AccessService access;
+    private final AccessEditingService access;
     private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
 
-    public DefinitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
+    public DefinitionAccess(AccessEditingService access, NamespaceService namespaceService, ScopeSupplier scope) {
         this.access = access;
         this.namespaceService = namespaceService;
         this.scope = scope;
     }
 
     public boolean addTo(UiPage page, String kind, String name) {
-        return addTo(page, name == null ? null : AccessService.resource(kind, name));
+        return addTo(page, name == null ? null : AccessEditingService.resource(kind, name));
     }
 
     public void save(String kind, String name, FormBody body) {
-        save(AccessService.resource(kind, name), body);
+        save(AccessEditingService.resource(kind, name), body);
     }
 
     public boolean addTo(UiPage page, AccessResource what) {

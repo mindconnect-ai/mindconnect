@@ -43,7 +43,7 @@ class ConnectionSetupCheckTest {
 
     @Test
     void a_user_with_nothing_attached_is_asked_once_per_provider() {
-        setup(EMAIL).run(ALICE);
+        setup(EMAIL).refreshSetupNotices(ALICE);
 
         assertThat(notifications.open(ALICE)).singleElement().satisfies(notice -> {
             assertThat(notice.key()).isEqualTo("setup.connection.email");
@@ -55,23 +55,23 @@ class ConnectionSetupCheckTest {
 
     @Test
     void the_notice_goes_away_by_itself_once_something_is_attached() {
-        UserSetup setup = setup(EMAIL);
-        setup.run(ALICE);
+        UserSetupService setup = setup(EMAIL);
+        setup.refreshSetupNotices(ALICE);
         assertThat(notifications.open(ALICE)).hasSize(1);
 
         service.add(ALICE, "email", "Privat", Map.of("host", "imap.example.com", "password", "s3cret"),
                 Set.of("password"));
-        setup.run(ALICE);
+        setup.refreshSetupNotices(ALICE);
 
         assertThat(notifications.open(ALICE)).isEmpty();
     }
 
     @Test
     void signing_in_again_does_not_pile_notices_up() {
-        UserSetup setup = setup(EMAIL);
+        UserSetupService setup = setup(EMAIL);
 
-        setup.run(ALICE);
-        assertThat(setup.run(ALICE)).isZero();
+        setup.refreshSetupNotices(ALICE);
+        assertThat(setup.refreshSetupNotices(ALICE)).isZero();
 
         assertThat(notifications.open(ALICE)).hasSize(1);
     }
@@ -80,10 +80,10 @@ class ConnectionSetupCheckTest {
     void a_host_that_keeps_no_connections_asks_for_none() {
         // Nowhere to attach one: a notice would be a request nobody can fulfil.
         ToolConnectionService without = new ToolConnectionService(provider(registry(EMAIL)), provider((ConnectionService) null), null);
-        UserSetup setup = new UserSetup(List.of(new ConnectionSetupCheck(without)),
+        UserSetupService setup = new UserSetupService(List.of(new ConnectionSetupCheck(without)),
                 provider(notifications));
 
-        assertThat(setup.run(ALICE)).isZero();
+        assertThat(setup.refreshSetupNotices(ALICE)).isZero();
         assertThat(notifications.open(ALICE)).isEmpty();
     }
 
@@ -95,9 +95,9 @@ class ConnectionSetupCheckTest {
 
     // ── fixtures ────────────────────────────────────────────────────────────
 
-    private UserSetup setup(ConnectionSpec... specs) {
+    private UserSetupService setup(ConnectionSpec... specs) {
         ToolConnectionService connections = new ToolConnectionService(provider(registry(specs)), provider(service), null);
-        return new UserSetup(List.of(new ConnectionSetupCheck(connections)), provider(notifications));
+        return new UserSetupService(List.of(new ConnectionSetupCheck(connections)), provider(notifications));
     }
 
     private static ToolRegistry registry(ConnectionSpec... specs) {

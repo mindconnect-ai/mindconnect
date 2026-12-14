@@ -1,14 +1,14 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.SessionFixture;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.UserId;
@@ -16,10 +16,10 @@ import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -67,10 +67,10 @@ class SessionApiControllerOwnershipTest {
 
     @BeforeEach
     void setUp() {
-        mvc = mvcWith(new Oversight(sessions.runtime()));
+        mvc = mvcWith(new CallerAccess(sessions.runtime()));
     }
 
-    private MockMvc mvcWith(Oversight oversight) {
+    private MockMvc mvcWith(CallerAccess callerAccess) {
         SessionStarter opener =
                 org.mockito.Mockito.mock(SessionStarter.class);
         org.mockito.Mockito.when(opener.startSession(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
@@ -82,7 +82,7 @@ class SessionApiControllerOwnershipTest {
         org.mockito.Mockito.when(scopedManagement.openExistingSession(org.mockito.ArgumentMatchers.any()))
                 .thenReturn(java.util.Optional.of(session));
         SessionApiController controller = new SessionApiController(scopedManagement, frameStream, sessions.registry(),
-                opener, files(sessions.registry()), new SessionAccess(sessions.runtime(), oversight), HostJson.MAPPER);
+                opener, files(sessions.registry()), new SessionAccess(sessions.runtime(), callerAccess), HostJson.MAPPER);
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
@@ -90,19 +90,19 @@ class SessionApiControllerOwnershipTest {
 
     /** Carol administers the namespace; nobody else does. */
     private MockMvc mvcWhereCarolOversees() {
-        return mvcWith(new Oversight(sessions.runtime()) {
+        return mvcWith(new CallerAccess(sessions.runtime()) {
             @Override
-            public boolean overseesOthers(UserId caller) {
+            public boolean maySeeOtherUsersData(UserId caller) {
                 return UserId.of("carol").equals(caller);
             }
 
             /** carol as the default rules have an overseer: she reads and deletes, and writes nothing of others. */
             @Override
-            public boolean allows(UserId caller, ai.mindconnect.agent.access.domain.AccessAction action,
-                                  ai.mindconnect.agent.access.domain.AccessResource what) {
+            public boolean mayDo(UserId caller, ai.mindconnect.agent.access.domain.AccessAction action,
+                                 ai.mindconnect.agent.access.domain.AccessResource what) {
                 return UserId.of("carol").equals(caller) && (action == ai.mindconnect.agent.access.domain.AccessAction.DELETE
                         || action == ai.mindconnect.agent.access.domain.AccessAction.READ)
-                        || super.allows(caller, action, what);
+                        || super.mayDo(caller, action, what);
             }
         });
     }
@@ -297,10 +297,10 @@ class SessionApiControllerOwnershipTest {
                 delete("/api/sessions/{id}", sessionId));
     }
 
-    private SessionFileService files(ai.mindconnect.plugin.PluginRegistry registry) {
-        return new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+    private SessionAttachmentService files(ai.mindconnect.plugin.PluginRegistry registry) {
+        return new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
-                java.util.Optional::empty, registry, new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
+                java.util.Optional::empty, registry, new IngestionWorkflowService(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
                 java.util.Optional::empty, java.util.Optional::empty);
     }
 

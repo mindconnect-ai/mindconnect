@@ -2,7 +2,7 @@ package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -21,19 +21,19 @@ public class SessionOwnership {
     private final SessionAccess sessionAccess;
 
     public SessionOwnership(ManagementRuntime runtime) {
-        this.sessionAccess = new SessionAccess(runtime, new Oversight(runtime));
+        this.sessionAccess = new SessionAccess(runtime, new CallerAccess(runtime));
     }
 
-    public Optional<ManagedSessionHandle> owned(SessionId sessionId, UserId user) {
-        return sessionAccess.owned(sessionId, user);
+    public Optional<ManagedSessionHandle> openForWriting(SessionId sessionId, UserId user) {
+        return sessionAccess.openForWriting(sessionId, user);
     }
 
-    public Optional<ManagedSession> ownedSession(SessionId sessionId, UserId user) {
-        return sessionAccess.ownedSession(sessionId, user);
+    public Optional<ManagedSession> findForWriting(SessionId sessionId, UserId user) {
+        return openForWriting(sessionId, user).map(ManagedSessionHandle::getManagedSession);
     }
 
-    public Optional<ManagedSession> ownedByChannel(String channelId, UserId user) {
-        return sessionIdOf(channelId).flatMap(id -> ownedSession(id, user));
+    public Optional<ManagedSession> findForWritingByChannel(String channelId, UserId user) {
+        return sessionIdOf(channelId).flatMap(id -> findForWriting(id, user));
     }
 
     public static String channelOf(SessionId sessionId) {

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.management.port.in;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -44,6 +45,15 @@ public interface ScopedManagement {
      * and the installation's admins.
      */
     AccessManagement accessManagement();
+
+    /**
+     * The installation's access policy asked for the scope: whether its user — or the system — may do an action
+     * with a resource. Where no access plugin is installed it allows everything.
+     */
+    AccessGuard accessGuard();
+
+    /** The directories the scope's user may pick a chat's working directories from. */
+    WorkingDirectoryBrowser workingDirectoryBrowser();
 
     /**
      * The caller's own tools: those the scope's user keeps in their own account. The admin view over

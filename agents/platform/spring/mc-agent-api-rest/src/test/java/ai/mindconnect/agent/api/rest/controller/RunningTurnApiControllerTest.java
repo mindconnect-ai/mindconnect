@@ -27,7 +27,7 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
@@ -49,7 +49,7 @@ class RunningTurnApiControllerTest {
     @BeforeEach
     void setUp() {
         var controller = new RunningTurnApiController(scopedManagement,
-                new SessionAccess(sessions.runtime(), new Oversight(sessions.runtime())));
+                new SessionAccess(sessions.runtime(), new CallerAccess(sessions.runtime())));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();

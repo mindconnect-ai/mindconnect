@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.api.service.TaskMonitor;
+import ai.mindconnect.agent.admin.task.TaskMonitor;
 import java.util.function.Supplier;
 import java.time.Duration;
 import java.time.Instant;
@@ -12,14 +12,14 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
-import ai.mindconnect.agent.api.service.TaskMonitor.CancelResult;
-import ai.mindconnect.agent.api.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
+import ai.mindconnect.agent.admin.task.TaskMonitor.CancelResult;
+import ai.mindconnect.agent.admin.task.TaskMonitor.Snapshot;
+import ai.mindconnect.agent.admin.task.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -278,7 +278,7 @@ class TaskMonitorTest {
         withNamespaces.provide(NamespaceService.class, () -> namespaces);
         withNamespaces.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         withNamespaces.start();
-        var oversight = new Oversight(withNamespaces);
+        var oversight = new CallerAccess(withNamespaces);
         var asking = new java.util.concurrent.atomic.AtomicReference<>(UserId.of("bob"));
         CurrentUserResolver resolver = () -> Optional.of(asking.get());
         var callers = new CurrentCaller(() -> Optional.of(resolver), true, "nobody");
@@ -304,10 +304,10 @@ class TaskMonitorTest {
     }
 
     /** Sees every task, as an admin of a namespace with sign-in on does. */
-    static final Oversight OVERSEES_ALL =
-            new Oversight(new DefaultPluginRegistry()) {
+    static final CallerAccess OVERSEES_ALL =
+            new CallerAccess(new DefaultPluginRegistry()) {
                 @Override
-                public boolean overseesOthers(UserId caller, Namespace namespace) {
+                public boolean maySeeOtherUsersData(UserId caller, Namespace namespace) {
                     return true;
                 }
             };

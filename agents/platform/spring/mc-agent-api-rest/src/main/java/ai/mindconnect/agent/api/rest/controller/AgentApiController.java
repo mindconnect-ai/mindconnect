@@ -3,15 +3,9 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.AgentService;
-import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.common.DomainException;
-import ai.mindconnect.jackson.MergePatch;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.JsonNodeFactory;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.ResponseEntity;
@@ -25,7 +19,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * External REST API for the agents of the caller's namespace: what {@link AgentService} does, as JSON. An agent
+ * External REST API for the agents of the caller's namespace: what {@link AgentApiService} does, as JSON. An agent
  * is the runtime's {@link ManagedAgent}, read, created and patched in that one shape; a refusal is an
  * {@link ai.mindconnect.agent.api.service.ApiError} ({@link ApiErrorAdvice}).
  */
@@ -40,24 +34,22 @@ public class AgentApiController {
             + "(NAME_TAKEN) or a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
             + "storedVersion); the body is {error, code}.";
 
-    private final AgentService agentService;
-    private final MergePatch mergePatch;
+    private final AgentApiService agentApiService;
 
-    public AgentApiController(AgentService agentService, ObjectMapper json) {
-        this.agentService = agentService;
-        this.mergePatch = new MergePatch(json);
+    public AgentApiController(AgentApiService agentApiService) {
+        this.agentApiService = agentApiService;
     }
 
     @Operation(summary = "List agents")
     @GetMapping
     public List<ManagedAgent> getAgents() {
-        return agentService.getAgents();
+        return agentApiService.getAgents();
     }
 
     @Operation(summary = "Get an agent")
     @GetMapping("/{agentId}")
     public ManagedAgent getAgent(@PathVariable String agentId) {
-        return agentService.getAgent(AgentId.of(agentId));
+        return agentApiService.getAgent(AgentId.of(agentId));
     }
 
     @Operation(summary = "Create an agent",
@@ -68,19 +60,7 @@ public class AgentApiController {
                     + "ignored." + REFUSALS)
     @PostMapping
     public ManagedAgent create(@RequestBody JsonNode body) {
-        return agentService.create(mergePatch.read(MergePatch.merged(draft(body), body), ManagedAgent.class));
-    }
-
-    /** What a new agent is before the body says anything of it. */
-    private JsonNode draft(JsonNode body) {
-        ObjectNode draft = JsonNodeFactory.instance.objectNode().put("status", ManagedAgent.Status.ACTIVE.name());
-        ObjectNode definition = draft.putObject("definition").put("maxRounds", AgentDefinition.DEFAULT_MAX_ROUNDS);
-        if (!body.path("definition").path("modelSettings").path("model").isTextual()) {
-            definition.putObject("modelSettings").put("model", agentService.defaultModel().orElseThrow(() ->
-                    DomainException.invalid("definition.modelSettings.model is needed: this installation has no "
-                            + "default model")));
-        }
-        return draft;
+        return agentApiService.create(body);
     }
 
     @Operation(summary = "Change an agent",
@@ -92,21 +72,20 @@ public class AgentApiController {
                     + "agent as stored. `id`, `createdAt` and `updatedAt` are the store's and ignored." + REFUSALS)
     @PatchMapping("/{agentId}")
     public ManagedAgent update(@PathVariable String agentId, @RequestBody JsonNode patch) {
-        return agentService.update(AgentId.of(agentId), MergePatch.version(patch),
-                mergePatch.of(patch, ManagedAgent.class));
+        return agentApiService.update(AgentId.of(agentId), patch);
     }
 
     @Operation(summary = "Duplicate an agent",
             description = "Creates \"{name}-copy\" with a fresh id and the same tools." + REFUSALS)
     @PostMapping("/{agentId}/copy")
     public ManagedAgent copy(@PathVariable String agentId) {
-        return agentService.copy(AgentId.of(agentId));
+        return agentApiService.copy(AgentId.of(agentId));
     }
 
     @Operation(summary = "Delete an agent", description = "Sessions on it keep its definition." + REFUSALS)
     @DeleteMapping("/{agentId}")
     public ResponseEntity<Void> delete(@PathVariable String agentId) {
-        agentService.delete(AgentId.of(agentId));
+        agentApiService.delete(AgentId.of(agentId));
         return ResponseEntity.noContent().build();
     }
 }

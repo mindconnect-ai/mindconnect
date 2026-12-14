@@ -7,7 +7,7 @@
   place, so one that only asks needs no `close()`.
   The chat UI, the REST API and voice now work on these handles, and `SessionTurnService` is gone:
   the access check hands out the handle, opened for the caller it checked —
-  `SessionAccess.require(id, caller, action)` (the stored session is `requireSession`) and
-  `SessionOwnership.owned(id, user)` (`ownedSession`); an answer of the wrong kind becomes a 409 through
-  `ConflictException.requireRightKind`. `SessionAccess`, `Oversight` and `SessionOwnership` take the
+  `SessionAccess.openOrRefuse(id, caller, action)` and `SessionOwnership.openForWriting(id, user)`; an
+  answer of the wrong kind becomes a 409 through
+  `ConflictException.requireRightKind`. `SessionAccess`, `CallerAccess` (was `Oversight`) and `SessionOwnership` take the
   `ManagementRuntime` instead of the `PluginRegistry`. `ChatUiInput` no longer takes a `SessionTurnService`.

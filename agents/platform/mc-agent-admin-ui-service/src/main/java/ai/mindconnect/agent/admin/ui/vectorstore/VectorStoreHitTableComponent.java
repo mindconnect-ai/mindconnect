@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService.Hit;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiTable;

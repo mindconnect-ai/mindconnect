@@ -6,7 +6,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -85,7 +85,8 @@ class ChatFileUploadSmokeTest {
     @Autowired AgentManagement agents;
     @Autowired SessionManagement sessions;
     @Autowired SessionStarter sessionStarter;
-    @Autowired SessionFileService sessionFiles;
+    @Autowired
+    SessionAttachmentService sessionFiles;
     @Autowired ThreadBoundScopeSupplier scope;
 
     /** True when LM Studio answers and has a loaded embeddings model. */

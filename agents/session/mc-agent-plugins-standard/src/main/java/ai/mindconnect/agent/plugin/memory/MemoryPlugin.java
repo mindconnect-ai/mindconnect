@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.session.domain.WorkingMemory;
+
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.session.domain.Session;
 import java.util.ArrayList;

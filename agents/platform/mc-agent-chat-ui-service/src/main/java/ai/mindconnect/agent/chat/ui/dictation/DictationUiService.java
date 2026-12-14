@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.chat.ui.dictation;
 
+import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.service.AgentVoiceSetting;
-import ai.mindconnect.agent.api.service.TranscriptionJobService;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -30,7 +30,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.InputStream;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * Chat UI dictation: turns a recording into text in the composer of the caller's own chat, after what was typed,
@@ -42,16 +41,16 @@ public class DictationUiService {
 
     public static final String API = "/chat/sessions/{sessionId}/voice";
 
-    public static final String CONFIG_NAME = TranscriptionJobService.DEFAULT_CONFIG_NAME;
+    public static final String CONFIG_NAME = TranscriptionJob.DEFAULT_CONFIG_NAME;
 
     private static final Logger log = LoggerFactory.getLogger(DictationUiService.class);
 
-    private final Supplier<Optional<LlmTranscriptionGateway>> transcription;
+    private final Optional<LlmTranscriptionGateway> transcription;
     private final SessionOwnership ownership;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final LlmConfigService llmConfigService;
 
-    public DictationUiService(Supplier<Optional<LlmTranscriptionGateway>> transcription, SessionOwnership ownership,
+    public DictationUiService(Optional<LlmTranscriptionGateway> transcription, SessionOwnership ownership,
                               RunningTurnStreamRegistry runningTurnStreamRegistry, LlmConfigService llmConfigService) {
         this.transcription = transcription;
         this.ownership = ownership;
@@ -75,8 +74,7 @@ public class DictationUiService {
     }
 
     private UiResponse transcribe(SessionId chat, String configName, UiUploadedFile audio, String typed) {
-        LlmTranscriptionGateway speech = transcription.get().orElse(null);
-        if (speech == null) {
+        if (transcription.isEmpty()) {
             return toast(UiToast.error("This server has no speech-to-text gateway.").title("Dictation unavailable"));
         }
         if (audio.size() == 0) {
@@ -85,7 +83,7 @@ public class DictationUiService {
         String filename = audio.name() == null ? "recording.webm" : audio.name();
         LlmTranscriptionResult result;
         try (InputStream recording = audio.content().open()) {
-            result = speech.transcribe(LlmTranscriptionGatewayRequest.of(configName,
+            result = transcription.get().transcribe(LlmTranscriptionGatewayRequest.of(configName,
                     recording.readAllBytes(), filename, audio.contentType()));
         } catch (Exception e) {
             log.warn("Dictation in session {} failed: {}", chat, e.toString());

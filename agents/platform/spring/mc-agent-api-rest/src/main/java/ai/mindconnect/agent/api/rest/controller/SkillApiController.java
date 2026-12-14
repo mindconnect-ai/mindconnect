@@ -4,12 +4,10 @@ import java.util.List;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.SkillService;
+import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
-import ai.mindconnect.jackson.MergePatch;
 import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.MediaType;
@@ -24,7 +22,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * External REST API for the skills of the caller's namespace: what {@link SkillService} does, as JSON. The
+ * External REST API for the skills of the caller's namespace: what {@link SkillApiService} does, as JSON. The
  * stored skills are changed here; the caller's own {@code SKILL.md} files are listed and read, and changed where
  * they lie. A skill is the runtime's {@link Skill}, read, created and patched in that one shape; a refusal is an
  * {@link ai.mindconnect.agent.api.service.ApiError} ({@link ApiErrorAdvice}).
@@ -41,12 +39,10 @@ public class SkillApiController {
             + "the stored one (STALE_VERSION, with expectedVersion and storedVersion) or a skill of the caller's own "
             + "files (READ_ONLY); the body is {error, code}.";
 
-    private final SkillService skillService;
-    private final MergePatch mergePatch;
+    private final SkillApiService skillApiService;
 
-    public SkillApiController(SkillService skillService, ObjectMapper json) {
-        this.skillService = skillService;
-        this.mergePatch = new MergePatch(json);
+    public SkillApiController(SkillApiService skillApiService) {
+        this.skillApiService = skillApiService;
     }
 
     @Operation(summary = "List skills",
@@ -54,14 +50,14 @@ public class SkillApiController {
                     + "SKILL.md files (source USER), whose id is their name.")
     @GetMapping
     public List<Skill> getSkills(@CurrentUser UserId caller) {
-        return skillService.getSkills(caller);
+        return skillApiService.getSkills(caller);
     }
 
     @Operation(summary = "Get a skill", description = "A stored skill by its id, or one of the caller's own files "
             + "by its name.")
     @GetMapping("/{id}")
     public Skill getSkill(@PathVariable String id, @CurrentUser UserId caller) {
-        return skillService.getSkill(SkillId.of(id), caller);
+        return skillApiService.getSkill(SkillId.of(id), caller);
     }
 
     @Operation(summary = "Get a skill as SKILL.md",
@@ -71,7 +67,7 @@ public class SkillApiController {
                     + "{error, code}.")
     @GetMapping(value = "/{id}/markdown", produces = MediaType.TEXT_MARKDOWN_VALUE)
     public String markdown(@PathVariable String id, @CurrentUser UserId caller) {
-        return skillService.getSkill(SkillId.of(id), caller).toMarkdown();
+        return skillApiService.markdown(SkillId.of(id), caller);
     }
 
     @Operation(summary = "Create a skill",
@@ -80,7 +76,7 @@ public class SkillApiController {
                     + "`directory`, `createdAt`, `updatedAt` and `version` are the store's and ignored." + REFUSALS)
     @PostMapping
     public Skill create(@RequestBody JsonNode body) {
-        return skillService.create(mergePatch.apply(SkillService.draft(), body, Skill.class));
+        return skillApiService.create(body);
     }
 
     @Operation(summary = "Change a skill",
@@ -92,15 +88,14 @@ public class SkillApiController {
                     + "store's and ignored." + REFUSALS)
     @PatchMapping("/{id}")
     public Skill update(@PathVariable String id, @RequestBody JsonNode patch, @CurrentUser UserId caller) {
-        return skillService.update(SkillId.of(id), MergePatch.version(patch),
-                mergePatch.of(patch, Skill.class), caller);
+        return skillApiService.update(SkillId.of(id), patch, caller);
     }
 
     @Operation(summary = "Delete a skill", description = "A stored skill; one of the caller's files is deleted where "
             + "it lies." + REFUSALS)
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id, @CurrentUser UserId caller) {
-        skillService.delete(SkillId.of(id), caller);
+        skillApiService.delete(SkillId.of(id), caller);
         return ResponseEntity.noContent().build();
     }
 }

@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.SessionFileService;
+import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -53,7 +54,6 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -69,7 +69,6 @@ import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ScopedManagement;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -143,9 +142,9 @@ class SessionApiControllerStreamTest {
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         SessionApiController controller = new SessionApiController(sessionsOf(runtime),
                 new TurnFrameStream(registry), registry, mock(SessionStarter.class),
-                new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+                new SessionAttachmentService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
                         new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
-                        java.util.Optional::empty, registry, new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
+                        java.util.Optional::empty, registry, new IngestionWorkflowService(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
                         java.util.Optional::empty, java.util.Optional::empty),
                 mock(SessionAccess.class), HostJson.MAPPER);
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())

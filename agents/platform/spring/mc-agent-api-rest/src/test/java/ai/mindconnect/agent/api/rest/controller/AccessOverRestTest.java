@@ -6,7 +6,8 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessRule;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
+import ai.mindconnect.agent.api.service.session.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -19,9 +20,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.Oversight;
+import ai.mindconnect.agent.api.service.auth.CallerAccess;
 import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.api.service.agent.AgentEditingService;
 import ai.mindconnect.agent.api.service.SessionStarter;
 import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -104,13 +105,13 @@ class AccessOverRestTest {
                 runtime.current(),
                 org.mockito.Mockito.mock(TurnFrameStream.class),
                 registry, new SessionStarter(registry),
-                new ai.mindconnect.agent.api.service.SessionFileService(new FilesystemFileStore(dir.resolve("files"),
+                new SessionAttachmentService(new FilesystemFileStore(dir.resolve("files"),
                         ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
                         java.util.Optional::empty, java.util.Optional::empty, registry,
-                        new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,
+                        new IngestionWorkflowService(java.util.Optional::empty,
                                 java.util.Optional::empty, registry), dir.toString(), java.util.Optional::empty, java.util.Optional::empty),
-                new SessionAccess(registry, new Oversight(registry)), new ObjectMapper());
-        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry),
+                new SessionAccess(registry, new CallerAccess(registry)), new ObjectMapper());
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentEditingService(registry),
                 AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())

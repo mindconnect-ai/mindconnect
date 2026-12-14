@@ -209,7 +209,7 @@ class VoiceWebSocketHandlerTest {
         }
 
         @Override
-        public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
+        public ManagedSession openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
             throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
         }
     }

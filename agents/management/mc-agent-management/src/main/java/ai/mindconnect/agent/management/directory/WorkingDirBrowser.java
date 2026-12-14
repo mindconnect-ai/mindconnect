@@ -8,6 +8,8 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.stream.Stream;
 
+import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
+
 /**
  * The directories a user may pick a working directory from — what a picker
  * in the chat shows. Browses the same tree the {@link WorkingDirPolicy}
@@ -17,29 +19,15 @@ import java.util.stream.Stream;
  * user's home.
  *
  * <p>Only directories, none of them hidden, sorted by name, at most
- * {@link #MAX_ENTRIES} of them; a bigger directory is cut and says so.
+ * {@link WorkingDirectoryListing#MAX_ENTRIES} of them; a bigger directory is cut and says so.
  */
 public final class WorkingDirBrowser {
-
-    /** More sub-directories than this are cut off — a picker, not a file manager. */
-    public static final int MAX_ENTRIES = 200;
 
     private final WorkingDirPolicy policy;
 
     public WorkingDirBrowser(WorkingDirPolicy policy) {
         this.policy = policy == null ? WorkingDirPolicy.unrestricted() : policy;
     }
-
-    /**
-     * One level of the tree.
-     *
-     * @param root      where browsing starts and may not leave ({@code null} when unrestricted)
-     * @param current   the directory listed, absolute
-     * @param parent    its parent, or {@code null} at the root
-     * @param subdirs   the sub-directories, absolute, sorted
-     * @param truncated whether more than {@link #MAX_ENTRIES} were cut off
-     */
-    public record Listing(String root, String current, String parent, List<String> subdirs, boolean truncated) {}
 
     /**
      * Creates {@code name} inside {@code parent} — the directory shown, or
@@ -82,7 +70,7 @@ public final class WorkingDirBrowser {
      * {@link IllegalArgumentException} names a path that is no directory or
      * lies outside the root.
      */
-    public Listing list(String userId, String path) {
+    public WorkingDirectoryListing list(String userId, String path) {
         policy.requireChoice();
         WorkingDirPolicy user = policy.forUser(userId);
         // The real root: validate() answers real paths, and the way up is found by comparing against it.
@@ -102,7 +90,7 @@ public final class WorkingDirBrowser {
                     .sorted(Comparator.comparing(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)))
                     .toList();
             for (Path d : dirs) {
-                if (subdirs.size() >= MAX_ENTRIES) {
+                if (subdirs.size() >= WorkingDirectoryListing.MAX_ENTRIES) {
                     truncated = true;
                     break;
                 }
@@ -111,14 +99,14 @@ public final class WorkingDirBrowser {
         } catch (IOException e) {
             throw new IllegalArgumentException("Cannot list " + dir + ": " + e.getMessage());
         }
-        return new Listing(root == null ? null : root.toString(), current, parentOrNull, List.copyOf(subdirs), truncated);
+        return new WorkingDirectoryListing(root == null ? null : root.toString(), current, parentOrNull, List.copyOf(subdirs), truncated);
     }
 
     public Path create(ai.mindconnect.agent.UserId userId, String parent, String name) {
         return create(userId == null ? null : userId.value(), parent, name);
     }
 
-    public Listing list(ai.mindconnect.agent.UserId userId, String path) {
+    public WorkingDirectoryListing list(ai.mindconnect.agent.UserId userId, String path) {
         return list(userId == null ? null : userId.value(), path);
     }
 }

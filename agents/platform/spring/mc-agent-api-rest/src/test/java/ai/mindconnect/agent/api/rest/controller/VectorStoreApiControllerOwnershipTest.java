@@ -15,8 +15,8 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService;
+import ai.mindconnect.agent.api.service.vectorstore.IngestionWorkflowService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -31,7 +31,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -110,10 +109,10 @@ class VectorStoreApiControllerOwnershipTest {
     }
 
     /** The service over the registry's vector stores, without a file store or an ingestion workflow. */
-    private VectorStoreManagementService service() {
+    private VectorStoreApiService service() {
         VectorStoreService stores = registry.get(VectorStoreService.class);
-        return new VectorStoreManagementService(() -> java.util.Optional.of(stores), java.util.Optional::<FileStore>empty,
-                dir.toString(), java.util.Optional::<DocumentTextReader>empty, mock(IngestionWorkflowExecution.class));
+        return new VectorStoreApiService(() -> java.util.Optional.of(stores), java.util.Optional::<FileStore>empty,
+                dir.toString(), java.util.Optional::<DocumentTextReader>empty, mock(IngestionWorkflowService.class));
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {
@@ -212,7 +211,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void ingestion_reads_the_file_as_the_caller() throws Exception {
-        VectorStoreManagementService service = mock(VectorStoreManagementService.class);
+        VectorStoreApiService service = mock(VectorStoreApiService.class);
         when(service.ingestStoredFile(any(), any(), any())).thenReturn("ingested");
         MockMvc mocked = mvc(new VectorStoreApiController(service));
 

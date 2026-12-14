@@ -242,7 +242,7 @@ REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /gro
 `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
 `vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else. Its
 errors answer with the API's JSON error body, as the rest of the REST API does. The REST API and the
-Admin UI both go through `AccessService` (`mc-agent-api-service`).
+Admin UI both go through `AccessApiService` (`mc-agent-api-service`).
 
 Every change to a group or a grant is told to the `AccessAuditListener`s as an `AccessChange` — who,
 on what, and what changed; the plugin's audit log writes it at `INFO`.
@@ -431,9 +431,9 @@ try (ManagementRuntime runtime = runtime(Plugin.of("audit", registry ->
 ## Spring
 
 The REST API, the Admin UI and the chat page ask the runtime's policy for the caller of the request:
-`SessionAccess` (and with it `CallerSessionAccess`), `Oversight` and `SessionOwnership`; the vector
-stores they reach through the checked `VectorStoreService` alone. Reading a session (`ownedOrAdministered`) is `READ`, chatting in it (`owned`) is
-`WRITE`, overseeing other users' data — usage, traces, working memory, memories — is `READ` on every
+`SessionAccess` (and with it `CallerSessionAccess`), `CallerAccess` and `SessionOwnership`; the vector
+stores they reach through the checked `VectorStoreService` alone. Inspecting a session (`openForInspecting`) is `READ`,
+chatting in it (`openForWriting`) is `WRITE`, seeing other users' data — usage, traces, working memory, memories — is `READ` on every
 user's sessions. A request without a caller reaches nothing.
 
 The REST endpoints that change a session — chat, steer, cancel, answer a question, withdraw a waiting
