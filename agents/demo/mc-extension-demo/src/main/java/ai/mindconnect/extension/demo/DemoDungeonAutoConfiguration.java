@@ -13,7 +13,7 @@ import org.springframework.context.annotation.Bean;
  * class through {@code ServiceLoader}), and the controller, which needs the
  * built runtime and a web layer to answer on.
  */
-@AutoConfiguration(beforeName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration")
+@AutoConfiguration
 public class DemoDungeonAutoConfiguration {
 
     @Bean
