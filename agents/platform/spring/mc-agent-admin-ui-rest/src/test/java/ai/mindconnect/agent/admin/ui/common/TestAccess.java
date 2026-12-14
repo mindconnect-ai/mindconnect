@@ -60,6 +60,7 @@ public final class TestAccess {
                     case "namespaceService" -> namespaces;
                     case "userService" -> users;
                     case "scopeSupplier" -> ScopeSupplier.local();
+                    case "scope" -> ScopeSupplier.local().get();
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

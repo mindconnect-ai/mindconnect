@@ -49,6 +49,8 @@ public final class RegistryRuntime {
                             return registry.find((Class<?>) args[0]);
                         case "scopeSupplier":
                             return registry.find(ScopeSupplier.class).orElse(local);
+                        case "scope":
+                            return registry.find(ScopeSupplier.class).orElse(local).get();
                         case "accessGuard":
                             return registry.find(AccessGuard.class).orElse(ALLOWING);
                         case "in":
