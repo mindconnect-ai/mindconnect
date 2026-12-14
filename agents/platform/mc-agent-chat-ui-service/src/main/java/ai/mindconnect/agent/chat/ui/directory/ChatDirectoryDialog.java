@@ -66,9 +66,9 @@ public final class ChatDirectoryDialog {
     public UiPatch create(ManagedSessionHandle chat, Map<String, Object> raw) {
         ManagedSession session = chat.getManagedSession();
         String name = raw == null ? null : new FormBody(raw).str(DirectoryPickerComponent.NEW_FOLDER_FIELD);
-        WorkingDirectoryBrowser folders = ownersFolders(chat, session);
-        var created = folders.create(pathOf(raw), name);
-        return redrawnPicker(chat, session, folders.list(created.toString()))
+        WorkingDirectoryBrowser ownersBrowser = ownersFolders(chat, session);
+        var created = ownersBrowser.create(pathOf(raw), name);
+        return redrawnPicker(chat, session, ownersBrowser.list(created.toString()))
                 .toast(UiToast.success("Created " + created).title("New folder"));
     }
 
@@ -92,12 +92,12 @@ public final class ChatDirectoryDialog {
     }
 
     private UiForm pickerForm(ManagedSessionHandle chat, ManagedSession session, String path) {
-        WorkingDirectoryBrowser folders = ownersFolders(chat, session);
+        WorkingDirectoryBrowser ownersBrowser = ownersFolders(chat, session);
         WorkingDirectoryListing listing;
         try {
-            listing = folders.list(path);
+            listing = ownersBrowser.list(path);
         } catch (RuntimeException e) {
-            listing = folders.list(null);
+            listing = ownersBrowser.list(null);
         }
         return DirectoryPickerComponent.form(session.id(), session, chat.getOwnDirectory(), listing);
     }

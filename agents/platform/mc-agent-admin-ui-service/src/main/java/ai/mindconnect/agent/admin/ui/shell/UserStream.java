@@ -58,10 +58,11 @@ public class UserStream implements AutoCloseable {
         }
     }
 
-    private record Attached(Subscription tasks, ai.mindconnect.agent.session.port.in.Subscription events) {
+    private record Attached(Subscription taskSubscription,
+                            ai.mindconnect.agent.session.port.in.Subscription sessionSubscription) {
         void close() {
-            if (tasks != null) tasks.close();
-            events.close();
+            if (taskSubscription != null) taskSubscription.close();
+            sessionSubscription.close();
         }
     }
 
