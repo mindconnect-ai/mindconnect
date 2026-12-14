@@ -16,14 +16,14 @@ resolves `<dataDir>/<namespace>/…` per call (`DocumentDirectory`/`RecordLog` b
 `Supplier<FileRepo>`), a Postgres adapter matches its `namespace` column, an
 in-memory adapter keeps its entries in a `NamespaceMap`, read by the namespace its `ScopeSupplier` names. The workflow area, which
 knows no namespace, takes a `Supplier<String>` partition. `AgentRuntimeBuilder`
-holds the scope: `ScopeSupplier.fixed` for a library, the host's `ThreadBoundScopeSupplier`
+holds the scope: `ScopeSupplier.withHome` for a library, the host's `ThreadBoundScopeSupplier`
 (`mc-namespace-core`, `scope(…)`) for a server, bound per request; a queued task
 resumes in its scope through `ScopeSupplier.callIn` (`ScopeTaskAdvisor`).
 
 ## Consequences
 A new adapter takes a `ScopeSupplier`, never a `Namespace`, and never asks it in
 its constructor: a strict scope is unbound at start-up. Code that builds an
-adapter for one namespace passes `ScopeSupplier.fixed(namespace)`; tests use
+adapter for one namespace passes `ScopeSupplier.withHome(namespace)`; tests use
 `ScopeSupplier.local()`. There is no routing proxy and no per-namespace instance
 to evict; what a store holds for a deleted namespace goes in its `NamespacePurge`,
 work a namespace needs once per process in a `NamespaceFirstUse` (both

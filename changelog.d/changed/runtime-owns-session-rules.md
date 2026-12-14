@@ -51,3 +51,9 @@
 - **admin UI:** **the UIs no longer use the api-service:** they read who acts
   from the thread's scope and the vector stores from the runtime;
   `AccessResource.ofKind` names a definition by its REST kind for both.
+- **REST, UI, voice:** the caller is the user of the request's scope; `CurrentCaller` and
+  `CurrentUserResolver` are gone. Status codes and error bodies unchanged.
+- **REST, admin UI:** session events have one JSON type, `ManagedSessionEvent`; keys unchanged.
+- **vector stores:** the ingestion workflow runs from `IngestionWorkflowPlugin` (`mc-agent-starter-workflow`).
+- **access:** the users' connections are checked (`AccessCheckedConnectionService`); opening a session or
+  changing its agent through `SessionService` asks `USE` on the agent.

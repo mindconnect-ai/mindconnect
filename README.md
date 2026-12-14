@@ -30,8 +30,8 @@ Apache 2.0.
 |-------|---------|---------|
 | Sessions | `SessionRuntimeBuilder` | `runtime.openSession(spec)` hands out a `SessionHandle` to ask, stream and answer in; stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
 | Directories | `DirectorySessionRuntimeBuilder` | the same, set up from a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
-| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` (or `current()` in a web request) is a `ScopedManagement` whose sessions come as a `ManagedSessionHandle` |
-| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
+| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` is a `ManagementRuntime` for that scope (in a web request the runtime itself works in the request's scope), whose sessions come as a `ManagedSessionHandle` |
+| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `LocalManagementRuntime`), configured by `mindconnect.*` properties |
 
 A bare agent loop without sessions is there too, for whoever needs only that:
 see [capabilities by level](https://mindconnect-ai.github.io/mindconnect/agents/capabilities).

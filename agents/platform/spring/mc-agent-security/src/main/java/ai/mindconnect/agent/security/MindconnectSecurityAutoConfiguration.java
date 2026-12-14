@@ -110,9 +110,8 @@ public class MindconnectSecurityAutoConfiguration {
     }
 
     /**
-     * The users' and credentials' services the screens and the API inject, each the runtime's.
-     * The {@link ConnectionResolver} bean is not called {@code toolConnections}, because the Admin UI has
-     * a {@code ToolConnectionService} service of its own.
+     * The users' and credentials' services as beans for a host that injects them, each the runtime's and checked
+     * where the access plugin is installed; the screens and the API ask the runtime itself.
      */
     static final class Exports extends RegistryExportRegistrar {
 

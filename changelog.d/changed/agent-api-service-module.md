@@ -1,4 +1,4 @@
-- **agents:** the services behind the REST API (`CurrentCaller`, `SessionAccess`, …) moved without Spring to
+- **agents:** the services behind the REST API moved without Spring to
   `mc-agent-api-service`, package `ai.mindconnect.agent.api.service` with a sub-package per topic (`session`, `vectorstore`, `agent`, …): one `<X>ApiService` per `<X>ApiController`
   (`SessionApiService`, `SessionFileApiService`, `AgentApiService`, `TranscriptionApiService`, …), using the
   `ManagementRuntime` as any client would, its public methods only the endpoints; work the REST API and the UIs
