@@ -93,7 +93,7 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     SessionApiController sessionController() {
-        return new SessionApiController(new SessionApiService(runtime, runtime.scopeSupplier(), fileStore()),
+        return new SessionApiController(new SessionApiService(runtime, fileStore()),
                 new RunningTurnApiService(runtime), new SessionSse(runtime, new TurnFrameStream(registry), HostJson.MAPPER));
     }
 
@@ -106,7 +106,7 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     FileApiController fileController() {
-        return new FileApiController(new FileApiService(fileStore(), runtime.scopeSupplier()));
+        return new FileApiController(new FileApiService(fileStore(), runtime));
     }
 
     SessionFileApiController sessionFileController() {

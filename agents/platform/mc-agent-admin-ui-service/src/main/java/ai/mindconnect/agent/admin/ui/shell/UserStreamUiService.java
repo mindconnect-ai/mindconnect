@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -13,16 +13,16 @@ import ai.mindconnect.ui.endpoint.UiValue;
 public class UserStreamUiService {
 
     private final UserStream userStream;
-    private final ScopeSupplier scope;
+    private final ManagementRuntime runtime;
 
-    public UserStreamUiService(UserStream userStream, ScopeSupplier scope) {
+    public UserStreamUiService(UserStream userStream, ManagementRuntime runtime) {
         this.userStream = userStream;
-        this.scope = scope;
+        this.runtime = runtime;
     }
 
     @UiGet(stream = true)
     public UiResponse stream(@UiValue UserId user) {
-        Namespace attachedIn = scope.namespace();
+        Namespace attachedIn = runtime.scope().namespace();
         return UiResponse.stream(UserStream.CHANNEL_ID, "Live updates", null,
                 page -> userStream.attach(page, user.value(), attachedIn));
     }

@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -27,13 +26,11 @@ public class SessionApiService {
     public record TurnToRun(ManagedSessionHandle session, SessionTurnRequest request) {}
 
     private final ManagementRuntime runtime;
-    private final ScopeSupplier scope;
     private final MessagePartService messagePartService;
     private final SessionListingService listing;
 
-    public SessionApiService(ManagementRuntime runtime, ScopeSupplier scope, FileStore fileStore) {
+    public SessionApiService(ManagementRuntime runtime, FileStore fileStore) {
         this.runtime = runtime;
-        this.scope = scope;
         this.messagePartService = new MessagePartService(fileStore);
         this.listing = new SessionListingService(runtime);
     }
@@ -42,7 +39,7 @@ public class SessionApiService {
         AgentId agentId = AgentId.of(request.agentId());
         ManagedAgent agent = runtime.agentManagement().findAgentById(agentId)
                 .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));
-        return SessionSummary.of(runtime.openSession(request.sessionSpec(agent, scope.get().user())));
+        return SessionSummary.of(runtime.openSession(request.sessionSpec(agent, runtime.scope().user())));
     }
 
     public SessionSummary getSession(SessionId sessionId) {
@@ -52,7 +49,7 @@ public class SessionApiService {
     }
 
     public List<SessionSummary> getOwnSessions(AgentId agentId) {
-        return listing.ownSessions(agentId, scope.get().user());
+        return listing.ownSessions(agentId, runtime.scope().user());
     }
 
     public List<SessionSummary> getEveryUsersSessions(AgentId agentId) {
@@ -60,7 +57,7 @@ public class SessionApiService {
     }
 
     public UserId userOfPath(String pathUserId) {
-        UserId caller = scope.get().user();
+        UserId caller = runtime.scope().user();
         if (caller != null && ("me".equals(pathUserId) || caller.value().equals(pathUserId))) {
             return caller;
         }

@@ -47,7 +47,7 @@ class SessionApiServiceTest {
         AgentManagement agents = mock(AgentManagement.class);
         when(agents.findAgentById(AgentId.of("unknown"))).thenReturn(Optional.empty());
         when(sessions.runtime().agentManagement()).thenReturn(agents);
-        SessionApiService service = new SessionApiService(sessions.runtime(), sessions.runtime().scopeSupplier(), null);
+        SessionApiService service = new SessionApiService(sessions.runtime(), null);
 
         assertThatThrownBy(() -> service.startSession(new StartSessionRequest("unknown", null, null)))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
@@ -29,6 +30,14 @@ import ai.mindconnect.user.port.in.UserToolService;
  */
 @Facade
 public interface ManagementRuntime extends AutoCloseable {
+
+    /**
+     * Who the runtime acts for: in the process the scope bound to the calling thread (or the home scope where
+     * nobody is bound), for a {@link LocalManagementRuntime#in} view the one scope it is fixed to.
+     *
+     * @throws IllegalStateException where the runtime is strict and nobody is bound on the calling thread
+     */
+    Scope scope();
 
     /** The sessions of the caller's namespace, as the access policy lets the caller reach them. */
     SessionManagement sessionManagement();

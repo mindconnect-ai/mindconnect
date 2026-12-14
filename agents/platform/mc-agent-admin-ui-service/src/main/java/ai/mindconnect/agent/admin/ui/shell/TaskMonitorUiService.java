@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.shell;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.task.TaskMonitor;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -19,17 +19,17 @@ import ai.mindconnect.ui.model.UiToast;
 public class TaskMonitorUiService {
 
     private final TaskMonitor monitor;
-    private final ScopeSupplier scope;
+    private final ManagementRuntime runtime;
 
-    public TaskMonitorUiService(TaskMonitor monitor, ScopeSupplier scope) {
+    public TaskMonitorUiService(TaskMonitor monitor, ManagementRuntime runtime) {
         this.monitor = monitor;
-        this.scope = scope;
+        this.runtime = runtime;
     }
 
     @UiGet
     public UiPatch dialog(@UiValue UserId user) {
         return DialogPatch.open(TaskMonitorComponent.DIALOG_ID, "Task queue",
-                TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, scope.namespace()), user.value()));
+                TaskMonitorComponent.body(monitor.seenBy(monitor.snapshot(), user, runtime.scope().namespace()), user.value()));
     }
 
     @UiPost("/{taskId}/cancel")

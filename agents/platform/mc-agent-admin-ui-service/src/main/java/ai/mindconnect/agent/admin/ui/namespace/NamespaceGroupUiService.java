@@ -109,7 +109,7 @@ public class NamespaceGroupUiService {
     }
 
     private AccessManagement accessInPathNamespace(UserId me, String id) {
-        return runtime.in(runtime.scopeSupplier().get().withNamespace(new Namespace(id)).withUser(me))
+        return runtime.in(runtime.scope().withNamespace(new Namespace(id)).withUser(me))
                 .accessManagement();
     }
 

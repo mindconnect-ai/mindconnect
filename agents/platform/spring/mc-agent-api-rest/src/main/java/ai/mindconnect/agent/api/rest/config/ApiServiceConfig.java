@@ -9,7 +9,6 @@ import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -27,8 +26,8 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    FileApiService fileApiService(FileStore fileStore, LocalManagementRuntime runtime) {
-        return new FileApiService(fileStore, runtime.scopeSupplier());
+    FileApiService fileApiService(FileStore fileStore, ManagementRuntime runtime) {
+        return new FileApiService(fileStore, runtime);
     }
 
     @Bean
@@ -42,7 +41,7 @@ public class ApiServiceConfig {
     }
 
     @Bean
-    VectorStoreApiService vectorStoreApiService(LocalManagementRuntime runtime, VectorStoreContentService content) {
+    VectorStoreApiService vectorStoreApiService(ManagementRuntime runtime, VectorStoreContentService content) {
         return new VectorStoreApiService(runtime, content);
     }
 }

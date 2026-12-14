@@ -14,7 +14,6 @@ import ai.mindconnect.agent.admin.ui.shell.UserStream;
 import ai.mindconnect.agent.admin.ui.shell.UserStreamUiService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -46,7 +45,6 @@ public final class ShellAdminUi implements AutoCloseable {
     public ShellAdminUi(AdminUiInput input, NamespaceOffer namespaceOffer,
                         BrandedDocuments brandedDocuments) {
         LocalManagementRuntime runtime = input.runtime();
-        ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         UserService userService = runtime.userService();
         NamespaceService namespaceService = runtime.namespaceService();
 
@@ -60,8 +58,8 @@ public final class ShellAdminUi implements AutoCloseable {
         this.entryUiService = new EntryUiService(brandedDocuments);
         this.iconCatalogUiService = new IconCatalogUiService();
         this.notificationUiService = new NotificationUiService(runtime);
-        this.taskMonitorUiService = new TaskMonitorUiService(taskMonitor, scope);
-        this.userStreamUiService = new UserStreamUiService(userStream, scope);
+        this.taskMonitorUiService = new TaskMonitorUiService(taskMonitor, runtime);
+        this.userStreamUiService = new UserStreamUiService(userStream, runtime);
     }
 
     private static Optional<Namespace> lastChosenNamespace(UserService userService, NamespaceService namespaceService,

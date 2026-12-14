@@ -58,7 +58,6 @@ import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -139,8 +138,9 @@ class SessionApiControllerStreamTest {
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
         ManagementRuntime scoped = sessionsOf(runtime, management);
-        SessionApiController controller = new SessionApiController(new SessionApiService(scoped,
-                ScopeSupplier.withHome(Scope.of(new Namespace("test"), UserId.of("alice"))), null), new RunningTurnApiService(scoped),
+        when(scoped.scope()).thenReturn(Scope.of(new Namespace("test"), UserId.of("alice")));
+        SessionApiController controller = new SessionApiController(new SessionApiService(scoped, null),
+                new RunningTurnApiService(scoped),
                 new SessionSse(scoped, new TurnFrameStream(registry), HostJson.MAPPER));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())

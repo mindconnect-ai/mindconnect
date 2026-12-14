@@ -40,8 +40,9 @@ final class ScopedManagementRuntime implements ManagementRuntime {
         this.scope = scope;
     }
 
-    /** The scope this view acts for. */
-    Scope scope() {
+    /** The scope this view acts for, whichever thread asks. */
+    @Override
+    public Scope scope() {
         return scope;
     }
 

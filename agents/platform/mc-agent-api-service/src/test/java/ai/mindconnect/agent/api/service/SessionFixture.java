@@ -101,6 +101,7 @@ public final class SessionFixture {
                 .thenAnswer(call -> registry.get(call.<Class<?>>getArgument(0)));
         org.mockito.Mockito.when(runtime.scopeSupplier()).thenAnswer(call -> registry.find(ScopeSupplier.class)
                 .filter(ThreadBoundScopeSupplier.class::isInstance).orElse(null));
+        org.mockito.Mockito.when(runtime.scope()).thenAnswer(call -> registry.get(ScopeSupplier.class).get());
         for (ManagementRuntime each : java.util.List.of(runtime, scoped)) {
             org.mockito.Mockito.when(each.sessionManagement()).thenReturn(management);
             org.mockito.Mockito.when(each.openExistingSession(org.mockito.ArgumentMatchers.any()))

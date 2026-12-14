@@ -72,6 +72,12 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
         return scopeSupplier;
     }
 
+    /** The scope bound to the calling thread, else the home scope. */
+    @Override
+    public Scope scope() {
+        return scopeSupplier.get();
+    }
+
     @Override
     public ManagementRuntime in(Scope scope) {
         requireNamespace(scope);

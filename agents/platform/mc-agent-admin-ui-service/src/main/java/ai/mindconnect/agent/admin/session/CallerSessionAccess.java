@@ -7,7 +7,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 /**
  * The session dialogs' sessions as the runtime opens them for the user acting on the thread; work without a
@@ -15,9 +15,9 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
  */
 public class CallerSessionAccess {
 
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
-    public CallerSessionAccess(LocalManagementRuntime runtime) {
+    public CallerSessionAccess(ManagementRuntime runtime) {
         this.runtime = runtime;
     }
 
@@ -26,7 +26,7 @@ public class CallerSessionAccess {
     }
 
     public Optional<ManagedSessionHandle> openForInspecting(SessionId sessionId) {
-        return runtime.scopeSupplier().get().userIfAny()
+        return runtime.scope().userIfAny()
                 .flatMap(caller -> runtime.sessionManagement().findSession(sessionId)
                         .filter(session -> runtime.accessGuard().allows(caller, AccessAction.READ,
                                 AccessResource.Session.of(session.id(), session.userId())))

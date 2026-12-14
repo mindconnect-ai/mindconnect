@@ -231,7 +231,7 @@ class SessionApiControllerOwnershipTest {
                     return null;
                 });
         MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(
-                        new SessionApiService(sessions.runtime(), sessions.runtime().scopeSupplier(), null),
+                        new SessionApiService(sessions.runtime(), null),
                         new RunningTurnApiService(sessions.runtime()),
                         new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
@@ -245,7 +245,7 @@ class SessionApiControllerOwnershipTest {
     private MockMvc overTheFixture(SessionFixture sessions) {
         org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
         return MockMvcBuilders.standaloneSetup(new SessionApiController(new SessionApiService(sessions.runtime(),
-                        sessions.runtime().scopeSupplier(), (FileStore) null), new RunningTurnApiService(sessions.runtime()),
+                        (FileStore) null), new RunningTurnApiService(sessions.runtime()),
                         new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();

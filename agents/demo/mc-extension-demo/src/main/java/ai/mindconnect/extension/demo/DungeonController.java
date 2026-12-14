@@ -3,7 +3,7 @@ package ai.mindconnect.extension.demo;
 import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
@@ -54,10 +54,10 @@ public class DungeonController {
     private static final Duration ANSWER_WAIT = Duration.ofMinutes(5);
 
     /** Acts for whoever the request is from: the host's filter binds the signed-in user to the thread. */
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
     private final Random random = new Random();
 
-    public DungeonController(LocalManagementRuntime runtime) {
+    public DungeonController(ManagementRuntime runtime) {
         this.runtime = runtime;
     }
 
@@ -217,7 +217,7 @@ public class DungeonController {
     }
 
     private UserId me() {
-        return runtime.scopeSupplier().get().userIfAny().orElse(UserId.of("demo"));
+        return runtime.scope().userIfAny().orElse(UserId.of("demo"));
     }
 
     /** What the decorator counted — the service the demo plugin provides in the runtime, if the plugin is installed. */

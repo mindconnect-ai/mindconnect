@@ -97,6 +97,24 @@ class ScopedManagementRuntimeTest {
     }
 
     @Test
+    void a_view_says_it_acts_for_its_scope_on_any_thread_the_local_runtime_for_whoever_is_bound() throws Exception {
+        try (LocalManagementRuntime runtime = runtime()) {
+            Scope anna = Scope.of(ACME, ANNA);
+            ManagementRuntime acme = runtime.in(anna);
+
+            assertThat(acme.scope()).isEqualTo(anna);
+            assertThat(CompletableFuture.supplyAsync(acme::scope).get()).as("on a plain thread").isEqualTo(anna);
+            assertThat(runtime.scopeSupplier().callIn(Scope.system(ACME), acme::scope)).as("someone else bound")
+                    .isEqualTo(anna);
+
+            assertThat(runtime.scope()).as("nobody bound: the home scope").isEqualTo(Scope.local());
+            assertThat(runtime.scopeSupplier().callIn(anna, runtime::scope)).isEqualTo(anna);
+            assertThat(runtime.scopeSupplier().callIn(Scope.system(ACME), runtime::scope))
+                    .isEqualTo(Scope.system(ACME));
+        }
+    }
+
+    @Test
     void a_view_opens_finds_and_lists_the_sessions_of_its_user_in_its_namespace() {
         try (LocalManagementRuntime runtime = runtime()) {
             ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));

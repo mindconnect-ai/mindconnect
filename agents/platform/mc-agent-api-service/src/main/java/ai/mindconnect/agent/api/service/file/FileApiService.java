@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -18,15 +18,15 @@ import ai.mindconnect.filestore.port.out.FileStore;
 public class FileApiService {
 
     private final FileStore fileStore;
-    private final ScopeSupplier scope;
+    private final ManagementRuntime runtime;
 
-    public FileApiService(FileStore fileStore, ScopeSupplier scope) {
+    public FileApiService(FileStore fileStore, ManagementRuntime runtime) {
         this.fileStore = fileStore;
-        this.scope = scope;
+        this.runtime = runtime;
     }
 
     public StoredFile upload(String filename, String contentType, InputStream content) throws IOException {
-        UserId user = scope.get().user();
+        UserId user = runtime.scope().user();
         return fileStore.save(filename, contentType, content, user == null ? null : user.value());
     }
 

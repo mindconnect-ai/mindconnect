@@ -38,6 +38,6 @@ public record ChatRuntime(LocalManagementRuntime runtime) {
 
     /** Who acts on the calling thread. */
     public Scope acting() {
-        return runtime.scopeSupplier().get();
+        return runtime.scope();
     }
 }

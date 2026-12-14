@@ -98,7 +98,7 @@ class AccessOverRestTest {
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(
-                new SessionApiService(runtime, runtime.scopeSupplier(), registry.get(FileStore.class)),
+                new SessionApiService(runtime, registry.get(FileStore.class)),
                 new RunningTurnApiService(runtime),
                 new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
         mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentApiService(

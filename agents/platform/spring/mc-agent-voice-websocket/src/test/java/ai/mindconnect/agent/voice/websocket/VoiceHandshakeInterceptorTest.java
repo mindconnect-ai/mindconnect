@@ -3,7 +3,7 @@ package ai.mindconnect.agent.voice.websocket;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.server.ServerHttpResponse;
@@ -30,7 +30,7 @@ class VoiceHandshakeInterceptorTest {
     void theUserOfTheBoundScopeOpensTheConnection() {
         Scope alices = Scope.of(ACME, UserId.of("alice"));
 
-        boolean opened = new VoiceHandshakeInterceptor(() -> alices)
+        boolean opened = new VoiceHandshakeInterceptor(actingFor(alices))
                 .beforeHandshake(null, response(), null, attributes);
 
         assertThat(opened).isTrue();
@@ -41,13 +41,24 @@ class VoiceHandshakeInterceptorTest {
 
     @Test
     void aScopeWithoutAUserIsRefusedWith401() {
-        ScopeSupplier nobody = () -> Scope.of(ACME);
+        ManagementRuntime nobody = actingFor(Scope.of(ACME));
 
         boolean opened = new VoiceHandshakeInterceptor(nobody).beforeHandshake(null, response(), null, attributes);
 
         assertThat(opened).isFalse();
         assertThat(status.get().value()).isEqualTo(401);
         assertThat(attributes).isEmpty();
+    }
+
+    /** A runtime that answers only who it acts for. */
+    private ManagementRuntime actingFor(Scope scope) {
+        return (ManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{ManagementRuntime.class}, (proxy, method, args) -> {
+                    if (method.getName().equals("scope")) {
+                        return scope;
+                    }
+                    throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     private ServerHttpResponse response() {

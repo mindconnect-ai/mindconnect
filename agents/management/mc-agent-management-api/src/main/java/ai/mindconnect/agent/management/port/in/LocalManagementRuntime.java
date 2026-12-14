@@ -16,7 +16,7 @@ public interface LocalManagementRuntime extends ManagementRuntime {
     /**
      * Who acts on the calling thread, and how a body is run as someone else
      * ({@link ScopeSupplier#runIn}, {@link ScopeSupplier#callIn}): the one supplier
-     * the runtime and its plugins read.
+     * the runtime and its plugins read. For whoever binds; a client that only asks who acts asks {@link #scope()}.
      */
     ScopeSupplier scopeSupplier();
 

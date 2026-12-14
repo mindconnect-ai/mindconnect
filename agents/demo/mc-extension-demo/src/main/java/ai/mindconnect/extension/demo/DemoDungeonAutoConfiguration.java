@@ -1,6 +1,6 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
@@ -23,7 +23,7 @@ public class DemoDungeonAutoConfiguration {
 
     @Bean
     @ConditionalOnWebApplication
-    DungeonController dungeonController(LocalManagementRuntime runtime) {
+    DungeonController dungeonController(ManagementRuntime runtime) {
         return new DungeonController(runtime);
     }
 }

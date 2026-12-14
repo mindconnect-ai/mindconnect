@@ -107,6 +107,6 @@ public final class ChatDirectoryDialog {
 
     /** The folders the chat's owner may pick from, in the namespace of the request. */
     private WorkingDirectoryBrowser ownersFolders(ManagedSessionHandle chat, ManagedSession session) {
-        return runtime.in(runtime.scopeSupplier().get().withUser(session.userId())).workingDirectoryBrowser();
+        return runtime.in(runtime.scope().withUser(session.userId())).workingDirectoryBrowser();
     }
 }

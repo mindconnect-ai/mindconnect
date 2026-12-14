@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.ui.endpoint.UiUploaded;
@@ -40,10 +40,10 @@ public class VectorStoreUiService {
     private final VectorStoreEditingService editing;
     private final VectorStoreContents contents;
     private final VectorStoreOverviewLoader overviewLoader;
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
     public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContents contents,
-                                VectorStoreOverviewLoader overviewLoader, LocalManagementRuntime runtime) {
+                                VectorStoreOverviewLoader overviewLoader, ManagementRuntime runtime) {
         this.editing = editing;
         this.contents = contents;
         this.overviewLoader = overviewLoader;

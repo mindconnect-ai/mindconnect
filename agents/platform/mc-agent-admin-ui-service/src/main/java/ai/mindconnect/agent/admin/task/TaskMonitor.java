@@ -156,7 +156,7 @@ public class TaskMonitor implements TaskListener {
     }
 
     public TaskCount taskCount(ai.mindconnect.agent.scope.Namespace namespace) {
-        Optional<UserId> caller = runtime.scopeSupplier().get().userIfAny();
+        Optional<UserId> caller = runtime.scope().userIfAny();
         if (caller.isEmpty()) return new TaskCount(0, 0);
         return taskCountOf(namespace, maySeeOtherUsersData(caller.get(), namespace) ? null : caller.get());
     }
@@ -168,7 +168,7 @@ public class TaskMonitor implements TaskListener {
 
     private boolean maySeeOtherUsersData(UserId viewer, ai.mindconnect.agent.scope.Namespace namespace) {
         if (viewer == null || namespace == null) return false;
-        ai.mindconnect.agent.scope.Scope asked = runtime.scopeSupplier().get().withNamespace(namespace);
+        ai.mindconnect.agent.scope.Scope asked = runtime.scope().withNamespace(namespace);
         return runtime.in(asked).accessGuard().allows(viewer, AccessAction.READ, AccessResource.Session.any());
     }
 

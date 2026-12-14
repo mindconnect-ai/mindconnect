@@ -15,7 +15,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
@@ -64,9 +64,9 @@ public class SessionFileUiService {
 
     private final SessionOwnership ownership;
     private final UserHome userHome;
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
-    public SessionFileUiService(SessionOwnership ownership, UserHome userHome, LocalManagementRuntime runtime) {
+    public SessionFileUiService(SessionOwnership ownership, UserHome userHome, ManagementRuntime runtime) {
         this.ownership = ownership;
         this.userHome = userHome;
         this.runtime = runtime;
@@ -160,7 +160,7 @@ public class SessionFileUiService {
     }
 
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {
-        UserId asking = runtime.scopeSupplier().get().user();
+        UserId asking = runtime.scope().user();
         if (asking == null) return Optional.empty();
         return ownership.findForWriting(sessionId, asking)
                 .map(session -> {

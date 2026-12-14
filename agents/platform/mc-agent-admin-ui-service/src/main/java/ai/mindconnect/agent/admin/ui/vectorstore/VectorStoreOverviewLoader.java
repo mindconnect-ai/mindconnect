@@ -6,7 +6,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
 import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -20,10 +20,10 @@ public class VectorStoreOverviewLoader {
     private final VectorStoreEditingService editing;
     private final VectorStoreContents contents;
     private final FileUsageService fileUsage;
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
     public VectorStoreOverviewLoader(VectorStoreEditingService editing, VectorStoreContents contents,
-                                     FileUsageService fileUsage, LocalManagementRuntime runtime) {
+                                     FileUsageService fileUsage, ManagementRuntime runtime) {
         this.editing = editing;
         this.contents = contents;
         this.fileUsage = fileUsage;
@@ -34,7 +34,7 @@ public class VectorStoreOverviewLoader {
         if (runtime.find(VectorStoreService.class).isEmpty()) {
             return VectorStoreOverviewPage.notInstalled();
         }
-        Optional<UserId> asking = runtime.scopeSupplier().get().userIfAny();
+        Optional<UserId> asking = runtime.scope().userIfAny();
         var readableFiles = asking.isEmpty() ? List.<StoredFile>of() : runtime.get(FileStore.class).list().stream()
                 .filter(file -> file.readableBy(asking.get().value())).toList();
         List<IndexView> indexes = List.of();

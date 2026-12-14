@@ -8,7 +8,6 @@ import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.port.out.FileStore;
 
@@ -20,8 +19,8 @@ import ai.mindconnect.filestore.port.out.FileStore;
 public class SessionServiceConfig {
 
     @Bean
-    SessionApiService sessionApiService(LocalManagementRuntime runtime, FileStore fileStore) {
-        return new SessionApiService(runtime, runtime.scopeSupplier(), fileStore);
+    SessionApiService sessionApiService(ManagementRuntime runtime, FileStore fileStore) {
+        return new SessionApiService(runtime, fileStore);
     }
 
     @Bean
