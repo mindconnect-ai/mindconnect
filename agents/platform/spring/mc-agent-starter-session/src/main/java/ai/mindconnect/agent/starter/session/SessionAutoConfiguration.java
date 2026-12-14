@@ -19,10 +19,8 @@ import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
-import org.springframework.context.ApplicationListener;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 
@@ -44,7 +42,6 @@ import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
@@ -73,7 +70,6 @@ import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
@@ -83,7 +79,6 @@ import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
-import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -95,7 +90,6 @@ import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
-import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
@@ -192,9 +186,9 @@ public class SessionAutoConfiguration {
                 .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
                 // What holds for a tool no rule decides is mindconnect.agent.tools.permission-mode, read like
                 // every setting: DEFAULT, a tool that changes things asks and every other runs.
-                // The tools bind once the context is up — see toolWarmUp — not while the runtime is built inside it.
+                // The tools bind once the context is up — see RuntimeStart — not while the runtime is built inside it.
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
-                // Nor do turns an earlier process left run before: see runtimeWork.
+                // Nor do turns an earlier process left run before.
                 .workLater()
                 .userHomes()
                 // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
@@ -241,37 +235,12 @@ public class SessionAutoConfiguration {
         return new ApplicationRuntime(runtime, registry);
     }
 
-    /** The tools bind their providers once the context is up — not while it is still refreshing. */
+    /** The runtime's work, once the context is up: see {@link RuntimeStart}. */
     @Bean
-    ApplicationListener<ContextRefreshedEvent> toolWarmUp(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
-        return event -> StartupScope.run(scope, startup, () -> registry.get(ToolRegistryPlugin.class).warmUp());
-    }
-
-    /** Turns run once the context is up: their tools are made with the application's own beans. */
-    @Bean
-    ApplicationListener<ContextRefreshedEvent> runtimeWork(PluginRegistry registry, ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
-        return event -> StartupScope.run(scope, startup, registry::startWork);
-    }
-
-    /**
-     * Stores what an earlier encryption scheme wrote in the current one, in every namespace, once the
-     * context is up. Without an encryption key nothing is stored encrypted, and nothing is rewritten.
-     */
-    @Bean
-    ApplicationListener<ContextRefreshedEvent> storedSecretRewrite(
-            ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces,
-            ObjectProvider<LlmConfigRepository> llmConfigs, ObjectProvider<VectorStoreService> vectorStores,
-            ScopeSupplier scope, Environment environment) {
-        Namespace startup = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
-        // The stores are asked only where there is a key: without one there is nothing to rewrite.
-        return event -> encryption.ifAvailable(key -> {
-            NamespaceService service = namespaces.getIfAvailable();
-            new StoredSecretRewrite(key, llmConfigs.getObject(), vectorStores.getObject(), scope).rewriteIn(service == null
-                    ? List.of(startup)
-                    : service.getNamespaces().stream().map(NamespaceDefinition::id).toList());
-        });
+    RuntimeStart runtimeStart(PluginRegistry registry, ScopeSupplier scope, Environment environment,
+                              ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces) {
+        return new RuntimeStart(registry, scope, new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)),
+                encryption, namespaces);
     }
 
     private static String blankToNull(String value) {

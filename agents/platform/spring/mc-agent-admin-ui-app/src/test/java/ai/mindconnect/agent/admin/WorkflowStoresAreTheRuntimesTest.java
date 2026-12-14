@@ -63,10 +63,7 @@ class WorkflowStoresAreTheRuntimesTest {
 
     /** What runs once the context is up would build the runtime; the bean definitions are all this asks. */
     private static void withoutStartUpWork(ConfigurableApplicationContext context) {
-        context.addBeanFactoryPostProcessor(factory -> {
-            for (String name : new String[] {"toolWarmUp", "runtimeWork", "storedSecretRewrite"}) {
-                ((BeanDefinitionRegistry) factory).removeBeanDefinition(name);
-            }
-        });
+        context.addBeanFactoryPostProcessor(
+                factory -> ((BeanDefinitionRegistry) factory).removeBeanDefinition("runtimeStart"));
     }
 }
