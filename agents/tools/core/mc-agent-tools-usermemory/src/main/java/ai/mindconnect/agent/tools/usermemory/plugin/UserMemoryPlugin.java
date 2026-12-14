@@ -7,6 +7,8 @@ import ai.mindconnect.agent.tools.usermemory.MemoryReadTool;
 import ai.mindconnect.agent.tools.usermemory.MemoryWriteTool;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
+import ai.mindconnect.agent.tools.usermemory.ScopedOwnMemoryService;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -21,7 +23,8 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Provides the {@link UserMemoryService} and puts the memory index into the
+ * Provides the {@link UserMemoryService} and the scope's user's
+ * {@link OwnMemoryService}, and puts the memory index into the
  * instructions of agents that have a memory tool; read-only with
  * {@code memory_read} alone.
  */
@@ -48,6 +51,8 @@ public final class UserMemoryPlugin implements Plugin {
         // On the store the runtime keeps memories in; made on first use, when the store is there.
         registry.provide(UserMemoryService.class,
                 () -> new UserMemoryService(registry.get(UserMemoryRepository.class)));
+        registry.provide(OwnMemoryService.class,
+                () -> new ScopedOwnMemoryService(registry.get(UserMemoryService.class), registry.get(ScopeSupplier.class)));
         Supplier<MemoryIndex> index = new Supplier<>() {
             private MemoryIndex made;
 

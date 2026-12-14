@@ -19,15 +19,14 @@ import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
+import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
 
 /**
  * What agents remember about the caller across chats — read and delete, for
- * the caller's own entries only: the user bound on the thread, as the memory
- * service checks no access. Writing stays with the agents' memory tools.
+ * the caller's own entries only, as the runtime's {@link OwnMemoryService}
+ * hands them out. Writing stays with the agents' memory tools.
  * {@code agent} names an agent's own memory; left out, the call is about the
  * memory every agent of the caller shares.
  */
@@ -38,9 +37,9 @@ import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 @RequestMapping("/api/memories")
 public class MemoryApiController {
 
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
-    public MemoryApiController(LocalManagementRuntime runtime) {
+    public MemoryApiController(ManagementRuntime runtime) {
         this.runtime = runtime;
     }
 
@@ -51,7 +50,7 @@ public class MemoryApiController {
     @GetMapping
     public List<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
                                   @RequestParam(value = "agent", required = false) String agent) {
-        List<MemoryEntry> entries = service().list(caller());
+        List<MemoryEntry> entries = service().getEntries();
         if (agent == null || agent.isBlank()) return entries;
         AgentId only = agentOf(agent);
         return entries.stream()
@@ -66,7 +65,7 @@ public class MemoryApiController {
     public ResponseEntity<MemoryEntry> get(@PathVariable("name") String name,
                                            @Parameter(description = "An agent id; leave out for the shared memory")
                                            @RequestParam(value = "agent", required = false) String agent) {
-        return service().read(caller(), agentOf(agent), name)
+        return service().findEntry(agentOf(agent), name)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -78,7 +77,7 @@ public class MemoryApiController {
     public ResponseEntity<Void> delete(@PathVariable("name") String name,
                                        @Parameter(description = "An agent id; leave out for the shared memory")
                                        @RequestParam(value = "agent", required = false) String agent) {
-        return service().delete(caller(), agentOf(agent), name)
+        return service().delete(agentOf(agent), name)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }
@@ -90,16 +89,12 @@ public class MemoryApiController {
     }
 
     /** The runtime's memory; on a runtime without it every call answers 404. */
-    private UserMemoryService service() {
-        return runtime.find(UserMemoryService.class)
+    private OwnMemoryService service() {
+        return runtime.find(OwnMemoryService.class)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory"));
     }
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */
-    private UserId caller() {
-        return runtime.scopeSupplier().get().user();
-    }
-
     private static AgentId agentOf(String agent) {
         if (agent == null || agent.isBlank() || "shared".equalsIgnoreCase(agent.strip())) return null;
         return AgentId.of(agent.strip());

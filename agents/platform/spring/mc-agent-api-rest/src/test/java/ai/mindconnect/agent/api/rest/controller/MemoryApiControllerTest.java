@@ -14,6 +14,8 @@ import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRe
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
+import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
+import ai.mindconnect.agent.tools.usermemory.ScopedOwnMemoryService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -36,7 +38,7 @@ class MemoryApiControllerTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> scope);
         if (kept != null) {
-            registry.provide(UserMemoryService.class, () -> kept);
+            registry.provide(OwnMemoryService.class, () -> new ScopedOwnMemoryService(kept, scope));
         }
         return RegistryRuntime.over(registry);
     }

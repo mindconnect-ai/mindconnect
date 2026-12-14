@@ -98,6 +98,7 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListService", "a session's own todo list"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryRepository", "kept per user, by the user"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryService", "kept per user, by the user"),
+            Map.entry("ai.mindconnect.agent.tools.usermemory.OwnMemoryService", "the scope's user's own memory alone"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmConfigService",
                     "made on the decorated LlmConfigRepository and LlmPriceRepository"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmPriceService",
