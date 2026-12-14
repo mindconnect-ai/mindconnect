@@ -4,7 +4,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -45,7 +45,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -248,7 +248,7 @@ class AdminUiEndpointsOverHttpTest {
     @Autowired AgentManagement agents;
     @Autowired LlmConfigService llmConfigs;
     @Autowired McpRegistryAdmin mcpServers;
-    @Autowired SessionStarter sessionStarter;
+    @Autowired LocalManagementRuntime runtime;
     /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
     @MockitoBean SessionTraceUiService traces;
 
@@ -539,9 +539,10 @@ class AdminUiEndpointsOverHttpTest {
         Files.writeString(work.resolve("notes.txt"), "hello ä");
         Path big = Files.createDirectories(work.resolve("big"));
         for (int i = 0; i <= SessionFileBrowser.MAX_ARCHIVE_FILES; i++) Files.writeString(big.resolve("f" + i), "x");
-        ManagedSession opened = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
-                () -> sessionStarter.startSession(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
-                        work.toString(), List.of()));
+        ManagedAgent agent = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
+                () -> agents.getAgents().stream().findFirst().orElseThrow());
+        ManagedSession opened = runtime.in(Scope.of(ACME, UserId.of("ann"))).sessionManagement()
+                .createSession(agent.sessionSpec(UserId.of("ann")).inDirectory(work));
         String files = "/admin/sessions/" + opened.id().value() + "/files";
         String root = work.toRealPath().toString();
         MockHttpSession session = signedIn("ann");

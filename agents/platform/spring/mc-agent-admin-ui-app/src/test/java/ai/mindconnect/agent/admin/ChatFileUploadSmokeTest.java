@@ -5,7 +5,8 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.UserId;
@@ -84,9 +85,7 @@ class ChatFileUploadSmokeTest {
     @Autowired TestRestTemplate rest;
     @Autowired AgentManagement agents;
     @Autowired SessionManagement sessions;
-    @Autowired SessionStarter sessionStarter;
-    @Autowired
-    SessionAttachmentService sessionFiles;
+    @Autowired LocalManagementRuntime runtime;
     @Autowired ThreadBoundScopeSupplier scope;
 
     /** True when LM Studio answers and has a loaded embeddings model. */
@@ -120,8 +119,8 @@ class ChatFileUploadSmokeTest {
         // else's, and with authentication off every request runs as the dev
         // user (mindconnect.auth.dev-user, mc_user by default).
         ManagedAgent agent = agents.getAgents().stream().findFirst().orElseThrow();
-        ManagedSession session = sessionStarter.startSession(agent.id(),
-                UserId.of("mc_user"), null, null, java.util.List.of());
+        ManagedSession session = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("mc_user"))).sessionManagement()
+                .createSession(agent.sessionSpec(UserId.of("mc_user")));
 
         String text = "Mindconnect upload smoke test.\n"
                 + "The secret ingredient of the test soup is paprika.\n".repeat(40);
@@ -145,7 +144,8 @@ class ChatFileUploadSmokeTest {
                 .contains("attached");
         assertThat(patch).isNotEmpty();
 
-        Map<String, Long> attachments = sessionFiles.listAttachments(session.id());
+        Map<String, Long> attachments = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("mc_user")))
+                .get(SessionAttachmentService.class).getIndexedChunks(session.id());
         assertThat(attachments).as("one ingested file with chunks").hasSize(1);
         assertThat(attachments.values().iterator().next()).isGreaterThan(0L);
 

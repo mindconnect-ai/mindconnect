@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin;
 
-import ai.mindconnect.agent.admin.ui.WorkflowAdminLayoutAdvice;
+import ai.mindconnect.agent.admin.ui.rest.web.WorkflowAdminLayoutAdvice;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.rest.AdminUiEndpointConfig;

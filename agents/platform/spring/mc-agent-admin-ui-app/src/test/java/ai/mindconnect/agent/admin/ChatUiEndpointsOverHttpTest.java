@@ -37,6 +37,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -72,8 +74,7 @@ class ChatUiEndpointsOverHttpTest {
 
     @Autowired TestRestTemplate rest;
     @Autowired SessionManagement sessions;
-    @Autowired
-    SessionAttachmentService sessionFiles;
+    @Autowired LocalManagementRuntime runtime;
     @Autowired ChatUi chatUi;
     @Autowired ThreadBoundScopeSupplier scope;
     @LocalServerPort int port;
@@ -152,8 +153,8 @@ class ChatUiEndpointsOverHttpTest {
         ManagedSession own = chatOf(DEV_USER);
         ManagedSession foreign = chatOf(SOMEONE_ELSE);
         byte[] pixel = {(byte) 0x89, 'P', 'N', 'G'};
-        String fileId = scope.callIn(Scope.local(), () -> sessionFiles.upload(own.id(), "dot.png", "image/png",
-                new ByteArrayInputStream(pixel), DEV_USER)).file().id().value();
+        String fileId = runtime.in(Scope.of(Namespace.DEFAULT, DEV_USER)).get(SessionAttachmentService.class)
+                .upload(own.id(), "dot.png", "image/png", new ByteArrayInputStream(pixel)).file().id().value();
 
         ResponseEntity<byte[]> content = rest.getForEntity(
                 "/chat/sessions/" + own.id().value() + "/chat-files/" + fileId + "/content", byte[].class);

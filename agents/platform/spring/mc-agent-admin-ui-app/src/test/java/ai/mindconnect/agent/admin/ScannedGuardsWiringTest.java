@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.admin;
 
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessConfig;
-import ai.mindconnect.agent.admin.namespace.NamespaceOnboardingFilter;
+import ai.mindconnect.agent.admin.ui.rest.web.AdminWebConfig;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
+import org.springframework.web.servlet.HandlerInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistration;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceOnboardingFilter;
 import ai.mindconnect.agent.security.UserRecordingFilter;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -77,7 +81,16 @@ class ScannedGuardsWiringTest {
 
     @Test
     void the_namespace_guard_is_installed() {
-        assertThat(context.getBeansOfType(NamespaceAccessConfig.class)).hasSize(1);
+        List<HandlerInterceptor> installed = new java.util.ArrayList<>();
+        context.getBean(AdminWebConfig.class).addInterceptors(new InterceptorRegistry() {
+            @Override
+            public InterceptorRegistration addInterceptor(HandlerInterceptor interceptor) {
+                installed.add(interceptor);
+                return super.addInterceptor(interceptor);
+            }
+        });
+
+        assertThat(installed).hasAtLeastOneElementOfType(NamespaceAccessInterceptor.class);
     }
 
     /**

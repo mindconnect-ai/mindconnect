@@ -5,7 +5,9 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.scope.Namespace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -68,7 +70,7 @@ class VoiceInTheBrowserTest {
     @LocalServerPort int port;
     @Autowired TestRestTemplate rest;
     @Autowired AgentManagement agents;
-    @Autowired SessionStarter sessionStarter;
+    @Autowired LocalManagementRuntime runtime;
     @Autowired ThreadBoundScopeSupplier scope;
 
     @Test
@@ -145,7 +147,8 @@ class VoiceInTheBrowserTest {
 
     /** With authentication off every request runs as the dev user, in the default namespace. */
     private ManagedSession devUsersChat() throws Exception {
-        return scope.callIn(Scope.local(), () -> sessionStarter.startSession(agents.getAgents().stream().findFirst().orElseThrow().id(),
-                UserId.of("mc_user"), null, null, List.of()));
+        ManagedAgent agent = scope.callIn(Scope.local(), () -> agents.getAgents().stream().findFirst().orElseThrow());
+        return runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("mc_user"))).sessionManagement()
+                .createSession(agent.sessionSpec(UserId.of("mc_user")));
     }
 }

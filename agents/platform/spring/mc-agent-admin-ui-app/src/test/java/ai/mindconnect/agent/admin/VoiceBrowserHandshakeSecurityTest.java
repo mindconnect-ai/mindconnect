@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
