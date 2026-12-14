@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.api.service.auth;
 
 /**
- * A request refused before it does anything: nobody is signed in ({@link CurrentCaller#require}), or the session
- * it names is not the caller's to see or to change. The web layer answers it as
- * its status — 401, 404, 403 — with the message as the reason.
+ * A request refused before it does anything: the session it names is not the caller's to see or to change. The
+ * web layer answers it as its status — 404, 403 — with the message as the reason.
  */
 public class RequestRefusedException extends RuntimeException {
 
     public enum Reason {
-        UNAUTHENTICATED,
         NOT_FOUND,
         FORBIDDEN
     }

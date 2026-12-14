@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.api.rest.auth;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import org.springdoc.core.utils.SpringDocUtils;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.MethodParameter;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.support.WebDataBinderFactory;
 import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -22,9 +22,11 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
 
 /**
- * The REST API's one signed-in requirement: an endpoint of this module answers a request without a caller
- * ({@link CurrentCaller}) with 401 before it runs, since without the access plugin the runtime checks nothing.
- * Also resolves {@link CurrentUser} parameters and keeps them out of the OpenAPI description.
+ * The REST API's one signed-in requirement: an endpoint of this module answers a request without a caller with 401
+ * before it runs, since without the access plugin the runtime checks nothing. The caller is the user of the scope the
+ * request filter bound from the sign-in ({@link ScopeSupplier}); with authentication off that is the dev user the
+ * app's {@code DevUserFilter} signs in. Also resolves {@link CurrentUser} parameters and keeps them out of the OpenAPI
+ * description.
  */
 @Configuration
 public class CurrentUserWebConfig implements WebMvcConfigurer {
@@ -33,41 +35,37 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
         SpringDocUtils.getConfig().addAnnotationsToIgnore(CurrentUser.class);
     }
 
-    private final CurrentCaller currentCaller;
+    private final ScopeSupplier scope;
 
-    public CurrentUserWebConfig(CurrentCaller currentCaller) {
-        this.currentCaller = currentCaller;
+    public CurrentUserWebConfig(ScopeSupplier scope) {
+        this.scope = scope;
     }
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new SignedIn(currentCaller));
+        registry.addInterceptor(new SignedIn(scope));
     }
 
     @Override
     public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-        resolvers.add(new Resolver(currentCaller));
+        resolvers.add(new Resolver(scope));
     }
 
     /**
-     * The authenticated caller, or the {@code 401} of the request as a {@link ResponseStatusException}: what every
-     * Spring endpoint that asks for the caller answers, whatever advice it has.
+     * The user of the current scope, or the {@code 401} of the request as a {@link ResponseStatusException}: what
+     * every Spring endpoint that asks for the caller answers, whatever advice it has.
      */
-    public static UserId requireCaller(CurrentCaller currentCaller) {
-        try {
-            return currentCaller.require();
-        } catch (RequestRefusedException e) {
-            throw new ResponseStatusException(RequestRefusedAdvice.statusOf(e.reason()), e.getMessage());
-        }
+    public static UserId requireCaller(ScopeSupplier scope) {
+        return scope.get().userIfAny().orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
     /** Public for standalone MockMvc setups, which register argument resolvers by hand. */
     public static class Resolver implements HandlerMethodArgumentResolver {
 
-        private final CurrentCaller currentCaller;
+        private final ScopeSupplier scope;
 
-        public Resolver(CurrentCaller currentCaller) {
-            this.currentCaller = currentCaller;
+        public Resolver(ScopeSupplier scope) {
+            this.scope = scope;
         }
 
         @Override
@@ -79,7 +77,7 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
         @Override
         public Object resolveArgument(MethodParameter parameter, ModelAndViewContainer mavContainer,
                                       NativeWebRequest webRequest, WebDataBinderFactory binderFactory) {
-            return requireCaller(currentCaller);
+            return requireCaller(scope);
         }
     }
 
@@ -87,17 +85,17 @@ public class CurrentUserWebConfig implements WebMvcConfigurer {
 
         private static final String API_PACKAGE = "ai.mindconnect.agent.api.rest";
 
-        private final CurrentCaller currentCaller;
+        private final ScopeSupplier scope;
 
-        public SignedIn(CurrentCaller currentCaller) {
-            this.currentCaller = currentCaller;
+        public SignedIn(ScopeSupplier scope) {
+            this.scope = scope;
         }
 
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
             if (handler instanceof HandlerMethod method
                     && method.getBeanType().getPackageName().startsWith(API_PACKAGE)) {
-                requireCaller(currentCaller);
+                requireCaller(scope);
             }
             return true;
         }

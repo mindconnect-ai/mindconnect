@@ -26,7 +26,7 @@ class DevUserFilterTest {
         AtomicReference<Optional<UserId>> seen = new AtomicReference<>();
 
         new DevUserFilter("dev").doFilter(new MockHttpServletRequest(), new MockHttpServletResponse(),
-                (request, response) -> seen.set(new SecurityCurrentUserResolver().currentUser()));
+                (request, response) -> seen.set(SecurityCurrentUserResolver.userIdOf(SecurityContextHolder.getContext().getAuthentication())));
 
         assertThat(seen.get()).contains(UserId.of("dev"));
     }
@@ -38,7 +38,7 @@ class DevUserFilterTest {
         asyncDispatch.setDispatcherType(DispatcherType.ASYNC);
 
         new DevUserFilter("dev").doFilter(asyncDispatch, new MockHttpServletResponse(),
-                (request, response) -> seen.set(new SecurityCurrentUserResolver().currentUser()));
+                (request, response) -> seen.set(SecurityCurrentUserResolver.userIdOf(SecurityContextHolder.getContext().getAuthentication())));
 
         assertThat(seen.get()).contains(UserId.of("dev"));
     }

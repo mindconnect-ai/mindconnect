@@ -2,8 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -16,7 +14,6 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.HandlerInterceptor;
 
 import java.io.IOException;
-import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -31,17 +28,17 @@ class TestCallers {
         current.set(user == null ? null : UserId.of(user));
     }
 
-    CurrentCaller currentCaller() {
-        CurrentUserResolver resolver = () -> Optional.ofNullable(current.get());
-        return new CurrentCaller(Optional.of(resolver), true, "dev");
+    /** The scope of the request with the caller as its user, where no filter binds one. */
+    ScopeSupplier callerScope() {
+        return () -> Scope.of(Namespace.DEFAULT, current.get());
     }
 
     HandlerMethodArgumentResolver resolver() {
-        return new CurrentUserWebConfig.Resolver(currentCaller());
+        return new CurrentUserWebConfig.Resolver(callerScope());
     }
 
     HandlerInterceptor signedIn() {
-        return new CurrentUserWebConfig.SignedIn(currentCaller());
+        return new CurrentUserWebConfig.SignedIn(callerScope());
     }
 
     OncePerRequestFilter binding(ScopeSupplier scope, Namespace namespace) {

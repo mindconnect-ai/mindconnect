@@ -17,7 +17,7 @@
     <description>Agent REST controllers and DTOs — library, no Spring Boot main class</description>
 
     <dependencies>
-        <!-- What the endpoints do, in plain classes; created here as beans (ApiServiceConfig, CallerConfig). -->
+        <!-- What the endpoints do, in plain classes; created here as beans (ApiServiceConfig). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-api-service</artifactId>

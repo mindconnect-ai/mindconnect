@@ -11,7 +11,6 @@ import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -30,7 +29,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -89,7 +87,7 @@ class SkillApiControllerTest {
                 .setMessageConverters(new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
-                        new CurrentCaller(Optional.empty(), false, DEV.value())))
+                        ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV))))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }
 

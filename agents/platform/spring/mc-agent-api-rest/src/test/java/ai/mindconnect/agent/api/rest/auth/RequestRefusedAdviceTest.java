@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.api.rest.auth;
 
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -11,8 +13,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -44,7 +44,7 @@ class RequestRefusedAdviceTest {
 
     @Test
     void theCallerOfASpringEndpointIsStillRequiredWithA401() {
-        CurrentCaller nobody = new CurrentCaller(Optional.empty(), true, "dev");
+        ScopeSupplier nobody = () -> Scope.of(Namespace.DEFAULT);
 
         assertThatThrownBy(() -> CurrentUserWebConfig.requireCaller(nobody))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
@@ -63,7 +63,7 @@ class RequestRefusedAdviceTest {
         assertThat(now.getHeaderNames()).isEqualTo(before.getHeaderNames());
     }
 
-    /** What CurrentCaller and the session services threw before ({@code /before}) and throw now ({@code /now}). */
+    /** What the caller check and the session services threw before ({@code /before}) and throw now ({@code /now}). */
     @RestController
     static class Refusing {
 
@@ -79,17 +79,17 @@ class RequestRefusedAdviceTest {
         @GetMapping("/now/{kind}")
         String now(@PathVariable String kind) {
             throw switch (kind) {
-                case "unauthenticated" -> refusalOf(() -> new CurrentCaller(Optional.empty(), true, "dev").require());
+                case "unauthenticated" -> refusalOf(() -> CurrentUserWebConfig.requireCaller(() -> Scope.of(Namespace.DEFAULT)));
                 case "not-found" -> RequestRefusedException.noSuchSession();
                 default -> new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN,
                         "You may not write this session");
             };
         }
 
-        private static RequestRefusedException refusalOf(Runnable refused) {
+        private static RuntimeException refusalOf(Runnable refused) {
             try {
                 refused.run();
-            } catch (RequestRefusedException e) {
+            } catch (RequestRefusedException | ResponseStatusException e) {
                 return e;
             }
             throw new AssertionError("not refused");

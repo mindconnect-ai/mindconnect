@@ -4,7 +4,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import ai.mindconnect.agent.starter.session.export.RegistryExport;
 import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -34,7 +33,7 @@ import java.util.List;
 
 /**
  * The parts apps compose their security from: token and notification services,
- * the caller resolver and {@link ApiAuthentication}. Filter chains are each
+ * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}. Filter chains are each
  * app's, since which paths take a browser login, a bearer token or nothing is
  * the app's decision.
  *
@@ -58,12 +57,6 @@ public class MindconnectSecurityAutoConfiguration {
     @ConditionalOnMissingBean
     UserRecorder userRecorder(UserService userService) {
         return new UserRecorder(userService, Clock.systemUTC());
-    }
-
-    @Bean
-    @ConditionalOnMissingBean(CurrentUserResolver.class)
-    CurrentUserResolver currentUserResolver() {
-        return new SecurityCurrentUserResolver();
     }
 
     @Bean

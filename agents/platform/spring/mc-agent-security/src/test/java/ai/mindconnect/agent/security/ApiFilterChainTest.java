@@ -4,9 +4,10 @@ import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.adapter.memory.InMemoryApiTokenRepository;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
@@ -24,6 +25,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -197,15 +199,11 @@ class ApiFilterChainTest {
             return new UserRecorder(new DefaultUserService(new InMemoryUserRepository()), java.time.Clock.systemUTC());
         }
 
+        /** The request's scope with the user the sign-in names, as the request filter binds it in the apps. */
         @Bean
-        CurrentUserResolver currentUserResolver() {
-            return new SecurityCurrentUserResolver();
-        }
-
-        /** The caller as the security layer resolves it, as the REST API makes it. */
-        @Bean
-        CurrentCaller currentCaller(CurrentUserResolver resolver) {
-            return new CurrentCaller(java.util.Optional.of(resolver), false, "mc_user");
+        ScopeSupplier scopeSupplier() {
+            return () -> Scope.of(Namespace.DEFAULT, SecurityCurrentUserResolver.userIdOf(
+                    SecurityContextHolder.getContext().getAuthentication()).orElse(null));
         }
 
         @Bean

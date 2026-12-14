@@ -3,7 +3,7 @@ package ai.mindconnect.agent.chat;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
 import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
 import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
@@ -37,8 +37,8 @@ public class ChatUiEndpointConfig {
             ChatDirectoryUiService.class, ChatToolUiService.class, SubAgentUiService.class, TurnUiService.class);
 
     @Bean
-    UiRequestCustomizer chatCallerOfTheRequest(CurrentCaller currentCaller) {
-        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(currentCaller));
+    UiRequestCustomizer chatCallerOfTheRequest(ScopeSupplier scope) {
+        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(scope));
     }
 
     @Bean

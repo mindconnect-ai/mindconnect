@@ -13,7 +13,7 @@ import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -48,14 +48,14 @@ public class ResponsesApiConfiguration {
 
     /**
      * The backend, acting for the authenticated caller of each request
-     * ({@link CurrentCaller}). With a file store and the chat's attach service,
+     * (the user of the request's {@link ScopeSupplier scope}). With a file store and the chat's attach service,
      * a file part lands on the session the way a chat upload does.
      */
     @Bean
     @ConditionalOnMissingBean
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, ManagementRuntime runtime,
-                                                       CurrentCaller currentCaller) {
-        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(currentCaller));
+                                                       ScopeSupplier scope) {
+        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(scope));
         Optional<FileStore> store = registry.find(FileStore.class);
         Optional<SessionAttachmentService> attachmentService = runtime.find(SessionAttachmentService.class);
         if (store.isEmpty() || attachmentService.isEmpty()) {

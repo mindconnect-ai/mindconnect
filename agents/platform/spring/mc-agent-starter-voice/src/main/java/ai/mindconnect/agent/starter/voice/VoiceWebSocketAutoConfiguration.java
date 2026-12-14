@@ -6,7 +6,6 @@ import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeHandler;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
@@ -102,8 +101,8 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     }
 
     @Bean
-    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentCaller currentCaller, ScopeSupplier scope) {
-        return new VoiceHandshakeInterceptor(currentCaller, scope);
+    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(ScopeSupplier scope) {
+        return new VoiceHandshakeInterceptor(scope);
     }
 
     @Bean

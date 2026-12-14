@@ -23,8 +23,8 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
 import ai.mindconnect.scope.TenantScope;
@@ -56,8 +56,7 @@ class SignedOutCallerTest {
 
     @BeforeEach
     void setUp() {
-        CurrentUserResolver noCaller = Optional::empty;
-        CurrentCaller nobody = new CurrentCaller(Optional.of(noCaller), true, "dev");
+        ScopeSupplier nobody = () -> Scope.of(Namespace.DEFAULT);
 
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, OneAgent::new);

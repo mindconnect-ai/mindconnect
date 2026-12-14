@@ -6,6 +6,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
+import ai.mindconnect.agent.security.DevUserFilter;
 import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -80,6 +81,16 @@ class ScopeBindingFilterTest {
 
         assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT));
         assertThat(bound.isBound()).isFalse();
+    }
+
+    @Test
+    void withAuthenticationOffAnApiCallWorksForTheDevUser() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/sessions");
+
+        new DevUserFilter("mc_user").doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> filter.doFilter(req, res, chain));
+
+        assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT, UserId.of("mc_user")));
     }
 
     @Test

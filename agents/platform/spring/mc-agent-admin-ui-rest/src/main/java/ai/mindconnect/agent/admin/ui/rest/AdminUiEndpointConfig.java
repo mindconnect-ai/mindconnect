@@ -16,7 +16,7 @@ import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -44,8 +44,8 @@ public class AdminUiEndpointConfig {
             "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
 
     @Bean
-    UiRequestCustomizer callerOfTheRequest(CurrentCaller currentCaller) {
-        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(currentCaller));
+    UiRequestCustomizer callerOfTheRequest(ScopeSupplier scope) {
+        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(scope));
     }
 
     @Bean
