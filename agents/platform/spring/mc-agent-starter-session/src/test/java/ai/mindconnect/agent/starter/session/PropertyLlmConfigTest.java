@@ -99,10 +99,10 @@ class PropertyLlmConfigTest {
     @Test
     void an_agent_naming_a_config_of_the_properties_answers_on_it_and_nothing_is_stored() {
         application().run(context -> {
-            SessionService sessions = context.getBean(SessionService.class);
+            SessionService sessions = context.getBean(PluginRegistry.class).get(SessionService.class);
             Session session = sessions.createSession(SessionSpec.of(ASSISTANT));
 
-            assertThat(context.getBean(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(context.getBean(PluginRegistry.class).get(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be
             // asked and the session's file may still be written.
             assertThat(titleOf(sessions, session.id())).isEqualTo("Canberra.");
@@ -110,7 +110,7 @@ class PropertyLlmConfigTest {
                     "gpt-6-luna not-a-real-key https://api.openai.com",
                     "gpt-6-luna not-a-real-key https://api.openai.com");
 
-            LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
+            LlmConfigRepository configs = context.getBean(PluginRegistry.class).get(LlmConfigRepository.class);
             assertThat(configs.findAll()).extracting(LlmConfig::name).containsExactly("luna");
             assertThat(configs.findByName("luna")).get().extracting(LlmConfig::apiKey)
                     .isEqualTo("${LUNA_TEST_KEY:not-a-real-key}");
@@ -123,7 +123,7 @@ class PropertyLlmConfigTest {
     @Test
     void a_config_of_the_properties_is_neither_changed_nor_deleted() {
         application().run(context -> {
-            LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
+            LlmConfigRepository configs = context.getBean(PluginRegistry.class).get(LlmConfigRepository.class);
             LlmConfig luna = configs.findByName("luna").orElseThrow();
 
             assertThatThrownBy(() -> configs.save(luna.withApiKey("${OTHER_KEY}")))

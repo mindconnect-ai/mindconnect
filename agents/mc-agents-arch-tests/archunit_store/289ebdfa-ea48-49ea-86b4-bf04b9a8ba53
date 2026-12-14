@@ -8,7 +8,6 @@ Field <ai.mindconnect.mail.index.PgMailIndexStore.vectorExtension> has generic t
 Field <ai.mindconnect.mail.index.PgMailIndexStore.windows> has type <ai.mindconnect.jdbc.DocumentTable> in (PgMailIndexStore.java:0)
 Field <ai.mindconnect.mail.view.PgViewStore.sql> has type <ai.mindconnect.jdbc.Sql> in (PgViewStore.java:0)
 Field <ai.mindconnect.mail.view.PgViewStore.views> has type <ai.mindconnect.jdbc.DocumentTable> in (PgViewStore.java:0)
-Method <ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig$Mcp.mcpStoreFactory(ai.mindconnect.jdbc.Sql, java.lang.String, ai.mindconnect.jackson.JsonMapperFactory)> has parameter of type <ai.mindconnect.jdbc.Sql> in (PostgresPersistenceConfig.java:0)
 Method <ai.mindconnect.mail.index.PgMailIndexStore.createVectorExtension(ai.mindconnect.jdbc.Sql)> calls method <ai.mindconnect.jdbc.JdbcException.getMessage()> in (PgMailIndexStore.java:149)
 Method <ai.mindconnect.mail.index.PgMailIndexStore.createVectorExtension(ai.mindconnect.jdbc.Sql)> calls method <ai.mindconnect.jdbc.Sql.execute(java.lang.String)> in (PgMailIndexStore.java:146)
 Method <ai.mindconnect.mail.index.PgMailIndexStore.createVectorExtension(ai.mindconnect.jdbc.Sql)> catches type <ai.mindconnect.jdbc.JdbcException> in (PgMailIndexStore.java:146)

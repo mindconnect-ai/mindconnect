@@ -1,27 +1,19 @@
 package ai.mindconnect.agent.security;
 
-import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
-import ai.mindconnect.credentials.oauth.OAuthConnections;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.user.port.out.ApiTokenRepository;
-import ai.mindconnect.user.port.out.UserRepository;
 import ai.mindconnect.user.port.in.ApiTokenService;
-import ai.mindconnect.user.port.in.NotificationService;
-import ai.mindconnect.user.port.in.UserService;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -30,9 +22,10 @@ import java.time.Clock;
 import java.util.List;
 
 /**
- * The parts apps compose their security from: token and notification services,
- * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}. Filter chains are each
- * app's, since which paths take a browser login, a bearer token or nothing is
+ * The parts apps compose their security from: the record of who signed in ({@link UserRecorder}),
+ * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}, on the runtime's
+ * users and API tokens. There where the persistence starter keeps the users ({@link UserStoreCondition}).
+ * Filter chains are each app's, since which paths take a browser login, a bearer token or nothing is
  * the app's decision.
  *
  * <pre>
@@ -43,18 +36,15 @@ import java.util.List;
  *       audiences: mc-api                                          # optional
  * </pre>
  */
-@AutoConfiguration(afterName = {
-        "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
-        "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
+@AutoConfiguration
 @ConditionalOnClass(HttpSecurity.class)
-@ConditionalOnBean({UserRepository.class, ApiTokenRepository.class})
-@Import(MindconnectSecurityAutoConfiguration.Exports.class)
+@Conditional(UserStoreCondition.class)
 public class MindconnectSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    UserRecorder userRecorder(UserService userService) {
-        return new UserRecorder(userService, Clock.systemUTC());
+    UserRecorder userRecorder(LocalManagementRuntime runtime) {
+        return new UserRecorder(runtime.userService(), Clock.systemUTC());
     }
 
     @Bean
@@ -66,9 +56,9 @@ public class MindconnectSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ApiAuthentication apiAuthentication(ApiTokenService tokens, UserRecorder recorder, JwtDecoder jwtDecoder,
+    ApiAuthentication apiAuthentication(LocalManagementRuntime runtime, UserRecorder recorder, JwtDecoder jwtDecoder,
                                         JsonMapperFactory json) {
-        return new ApiAuthentication(tokens, recorder, jwtDecoder, json);
+        return new ApiAuthentication(runtime.get(ApiTokenService.class), recorder, jwtDecoder, json);
     }
 
     /**
@@ -104,24 +94,6 @@ public class MindconnectSecurityAutoConfiguration {
                             .description("A personal API token (mct_…, created on the profile page) "
                                     + "or an access token of the identity provider"))
                     .addSecurityItem(new SecurityRequirement().addList(SCHEME));
-        }
-    }
-
-    /**
-     * The users' and credentials' services as beans for a host that injects them, each the runtime's and checked
-     * where the access plugin is installed; the screens and the API ask the runtime itself. The rest of what the
-     * runtime exports is listed in {@code RuntimeExports} of the session starter.
-     */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    RegistryExport.of("apiTokenService", ApiTokenService.class).unlessPresent(),
-                    RegistryExport.of("notificationService", NotificationService.class).unlessPresent(),
-                    RegistryExport.of("connectionLookup", ConnectionResolver.class).unlessPresent(),
-                    // The OAuth flows of the users' connections, for the callback the admin UI serves.
-                    RegistryExport.of("oAuthConnections", OAuthConnections.class).unlessPresent());
         }
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.ui.rest.web.AdminWebConfig;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -75,9 +76,10 @@ class ScannedGuardsWiringTest {
     TestRestTemplate http;
 
     @Test
-    void the_beans_the_scanned_pieces_depend_on_exist() {
-        assertThat(context.getBeansOfType(NamespaceService.class)).isNotEmpty();
-        assertThat(context.getBeansOfType(NotificationService.class)).isNotEmpty();
+    void the_services_the_scanned_pieces_depend_on_exist() {
+        LocalManagementRuntime runtime = context.getBean(LocalManagementRuntime.class);
+        assertThat(runtime.find(NamespaceService.class)).isPresent();
+        assertThat(runtime.find(NotificationService.class)).isPresent();
     }
 
     @Test
@@ -95,21 +97,21 @@ class ScannedGuardsWiringTest {
     }
 
     /**
-     * Every store whose writes a namespace's managers own is, as the app injects it, the one the access plugin
-     * checks: nothing in the app wraps them again, so nothing else may hand out an unchecked one.
+     * Every store whose writes a namespace's managers own is, as the app asks the runtime for it, the one the
+     * access plugin checks: nothing in the app wraps them again, so nothing else may hand out an unchecked one.
      */
     @Test
     void every_store_the_screens_write_is_the_access_checked_one() {
+        LocalManagementRuntime runtime = context.getBean(LocalManagementRuntime.class);
         for (Class<?> type : List.of(AgentManagement.class, SessionManagement.class, SkillRepository.class,
                 LlmConfigRepository.class, LlmPriceRepository.class, WorkflowDataRepository.class,
                 VectorStoreService.class)) {
-            assertThat(context.getBeansOfType(type).values()).as(type.getSimpleName()).isNotEmpty()
-                    .allSatisfy(bean -> assertThat(bean.getClass().getPackageName()).as(type.getSimpleName())
-                            .isEqualTo("ai.mindconnect.namespace.access.check"));
+            assertThat(runtime.get(type).getClass().getPackageName()).as(type.getSimpleName())
+                    .isEqualTo("ai.mindconnect.namespace.access.check");
         }
         // The LLM services write through the checked repositories the registry hands them.
         PluginRegistry registry = context.getBean(PluginRegistry.class);
-        assertThat(registry.get(LlmConfigRepository.class)).isSameAs(context.getBean(LlmConfigRepository.class));
+        assertThat(registry.get(LlmConfigRepository.class)).isSameAs(runtime.get(LlmConfigRepository.class));
         assertThat(context.getBeansOfType(McpRegistryAdmin.class).values())
                 .allSatisfy(bean -> assertThat(bean).isInstanceOf(LocalMcpRegistryAdmin.class));
     }

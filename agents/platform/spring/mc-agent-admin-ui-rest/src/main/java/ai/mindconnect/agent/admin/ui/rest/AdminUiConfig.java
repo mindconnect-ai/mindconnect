@@ -28,10 +28,10 @@ import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /**
  * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows
@@ -49,10 +49,8 @@ public class AdminUiConfig {
     }
 
     @Bean(destroyMethod = "close")
-    AdminUi adminUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
-                    WorkflowDataRepository workflowDataRepository,
-                    PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,
-                    Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
+    AdminUi adminUi(LocalManagementRuntime runtime, PluginRegistry registry, BrandingProperties branding,
+                    Optional<BuildProperties> build, Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry,
                     ObjectProvider<AdminMenuContribution> menuContributions,
                     ObjectProvider<AdminEndpointContribution> endpointContributions) {
@@ -66,7 +64,8 @@ public class AdminUiConfig {
                 registry.find(ExtensionAudit.class).orElseGet(ExtensionAudit::clean),
                 registry.find(ContributionChecker.class), menuContributions.orderedStream().toList(),
                 endpointContributions.orderedStream().toList());
-        return new AdminUi(new AdminUiInput(runtime, llmConfigService, workflowDataRepository,
+        return new AdminUi(new AdminUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
+                ReadCheckedWorkflowRepository.of(registry),
                 new ServletAdminRequest(),
                 () -> registry.all(PluginTool.class), host, extensionInput));
     }

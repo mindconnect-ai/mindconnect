@@ -83,10 +83,16 @@ class ChatFileUploadSmokeTest {
     }
 
     @Autowired TestRestTemplate rest;
-    @Autowired AgentManagement agents;
-    @Autowired SessionManagement sessions;
+    AgentManagement agents;
+    SessionManagement sessions;
     @Autowired LocalManagementRuntime runtime;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        agents = runtime.agentManagement();
+        sessions = runtime.sessionManagement();
+    }
 
     /** True when LM Studio answers and has a loaded embeddings model. */
     static boolean embeddingsUp() {

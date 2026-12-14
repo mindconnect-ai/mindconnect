@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import org.springframework.test.util.ReflectionTestUtils;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigFormUiService;
@@ -72,9 +73,10 @@ class EveryUiServiceIsBuiltTest {
     /** The LLM configs reach the admin screens as they reach the REST doors: only those the caller may read. */
     @Test
     void the_llm_screens_get_the_llm_configs_the_doors_get() {
-        LlmConfigService doors = context.getBean(LlmConfigService.class);
+        Object doors = ReflectionTestUtils.getField(endpointOf(LlmConfigUiService.class), "llmConfigService");
 
         assertThat(doors.getClass().getSimpleName()).isEqualTo("ReadCheckedLlmConfigService");
+        assertThat(doors).isNotSameAs(context.getBean(PluginRegistry.class).get(LlmConfigService.class));
         for (Class<?> screen : List.of(LlmConfigUiService.class, LlmConfigFormUiService.class,
                 LlmConfigTestUiService.class, LlmPriceUiService.class, AgentUiService.class,
                 VectorStoreTemplateUiService.class)) {
@@ -85,7 +87,7 @@ class EveryUiServiceIsBuiltTest {
 
     /**
      * No UI service of the admin or the chat — nor any UI part it holds — got the registry's unfiltered LLM
-     * configs or workflows, which the runtime resolves through; the read-checked doors are the host's beans.
+     * configs or workflows, which the runtime resolves through; the read-checked doors are made over them.
      */
     @Test
     @SuppressWarnings("rawtypes")
@@ -93,8 +95,6 @@ class EveryUiServiceIsBuiltTest {
         PluginRegistry registry = context.getBean(PluginRegistry.class);
         List<Object> unfiltered = List.of(registry.get(LlmConfigService.class),
                 registry.get(WorkflowDataRepository.class));
-        assertThat(unfiltered).doesNotContain(context.getBean(LlmConfigService.class),
-                context.getBean(WorkflowDataRepository.class));
 
         List<String> holding = new ArrayList<>();
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());

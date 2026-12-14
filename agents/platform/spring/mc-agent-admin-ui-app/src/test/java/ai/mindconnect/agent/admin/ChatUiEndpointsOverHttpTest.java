@@ -73,10 +73,15 @@ class ChatUiEndpointsOverHttpTest {
     }
 
     @Autowired TestRestTemplate rest;
-    @Autowired SessionManagement sessions;
+    SessionManagement sessions;
     @Autowired LocalManagementRuntime runtime;
     @Autowired ChatUi chatUi;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        sessions = runtime.sessionManagement();
+    }
     @LocalServerPort int port;
 
     @Test

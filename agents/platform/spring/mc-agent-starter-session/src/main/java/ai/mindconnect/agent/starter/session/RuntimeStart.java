@@ -29,17 +29,17 @@ final class RuntimeStart implements SmartLifecycle {
     private final ScopeSupplier scope;
     private final Namespace startup;
     private final ObjectProvider<SecretCipher> encryption;
-    private final ObjectProvider<NamespaceService> namespaces;
+    private final boolean namespaced;
     private volatile boolean running;
 
-    /** @param namespaces the namespaces where the application has them; the start-up namespace alone otherwise */
+    /** @param namespaced whether the secrets are rewritten in the runtime's namespaces, else in the start-up namespace alone */
     RuntimeStart(PluginRegistry registry, ScopeSupplier scope, Namespace startup,
-                 ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces) {
+                 ObjectProvider<SecretCipher> encryption, boolean namespaced) {
         this.registry = registry;
         this.scope = scope;
         this.startup = startup;
         this.encryption = encryption;
-        this.namespaces = namespaces;
+        this.namespaced = namespaced;
     }
 
     @Override
@@ -48,10 +48,9 @@ final class RuntimeStart implements SmartLifecycle {
         StartupScope.run(scope, startup, registry::startWork);
         // The stores are asked only where there is a key: without one nothing is stored encrypted.
         encryption.ifAvailable(key -> {
-            NamespaceService namespaceService = namespaces.getIfAvailable();
             new StoredSecretRewrite(key, registry.get(LlmConfigRepository.class), registry.get(VectorStoreService.class),
-                    scope).rewriteIn(namespaceService == null ? List.of(startup)
-                    : namespaceService.getNamespaces().stream().map(NamespaceDefinition::id).toList());
+                    scope).rewriteIn(!namespaced ? List.of(startup) : registry.get(NamespaceService.class)
+                    .getNamespaces().stream().map(NamespaceDefinition::id).toList());
         });
         running = true;
     }

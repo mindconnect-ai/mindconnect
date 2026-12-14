@@ -36,7 +36,7 @@ class SpringBootDemoTest {
     static final List<String> OFFERED = new CopyOnWriteArrayList<>();
 
     @Autowired
-    LlmConfigRepository llmConfigs;
+    PluginRegistry registry;
 
     @TestConfiguration
     static class FixedChat {
@@ -72,7 +72,7 @@ class SpringBootDemoTest {
 
     @Test
     void the_model_config_comes_from_application_yaml_with_its_key_a_reference() {
-        LlmConfig openai = llmConfigs.findByName("openai").orElseThrow();
+        LlmConfig openai = registry.get(LlmConfigRepository.class).findByName("openai").orElseThrow();
 
         assertThat(openai.model()).isEqualTo("gpt-6-luna");
         assertThat(openai.apiKey()).isEqualTo("${OPENAI_API_KEY}");

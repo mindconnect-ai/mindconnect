@@ -57,7 +57,7 @@ class ExtensionAutoConfigurationTest {
                     assertThat(registry.find(ExtensionService.class)).isPresent();
                     assertThat(registry.find(ExtensionAudit.class)).isPresent();
                     assertThat(registry.find(ContributionChecker.class)).isPresent();
-                    assertThat(context).hasSingleBean(ExtensionService.class);
+                    assertThat(context).as("asked of the runtime").doesNotHaveBean(ExtensionService.class);
                     List<ToolRegistryPlugin.Layer> layers = registry.all(ToolRegistryPlugin.Layer.class);
                     assertThat(layers.get(layers.size() - 1).over(mock(ToolRegistry.class)))
                             .isInstanceOf(ExtensionToolRegistry.class);

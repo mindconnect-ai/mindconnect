@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -56,10 +57,16 @@ class AgentChangedNoticeTest {
     }
 
     @Autowired TestRestTemplate rest;
-    @Autowired AgentManagement agents;
-    @Autowired SessionManagement sessions;
+    AgentManagement agents;
+    SessionManagement sessions;
     @Autowired PluginRegistry registry;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        agents = runtime.agentManagement();
+        sessions = runtime.sessionManagement();
+    }
 
     @Test
     void the_hint_shows_once_the_agent_changed_and_its_action_starts_a_session_with_the_history_on_the_agent_now()

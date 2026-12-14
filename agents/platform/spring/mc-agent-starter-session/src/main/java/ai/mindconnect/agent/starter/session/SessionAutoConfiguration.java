@@ -1,8 +1,6 @@
 package ai.mindconnect.agent.starter.session;
 
 import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.starter.session.export.RuntimeExports;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import java.util.Arrays;
 import java.util.List;
@@ -20,7 +18,6 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 
@@ -79,7 +76,6 @@ import ai.mindconnect.llm.management.port.in.LlmPriceService;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
-import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -88,6 +84,7 @@ import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
@@ -97,9 +94,10 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 /**
  * Builds the one {@link ApplicationRuntime} of the application from its
  * settings — the session runtime and the registry it was installed in — and
- * hands out what the application's own beans inject: each of {@link RuntimeExports} asks
- * the registry for a service and adds nothing, but that the LLM configs and the
- * workflows take their access grants along when they are renamed or deleted.
+ * hands the application its three beans: the {@link LocalManagementRuntime}, the
+ * {@link PluginRegistry} and the scope supplier. Every service of the runtime is
+ * asked of them, {@code runtime.get(X.class)}; beside them only Spring's mapper
+ * and, under Postgres, the pool are the runtime's own, because Spring itself wants them.
  *
  * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
  * the stores follow {@code mindconnect.persistence.kind} ({@code file}, the default,
@@ -114,12 +112,13 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
         afterName = "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration",
         // Spring Boot makes an ObjectMapper of its own unless there is one: the runtime's is.
         beforeName = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
-@Import({RuntimeExports.Services.class, RuntimeExports.Stores.class})
 public class SessionAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
     /** Named, not referenced: an application on files carries neither the Postgres adapters nor the driver. */
     private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig";
+    /** Named, not referenced: where a request names its namespace, the namespaces are the runtime's. */
+    private static final String NAMESPACE_STARTER = "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration";
 
     /**
      * The runtime's scope supplier, for an application without the namespace starter: one namespace,
@@ -228,12 +227,38 @@ public class SessionAutoConfiguration {
         return new ApplicationRuntime(runtime, registry);
     }
 
-    /** The runtime's work, once the context is up: see {@link RuntimeStart}. */
+    /**
+     * The runtime's work, once the context is up: see {@link RuntimeStart}. Its namespaces are the runtime's
+     * where the namespace starter is there, the start-up namespace alone otherwise.
+     */
     @Bean
     RuntimeStart runtimeStart(PluginRegistry registry, ScopeSupplier scope, Environment environment,
-                              ObjectProvider<SecretCipher> encryption, ObjectProvider<NamespaceService> namespaces) {
+                              ApplicationContext context, ObjectProvider<SecretCipher> encryption) {
         return new RuntimeStart(registry, scope, new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)),
-                encryption, namespaces);
+                encryption, ClassUtils.isPresent(NAMESPACE_STARTER, context.getClassLoader()));
+    }
+
+    /** Spring's mapper is the runtime's: built from the modules the plugins contribute, as the application's customizers say. */
+    @Bean
+    ObjectMapper objectMapper(PluginRegistry registry) {
+        return registry.get(ObjectMapper.class);
+    }
+
+    /** The runtime's mappers, for what Spring serves as JSON beside the mapper. */
+    @Bean
+    JsonMapperFactory jsonMapperFactory(PluginRegistry registry) {
+        return registry.get(JsonMapperFactory.class);
+    }
+
+    /**
+     * Under Postgres the runtime's pool, which the application shares; a {@link DataSource} of the
+     * application's own is the runtime's instead. The runtime closes its pool.
+     */
+    @Bean(destroyMethod = "")
+    @ConditionalOnPersistence(Persistence.POSTGRES)
+    @ConditionalOnMissingBean(DataSource.class)
+    DataSource mindconnectDataSource(PluginRegistry registry) {
+        return registry.get(DataSource.class);
     }
 
     private static String blankToNull(String value) {
@@ -242,7 +267,7 @@ public class SessionAutoConfiguration {
 
     /**
      * A bean of the host for a type the runtime has no service of — never one
-     * of {@link RuntimeExports}. Those hand the runtime's own services to the
+     * of this configuration's. Those hand the runtime's own services to the
      * application, so resolving one while the runtime is still being built
      * asks Spring for the runtime again: a cycle that stops the application
      * from starting.
@@ -252,7 +277,7 @@ public class SessionAutoConfiguration {
             return Optional.ofNullable(context.getBeanProvider(type).getIfUnique());
         }
         List<String> hosts = Arrays.stream(factory.getBeanNamesForType(type, true, false))
-                .filter(name -> !exportedHere(factory, name))
+                .filter(name -> !madeHere(factory, name))
                 .toList();
         if (hosts.size() > 1) {
             // Several: the primary one, as getIfUnique would pick.
@@ -263,15 +288,10 @@ public class SessionAutoConfiguration {
         return hosts.size() == 1 ? Optional.of(factory.getBean(hosts.get(0), type)) : Optional.empty();
     }
 
-    /** Whether {@code name} is one of the runtime's services lifted into the context, by any starter, or this configuration's own. */
-    private static boolean exportedHere(ConfigurableListableBeanFactory factory, String name) {
-        if (!factory.containsBeanDefinition(name)) {
-            return false;
-        }
-        if (factory.getBeanDefinition(name).getAttribute(RegistryExportRegistrar.EXPORTED) != null) {
-            return true;
-        }
-        return factory.getBeanDefinition(name) instanceof AnnotatedBeanDefinition annotated
+    /** Whether {@code name} is a bean of this configuration, made from the runtime. */
+    private static boolean madeHere(ConfigurableListableBeanFactory factory, String name) {
+        return factory.containsBeanDefinition(name)
+                && factory.getBeanDefinition(name) instanceof AnnotatedBeanDefinition annotated
                 && annotated.getFactoryMethodMetadata() != null
                 && SessionAutoConfiguration.class.getName()
                         .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());

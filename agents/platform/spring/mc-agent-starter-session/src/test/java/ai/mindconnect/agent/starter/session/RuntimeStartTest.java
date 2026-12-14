@@ -107,7 +107,7 @@ class RuntimeStartTest {
         }).when(encryption).ifAvailable(any());
 
         new RuntimeStart(registry, ScopeSupplier.withHome(new Namespace("acme")), new Namespace("acme"), encryption,
-                mock(ObjectProvider.class)).start();
+                false).start();
 
         InOrder order = inOrder(tools, registry, configs);
         order.verify(tools).warmUp();

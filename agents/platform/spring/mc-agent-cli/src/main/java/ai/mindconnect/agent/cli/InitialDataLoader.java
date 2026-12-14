@@ -13,7 +13,6 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.stereotype.Component;
 
 import java.util.List;
 
@@ -31,7 +30,6 @@ import java.util.List;
  * </ul>
  * No workflows and no registries: the CLI stores neither.
  */
-@Component
 public class InitialDataLoader {
 
     private static final Logger log = LoggerFactory.getLogger(InitialDataLoader.class);

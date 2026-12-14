@@ -8,7 +8,7 @@ import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.plugin.PluginRegistry;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -19,8 +19,8 @@ import org.springframework.context.annotation.Import;
 import java.util.Optional;
 
 /**
- * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime and
- * services; the one bean of its screens.
+ * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime;
+ * the one bean of its screens.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -28,11 +28,11 @@ import java.util.Optional;
 public class ChatUiAutoConfiguration {
 
     @Bean
-    ChatUi chatUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService, PluginRegistry registry,
-                  ObjectProvider<EnvVarResolver> environment, ObjectProvider<ChatHost> chatHost,
+    ChatUi chatUi(LocalManagementRuntime runtime, PluginRegistry registry, ObjectProvider<ChatHost> chatHost,
                   ObjectProvider<ChatConnectionSource> connections, ObjectProvider<BrowserVoiceEndpoint> voice) {
-        return new ChatUi(new ChatUiInput(runtime, llmConfigService, () -> PluginTool.offeredNames(registry),
-                environment.getIfAvailable(), chatHost.getIfAvailable(), connections.getIfAvailable(),
+        return new ChatUi(new ChatUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
+                () -> PluginTool.offeredNames(registry), registry.get(EnvVarResolver.class), chatHost.getIfAvailable(),
+                connections.getIfAvailable(),
                 Optional.ofNullable(voice.getIfAvailable()).map(BrowserVoiceEndpoint::path).orElse(null)));
     }
 }

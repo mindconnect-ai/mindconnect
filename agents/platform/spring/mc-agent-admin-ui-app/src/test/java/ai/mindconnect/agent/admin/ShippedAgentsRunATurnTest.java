@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
@@ -103,15 +104,14 @@ class ShippedAgentsRunATurnTest {
     @Nested
     @Timeout(60)
     class AsDelivered {
-        @Autowired AgentManagement agents;
-        @Autowired SessionManagement sessions;
-        @Autowired TurnService turns;
+        @Autowired LocalManagementRuntime runtime;
         @Autowired ThreadBoundScopeSupplier scope;
         @Autowired AnsweringModel model;
 
         @Test
         void every_shipped_agent_runs_a_turn() throws Exception {
-            assertThat(failedTurns(agents, sessions, turns, scope, model)).isEmpty();
+            assertThat(failedTurns(runtime.agentManagement(), runtime.sessionManagement(), runtime.turnService(),
+                    scope, model)).isEmpty();
             assertThat(model.prompts).flatExtracting(LlmPrompt::tools).extracting(ToolDefinition::name)
                     .as("as delivered, bash is there").contains("bash");
         }
@@ -121,15 +121,14 @@ class ShippedAgentsRunATurnTest {
     @Timeout(60)
     @ActiveProfiles("server")
     class UnderTheServerProfile {
-        @Autowired AgentManagement agents;
-        @Autowired SessionManagement sessions;
-        @Autowired TurnService turns;
+        @Autowired LocalManagementRuntime runtime;
         @Autowired ThreadBoundScopeSupplier scope;
         @Autowired AnsweringModel model;
 
         @Test
         void every_shipped_agent_runs_a_turn_without_the_tools_the_profile_switches_off() throws Exception {
-            assertThat(failedTurns(agents, sessions, turns, scope, model)).isEmpty();
+            assertThat(failedTurns(runtime.agentManagement(), runtime.sessionManagement(), runtime.turnService(),
+                    scope, model)).isEmpty();
             assertThat(model.prompts).flatExtracting(LlmPrompt::tools).extracting(ToolDefinition::name)
                     .doesNotContain("bash");
         }

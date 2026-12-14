@@ -79,7 +79,7 @@ class ApplicationPartReaderTest {
                         .withInstructions("You count."))
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
-                    Session session = context.getBean(SessionService.class).createSession(SessionSpec.of(UserId.of("ada"), HELPER));
+                    Session session = context.getBean(PluginRegistry.class).get(SessionService.class).createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("in_stock", "echo");
                     assertThat(registry.all(PermissionRuleSource.class).stream()
@@ -90,7 +90,7 @@ class ApplicationPartReaderTest {
                     assertThat(registry.all(SessionAgentResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("counter").stream()))
                             .isNotEmpty();
-                    assertThat(context.getBean(AgentManagement.class).findAgentByName("counter"))
+                    assertThat(context.getBean(PluginRegistry.class).get(AgentManagement.class).findAgentByName("counter"))
                             .as("a sub-agent, not a stored agent").isEmpty();
                 });
     }

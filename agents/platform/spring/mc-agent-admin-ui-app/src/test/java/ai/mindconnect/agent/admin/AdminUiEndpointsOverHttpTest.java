@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
@@ -250,13 +252,22 @@ class AdminUiEndpointsOverHttpTest {
 
     @Autowired MockMvc mvc;
     @Autowired UiRouter router;
-    @Autowired NamespaceService namespaces;
-    @Autowired FileStore fileStore;
+    NamespaceService namespaces;
+    FileStore fileStore;
     @Autowired ScopeSupplier scope;
-    @Autowired AgentManagement agents;
-    @Autowired LlmConfigService llmConfigs;
+    AgentManagement agents;
+    LlmConfigService llmConfigs;
     @Autowired McpRegistryAdmin mcpServers;
     @Autowired LocalManagementRuntime runtime;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        namespaces = runtime.namespaceService();
+        fileStore = runtime.get(FileStore.class);
+        agents = runtime.agentManagement();
+        llmConfigs = new ReadCheckedLlmConfigService(runtime.get(LlmConfigService.class),
+                () -> runtime.find(AccessGuard.class));
+    }
 
     @BeforeEach
     void namespace() {

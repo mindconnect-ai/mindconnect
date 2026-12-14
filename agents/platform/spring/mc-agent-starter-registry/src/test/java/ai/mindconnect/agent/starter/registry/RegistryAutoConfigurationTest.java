@@ -84,7 +84,7 @@ class RegistryAutoConfigurationTest {
         runner().withPropertyValues("mindconnect.registry.enabled=" + enabled).run(context -> {
             assertThat(context).hasNotFailed();
             assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isPresent();
-            assertThat(context).hasSingleBean(RegistryService.class);
+            assertThat(context).as("asked of the runtime").doesNotHaveBean(RegistryService.class);
         });
     }
 
@@ -105,7 +105,7 @@ class RegistryAutoConfigurationTest {
                 .run(context -> {
                     // The service counted its sources at start: in the start-up namespace, not unbound.
                     assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(RegistryService.class);
+                    assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isPresent();
                     RegistrySourceRepository sources = context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class);
                     assertThat(sources).isNotInstanceOf(FileRegistrySourceRepository.class);
 

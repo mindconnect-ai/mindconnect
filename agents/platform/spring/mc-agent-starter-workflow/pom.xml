@@ -106,10 +106,10 @@
             <artifactId>mc-agent-loop-scripted-model</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The workflows as the caller may read them (ReadCheckedWorkflowRepository). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-access</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

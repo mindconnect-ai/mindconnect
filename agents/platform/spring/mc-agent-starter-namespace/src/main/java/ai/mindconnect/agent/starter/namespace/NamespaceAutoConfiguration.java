@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.starter.namespace;
 
-import ai.mindconnect.agent.starter.session.export.RuntimeExports;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -10,10 +11,8 @@ import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
-import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.namespace.port.out.UserEmailResolver;
 import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.port.in.UserService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -21,8 +20,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.Environment;
 
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -33,12 +32,11 @@ import ai.mindconnect.plugin.PluginRegistry;
  *
  * <p>The namespace store is installation-wide and lives in the runtime, as a
  * {@link NamespacePlugin}, because the runtime resolves a namespace's variables;
- * the runtime installs it with every other, and this starter hands its service to
- * the application. The runtime finds {@link NamespaceToolPaths} on the class path
- * through this starter.
+ * the runtime installs it with every other. The runtime finds {@link NamespaceToolPaths} on the class path
+ * through this starter. A request is somebody's only where the persistence starter keeps the users
+ * ({@link UserStoreCondition}).
  */
 @AutoConfiguration
-@Import(RuntimeExports.Namespaces.class)
 public class NamespaceAutoConfiguration {
 
     /**
@@ -85,14 +83,15 @@ public class NamespaceAutoConfiguration {
     }
 
     /**
-     * Namespaces list people by e-mail; a request carries a user id. The user
-     * service is asked per call because it is made after this bean.
+     * Namespaces list people by e-mail; a request carries a user id. The runtime's
+     * users are asked per call because the runtime is made after this bean.
      */
     @Bean
     @ConditionalOnMissingBean
-    UserEmailResolver userEmailResolver(ObjectProvider<UserService> users) {
-        return id -> Optional.ofNullable(users.getIfAvailable())
-                .flatMap(userService -> userService.findUser(id))
+    UserEmailResolver userEmailResolver(ObjectProvider<LocalManagementRuntime> runtime, Environment environment) {
+        boolean users = UserStoreCondition.present(environment, getClass().getClassLoader());
+        return id -> Optional.ofNullable(users ? runtime.getIfAvailable() : null)
+                .flatMap(found -> found.userService().findUser(id))
                 .map(User::email)
                 .flatMap(Email::parse);
     }
@@ -114,12 +113,13 @@ public class NamespaceAutoConfiguration {
      */
     @Bean
     @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-    FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, NamespaceService namespaceService,
-                                                                  ObjectProvider<UserService> users,
+    FilterRegistrationBean<ScopeBindingFilter> scopeBindingFilter(ScopeSupplier scope, LocalManagementRuntime runtime,
+                                                                  Environment environment,
                                                                   ObjectProvider<HostNamespaceResolver> hosts,
                                                                   ObjectProvider<TokenGroupClaim> tokenGroupClaim) {
+        boolean users = UserStoreCondition.present(environment, getClass().getClassLoader());
         FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
-                new ScopeBindingFilter(scope, namespaceService, users.getIfAvailable(),
+                new ScopeBindingFilter(scope, runtime.namespaceService(), users ? runtime.userService() : null,
                         hosts.getIfAvailable(HostNamespaceResolver::none), tokenGroupClaim.getIfAvailable()));
         registration.setOrder(SecurityProperties.DEFAULT_FILTER_ORDER + 10);
         registration.setName("scopeBindingFilter");

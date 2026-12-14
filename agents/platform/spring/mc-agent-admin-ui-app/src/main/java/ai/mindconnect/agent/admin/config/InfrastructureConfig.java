@@ -4,9 +4,10 @@ import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import okhttp3.OkHttpClient;
@@ -60,11 +61,12 @@ public class InfrastructureConfig {
 
     /**
      * The registry's workflow installer, wired here because this app is the host that
-     * has both a registry and a workflow store; the installer module knows no Spring.
+     * has both a registry and a workflow store; the installer module knows no Spring. Its store reads
+     * only what the caller may read, as the screens' does.
      */
     @Bean
-    WorkflowRegistryInstaller workflowRegistryInstaller(WorkflowDataRepository repository, JsonMapperFactory json) {
-        return new WorkflowRegistryInstaller(repository,
+    WorkflowRegistryInstaller workflowRegistryInstaller(PluginRegistry registry, JsonMapperFactory json) {
+        return new WorkflowRegistryInstaller(ReadCheckedWorkflowRepository.of(registry),
                 new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create(json)), json);
     }
 }

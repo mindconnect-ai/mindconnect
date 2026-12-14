@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.extension.service.DefaultExtensionService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
@@ -120,7 +121,8 @@ class ExtensionApiRouteTest {
 
     @Test
     void what_an_api_route_answers_is_never_wrapped_in_the_admin_layout() {
-        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(PlainAdminUi.withPlainLayout(), extensions);
+        ExtensionPageLayoutAdvice advice = new ExtensionPageLayoutAdvice(PlainAdminUi.withPlainLayout(),
+                RegistryRuntime.offering(ExtensionService.class, extensions));
 
         UiPage onApi = UiPage.of("/api/scheduler/jobs", UiStack.of("body"));
         assertThat(advice.beforeBodyWrite(onApi, null, null, null, request("/api/scheduler/jobs"), null))

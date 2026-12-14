@@ -1,21 +1,14 @@
 package ai.mindconnect.agent.starter.registry;
 
-import java.util.List;
-
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 
 import ai.mindconnect.agent.registry.adapter.initialdata.InitialRegistrySourcesPlugin;
 import ai.mindconnect.agent.registry.plugin.RegistryInstallerSource;
 import ai.mindconnect.agent.registry.plugin.RegistryPlugin;
-import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.agent.registry.port.out.RegistryInstaller;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
 import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -23,7 +16,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 /**
  * Brings the agent registries onto the class path: the runtime finds the {@link RegistryPlugin}, the
  * store of the sources where {@code mindconnect.persistence} keeps them and the GitHub client there. This
- * starter adds what only the application knows, and lifts the service into the context.
+ * starter adds what only the application knows.
  *
  * <p>On by default: nothing is read until somebody opens the screen.
  * {@code mindconnect.registry.enabled=false} takes it away for an installation
@@ -35,7 +28,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "mindconnect.registry", name = "enabled",
         havingValue = "true", matchIfMissing = true)
-@Import(RegistryAutoConfiguration.Exports.class)
 public class RegistryAutoConfiguration {
 
     /**
@@ -58,14 +50,5 @@ public class RegistryAutoConfiguration {
                 registry.provide(RegistryInstallerSource.class, () -> () -> installers.orderedStream().toList());
             }
         };
-    }
-
-    /** The registry's service, for the application's own beans; the rest is in {@code RuntimeExports} of the session starter. */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(RegistryExport.of("registryService", RegistryService.class).unlessPresent());
-        }
     }
 }

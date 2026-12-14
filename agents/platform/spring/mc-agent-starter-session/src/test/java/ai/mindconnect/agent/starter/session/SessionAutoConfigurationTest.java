@@ -78,8 +78,8 @@ class SessionAutoConfigurationTest {
                     }
                 })
                 .run(context -> {
-                    SessionService sessions = context.getBean(SessionService.class);
-                    TurnService turns = context.getBean(TurnService.class);
+                    SessionService sessions = context.getBean(PluginRegistry.class).get(SessionService.class);
+                    TurnService turns = context.getBean(PluginRegistry.class).get(TurnService.class);
                     Session session = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
@@ -89,15 +89,15 @@ class SessionAutoConfigurationTest {
                     assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).findMessages(session.id()))
                             .extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
                     // The same messages, as the management API reads them.
-                    assertThat(context.getBean(SessionManagement.class).getMessages(session.id()))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionManagement.class).getMessages(session.id()))
                             .extracting(managed -> managed.message().text()).containsExactly("Hi", "Hello.");
                     // An agent kept in the management is one the runtime finds by name.
-                    context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
+                    context.getBean(PluginRegistry.class).get(AgentManagement.class).create(ManagedAgent.of(HELPER));
                     assertThat(context.getBean(PluginRegistry.class).all(SessionAgentResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("helper").stream())
                             .map(AgentDefinition::name)).contains("helper");
                     // The same session, as the management API lists it.
-                    assertThat(context.getBean(SessionManagement.class).getSessions(UserId.of("ada")))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionManagement.class).getSessions(UserId.of("ada")))
                             .extracting(listed -> listed.id()).containsExactly(session.id());
                     assertThat(dataDirectory.resolve("test/sessions/" + session.id().value() + "/runtime-session.json"))
                             .exists();
@@ -131,14 +131,14 @@ class SessionAutoConfigurationTest {
                     }
                 })
                 .run(context -> {
-                    Session session = context.getBean(SessionService.class)
+                    Session session = context.getBean(PluginRegistry.class).get(SessionService.class)
                             .createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     directory[0] = context.getBean(PluginRegistry.class).get(UserHome.class)
                             .sessionDirOf("ada", session.id().value()).orElseThrow();
                     Files.createDirectories(directory[0]);
                     Files.writeString(directory[0].resolve("notes.md"), "kept");
 
-                    context.getBean(SessionManagement.class).delete(session.id());
+                    context.getBean(PluginRegistry.class).get(SessionManagement.class).delete(session.id());
                 });
         return directory[0];
     }

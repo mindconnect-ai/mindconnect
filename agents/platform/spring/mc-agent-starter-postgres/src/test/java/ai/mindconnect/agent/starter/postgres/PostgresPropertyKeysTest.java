@@ -66,7 +66,7 @@ class PostgresPropertyKeysTest {
                     assertThat(pool.getMaximumPoolSize()).isEqualTo(3);
                     assertThat(context.getBean(PluginRegistry.class).get(DataSource.class)).isSameAs(pool);
                     assertThat(context.getBean(DataSource.class)).isSameAs(pool);
-                    assertThat(context.getBean(Sql.class).scalar("SELECT 1", Integer.class)).isEqualTo(1);
+                    assertThat(context.getBean(PluginRegistry.class).get(Sql.class).scalar("SELECT 1", Integer.class)).isEqualTo(1);
                 });
     }
 
@@ -165,7 +165,7 @@ class PostgresPropertyKeysTest {
                     assertThat(context).doesNotHaveBean("mindconnectDataSource");
                     assertThat(context.getBean(DataSource.class)).isSameAs(own);
                     assertThat(context.getBean(PluginRegistry.class).get(DataSource.class)).isSameAs(own);
-                    assertThat(context.getBean(Sql.class).scalar("SELECT 1", Integer.class)).isEqualTo(1);
+                    assertThat(context.getBean(PluginRegistry.class).get(Sql.class).scalar("SELECT 1", Integer.class)).isEqualTo(1);
                 });
     }
 

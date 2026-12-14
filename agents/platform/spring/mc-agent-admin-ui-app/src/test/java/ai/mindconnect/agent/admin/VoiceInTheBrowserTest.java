@@ -69,9 +69,14 @@ class VoiceInTheBrowserTest {
 
     @LocalServerPort int port;
     @Autowired TestRestTemplate rest;
-    @Autowired AgentManagement agents;
+    AgentManagement agents;
     @Autowired LocalManagementRuntime runtime;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        agents = runtime.agentManagement();
+    }
 
     @Test
     void the_composer_offers_a_voice_conversation_on_the_browser_path() throws Exception {
