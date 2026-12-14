@@ -3,6 +3,9 @@ package ai.mindconnect.agent.admin.ui.profile;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.OwnRow;
 import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
@@ -20,7 +23,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -39,7 +41,7 @@ class UserMemoryUiServiceTest {
     private final AgentManagement agents = new RepositoryAgentManagement(
             new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))));
     private final UserMemoryUiService service =
-            new UserMemoryUiService(() -> Optional.of(memory), () -> Optional.of(agents));
+            new UserMemoryUiService(RegistryRuntime.over(registry()));
 
     @Test
     void theTabListsTheUsersOwnEntriesWithTheAgentByName() throws Exception {
@@ -126,7 +128,15 @@ class UserMemoryUiServiceTest {
 
     @Test
     void withoutTheMemoryThereIsNoTab() {
-        assertThat(new UserMemoryUiService(Optional::empty, Optional::empty).tab(ALICE)).isEmpty();
+        assertThat(new UserMemoryUiService(RegistryRuntime.empty()).tab(ALICE)).isEmpty();
+    }
+
+    private PluginRegistry registry() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(UserMemoryService.class, () -> memory);
+        registry.provide(AgentManagement.class, () -> agents);
+        registry.start();
+        return registry;
     }
 
     static ai.mindconnect.agent.UserId user(String name) {

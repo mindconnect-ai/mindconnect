@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +51,10 @@ class ConnectionUiServiceTest {
             .acquire(Acquisition.OAuth.of("ms-graph", "Mail.Read"))
             .allowingSeveral();
 
-    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository(),
+            Clock.systemUTC(), new ConnectionTools(provider(registry(EMAIL)), connection -> connection, Optional::empty));
     private final ConnectionUiService ui = new ConnectionUiService(
-            new ToolConnectionService(provider(registry(EMAIL)), provider(service), null));
+            RegistryRuntime.offering(ConnectionService.class, service));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {
