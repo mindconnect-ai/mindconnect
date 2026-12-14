@@ -21,7 +21,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
-import ai.mindconnect.agent.api.service.transcription.TranscriptionEvent;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
 import ai.mindconnect.channel.Subscription;
 
@@ -62,15 +63,15 @@ public class TranscriptionApiController {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        TranscriptionApiService.Job job = transcriptionApiService.submit(
-                TranscriptionApiService.Submission.of(file.getBytes(), file.getOriginalFilename())
+        TranscriptionJob job = transcriptionApiService.submit(
+                TranscriptionSubmission.of(file.getBytes(), file.getOriginalFilename())
                         .withContentType(file.getContentType())
                         .withConfigName(model)
                         .withLanguage(language)
                         .withPrompt(prompt));
         log.info("POST /api/transcriptions file=\"{}\" ({} bytes) → job {}, recording {}",
-                file.getOriginalFilename(), file.getSize(), job.taskId(), job.fileId());
-        return ResponseEntity.accepted().body(TranscriptionJob.queued(job.taskId(), job.fileId()));
+                file.getOriginalFilename(), file.getSize(), job.id(), job.fileId());
+        return ResponseEntity.accepted().body(job);
     }
 
     @Operation(tags = "Transcriptions", summary = "Fetch a transcription job",

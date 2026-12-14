@@ -6,6 +6,7 @@ llm-configs ai.mindconnect.llm.management.plugin.LlmConfigPlugin
 workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
 llm-gateway ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin
 model-gateway ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin
+transcription ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin
 host (anonymous)
 jackson ai.mindconnect.jackson.plugin.JacksonPlugin
 id-json ai.mindconnect.agent.jackson.IdJsonPlugin
@@ -79,6 +80,7 @@ ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-file
 ai.mindconnect.agent.migration.keys.StoredDocuments <- migrations-file
 ai.mindconnect.agent.migration.namespace.NamespaceDocuments <- migrations-file
+ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService <- transcription
 ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository <- trace-repository-file
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
@@ -105,6 +107,7 @@ ai.mindconnect.agent.tool.port.out.ToolRepository <- tool-repository-file
 ai.mindconnect.agent.tool.service.ToolRegistryRef <- tool-registry
 ai.mindconnect.agent.tools.todo.TodoListRepository <- todo-repository-file
 ai.mindconnect.agent.tools.todo.TodoListService <- todo
+ai.mindconnect.agent.tools.usermemory.OwnMemoryService <- user-memory
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository <- user-memory-repository-file
 ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
 ai.mindconnect.filestore.port.out.FileStore <- files

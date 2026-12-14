@@ -13,7 +13,7 @@ import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
-import ai.mindconnect.agent.api.service.AgentVoiceSetting;
+import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

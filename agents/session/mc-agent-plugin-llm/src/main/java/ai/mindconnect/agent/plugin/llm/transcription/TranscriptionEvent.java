@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service.transcription;
+package ai.mindconnect.agent.plugin.llm.transcription;
 
 /**
  * One thing that happened to a transcription job, as a client sees it on the

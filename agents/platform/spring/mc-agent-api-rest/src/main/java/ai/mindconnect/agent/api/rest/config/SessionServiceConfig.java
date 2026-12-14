@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
@@ -18,7 +17,6 @@ import ai.mindconnect.agent.api.service.vectorstore.VectorStoreUploadSpool;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
  * Makes the services behind the session, session file and transcription endpoints of the REST API, each acting for
@@ -74,9 +72,8 @@ public class SessionServiceConfig {
         return new SessionFileCleanup(runtime, spool);
     }
 
-    @Bean(initMethod = "start")
-    TranscriptionApiService transcriptionApiService(TaskQueue queue, FileStore fileStore, LocalManagementRuntime runtime,
-                                                    ObjectMapper objectMapper) {
-        return new TranscriptionApiService(queue, fileStore, runtime, objectMapper, runtime.scopeSupplier());
+    @Bean
+    TranscriptionApiService transcriptionApiService(ManagementRuntime runtime) {
+        return new TranscriptionApiService(runtime);
     }
 }

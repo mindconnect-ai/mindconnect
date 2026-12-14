@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service.transcription;
+package ai.mindconnect.agent.plugin.llm.transcription;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -14,15 +14,15 @@ import ai.mindconnect.taskqueue.TaskStatus;
 
 /**
  * Reads a transcription job out of its task's record: who asked, which recording, the transcript once it is done, and
- * the job as the API shows it or as one event for a client that attached late.
+ * the job as it stands or as one event for a client that attached late.
  */
-final class TranscriptionRecordService {
+final class TranscriptionRecordReader {
 
-    private static final Logger log = LoggerFactory.getLogger(TranscriptionRecordService.class);
+    private static final Logger log = LoggerFactory.getLogger(TranscriptionRecordReader.class);
 
     private final ObjectMapper objectMapper;
 
-    TranscriptionRecordService(ObjectMapper objectMapper) {
+    TranscriptionRecordReader(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 
@@ -52,14 +52,11 @@ final class TranscriptionRecordService {
         return status == TaskStatus.COMPLETED || status == TaskStatus.FAILED || status == TaskStatus.CANCELLED;
     }
 
-    TranscriptionJob asJob(TaskRecord task) {
+    Transcription asTranscription(TaskRecord task) {
         Optional<LlmTranscriptionResult> result = resultOf(task);
-        return new TranscriptionJob(
+        return new Transcription(
                 task.id(),
                 task.status().name().toLowerCase(Locale.ROOT),
-                TranscriptionJob.resultUrl(task.id()),
-                TranscriptionJob.eventsUrl(task.id()),
-                TranscriptionJob.channelId(task.id()),
                 result.map(LlmTranscriptionResult::text).orElse(null),
                 result.map(LlmTranscriptionResult::language).orElse(null),
                 result.map(LlmTranscriptionResult::durationSeconds).orElse(null),
@@ -67,7 +64,7 @@ final class TranscriptionRecordService {
                 result.map(LlmTranscriptionResult::outputTokens).orElse(0),
                 task.failure() == null ? null : task.failure().message(),
                 recordingOf(task).orElse(null),
-                recordingOf(task).map(TranscriptionJob::fileUrl).orElse(null),
+                requesterOf(task),
                 task.submittedAt(),
                 task.endedAt());
     }

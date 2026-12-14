@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.chat.ui.dictation;
 
-import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.AgentVoiceSetting;
+import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -41,7 +41,7 @@ public class DictationUiService {
 
     public static final String API = "/chat/sessions/{sessionId}/voice";
 
-    public static final String CONFIG_NAME = TranscriptionJob.DEFAULT_CONFIG_NAME;
+    public static final String CONFIG_NAME = TranscriptionService.DEFAULT_CONFIG_NAME;
 
     private static final Logger log = LoggerFactory.getLogger(DictationUiService.class);
 

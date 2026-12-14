@@ -6,6 +6,7 @@ llm-configs ai.mindconnect.llm.management.plugin.LlmConfigPlugin
 workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
 llm-gateway ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin
 model-gateway ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin
+transcription ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin
 host (anonymous)
 jackson ai.mindconnect.jackson.plugin.JacksonPlugin
 id-json ai.mindconnect.agent.jackson.IdJsonPlugin
@@ -72,6 +73,7 @@ ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy <- directories
 ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-retention
 ai.mindconnect.agent.management.service.SessionLifecycle <- management
 ai.mindconnect.agent.migration.MigrationRunner <- migrations
+ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService <- transcription
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
 ai.mindconnect.agent.plugin.toolregistry.HostServiceSource <- application
@@ -93,6 +95,7 @@ ai.mindconnect.agent.tool.port.out.ToolEnvironment <- tool-registry
 ai.mindconnect.agent.tool.port.out.ToolRegistry <- tool-registry
 ai.mindconnect.agent.tool.service.ToolRegistryRef <- tool-registry
 ai.mindconnect.agent.tools.todo.TodoListService <- todo
+ai.mindconnect.agent.tools.usermemory.OwnMemoryService <- user-memory
 ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
 ai.mindconnect.filestore.port.out.FileStore <- files
 ai.mindconnect.jackson.JsonMapperFactory <- jackson

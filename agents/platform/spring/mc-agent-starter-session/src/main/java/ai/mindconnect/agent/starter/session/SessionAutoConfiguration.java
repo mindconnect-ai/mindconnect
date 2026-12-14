@@ -37,6 +37,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -185,7 +186,8 @@ public class SessionAutoConfiguration {
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
                 }), new NamespaceScopePlugin(), new FileStorePlugin(), new LlmConfigPlugin(),
-                new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin())
+                new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin(),
+                new TranscriptionPlugin())
                 .forEach(registry::install);
 
         var builder = new ManagementRuntimeBuilder()

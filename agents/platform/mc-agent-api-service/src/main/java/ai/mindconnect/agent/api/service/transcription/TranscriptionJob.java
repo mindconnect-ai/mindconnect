@@ -2,6 +2,8 @@ package ai.mindconnect.agent.api.service.transcription;
 
 import java.time.Instant;
 
+import ai.mindconnect.agent.plugin.llm.transcription.Transcription;
+
 
 /**
  * A transcription job as the API answers with it, on submitting and on polling: its id and status,
@@ -41,21 +43,12 @@ public record TranscriptionJob(
         Instant endedAt
 ) {
 
-    /**
-     * The LLM config a job uses when the request names none. A name, not a
-     * model: an alias of this name decides what actually serves.
-     */
-    public static final String DEFAULT_CONFIG_NAME = "speech-to-text";
-
-    /** The job as it is answered on submitting: queued, nothing read yet. */
-    public static TranscriptionJob queued(String id, String fileId) {
-        return new TranscriptionJob(id, "queued", resultUrl(id), eventsUrl(id), channelId(id),
-                null, null, null, 0, 0, null, fileId, fileUrl(fileId), null, null);
-    }
-
-    /** The channel a job publishes its events on, derived from its task id. */
-    public static String channelId(String id) {
-        return "transcription-" + id;
+    /** The job as the runtime has it, with where to fetch and watch it and its recording. */
+    public static TranscriptionJob of(Transcription job) {
+        return new TranscriptionJob(job.id(), job.status(), resultUrl(job.id()), eventsUrl(job.id()),
+                Transcription.channelId(job.id()), job.text(), job.language(), job.durationSeconds(),
+                job.inputTokens(), job.outputTokens(), job.error(), job.fileId(), fileUrl(job.fileId()),
+                job.submittedAt(), job.endedAt());
     }
 
     public static String resultUrl(String id) {

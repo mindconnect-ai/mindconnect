@@ -8,6 +8,7 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedAgentResolver;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
@@ -63,5 +64,7 @@ public final class AccessCheck {
                 follower.get()));
         registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
                 follower.get()));
+        registry.decorate(TranscriptionService.class, transcriptions -> new AccessCheckedTranscriptionService(
+                transcriptions, guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }
 }

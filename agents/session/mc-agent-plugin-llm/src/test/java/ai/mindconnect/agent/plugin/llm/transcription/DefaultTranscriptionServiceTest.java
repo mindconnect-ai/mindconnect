@@ -1,9 +1,7 @@
-package ai.mindconnect.agent.api.service.transcription;
+package ai.mindconnect.agent.plugin.llm.transcription;
 
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.RegistryRuntime;
-import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -46,18 +44,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * A transcription as a queued job: the recording travels through the file
  * store rather than the payload, the transcript comes back as the task's
- * result, and the job's channel carries what happened.
+ * result, and the job's channel carries what happened. Who may read a job is
+ * the access plugin's to decide, not this service's.
  */
-class TranscriptionApiServiceTest {
+class DefaultTranscriptionServiceTest {
 
     private static final byte[] AUDIO = "pretend this is opus".getBytes(StandardCharsets.UTF_8);
     private static final Scope ALICE = Scope.of(Namespace.DEFAULT, UserId.of("alice"));
-    private static final Scope BOB = Scope.of(Namespace.DEFAULT, UserId.of("bob"));
 
     private final ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(ALICE);
     private LocalTaskQueue queue;
     private StubFileStore files;
-    private TranscriptionApiService service;
+    private DefaultTranscriptionService service;
     private final AtomicReference<String> usedConfig = new AtomicReference<>();
     private volatile LlmTranscriptionGateway gateway;
 
@@ -71,8 +69,9 @@ class TranscriptionApiServiceTest {
         };
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(LlmTranscriptionGateway.class, () -> request -> gateway.transcribe(request));
-        service = new TranscriptionApiService(queue, files, RegistryRuntime.over(registry), new ObjectMapper(), scope);
-        service.start();
+        registry.provide(ScopeSupplier.class, () -> scope);
+        service = new DefaultTranscriptionService(queue, files, scope, new ObjectMapper(), registry);
+        service.registerWorker();
     }
 
     @AfterEach
@@ -82,9 +81,9 @@ class TranscriptionApiServiceTest {
 
     @Test
     void theRecordingGoesToTheStoreAndItsIdIntoThePayload() throws Exception {
-        TranscriptionApiService.Job job = submit();
+        Transcription job = submit();
 
-        TaskRecord task = queue.get(job.taskId()).orElseThrow();
+        TaskRecord task = queue.get(job.id()).orElseThrow();
         assertThat(job.fileId()).isEqualTo(task.payload().get("fileId"));
         assertThat(task.payload()).containsEntry("filename", "speech.webm").containsEntry("userId", "alice");
         assertThat(task.payload().values()).noneMatch(v -> v instanceof byte[]);
@@ -93,22 +92,22 @@ class TranscriptionApiServiceTest {
 
     @Test
     void theTranscriptComesBackAsTheJobsResult() throws Exception {
-        String taskId = service.submit(TranscriptionApiService.Submission.of(AUDIO, "speech.webm")
-                .withContentType("audio/webm").withLanguage("en").withPrompt("Mindconnect")).taskId();
+        String taskId = service.submit(TranscriptionSubmission.of(AUDIO, "speech.webm")
+                .withContentType("audio/webm").withLanguage("en").withPrompt("Mindconnect")).id();
         queue.await(taskId, Duration.ofSeconds(5));
 
-        TranscriptionJob done = service.result(taskId, Duration.ZERO).orElseThrow();
+        Transcription done = service.findTranscription(taskId, Duration.ZERO).orElseThrow();
 
         assertThat(done.status()).isEqualTo("completed");
         assertThat(done.text()).isEqualTo("what was said");
         assertThat(done.language()).isEqualTo("english");
-        assertThat(usedConfig.get()).isEqualTo(TranscriptionJob.DEFAULT_CONFIG_NAME);
+        assertThat(usedConfig.get()).isEqualTo(TranscriptionService.DEFAULT_CONFIG_NAME);
     }
 
     @Test
     void aNamedConfigIsPassedThrough() throws Exception {
-        String taskId = service.submit(TranscriptionApiService.Submission.of(AUDIO, "speech.webm")
-                .withContentType("audio/webm").withConfigName("whisper-local")).taskId();
+        String taskId = service.submit(TranscriptionSubmission.of(AUDIO, "speech.webm")
+                .withContentType("audio/webm").withConfigName("whisper-local")).id();
 
         queue.await(taskId, Duration.ofSeconds(5));
 
@@ -121,8 +120,8 @@ class TranscriptionApiServiceTest {
             throw new IllegalStateException("provider is down");
         };
 
-        TranscriptionApiService.Job job = submit();
-        TaskRecord done = queue.await(job.taskId(), Duration.ofSeconds(10));
+        Transcription job = submit();
+        TaskRecord done = queue.await(job.id(), Duration.ofSeconds(10));
 
         assertThat(done.status()).isEqualTo(TaskStatus.FAILED);
         assertThat(done.failure().message()).contains("provider is down");
@@ -133,9 +132,9 @@ class TranscriptionApiServiceTest {
     void theEventsCarryTheRunFromQueuedToTheTranscript() throws Exception {
         List<TranscriptionEvent> seen = new CopyOnWriteArrayList<>();
         CountDownLatch finished = new CountDownLatch(1);
-        String taskId = submit().taskId();
+        String taskId = submit().id();
 
-        assertThat(service.events(taskId, 0, event -> {
+        assertThat(service.listen(taskId, 0, event -> {
             seen.add(event);
             if ("completed".equals(event.status())) finished.countDown();
         })).isPresent();
@@ -155,9 +154,9 @@ class TranscriptionApiServiceTest {
             }
             return new LlmTranscriptionResult("eventually", null, null, 0, 0, null);
         };
-        String taskId = submit().taskId();
+        String taskId = submit().id();
 
-        Optional<TranscriptionJob> waited = service.result(taskId, Duration.ofMillis(200));
+        Optional<Transcription> waited = service.findTranscription(taskId, Duration.ofMillis(200));
 
         assertThat(waited).isPresent();
         assertThat(waited.get().status()).isNotEqualTo("completed");
@@ -167,29 +166,36 @@ class TranscriptionApiServiceTest {
 
     @Test
     void anUnknownJobIsEmpty() {
-        assertThat(service.result("task_nobody", Duration.ofMillis(50))).isEmpty();
-        assertThat(service.events("task_nobody", 0, event -> { })).isEmpty();
+        assertThat(service.findTranscription("task_nobody", Duration.ofMillis(50))).isEmpty();
+        assertThat(service.listen("task_nobody", 0, event -> { })).isEmpty();
     }
 
     @Test
-    void anotherUserNeitherReadsNorWatchesTheJob() throws Exception {
-        String taskId = submit().taskId();
+    void theJobNamesItsRequester() throws Exception {
+        String taskId = submit().id();
         queue.await(taskId, Duration.ofSeconds(5));
 
-        assertThat(scope.runIn(BOB, () -> service.result(taskId, Duration.ZERO))).isEmpty();
-        assertThat(scope.runIn(BOB, () -> service.events(taskId, 0, event -> { }))).isEmpty();
-        assertThat(service.result(taskId, Duration.ZERO)).isPresent();
+        assertThat(service.findTranscription(taskId, Duration.ZERO)).get().extracting(Transcription::requester)
+                .isEqualTo(Optional.of(UserId.of("alice")));
     }
 
     @Test
-    void nobodyMayNotSubmit() {
-        assertThatThrownBy(() -> scope.callIn(Scope.system(Namespace.DEFAULT), this::submit))
-                .isInstanceOfSatisfying(RequestRefusedException.class,
-                        e -> assertThat(e.reason()).isEqualTo(RequestRefusedException.Reason.UNAUTHENTICATED));
+    void anotherTaskIsNoTranscription() {
+        queue.register("other", context -> ai.mindconnect.taskqueue.TaskOutcome.done("x"));
+        String other = queue.submit(ai.mindconnect.taskqueue.TaskSubmission.of("other", Map.of()));
+
+        assertThat(service.findTranscription(other, Duration.ZERO)).isEmpty();
+        assertThat(service.listen(other, 0, event -> { })).isEmpty();
     }
 
-    private TranscriptionApiService.Job submit() throws IOException {
-        return service.submit(TranscriptionApiService.Submission.of(AUDIO, "speech.webm").withContentType("audio/webm"));
+    @Test
+    void aScopeWithoutAUserMayNotSubmit() {
+        assertThatThrownBy(() -> scope.callIn(Scope.system(Namespace.DEFAULT), this::submit))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    private Transcription submit() throws IOException {
+        return service.submit(TranscriptionSubmission.of(AUDIO, "speech.webm").withContentType("audio/webm"));
     }
 
     // ── Stubs ──────────────────────────────────────────────────────────────

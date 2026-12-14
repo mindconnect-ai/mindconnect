@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import ai.mindconnect.agent.admin.ui.common.FormDiff;
-import ai.mindconnect.agent.api.service.AgentVoiceSetting;
+import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;

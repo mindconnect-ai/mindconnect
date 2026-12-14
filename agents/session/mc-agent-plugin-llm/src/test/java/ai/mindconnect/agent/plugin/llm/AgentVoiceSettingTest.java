@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service;
+package ai.mindconnect.agent.plugin.llm;
 
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;

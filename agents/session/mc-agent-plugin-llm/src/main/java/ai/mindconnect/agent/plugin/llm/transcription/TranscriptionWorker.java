@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.service.transcription;
+package ai.mindconnect.agent.plugin.llm.transcription;
 
 import java.io.InputStream;
 import java.util.Map;
@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.domain.FileId;
@@ -16,6 +15,7 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 
@@ -25,19 +25,19 @@ import ai.mindconnect.taskqueue.TaskOutcome;
  * duration survive with it. Whatever happens is published on the job's channel before it reaches the queue, so a
  * watcher learns of it without asking — the failure too, which the queue would otherwise only record.
  */
-final class TranscriptionWorkService {
+final class TranscriptionWorker {
 
-    private static final Logger log = LoggerFactory.getLogger(TranscriptionWorkService.class);
+    private static final Logger log = LoggerFactory.getLogger(TranscriptionWorker.class);
 
     private final FileStore fileStore;
-    private final ManagementRuntime runtime;
-    private final TranscriptionChannelService channels;
+    private final PluginRegistry registry;
+    private final TranscriptionChannel channels;
     private final ObjectMapper objectMapper;
 
-    TranscriptionWorkService(FileStore fileStore, ManagementRuntime runtime, TranscriptionChannelService channels,
+    TranscriptionWorker(FileStore fileStore, PluginRegistry registry, TranscriptionChannel channels,
                              ObjectMapper objectMapper) {
         this.fileStore = fileStore;
-        this.runtime = runtime;
+        this.registry = registry;
         this.channels = channels;
         this.objectMapper = objectMapper;
     }
@@ -65,7 +65,7 @@ final class TranscriptionWorkService {
                 .orElseThrow(() -> new IllegalStateException("This server has no speech-to-text gateway"));
         byte[] audio = scope().callIn(Scope.system(scope().namespace()), () -> recording(fileId));
         String configName = payload.get("configName") == null
-                ? TranscriptionJob.DEFAULT_CONFIG_NAME : string(payload, "configName");
+                ? TranscriptionService.DEFAULT_CONFIG_NAME : string(payload, "configName");
         LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(configName, audio,
                 string(payload, "filename"), string(payload, "contentType"),
                 string(payload, "language"), string(payload, "prompt"));
@@ -90,11 +90,11 @@ final class TranscriptionWorkService {
     }
 
     private ScopeSupplier scope() {
-        return runtime.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
+        return registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local);
     }
 
     private Optional<LlmTranscriptionGateway> transcriptionGateway() {
-        return runtime.find(LlmTranscriptionGateway.class);
+        return registry.find(LlmTranscriptionGateway.class);
     }
 
     private static String string(Map<String, Object> payload, String key) {
