@@ -104,7 +104,7 @@ public class SessionApiController {
     @GetMapping("/sessions")
     public List<SessionSummary> getSessions(@RequestParam String agentId,
                                               @RequestParam(defaultValue = "false") boolean all) {
-        log.info("GET /api/sessions agentId={} all={} user={}", agentId, all);
+        log.info("GET /api/sessions agentId={} all={}", agentId, all);
         List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId))
                 : sessionApiService.getOwnSessions(AgentId.of(agentId));
         log.info("Found {} session(s)", sessions.size());
