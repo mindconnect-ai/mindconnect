@@ -426,7 +426,7 @@ class VoiceTurnTest {
             spoken.add(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         };
-        VoiceContext context = new VoiceContext(registry, null, null, TestSessionHandles.runtime(registry),
+        VoiceContext context = new VoiceContext(registry, TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceTurn(context, TestSessionHandles.handle(registry, SESSION), input, "de", null,

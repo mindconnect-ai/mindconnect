@@ -2,18 +2,19 @@ package ai.mindconnect.agent.voice.websocket;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
-import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionStarter;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -46,7 +48,7 @@ class VoiceWebSocketHandlerTest {
     private final List<String> closed = new ArrayList<>();
     private final WebSocketSession session = session();
     private final VoiceWebSocketHandler handler = new VoiceWebSocketHandler(new VoiceContext(
-            null, new RefusingSessionStarter(), new HiddenSessionAccess(), null, null, null, null, null,
+            null, refusingRuntime(), null, null, null, null,
             ScopeSupplier.local(), new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE)), JSON);
 
     @BeforeEach
@@ -186,31 +188,37 @@ class VoiceWebSocketHandlerTest {
                 });
     }
 
-    /** The access policy lets the caller see the agent but not start a session on it. */
-    private static final class RefusingSessionStarter extends SessionStarter {
-
-        RefusingSessionStarter() {
-            super(null);
-        }
-
-        @Override
-        public ManagedSession startSession(AgentId agent, UserId user, String type, String workingDirectory,
-                                   List<String> additionalDirectories) {
-            throw new AccessDeniedException(AccessPrincipal.of(ScopeSupplier.local().get().withUser(user)),
-                    AccessAction.USE, AccessResource.Agent.of(agent.value()));
-        }
+    /**
+     * The access policy lets the caller see the agent but not start a session on it, and hides every session: the
+     * checked session management refuses the start and finds no session.
+     */
+    private static ManagementRuntime refusingRuntime() {
+        ManagedAgent agent = new ManagedAgent(AgentId.of("a1"), AgentDefinition.of("a1", "model"), Optional.empty(),
+                Optional.empty(), Optional.empty(), ManagedAgent.Status.ACTIVE, Optional.empty(), Optional.empty(), 1);
+        AgentManagement agents = only(AgentManagement.class, (method, args) -> switch (method.getName()) {
+            case "findAgentById" -> Optional.of(agent);
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+        SessionManagement sessions = only(SessionManagement.class, (method, args) -> switch (method.getName()) {
+            case "findSession" -> Optional.empty();
+            case "createSession" -> throw new AccessDeniedException(
+                    AccessPrincipal.of(ScopeSupplier.local().get().withUser(((SessionSpec) args[0]).userId())),
+                    AccessAction.USE, AccessResource.Agent.of(agent.id().value()));
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
+        return only(ManagementRuntime.class, (method, args) -> switch (method.getName()) {
+            case "agentManagement" -> agents;
+            case "sessionManagement" -> sessions;
+            default -> throw new UnsupportedOperationException(method.getName());
+        });
     }
 
-    /** Every session is one the caller may not see. */
-    private static final class HiddenSessionAccess extends SessionAccess {
+    private interface Answer {
+        Object answer(java.lang.reflect.Method method, Object[] args) throws Throwable;
+    }
 
-        HiddenSessionAccess() {
-            super(null, null);
-        }
-
-        @Override
-        public ManagedSession openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
-            throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
-        }
+    private static <T> T only(Class<T> type, Answer answer) {
+        return type.cast(Proxy.newProxyInstance(VoiceWebSocketHandlerTest.class.getClassLoader(), new Class<?>[]{type},
+                (proxy, method, args) -> answer.answer(method, args)));
     }
 }

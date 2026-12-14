@@ -5,7 +5,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -232,7 +231,7 @@ class VoiceGreetingTest {
                     String name = (String) args[0];
                     return existing.contains(name) ? Optional.of(LlmConfig.alias(name, "behind")) : Optional.empty();
                 });
-        VoiceContext context = new VoiceContext(registry, null, new OwnSessionAccess(), TestSessionHandles.runtime(registry),
+        VoiceContext context = new VoiceContext(registry, TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, speech, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
@@ -281,17 +280,4 @@ class VoiceGreetingTest {
                 Optional.empty()));
     }
 
-    /** The caller's own session. */
-    private static final class OwnSessionAccess extends SessionAccess {
-
-        OwnSessionAccess() {
-            super(null, null);
-        }
-
-        @Override
-        public ManagedSession openOrRefuse(SessionId sessionId, UserId caller, AccessAction action) {
-            return new ManagedSession(sessionId, caller, Optional.empty(), Optional.empty(), Optional.empty(),
-                    ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
-        }
-    }
 }
