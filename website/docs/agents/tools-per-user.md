@@ -18,14 +18,14 @@ In an installation ([Many users and namespaces](./many-users.md)) a tool from th
 switched on for one user alone, without any agent naming it. From `UserToolDemo`:
 
 ```java
-try (LocalManagementRuntime mgmtRt = mgmtRuntime(data)) {
+try (LocalManagementRuntime runtime = runtime(data)) {
     // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
-    mgmtRt.scopeSupplier().runIn(anna, () -> mgmtRt.get(ToolRepository.class)
-            .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
-    orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
+    runtime.in(Scope.system(acme)).get(ToolRepository.class)
+            .save("order_status", ToolSettings.none().withUsersMayAdd(true));
+    orderStatus = runtime.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
     System.out.println("1. order_status switched on for anna, not for bob");
-    System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
-    System.out.println("   bob:  " + ask(mgmtRt, bob, assistant, question));
+    System.out.println("   anna: " + ask(runtime, anna, assistant, question));
+    System.out.println("   bob:  " + ask(runtime, bob, assistant, question));
 }
 ```
 

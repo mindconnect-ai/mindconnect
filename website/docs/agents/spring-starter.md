@@ -82,13 +82,13 @@ WorldClock worldClock() {
 }
 
 @Bean
-CommandLineRunner askOnce(ManagementRuntime management) {
+CommandLineRunner askOnce(ManagementRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")
                 .withInstructions("You answer in one sentence.")
                 .withTools("current_time");
-        try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
+        try (ManagedSessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);
             System.out.println(session.ask(question));

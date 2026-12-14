@@ -96,7 +96,7 @@ own:
 return new SessionRuntimeBuilder()
         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                 .withApiKey(System.getenv("OPENAI_API_KEY")))
-        // Kept to hand: the demo asks it for the gateway's admin and the users' tools.
+        // Kept to hand: the demo asks its hooks what a turn would offer the model.
         .registry(registry)
         // The tools of the installation, the MCP servers' among them, and what each user adds to them.
         .plugin(new ToolRegistryPlugin())

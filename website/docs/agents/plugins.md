@@ -201,16 +201,20 @@ How a program gives the values is on [Guards and hooks](./guards-and-hooks.md#gi
 
 Each runtime has one registry, a `DefaultPluginRegistry` the builder makes. A host that wants more
 than the runtime hands out makes its own and passes it with `registry(…)`; what it installed or
-provided there before comes first, and the runtime starts and closes it. From `SessionStatusDemo`:
+provided there before comes first, and the runtime starts and closes it. From `SettingsDemo`:
 
 ```java
 PluginRegistry registry = new DefaultPluginRegistry();
-try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
-        .registry(registry)
+registry.provide(SettingSource.class, () -> SettingSource.of(Map.of(
+    "agent.sub-agents.max-depth", "2",
+    "agent.tools.permission-mode", "ask")));
+
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .registry(registry)
 ```
 
 ```java
-TurnService turnService = registry.get(TurnService.class);
+for (Setting<?> setting : registry.settings()) {
 ```
 
 Without a registry of its own, a program asks the runtime: `runtime.get(Class)` on `SessionRuntime`

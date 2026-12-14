@@ -106,7 +106,6 @@ except the LLM traces, which go to a Postgres database of their own:
 try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .chatGateway(ANSWERING).defaultModel("fast")
         .dataDirectory(data)
-        .registry(registry)
         .setting(PersistenceSetting.of(Persistence.MEMORY))
         .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
         .setting("traces", traces)

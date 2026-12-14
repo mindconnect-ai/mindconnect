@@ -36,7 +36,7 @@ try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                     + session.ask("Who do you work for, and what do you make?"));
         }
     }
-    for (Scope scope : List.of(acme, globex, Scope.local().withUser(anna))) {
+    for (Scope scope : List.of(acme, globex, Scope.of(Namespace.DEFAULT, anna))) {
         int numberOfSessions = runtime.in(scope).sessionManagement().getSessions(anna).size();
         System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
     }
@@ -46,8 +46,9 @@ try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
 One runtime serves many namespaces. Sessions, agents, skills and the operator's tool settings are
 kept per namespace: `runtime.in(Scope.of(namespace, user))` is the runtime seen from that scope, and
 everything got or done through it works there, on any thread. The handles it opens are the runtime's
-and close with it. A program with one namespace takes `runtime.in(Scope.local())`, the namespace
-`local` on nobody's behalf, or the scope it gave the builder. `scopeSupplier().runIn(scope, body)` binds a scope to the
+and close with it. A program with one namespace acts for a user with
+`runtime.in(Scope.of(Namespace.DEFAULT, user))`; where nothing is bound, the runtime itself acts as
+`Scope.local()`, the system of the namespace `local`, or as the home scope the program gave the builder. `scopeSupplier().runIn(scope, body)` binds a scope to the
 calling thread for a body that needs it bound — the session runtime underneath, say. Users, their own
 tools and the namespaces are kept for the whole installation, under `<data>/system`.
 
@@ -108,20 +109,20 @@ runs on the definition the session keeps.
 session goes on with the agent as it began; a fork taken up on the edited agent keeps the history:
 
 ```java
-ManagementRuntime inLocal = mgmtRuntime.in(Scope.local().withUser(ada));
-ManagedAgent agent = inLocal.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
+ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada")));
+ManagedAgent agent = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
         .withDescription("Explains household things.")
         .withInstructions("Answer in one short sentence, in English.")));
-ManagedSessionHandle session = inLocal.openSession("explainer");
+ManagedSessionHandle session = ada.openSession("explainer");
 
 System.out.println("1. " + session.ask(question));
 
-inLocal.agentManagement().update(agent.id(), agent.version(), stored ->
+ada.agentManagement().update(agent.id(), agent.version(), stored ->
         stored.withDefinition(stored.definition()
                 .withInstructions("Answer in one short sentence, in German.")));
 
 System.out.println("2. same session: " + session.ask(question));
-System.out.println("   its agent: " + inLocal.sessionManagement().getSession(session.sessionId())
+System.out.println("   its agent: " + ada.sessionManagement().getSession(session.sessionId())
         .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
 ManagedSessionHandle fork = session.fork();
 fork.useAgent("explainer");
@@ -147,7 +148,7 @@ every question about the company to the researcher, in the background when the q
 others:
 
 ```java
-ManagementRuntime ada = runtime.in(Scope.local().withUser(UserId.of("ada")));
+ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada")));
 ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("researcher", "gpt-6-luna")
         .withDescription("Looks things up in the archive of the company Nordlicht.")
         .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
