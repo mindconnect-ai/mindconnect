@@ -189,7 +189,7 @@ A tool that changes something outside the conversation says so
 (`Tool.needsApproval()`), and where no permission rule covers it, the turn
 stops for an approval. Asking by default: `bash`, `file_write`, `file_edit`,
 `document_write`, `process_kill`, `code_execute` (local and remote), the mail
-tools that send, move, delete or mark read, the calendar tools that create,
+tools that send, move, delete or mark read, `mail_attachment_fetch`, the calendar tools that create,
 update or delete, `vector_upsert`, `vector_ingest_file`, `vector_delete_file`,
 every workflow tool and every MCP tool. In 0.8.4 they ran unasked.
 
