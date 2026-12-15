@@ -183,6 +183,7 @@
         <module>platform/spring/mc-agent-voice-websocket</module>
         <module>platform/spring/mc-agent-starter-voice</module>
         <module>platform/spring/mc-agent-chat-ui-rest</module>
+        <module>platform/mc-agent-registry-admin-ui-service</module>
         <module>platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-app</module>
