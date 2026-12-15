@@ -91,8 +91,8 @@ public final class McpMultiToolProvider implements MultiToolProvider, AutoClosea
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.gateway = env.get(McpGateway.class).orElse(null);
-        this.scope = env.get(ScopeSupplier.class).orElse(ScopeSupplier.local());
+        this.gateway = env.find(McpGateway.class).orElse(null);
+        this.scope = env.find(ScopeSupplier.class).orElse(ScopeSupplier.local());
         if (gateway == null) {
             log.debug("no McpGateway available — MCP tools stay out of the catalog");
         }

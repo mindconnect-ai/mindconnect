@@ -30,7 +30,7 @@ public final class WebSearchToolFactory implements ToolFactory {
 
     @Override public void bind(ToolEnvironment env) {
         this.apiKey = env.setting(API_KEY);
-        this.json = env.require(JsonMapperFactory.class);
+        this.json = env.get(JsonMapperFactory.class);
     }
 
     /** Without a key there is nothing to search with; said only where an agent names the tool. */

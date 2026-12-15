@@ -53,9 +53,9 @@ public class CalendarToolProvider implements MultiToolProvider {
     /** The host's own {@link CalendarAccounts} when it has one, else one on the runtime's connections. */
     @Override
     public void bind(ToolEnvironment env) {
-        link = env.get(EventLink.class).orElse(null);
-        bind(env.get(CalendarAccounts.class)
-                .orElseGet(() -> env.get(ConnectionResolver.class).map(CalendarAccounts::new).orElse(null)),
+        link = env.find(EventLink.class).orElse(null);
+        bind(env.find(CalendarAccounts.class)
+                .orElseGet(() -> env.find(ConnectionResolver.class).map(CalendarAccounts::new).orElse(null)),
                 UserTimeZone.of(env));
     }
 

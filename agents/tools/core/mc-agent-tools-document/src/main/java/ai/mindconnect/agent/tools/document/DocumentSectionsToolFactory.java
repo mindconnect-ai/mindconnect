@@ -19,7 +19,7 @@ public final class DocumentSectionsToolFactory extends FileRootedToolFactory {
 
     @Override public void bind(ToolEnvironment env) {
         super.bind(env);
-        this.json = env.require(JsonMapperFactory.class);
+        this.json = env.get(JsonMapperFactory.class);
     }
 
     @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

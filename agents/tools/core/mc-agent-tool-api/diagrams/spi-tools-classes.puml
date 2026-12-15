@@ -10,10 +10,10 @@ package tool {
     +toString(): String
   }
   interface ToolEnvironment {
-    +get(type: Class<T>): Optional<T>
-    +getString(key: String): Optional<String>
-    +require(type: Class<T>): T
-    +requireString(key: String): String
+    +find(type: Class<T>): Optional<T>
+    +findString(key: String): Optional<String>
+    +get(type: Class<T>): T
+    +getString(key: String): String
   }
   class ToolRegistryRef {
     -registry: ToolRegistry

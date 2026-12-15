@@ -125,8 +125,8 @@ public final class VectorIngestFileTool implements Tool {
         /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
-            this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
-            this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
+            this.baseDir = env.findString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
+            this.reader = FileTextReader.chained(env.find(DocumentTextReader.class));
         }
 
         @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

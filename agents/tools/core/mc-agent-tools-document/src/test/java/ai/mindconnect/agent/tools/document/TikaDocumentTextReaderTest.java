@@ -88,9 +88,9 @@ class TikaDocumentTextReaderTest {
         try {
             WebReadToolFactory factory = new WebReadToolFactory();
             factory.bind(new ToolEnvironment() {
-                @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
+                @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
                 // The PDF is served on loopback, which web_read refuses unless the operator allows it.
-                @Override public Optional<String> getString(String key) {
+                @Override public Optional<String> findString(String key) {
                     return key.equals(WebReadToolFactory.INTERNAL_ADDRESSES.key()) ? Optional.of("true") : Optional.empty();
                 }
             });

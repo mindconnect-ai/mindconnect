@@ -21,7 +21,7 @@ public final class DiceToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        diceRollRepository = env.get(DiceRollRepository.class).orElse(null);
+        diceRollRepository = env.find(DiceRollRepository.class).orElse(null);
     }
 
     @Override

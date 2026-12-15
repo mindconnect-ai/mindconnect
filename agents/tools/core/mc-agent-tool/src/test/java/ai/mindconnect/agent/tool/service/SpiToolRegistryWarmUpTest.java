@@ -21,8 +21,8 @@ class SpiToolRegistryWarmUpTest {
 
     /** Nothing in these tests asks the environment for anything. */
     private static final ToolEnvironment EMPTY = new ToolEnvironment() {
-        @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-        @Override public Optional<String> getString(String key) { return Optional.empty(); }
+        @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+        @Override public Optional<String> findString(String key) { return Optional.empty(); }
     };
 
     private SpiToolRegistry registry;

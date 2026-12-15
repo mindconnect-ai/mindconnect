@@ -270,7 +270,7 @@ public final class TodoReadToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.service = env.get(TodoListService.class).orElse(null);
+        this.service = env.find(TodoListService.class).orElse(null);
     }
 
     @Override
@@ -290,10 +290,10 @@ public final class TodoReadToolFactory implements ToolFactory {
 it wants to expose to tools:
 
 ```java
-env.get(MyService.class);        // Optional<MyService>
-env.require(MyService.class);    // throws if missing
-env.getString("api-key");        // Optional<String>
-env.requireString("base-dir");   // throws if missing
+env.find(MyService.class);       // Optional<MyService>
+env.get(MyService.class);        // throws if missing
+env.findString("api-key");       // Optional<String>
+env.getString("base-dir");       // throws if missing
 ```
 
 A factory should request **only** what it uses — there is no shared

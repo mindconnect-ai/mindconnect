@@ -45,7 +45,7 @@ public interface UserTimeZone {
 
     /** The host's resolver from the tool environment, or {@link #system()} when it has none. */
     static UserTimeZone of(ToolEnvironment env) {
-        return env == null ? system() : env.get(UserTimeZone.class).orElseGet(UserTimeZone::system);
+        return env == null ? system() : env.find(UserTimeZone.class).orElseGet(UserTimeZone::system);
     }
 
     /**

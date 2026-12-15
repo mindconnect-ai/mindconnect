@@ -88,14 +88,14 @@ public class MailToolProvider implements MultiToolProvider {
      */
     @Override
     public void bind(ToolEnvironment env) {
-        link = env.get(MailLink.class).orElse(null);
-        MailAccounts accounts = env.get(MailAccounts.class)
-                .orElseGet(() -> env.get(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
-        bind(accounts, env.get(MailListViews.class).orElse(null),
-                env.get(CurrentView.class).orElseGet(CurrentView.Memory::new),
-                env.get(MailIndex.class).orElse(null), UserTimeZone.of(env));
+        link = env.find(MailLink.class).orElse(null);
+        MailAccounts accounts = env.find(MailAccounts.class)
+                .orElseGet(() -> env.find(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
+        bind(accounts, env.find(MailListViews.class).orElse(null),
+                env.find(CurrentView.class).orElseGet(CurrentView.Memory::new),
+                env.find(MailIndex.class).orElse(null), UserTimeZone.of(env));
         if (accounts != null) {
-            attachments = new MailAttachmentTools(accounts, reader(env.get(DocumentTextReader.class)), Workspace.of(env));
+            attachments = new MailAttachmentTools(accounts, reader(env.find(DocumentTextReader.class)), Workspace.of(env));
         }
     }
 

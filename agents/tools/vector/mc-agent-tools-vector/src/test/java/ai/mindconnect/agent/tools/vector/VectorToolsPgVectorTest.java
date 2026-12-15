@@ -103,11 +103,11 @@ class VectorToolsPgVectorTest {
         VectorStoreService stores = registry.get(VectorStoreService.class);
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) stores);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return Optional.empty();
             }
         };

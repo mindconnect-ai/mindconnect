@@ -352,8 +352,8 @@ class CodeExecutionServiceTest {
 
     private static ToolEnvironment env(Map<String, String> strings) {
         return new ToolEnvironment() {
-            @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-            @Override public Optional<String> getString(String key) {
+            @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) {
                 return Optional.ofNullable(strings.get(key)).filter(s -> !s.isBlank());
             }
         };

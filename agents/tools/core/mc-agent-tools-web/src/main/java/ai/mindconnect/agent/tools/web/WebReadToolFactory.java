@@ -42,7 +42,7 @@ public final class WebReadToolFactory implements ToolFactory {
     @Override public void bind(ToolEnvironment env) {
         internalAddresses = env.setting(INTERNAL_ADDRESSES);
         List<DocumentTextReader> chain = new ArrayList<>();
-        env.get(DocumentTextReader.class).ifPresent(chain::add);
+        env.find(DocumentTextReader.class).ifPresent(chain::add);
         ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);
         chain.add(new HtmlTextReader());
         reader = DocumentTextReader.combined(chain);

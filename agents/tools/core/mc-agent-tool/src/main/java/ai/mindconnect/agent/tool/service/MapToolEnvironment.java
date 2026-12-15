@@ -36,7 +36,7 @@ public final class MapToolEnvironment implements ToolEnvironment {
     public static Builder builder() { return new Builder(); }
 
     @Override
-    public <T> Optional<T> get(Class<T> type) {
+    public <T> Optional<T> find(Class<T> type) {
         Object value = services.get(type);
         if (value == null) {
             value = services.values().stream().filter(type::isInstance).findFirst().orElse(null);
@@ -48,7 +48,7 @@ public final class MapToolEnvironment implements ToolEnvironment {
     }
 
     @Override
-    public Optional<String> getString(String key) {
+    public Optional<String> findString(String key) {
         String value = strings.get(key);
         return value != null ? Optional.of(value) : moreStrings.apply(key).filter(text -> !text.isBlank());
     }

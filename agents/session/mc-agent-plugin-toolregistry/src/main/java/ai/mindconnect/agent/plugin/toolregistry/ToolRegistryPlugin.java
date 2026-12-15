@@ -107,7 +107,7 @@ public final class ToolRegistryPlugin implements Plugin {
         // The user's own tools join the agent a turn runs as, so the offer, the rules and every hook of the
         // turn see one agent. Whoever keeps them: a service of the runtime or of the host, or nobody.
         registry.after(SessionHook.TURN_AGENT, (session, agent) -> withUserTools(agent, session,
-                registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none)));
+                registry.get(ToolEnvironment.class).find(UserToolSource.class).orElseGet(UserToolSource::none)));
     }
 
     /**

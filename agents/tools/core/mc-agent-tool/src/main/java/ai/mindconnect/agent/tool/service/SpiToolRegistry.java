@@ -348,7 +348,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         ConnectionSpec spec = declared.get();
         ConnectionResolver lookup = environment == null
                 ? ConnectionResolver.none()
-                : environment.get(ConnectionResolver.class).orElse(ConnectionResolver.none());
+                : environment.find(ConnectionResolver.class).orElse(ConnectionResolver.none());
         return ConnectionBoundTool.wrap(tool, spec, lookup, caller);
     }
 
@@ -468,7 +468,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         String lacking = unavailableByName.get(registryName);
         if (lacking != null) {
             UnavailableToolWarning warning = environment == null ? ownWarning
-                    : environment.get(UnavailableToolWarning.class).orElse(ownWarning);
+                    : environment.find(UnavailableToolWarning.class).orElse(ownWarning);
             warning.warnOnce(binding.name(), lacking);
             return Optional.empty();
         }

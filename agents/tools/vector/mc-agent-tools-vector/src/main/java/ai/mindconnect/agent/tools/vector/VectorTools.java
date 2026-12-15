@@ -80,7 +80,7 @@ public final class VectorTools {
 
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
-            embeds = env.get(LlmEmbeddingGateway.class).isPresent();
+            embeds = env.find(LlmEmbeddingGateway.class).isPresent();
         }
 
         @Override public boolean isAvailable() { return super.isAvailable() && embeds; }
