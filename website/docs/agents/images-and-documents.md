@@ -55,20 +55,27 @@ through it.
 
 ### How the agent learns about an attachment
 
-A file attached to a chat is ingested into the session's vector store and
-`vector_search` is activated for the session — with two exceptions that
-reach the model directly instead (see
-[images and documents](#images-and-documents-as-message-parts) below): an
-**image** is not ingested at all, a **PDF** is ingested *and* sent with the
-next message. For everything else the model is told twice, in two different
-places:
+A file attached to a chat is copied into the session's own directory, and
+the file and document tools are switched on for the session: the agent opens
+it by its path. Only where the attach asks for it — the
+`SessionAttachmentService` call with `Indexing.SEARCH_INDEX`, the REST
+endpoint `POST /api/sessions/{id}/files` with `indexing=SEARCH_INDEX` — is a
+document also ingested into the session's vector store and `vector_search`
+activated; that is the way into a large file, and it needs an embedding
+model. Without it nothing is indexed and no embedding model is asked. An
+ingestion that fails leaves the file attached and unindexed, and the answer
+says why — for a scanned PDF, that no text was found in it. Files indexed
+before stay searchable. An **image** is never indexed, and an image or
+**PDF** is also sent with the next message (see
+[images and documents](#images-and-documents-as-message-parts) below). For
+every other file the model is told twice, in two different places:
 
 - **In the user's next message.** That message records the newly attached
   files in its metadata; when the request is built, the model reads a short
   system note ahead of the user's text — the file names, their kind, and
   how to reach them: a file stored on disk by its path, with the file and
-  document tools; a file without a path through `vector_search`, because it
-  is not on the filesystem. The stored text stays what the user typed; the
+  document tools; a file without a path through `vector_search`, where it
+  is indexed, because it is not on the filesystem. The stored text stays what the user typed; the
   chat shows a 📎 line above it.
 - **In the system prompt.** An "Attached files" section lists every file
   currently attached, rendered fresh each round.
@@ -94,8 +101,8 @@ message, so a model that reads it sees the picture with the question:
   [LLM config reference](./llm-configs-reference.md)). A part the model
   reads travels inline, as the provider's content block; otherwise a
   placeholder line stands in for it — what the file is, and why it is not
-  here. A PDF a model does not read still reaches it through
-  `vector_search`, the placeholder says so. One caveat on OpenAI-compatible
+  here. A PDF a model does not read still reaches it through the
+  document tools, or `vector_search` where it is indexed. One caveat on OpenAI-compatible
   servers: the `file` content block is OpenAI's own (OpenRouter and Azure
   take it too); on LM Studio, Ollama, Groq, Mistral and the like a config
   that declares `DOCUMENTS` gets the document as a text note, images as
@@ -120,4 +127,4 @@ Images are not named in the attachment notice or the system-prompt
 section — they are not indexed, and the part (or its placeholder) speaks
 for itself.
 
-How an attached document is also searched: [Knowledge (vector stores)](./knowledge.md).
+How an indexed document is searched: [Knowledge (vector stores)](./knowledge.md).
