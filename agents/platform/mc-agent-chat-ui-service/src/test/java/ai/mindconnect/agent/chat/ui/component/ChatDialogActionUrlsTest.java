@@ -155,6 +155,14 @@ class ChatDialogActionUrlsTest {
     }
 
     @Test
+    void theDropZoneSaysWhetherTheAgentAlsoSearchesWhatIsAttached() {
+        assertThat(ChatAttachmentsComponent.attachZone(SESSION, false, false).getDropText())
+                .isEqualTo("Attach files (the agent can read them)");
+        assertThat(ChatAttachmentsComponent.attachZone(SESSION, false, true).getDropText())
+                .isEqualTo("Attach files (the agent can read and search them)");
+    }
+
+    @Test
     void documentsAndImagesAreListedApart() throws Exception {
         String documents = json(ChatAttachmentsComponent.node(SESSION,
                 ChatAttachmentsComponent.Kind.DOCUMENTS, FILES, Map.of()));

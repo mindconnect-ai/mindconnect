@@ -87,12 +87,13 @@ public final class ChatAttachmentsComponent {
     }
 
     public static ai.mindconnect.ui.model.UiUpload attachZone(
-            SessionId sessionId, boolean imagesOnly) {
+            SessionId sessionId, boolean imagesOnly, boolean agentIndexesUploads) {
         var zone = ai.mindconnect.ui.model.UiUpload
                 .of("chat-attach", null)
                 .multiple()
                 .dropText(imagesOnly
                         ? "Drop images here — they travel with your next message"
+                        : agentIndexesUploads ? "Attach files (the agent can read and search them)"
                         : "Attach files (the agent can read them)")
                 .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
                 .uploadTo(ChatFileRoutes.ATTACH.url(sessionId.value()));
