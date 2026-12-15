@@ -108,8 +108,6 @@ import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 public class SessionAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
-    /** Named, not referenced: an application on files carries neither the Postgres adapters nor the driver. */
-    private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig";
     /** Named, not referenced: where a request names its namespace, the namespaces are the runtime's. */
     private static final String NAMESPACE_STARTER = "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration";
 
@@ -177,27 +175,7 @@ public class SessionAutoConfiguration {
                 // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, taskQueue);
-        // While sign-in is off every request is the one dev user: the users of the open default namespace
-        // oversee each other's sessions, and the dev user is the installation's admin — unless
-        // mindconnect.access.open-default-namespace-overseers and mindconnect.access.installation-admins say otherwise.
-        boolean signInOff = !environment.getProperty("mindconnect.auth.enabled", Boolean.class, false);
-        if (environment.getProperty("mindconnect." + AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS.key()) == null) {
-            builder.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, signInOff);
-        }
-        if (signInOff && environment.getProperty("mindconnect." + AccessPlugin.INSTALLATION_ADMINS.key()) == null) {
-            builder.setting(AccessPlugin.INSTALLATION_ADMINS,
-                    environment.getProperty("mindconnect.auth.dev-user", "mc_user"));
-        }
-        if (persistence == Persistence.POSTGRES
-                && !ClassUtils.isPresent(POSTGRES_STARTER, context.getClassLoader())) {
-            throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "
-                    + "on the class path: it brings the Postgres stores, the task queue there and the driver");
-        }
-        // The queue in the database works on the runtime's data source, which only Postgres persistence has.
-        if (InstallationSetting.POSTGRES.equals(taskQueue) && persistence != Persistence.POSTGRES) {
-            throw new IllegalStateException("mindconnect.task-queue.persistence=postgres needs "
-                    + "mindconnect.persistence.kind=postgres");
-        }
+        SignInOffAccess.addTo(builder, environment);
         // Off unless the installation says so: deleting a chat must not take files with it.
         if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
             builder.plugin(Plugin.of("session-directory-cleanup", into -> into.contribute(

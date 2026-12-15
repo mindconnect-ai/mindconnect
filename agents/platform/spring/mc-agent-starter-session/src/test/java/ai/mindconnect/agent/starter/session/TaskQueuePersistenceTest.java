@@ -70,15 +70,14 @@ class TaskQueuePersistenceTest {
     @Test
     void a_queue_in_postgres_without_postgres_persistence_is_refused() {
         assertThat(startFailure("mindconnect.task-queue.persistence=postgres"))
-                .hasRootCauseMessage("mindconnect.task-queue.persistence=postgres needs "
-                        + "mindconnect.persistence.kind=postgres");
+                .hasRootCauseMessage("task-queue.persistence=postgres needs persistence.kind=postgres");
     }
 
     @Test
     void a_queue_in_postgres_without_the_postgres_starter_is_refused() {
         assertThat(startFailure("mindconnect.persistence=postgres", "mindconnect.task-queue.persistence=postgres"))
-                .rootCause().hasMessageStartingWith("mindconnect.persistence.kind=postgres needs "
-                        + "mc-agent-starter-postgres on the class path");
+                .rootCause().hasMessageStartingWith("persistence.kind=postgres needs the module "
+                        + "ai.mindconnect:mc-agent-postgres-bundle on the class path");
     }
 
     private Throwable startFailure(String... properties) {

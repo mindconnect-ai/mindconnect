@@ -80,10 +80,17 @@ public final class InstallationSetting {
      * Where the turns' task queue keeps its tasks as set, else on files where the installation keeps its stores
      * on files — a turn waiting for an answer outlives the process — and in memory otherwise. A host that wants
      * the queue in memory whatever the persistence, as the Spring starter does, sets {@link #TASK_QUEUE_PERSISTENCE}.
+     *
+     * @throws IllegalStateException for {@code postgres} without Postgres persistence: the queue in the database
+     *         works on the runtime's data source, which only Postgres persistence has
      */
     public static String taskQueuePersistence(PluginRegistry registry) {
         Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
-        return registry.setting(TASK_QUEUE_PERSISTENCE.defaultsTo(persistence == Persistence.FILE ? FILE : MEMORY));
+        String taskQueue = registry.setting(TASK_QUEUE_PERSISTENCE.defaultsTo(persistence == Persistence.FILE ? FILE : MEMORY));
+        if (POSTGRES.equals(taskQueue) && persistence != Persistence.POSTGRES) {
+            throw new IllegalStateException(TASK_QUEUE_PERSISTENCE.key() + "=postgres needs persistence.kind=postgres");
+        }
+        return taskQueue;
     }
 
     /**

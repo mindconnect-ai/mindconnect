@@ -11,6 +11,9 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.common.assembly.OptionalModule;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SharedSetting;
 
@@ -20,6 +23,10 @@ import ai.mindconnect.plugin.setting.SharedSetting;
  * installation's own namespace, and the data of each namespace migrated before it is first used.
  */
 final class ManagementRuntimeFactory {
+
+    /** The stores in Postgres, which choose themselves where the persistence names Postgres. */
+    private static final OptionalModule POSTGRES_STORES = OptionalModule.ours("mc-agent-postgres-bundle",
+            "ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin");
 
     private ManagementRuntimeFactory() {
     }
@@ -36,6 +43,9 @@ final class ManagementRuntimeFactory {
         // Before the plugins are chosen: which stores are on files decides which of them are installed.
         SettingService settingService = registry.get(SettingService.class);
         part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
+        if (settingService.get(PersistenceSetting.class).kind() == Persistence.POSTGRES) {
+            POSTGRES_STORES.require("persistence.kind=postgres");
+        }
         // First, after what the host installed itself: the areas beside the agents, which the agents' plugins use.
         AreaPlugins.of(registry, part).forEach(registry::install);
         sessionRuntimeBuilder.registry(registry);
