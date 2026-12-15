@@ -15,16 +15,15 @@
     <name>mc-mcp-gateway-admin-ui-rest</name>
     <packaging>jar</packaging>
     <description>
-        The gateway's own screen for registering MCP servers, under
-        /mcp-gateway. Adds itself to the admin UI of a host application
-        through Spring Boot autoconfiguration. Talks to the ports only, so it works with the in-process gateway
-        and with a remote one alike.
+        Adds the gateway's screen for registering MCP servers (mc-mcp-gateway-admin-ui-service) to the
+        admin UI of a host application through Spring Boot autoconfiguration, with the admin UI's access
+        dialog of an MCP server.
     </description>
 
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
+            <artifactId>mc-mcp-gateway-admin-ui-service</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -32,7 +31,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-common</artifactId>
+            <artifactId>mc-jackson</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -43,29 +42,8 @@
             <artifactId>mc-agent-management-api</artifactId>
         </dependency>
         <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-core</artifactId>
-        </dependency>
-        <!-- The screen's endpoints: the service carries @UiEndpoint, the host's adapter mounts it. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-endpoint</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework</groupId>
-            <artifactId>spring-webmvc</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-api</artifactId>
         </dependency>
         <!-- The gateway with its access checks, for the answers to a server one may not read. -->
         <dependency>
@@ -85,6 +63,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
@@ -100,25 +83,5 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-
-    <build>
-        <plugins>
-            <!-- Writes the routes and the router binding of the @UiEndpoint service at compile time.
-                 Appended to the parent's processors; the version comes from mc-bom. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
-                    <annotationProcessorPaths combine.children="append">
-                        <path>
-                            <groupId>ai.mindconnect</groupId>
-                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 
 </project>

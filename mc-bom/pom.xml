@@ -909,6 +909,11 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-mcp-gateway-admin-ui-service</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-mcp-gateway-api</artifactId>
                 <version>${project.version}</version>
             </dependency>

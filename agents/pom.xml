@@ -171,6 +171,7 @@
         <module>platform/spring/mc-agent-starter-virtual-env</module>
         <module>tools/mcp/mc-mcp-gateway-pg</module>
         <module>tools/mcp/mc-agent-tools-mcp</module>
+        <module>platform/mc-mcp-gateway-admin-ui-service</module>
         <module>platform/spring/mc-mcp-gateway-admin-ui-rest</module>
         <module>platform/mc-agent-api-service</module>
         <module>platform/mc-agent-ui-shared</module>

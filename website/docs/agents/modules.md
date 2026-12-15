@@ -193,6 +193,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
 | `mc-agent-registry-admin-ui-service` | The *Registry* screen without Spring: its UI services, pages and components. | — |
+| `mc-mcp-gateway-admin-ui-service` | The *MCP Servers* screen without Spring: its UI service, pages and form parts. | Jackson |
 | `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to, assembled by `ChatUi` from the `ManagementRuntime` and what the host hands in (`ChatUiInput`). | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
@@ -221,7 +222,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
 | `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
 | `mc-agent-registry-admin-ui-rest` | Adds the *Registry* screen to the admin UI of a Spring host. | Spring Boot |
-| `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
+| `mc-mcp-gateway-admin-ui-rest` | Adds the *MCP Servers* screen to the admin UI of a Spring host. | Spring Boot |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090. | Spring Boot, Spring Security, OAuth2 client |
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |

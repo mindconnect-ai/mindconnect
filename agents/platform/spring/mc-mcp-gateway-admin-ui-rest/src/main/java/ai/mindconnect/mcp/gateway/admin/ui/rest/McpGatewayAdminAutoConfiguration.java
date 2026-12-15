@@ -1,7 +1,8 @@
-package ai.mindconnect.mcp.gateway.admin.ui;
+package ai.mindconnect.mcp.gateway.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.AdminEndpointContribution;
 import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
+import ai.mindconnect.mcp.gateway.admin.ui.McpServerUiService;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.domain.McpServerAccessDialog;
 import ai.mindconnect.mcp.gateway.port.in.McpCatalog;

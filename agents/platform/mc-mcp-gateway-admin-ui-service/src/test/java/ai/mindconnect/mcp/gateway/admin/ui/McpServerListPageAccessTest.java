@@ -43,7 +43,7 @@ class McpServerListPageAccessTest {
 
     @Test
     void with_the_dialog_served_a_row_opens_it_for_the_display_name() {
-        List<UiAction> actions = rowActions(McpGatewayAdminAutoConfiguration.ACCESS_DIALOG);
+        List<UiAction> actions = rowActions(new McpServerAccessDialog("/admin/access/mcp-servers"));
 
         assertThat(actions).filteredOn(a -> "access".equals(a.getId())).singleElement().satisfies(access -> {
             assertThat(access.getLabel()).isEqualTo("Access");
