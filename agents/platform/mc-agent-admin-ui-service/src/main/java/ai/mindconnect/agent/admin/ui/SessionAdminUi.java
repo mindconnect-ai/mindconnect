@@ -19,6 +19,8 @@ import java.util.List;
 @Facade
 public final class SessionAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(SessionService.class, LlmCostService.class, UserHome.class);
+
     private final SessionUiService sessionUiService;
     private final SessionTraceUiService sessionTraceUiService;
     private final SessionUsageUiService sessionUsageUiService;

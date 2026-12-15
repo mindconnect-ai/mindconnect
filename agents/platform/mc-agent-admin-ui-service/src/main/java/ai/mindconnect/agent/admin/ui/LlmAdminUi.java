@@ -25,6 +25,9 @@ import java.time.Clock;
 @Facade
 public final class LlmAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, SecretCipher.class, LlmPriceService.class,
+            LlmConfigTestService.class);
+
     private final LlmConfigUiService llmConfigUiService;
     private final LlmConfigFormUiService llmConfigFormUiService;
     private final LlmConfigTestUiService llmConfigTestUiService;

@@ -24,6 +24,8 @@ import java.util.List;
 @Facade
 public final class NamespaceAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(UserRepository.class);
+
     private final AccessUiService accessUiService;
     private final NamespaceGroupUiService namespaceGroupUiService;
     private final NamespaceUiService namespaceUiService;

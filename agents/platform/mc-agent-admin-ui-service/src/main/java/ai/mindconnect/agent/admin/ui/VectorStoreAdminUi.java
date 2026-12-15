@@ -18,6 +18,8 @@ import java.util.List;
 @Facade
 public final class VectorStoreAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(VectorStoreEditingService.class, FileStore.class);
+
     private final VectorStoreUiService vectorStoreUiService;
     private final VectorIndexUiService vectorIndexUiService;
     private final VectorStoreTemplateUiService vectorStoreTemplateUiService;

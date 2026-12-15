@@ -26,6 +26,9 @@ import java.util.List;
 @Facade
 public final class AgentAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, JsonMapperFactory.class, ToolRegistry.class,
+            AgentEditingService.class, SkillEditingService.class);
+
     private final AgentUiService agentUiService;
     private final AgentToolUiService agentToolUiService;
     private final AgentToolPickerUiService agentToolPickerUiService;

@@ -32,6 +32,8 @@ import java.util.Optional;
 @Facade
 public final class ShellAdminUi implements AutoCloseable {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(TaskQueue.class, ObjectMapper.class);
+
     private final TaskMonitor taskMonitor;
     private final UserStream userStream;
     private final AdminLayoutFactory adminLayoutFactory;

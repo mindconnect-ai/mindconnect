@@ -5,12 +5,16 @@ import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
+import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
+import ai.mindconnect.agent.ui.shared.RequiredServiceCheck;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.user.port.in.UserService;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -38,6 +42,7 @@ public final class AdminUi implements AutoCloseable {
 
     public AdminUi(AdminUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
+        RequiredServiceCheck.requireAll("The admin UI", runtime, requiredServices());
         ScopeSupplier scope = runtime.get(ScopeSupplier.class);
         NamespaceService namespaceService = runtime.namespaceService();
 
@@ -73,6 +78,18 @@ public final class AdminUi implements AutoCloseable {
         }
         contributions.forEach(contribution -> all.addAll(contribution.endpoints(runtime)));
         return List.copyOf(all);
+    }
+
+    public static List<Class<?>> requiredServices() {
+        List<Class<?>> requiredServices = new ArrayList<>(List.of(ScopeSupplier.class, NamespaceService.class,
+                UserService.class, SessionManagement.class, AgentManagement.class));
+        for (List<Class<?>> partServices : List.of(ShellAdminUi.REQUIRED_SERVICES, ProfileAdminUi.REQUIRED_SERVICES,
+                AgentAdminUi.REQUIRED_SERVICES, LlmAdminUi.REQUIRED_SERVICES, VectorStoreAdminUi.REQUIRED_SERVICES,
+                SessionAdminUi.REQUIRED_SERVICES, InstallationAdminUi.REQUIRED_SERVICES,
+                NamespaceAdminUi.REQUIRED_SERVICES)) {
+            partServices.stream().filter(service -> !requiredServices.contains(service)).forEach(requiredServices::add);
+        }
+        return List.copyOf(requiredServices);
     }
 
     public List<Object> endpoints() {

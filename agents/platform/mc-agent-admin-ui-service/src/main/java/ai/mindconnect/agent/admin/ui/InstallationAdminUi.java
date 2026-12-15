@@ -30,6 +30,9 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 @Facade
 public final class InstallationAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, LlmConfigRepository.class,
+            SkillRepository.class, ExtensionService.class, JsonMapperFactory.class, InstalledSeedRepository.class);
+
     private final NamespaceSeeding namespaceSeeding;
     private final InitialDataUpdateService initialDataUpdateService;
     private final InitialDataUpdateUiService initialDataUpdateUiService;

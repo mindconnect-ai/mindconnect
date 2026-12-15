@@ -40,6 +40,7 @@ import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
+import ai.mindconnect.agent.ui.shared.RequiredServiceCheck;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
@@ -52,6 +53,9 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
  */
 @Facade
 public final class ChatUi implements AutoCloseable {
+
+    public static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, ToolRegistry.class,
+            SessionAttachmentService.class, SessionManagement.class, AgentManagement.class);
 
     private final ChatStreamBusRegistry streamBusRegistry;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
@@ -69,6 +73,7 @@ public final class ChatUi implements AutoCloseable {
 
     public ChatUi(ChatUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
+        RequiredServiceCheck.requireAll("The chat UI", runtime, REQUIRED_SERVICES);
         ChatRuntime chatRuntime = ChatRuntime.of(runtime);
         SessionManagement sessionManagement = chatRuntime.sessionManagement();
         AgentManagement agentManagement = chatRuntime.agentManagement();

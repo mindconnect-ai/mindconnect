@@ -23,6 +23,8 @@ import java.time.Clock;
 @Facade
 public final class ProfileAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ApiTokenService.class, UserTimeZone.class);
+
     private final AdminChatConnectionSource adminChatConnectionSource;
     private final AdminChatHost adminChatHost;
     private final ApiTokenUiService apiTokenUiService;
