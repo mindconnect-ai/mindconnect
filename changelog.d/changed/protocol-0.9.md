@@ -17,7 +17,8 @@
   `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
   (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
   `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
-  is `needs_approval`, not `NEEDS_APPROVAL`, and is read in either case; stored data keeps its form. A message's
+  is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
+  naming the values there are); stored data keeps its form. A message's
   `type` stays as the session file writes it. The Responses API reports the round cap as `max_rounds`, not
   `max_tool_calls`.
 - **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the

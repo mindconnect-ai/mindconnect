@@ -67,11 +67,12 @@ public class SessionFileApiController {
     public Map<String, Object> uploadAndAttach(@PathVariable String sessionId,
                                                                @RequestParam("file") MultipartFile file,
                                                                @RequestParam(value = "indexing",
-                                                                       defaultValue = "as_agent") Indexing indexing)
+                                                                       defaultValue = "as_agent") String indexing)
             throws IOException {
+        Indexing how = WireJson.wireValue(Indexing.class, indexing);
         try (InputStream content = file.getInputStream()) {
             return attached(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
-                    file.getOriginalFilename(), file.getContentType(), content, indexing));
+                    file.getOriginalFilename(), file.getContentType(), content, how));
         }
     }
 

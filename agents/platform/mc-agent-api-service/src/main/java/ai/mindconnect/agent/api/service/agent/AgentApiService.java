@@ -23,10 +23,12 @@ import ai.mindconnect.jackson.MergePatch;
 public final class AgentApiService {
 
     private final ManagementRuntime runtime;
+    private final ObjectMapper json;
     private final MergePatch mergePatch;
 
     public AgentApiService(ManagementRuntime runtime, ObjectMapper json) {
         this.runtime = runtime;
+        this.json = json;
         this.mergePatch = new MergePatch(json);
     }
 
@@ -57,7 +59,8 @@ public final class AgentApiService {
     }
 
     private JsonNode draft(JsonNode body) {
-        ObjectNode draft = JsonNodeFactory.instance.objectNode().put("status", ManagedAgent.Status.ACTIVE.name());
+        ObjectNode draft = JsonNodeFactory.instance.objectNode();
+        draft.set("status", json.valueToTree(ManagedAgent.Status.ACTIVE));
         ObjectNode definition = draft.putObject("definition").put("maxRounds", AgentDefinition.DEFAULT_MAX_ROUNDS);
         if (!body.path("definition").path("modelSettings").path("model").isTextual()) {
             definition.putObject("modelSettings").put("model", editing().findDefaultModel().orElseThrow(() ->

@@ -11,9 +11,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
-import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.FilterType;
-import org.springframework.format.FormatterRegistry;
 import org.springframework.http.converter.HttpMessageConverter;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
@@ -82,12 +80,6 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
         converters.replaceAll(converter -> converter instanceof MappingJackson2HttpMessageConverter json
                 ? new MappingJackson2HttpMessageConverter(WireJson.of(json.getObjectMapper())) : converter);
-    }
-
-    /** A parameter names an enum value as a body does: {@code indexing=search_index}, in either case. */
-    @Override
-    public void addFormatters(FormatterRegistry registry) {
-        ApplicationConversionService.addApplicationConverters(registry);
     }
 
     static SimpleModule pathsAsText() {

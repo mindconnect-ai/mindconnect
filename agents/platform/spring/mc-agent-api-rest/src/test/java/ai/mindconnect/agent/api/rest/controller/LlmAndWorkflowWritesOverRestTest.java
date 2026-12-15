@@ -148,7 +148,7 @@ class LlmAndWorkflowWritesOverRestTest {
     }
 
     private String config(String name) throws Exception {
-        return json.writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
+        return WireJson.of(json).writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
                 .withApiKey("key"));
     }
 

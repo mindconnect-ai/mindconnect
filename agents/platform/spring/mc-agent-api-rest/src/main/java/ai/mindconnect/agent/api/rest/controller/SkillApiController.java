@@ -48,7 +48,7 @@ public class SkillApiController {
 
     @Operation(summary = "List skills",
             description = "The stored skills the caller may read, switched-off ones included, then the caller's own "
-                    + "SKILL.md files (source USER), whose id is their name.")
+                    + "SKILL.md files (source user), whose id is their name.")
     @GetMapping
     public ApiList<Skill> getSkills() {
         return ApiList.of(skillApiService.getSkills());

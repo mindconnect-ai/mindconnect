@@ -1,22 +1,28 @@
 package ai.mindconnect.agent.api.rest.config;
 
-import ai.mindconnect.agent.api.rest.controller.WireJson;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+
+import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 
 /**
- * The REST API writes an enum value in lower snake case, the stores go on writing what they always wrote: the wire
- * is a copy of the host's mapper, so the data of an installation is read as before, and a client may send either.
+ * The REST API spells an enum value in lower snake case, and reads that spelling alone; the stores go on writing
+ * and reading what they always did: the wire is a copy of the host's mapper, so the data of an installation is
+ * read as before.
  */
 class WireJsonTest {
 
-    private final com.fasterxml.jackson.databind.ObjectMapper wire = WireJson.of(HostJson.MAPPER);
+    private final ObjectMapper wire = WireJson.of(HostJson.MAPPER);
 
     @Test
     void the_wire_writes_lower_snake_case_and_the_stored_form_stays_as_it_was() throws Exception {
@@ -30,10 +36,27 @@ class WireJsonTest {
     }
 
     @Test
-    void the_wire_reads_either_case_and_the_host_reads_what_it_stored() throws Exception {
+    void the_wire_reads_lower_snake_case_alone_and_the_host_reads_what_it_stored() throws Exception {
         assertThat(wire.readValue("\"needs_input\"", SessionStatus.class)).isEqualTo(SessionStatus.NEEDS_INPUT);
-        assertThat(wire.readValue("\"NEEDS_INPUT\"", SessionStatus.class)).isEqualTo(SessionStatus.NEEDS_INPUT);
+        assertThatThrownBy(() -> wire.readValue("\"NEEDS_INPUT\"", SessionStatus.class))
+                .isInstanceOf(InvalidFormatException.class)
+                .hasMessageContaining("[idle, busy, needs_approval, needs_input]");
+        assertThatThrownBy(() -> wire.readValue("\"asleep\"", SessionStatus.class))
+                .isInstanceOf(InvalidFormatException.class);
         assertThat(HostJson.MAPPER.readValue("\"NEEDS_INPUT\"", SessionStatus.class))
                 .isEqualTo(SessionStatus.NEEDS_INPUT);
+    }
+
+    @Test
+    void an_enum_as_a_key_is_spelled_as_a_value() throws Exception {
+        Map<SessionStatus, Integer> counted = Map.of(SessionStatus.NEEDS_APPROVAL, 2);
+        TypeReference<Map<SessionStatus, Integer>> byStatus = new TypeReference<>() { };
+
+        String json = wire.writeValueAsString(counted);
+
+        assertThat(json).isEqualTo("{\"needs_approval\":2}");
+        assertThat(wire.readValue(json, byStatus)).isEqualTo(counted);
+        assertThatThrownBy(() -> wire.readValue("{\"NEEDS_APPROVAL\":2}", byStatus))
+                .hasMessageContaining("needs_approval");
     }
 }

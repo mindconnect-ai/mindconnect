@@ -112,11 +112,12 @@ class AgentApiControllerAgentTest {
     }
 
     @Test
-    void anEnumValueIsReadAsTheApiWritesIt_inLowerCase_andAsStoredBefore() throws Exception {
+    void anEnumValueIsReadAsTheApiWritesIt_inLowerCaseAlone() throws Exception {
         patch(scout, "{\"status\": \"deprecated\"}").andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("deprecated"));
-        patch(scout, "{\"status\": \"ACTIVE\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("active"));
+        patch(scout, "{\"status\": \"ACTIVE\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("[draft, active, deprecated]")));
     }
 
     @Test

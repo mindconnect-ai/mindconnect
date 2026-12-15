@@ -113,10 +113,14 @@ class SessionFileApiControllerIndexingTest {
     }
 
     @Test
-    void an_unknown_indexing_is_a_bad_request() throws Exception {
-        mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt"))
-                        .param("indexing", "EVERYWHERE"))
-                .andExpect(status().isBadRequest());
+    void an_unknown_indexing_or_one_in_upper_case_is_a_bad_request_naming_the_values_there_are() throws Exception {
+        for (String indexing : new String[] {"everywhere", "SEARCH_INDEX"}) {
+            mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt"))
+                            .param("indexing", indexing))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("invalid"))
+                    .andExpect(jsonPath("$.error").value(Matchers.containsString("[as_agent, none, search_index]")));
+        }
     }
 
     private static MockMultipartFile notes(String name) {

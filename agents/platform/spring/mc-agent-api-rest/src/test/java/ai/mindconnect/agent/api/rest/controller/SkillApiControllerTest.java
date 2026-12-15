@@ -172,7 +172,7 @@ class SkillApiControllerTest {
         var mvc = mvc();
 
         mvc.perform(post("/api/skills").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":\"mine\",\"source\":\"USER\",\"directory\":\"/etc\",\"version\":7,"
+                        .content("{\"id\":\"mine\",\"source\":\"user\",\"directory\":\"/etc\",\"version\":7,"
                                 + "\"name\":\"release\",\"instructions\":\"Tag.\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.not("mine")))
@@ -180,7 +180,7 @@ class SkillApiControllerTest {
                 .andExpect(jsonPath("$.directory").doesNotExist());
         Skill release = repository.findByName("release").orElseThrow();
         mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":\"other\",\"source\":\"USER\",\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
+                        .content("{\"id\":\"other\",\"source\":\"user\",\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(release.id().value()))
                 .andExpect(jsonPath("$.source").value("managed"));
