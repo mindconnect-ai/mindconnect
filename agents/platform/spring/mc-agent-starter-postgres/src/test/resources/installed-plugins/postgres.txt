@@ -25,6 +25,7 @@ migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
 namespaces-file ai.mindconnect.namespace.adapter.file.FileNamespacePlugin
 namespaces-pg ai.mindconnect.namespace.adapter.pg.PgNamespacePlugin
+prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
 session-repository-pg ai.mindconnect.agent.session.adapter.pg.PgSessionRepositoryPlugin
 skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
@@ -32,6 +33,7 @@ skill-repository-pg ai.mindconnect.agent.management.skill.adapter.pg.PgSkillRepo
 task-queue-jdbc ai.mindconnect.agent.session.adapter.pg.JdbcTaskQueuePlugin
 todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
 todo-repository-pg ai.mindconnect.agent.tools.todo.adapter.pg.PgTodoListRepositoryPlugin
+tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
 trace-repository-pg ai.mindconnect.agent.plugin.llmtrace.adapter.pg.PgLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
@@ -77,8 +79,6 @@ namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
 credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
 credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
-prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
-tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin

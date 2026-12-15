@@ -6,7 +6,6 @@ import java.time.Instant;
 
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -90,9 +89,8 @@ final class RuntimeOpener {
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .setting(TaskQueuePlugin.RUN_WORKERS, turn)
-                .without(SessionTitleGeneratorPlugin.class)
-                // Stored agents write their instructions as Pebble templates, as the Spring apps render them.
-                .promptRenderer(new PebblePromptRenderer());
+                // Stored agents' instructions are Pebble templates: mc-agent-loop-pebble on the class path renders them.
+                .without(SessionTitleGeneratorPlugin.class);
         defaultModel = model.configure(builder, home, turn);
         return builder.build();
     }

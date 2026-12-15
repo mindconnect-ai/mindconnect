@@ -19,9 +19,11 @@ datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
 llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 namespaces-file ai.mindconnect.namespace.adapter.file.FileNamespacePlugin
+prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
 session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
 skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
 todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
+tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
 user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
 users-file ai.mindconnect.user.adapter.file.FileUserPlugin
@@ -64,8 +66,6 @@ namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
 credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
 credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
-prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
-tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
 session-directory-cleanup (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin

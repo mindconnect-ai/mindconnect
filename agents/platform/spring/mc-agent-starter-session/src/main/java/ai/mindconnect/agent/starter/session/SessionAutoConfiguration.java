@@ -197,7 +197,6 @@ public class SessionAutoConfiguration {
             builder.setting(AccessPlugin.INSTALLATION_ADMINS,
                     environment.getProperty("mindconnect.auth.dev-user", "mc_user"));
         }
-        OptionalAdapters.addTo(builder);
         if (persistence == Persistence.POSTGRES
                 && !ClassUtils.isPresent(POSTGRES_STARTER, context.getClassLoader())) {
             throw new IllegalStateException("mindconnect.persistence.kind=postgres needs mc-agent-starter-postgres "
