@@ -52,7 +52,8 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         SpringDocUtils.getConfig()
                 .addAnnotationsToIgnore(CurrentUser.class)
                 .replaceWithSchema(TurnMessage.class, new ObjectSchema().description(
-                        "A message as a session file keeps it: id, turnId, type, content, toolCalls, metadata"))
+                        "A message: id, turnId, type (user, assistant, tool_call, tool_dispatched, tool_result, "
+                                + "interruption), content, toolCalls, metadata"))
                 .replaceWithSchema(ContentPart.class, new ObjectSchema().description(
                         "A part of a message, named by its kind: {kind: text, text} or {kind: image, source, detail} …"))
                 .replaceWithSchema(Path.class, new StringSchema());

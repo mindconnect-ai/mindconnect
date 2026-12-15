@@ -41,8 +41,8 @@ class ApprovalSmokeTest extends RunningApplication {
         assertThat(api.interruptions(session)).isEmpty();
         // What the call asked is kept with the call's marker, whichever was stored first, before its result.
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
-                .contains("TOOL_DISPATCHED").filteredOn(type -> !type.equals("TOOL_DISPATCHED"))
-                .containsExactly("USER", "TOOL_CALL", "INTERRUPTION", "TOOL_RESULT", "ASSISTANT");
+                .contains("tool_dispatched").filteredOn(type -> !type.equals("tool_dispatched"))
+                .containsExactly("user", "tool_call", "interruption", "tool_result", "assistant");
     }
 
     @Test
@@ -85,7 +85,7 @@ class ApprovalSmokeTest extends RunningApplication {
             assertThat(tokens(sessionStream.frames())).isEqualTo("All: changed:c");
         }
         List<String> results = api.history(session).stream()
-                .filter(entry -> entry.path("message").path("type").asText().equals("TOOL_RESULT"))
+                .filter(entry -> entry.path("message").path("type").asText().equals("tool_result"))
                 .map(TurnSmokeTest::text).toList();
         assertThat(results).containsExactlyInAnyOrder("changed:a", "changed:b", "changed:c");
     }

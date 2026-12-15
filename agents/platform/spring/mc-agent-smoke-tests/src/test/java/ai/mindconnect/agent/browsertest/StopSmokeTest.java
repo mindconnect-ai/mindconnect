@@ -31,8 +31,8 @@ class StopSmokeTest extends RunningApplication {
         assertThat(api.session(session).path("turnId").isNull()).isTrue();
         List<JsonNode> history = api.history(session);
         assertThat(history).extracting(entry -> entry.path("message").path("type").asText())
-                .as("the call has a result: nothing is left open").containsSubsequence("TOOL_CALL", "TOOL_RESULT");
-        assertThat(history).filteredOn(entry -> entry.path("message").path("type").asText().equals("TOOL_RESULT"))
+                .as("the call has a result: nothing is left open").containsSubsequence("tool_call", "tool_result");
+        assertThat(history).filteredOn(entry -> entry.path("message").path("type").asText().equals("tool_result"))
                 .singleElement().satisfies(result -> assertThat(result.path("message").path("metadata")
                         .path("failed").asBoolean()).as("the cut-off call ended as failed").isTrue());
         assertThat(history).extracting(TurnSmokeTest::text).doesNotContain("late");
@@ -52,7 +52,7 @@ class StopSmokeTest extends RunningApplication {
             assertThat(LONG_ANSWER).startsWith(tokens(turn.frames())).isNotEqualTo(tokens(turn.frames()));
         }
         List<JsonNode> history = api.history(session);
-        assertThat(history.getFirst().path("message").path("type").asText()).isEqualTo("USER");
+        assertThat(history.getFirst().path("message").path("type").asText()).isEqualTo("user");
         // As today: the part of the answer that was streamed is kept as the turn's answer, never the whole of it.
         history.stream().skip(1).map(TurnSmokeTest::text)
                 .forEach(said -> assertThat(LONG_ANSWER).startsWith(said).isNotEqualTo(said));

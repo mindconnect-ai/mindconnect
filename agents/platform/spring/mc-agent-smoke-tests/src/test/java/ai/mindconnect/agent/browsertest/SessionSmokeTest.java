@@ -97,13 +97,13 @@ class SessionSmokeTest extends RunningApplication {
         }
         List<JsonNode> history = api.history(session);
         long resultSeq = history.stream()
-                .filter(entry -> entry.path("message").path("type").asText().equals("TOOL_RESULT"))
+                .filter(entry -> entry.path("message").path("type").asText().equals("tool_result"))
                 .findFirst().orElseThrow().path("sequence").asLong();
         // What a crash between the call and its result leaves behind: the call stored, its result not.
         assertThat(api.deleteMessages(session, resultSeq, history.getLast().path("sequence").asLong()))
                 .isEqualTo(200);
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "TOOL_CALL", "TOOL_DISPATCHED");
+                .containsExactly("user", "tool_call", "tool_dispatched");
 
         try (SseStream next = api.chat(session, script("answer The model read: {roles}"))) {
             next.awaitClosed();
@@ -126,7 +126,7 @@ class SessionSmokeTest extends RunningApplication {
 
         api.updateAgent(agent, Map.of("instructions", "You are a changed smoke test agent."));
 
-        assertThat(api.session(session).path("agentOutdated").asText()).isEqualTo("AGENT_CHANGED");
+        assertThat(api.session(session).path("agentOutdated").asText()).isEqualTo("agent_changed");
         assertThat(api.forkOnCurrentAgent(session)).isEqualTo(200);
         JsonNode continued = api.sessions(agent).stream()
                 .filter(each -> !each.path("id").asText().equals(session)).findFirst().orElseThrow();

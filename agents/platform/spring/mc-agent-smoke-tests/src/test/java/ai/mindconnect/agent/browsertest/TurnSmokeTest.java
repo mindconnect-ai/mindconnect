@@ -29,7 +29,7 @@ class TurnSmokeTest extends RunningApplication {
         }
         List<JsonNode> history = api.history(session);
         assertThat(history).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "ASSISTANT");
+                .containsExactly("user", "assistant");
         assertThat(text(history.getLast())).isEqualTo("Hello from the script.");
     }
 
@@ -47,7 +47,7 @@ class TurnSmokeTest extends RunningApplication {
             assertThat(tokens(turn.frames())).isEqualTo("The tool said echo:ping.");
         }
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "TOOL_CALL", "TOOL_DISPATCHED", "TOOL_RESULT", "ASSISTANT");
+                .containsExactly("user", "tool_call", "tool_dispatched", "tool_result", "assistant");
     }
 
     @Test
