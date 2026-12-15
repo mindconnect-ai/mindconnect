@@ -91,6 +91,14 @@ class TheRuntimeIsThreeBeansTest {
                         .singleElement().matches(bean -> providedBy(registry, bean.getClass())));
     }
 
+    /** A server's scope: strict, no home namespace that an unbound thread would quietly work in. */
+    @Test
+    void the_scope_is_strict() {
+        assertThat(context.getBean(ThreadBoundScopeSupplier.class).home()).isEmpty();
+        assertThat(context.getBean(PluginRegistry.class).get(ai.mindconnect.agent.scope.ScopeSupplier.class))
+                .isSameAs(context.getBean(ThreadBoundScopeSupplier.class));
+    }
+
     /** Whether the registry provides the type, a superclass or an interface of it. */
     private static boolean providedBy(PluginRegistry registry, Class<?> type) {
         for (Class<?> superclass = type; superclass != null; superclass = superclass.getSuperclass()) {
