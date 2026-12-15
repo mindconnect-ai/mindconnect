@@ -7,7 +7,7 @@
   `{message, parts?}` (the plain-text body is gone), `POST /api/sessions/{id}/steer` takes `{message}` the same way; `POST /api/llm-configs` creates a config (id and version
   are the store's) and `PATCH /api/llm-configs/{id}` changes one by merge patch, as for agents and skills —
   both answer the config as stored, with its version.
-- **agents:** **every REST refusal is `{error, code, expectedVersion, storedVersion}`** with a stable `code`
+- **agents:** **every REST refusal is `{error, code}`** (plus `expectedVersion`, `storedVersion` for a `stale_version`) with a stable `code`
   — no more `{"error": …}` of a single controller, plain-text or empty error bodies. New codes:
   `unauthorized` (401), `too_large` (413), `not_configured` (503: vector stores, memory, attachments — the
   memory endpoints answered 404), `failed` (500: a failed attach, which answered 200 with `status: "failed"`).
@@ -21,7 +21,8 @@
   is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
   naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
   `tool_dispatched`, `tool_result`, `interruption`) and an image part's `detail` are lower case on the wire too;
-  the session files keep theirs. The Responses API reports the round cap as `max_rounds`, not
+  the session files keep theirs. A standard LLM provider is `openai` in a config and in the provider list (stored
+  configs keep `OPENAI`). The voice WebSocket speaks the same: lower-case `code` (`nothing_heard`), no null fields. The Responses API reports the round cap as `max_rounds`, not
   `max_tool_calls`.
 - **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the
   session, chat, user and transcription streams; a missing field reads as none.

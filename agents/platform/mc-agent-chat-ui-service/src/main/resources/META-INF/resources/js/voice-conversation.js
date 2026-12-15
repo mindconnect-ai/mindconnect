@@ -349,12 +349,12 @@ export function installVoiceConversation(bus) {
                 break;
             case "error":
                 if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
-                if (event.code === "NOTHING_HEARD") {
+                if (event.code === "nothing_heard") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
                     c.state.accepting = true;
                     note(c, "Nothing heard — try again");
                 } else {
-                    toast(event.message || event.code, event.code === "SPEECH_FAILED" ? "WARN" : "ERROR");
+                    toast(event.message || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
                 }
                 break;
             default:

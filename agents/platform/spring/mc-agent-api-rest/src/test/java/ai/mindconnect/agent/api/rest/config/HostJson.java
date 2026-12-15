@@ -6,6 +6,7 @@ import java.util.List;
 import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -20,7 +21,7 @@ import org.springframework.http.converter.json.MappingJackson2HttpMessageConvert
 public final class HostJson {
 
     public static final ObjectMapper MAPPER = ApiRestAutoConfiguration.apiJsonMapperCustomizer().customize(
-            new JsonMapperFactory(List.of(new IdJsonModule())).builder().addModule(new JavaTimeModule())
+            new JsonMapperFactory(List.of(new IdJsonModule(), new LlmJsonModule())).builder().addModule(new JavaTimeModule())
                     .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS)).build();
 
     private HostJson() {

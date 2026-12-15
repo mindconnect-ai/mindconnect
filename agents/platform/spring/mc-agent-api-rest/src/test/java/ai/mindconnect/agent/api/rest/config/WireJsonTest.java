@@ -18,6 +18,9 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The REST API spells an enum value in lower snake case, and reads that spelling alone; the stores go on writing
@@ -62,6 +65,23 @@ class WireJsonTest {
         assertThat(wire.readValue(json, byStatus)).isEqualTo(counted);
         assertThatThrownBy(() -> wire.readValue("{\"NEEDS_APPROVAL\":2}", byStatus))
                 .hasMessageContaining("needs_approval");
+    }
+
+    @Test
+    void a_standard_provider_is_named_in_lower_case_on_the_wire_and_as_stored_in_the_store() throws Exception {
+        LlmConfig config = LlmConfig.of("opus", StandardLlmModelProvider.ANTHROPIC, "claude-opus");
+
+        assertThat(wire.writeValueAsString(config)).contains("\"provider\":\"anthropic\"");
+        assertThat(HostJson.MAPPER.writeValueAsString(config)).as("what a store writes")
+                .contains("\"provider\":\"ANTHROPIC\"");
+        assertThat(wire.readValue("\"anthropic\"", LlmModelProvider.class)).isEqualTo(StandardLlmModelProvider.ANTHROPIC);
+        assertThat(HostJson.MAPPER.readValue("\"ANTHROPIC\"", LlmModelProvider.class))
+                .isEqualTo(StandardLlmModelProvider.ANTHROPIC);
+        assertThatThrownBy(() -> wire.readValue("\"ANTHROPIC\"", LlmModelProvider.class))
+                .hasMessageContaining("anthropic");
+        assertThat(wire.readValue("\"scripted\"", LlmModelProvider.class)).as("a provider of the application")
+                .isEqualTo(LlmModelProvider.of("scripted"));
+        assertThat(wire.writeValueAsString(LlmModelProvider.of("scripted"))).isEqualTo("\"scripted\"");
     }
 
     @Test

@@ -100,7 +100,7 @@ public class VectorStoreApiController {
     }
 
     @Operation(summary = "Create a store",
-            description = "Registers (and creates on first use) a GLOBAL store from a "
+            description = "Registers (and creates on first use) a global store from a "
                     + "template; the template's settings are copied onto the store. Names starting "
                     + "with session- belong to chat upload stores and are refused (400); an unknown template "
                     + "answers 404.")

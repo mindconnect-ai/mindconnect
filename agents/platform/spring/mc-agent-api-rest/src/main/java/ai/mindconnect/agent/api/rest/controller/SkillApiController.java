@@ -37,7 +37,7 @@ public class SkillApiController {
     private static final String REFUSALS = " Refused with 400 (invalid) for a field a skill does not have, a value "
             + "of the wrong type, a name no model could type or empty instructions, 403 (forbidden) when the caller may not manage the skill, 404 (not_found) for a skill "
             + "the caller cannot see, 409 for a name another skill has (name_taken), a `version` that is no longer "
-            + "the stored one (STALE_VERSION, with expectedVersion and storedVersion) or a skill of the caller's own "
+            + "the stored one (stale_version, with expectedVersion and storedVersion) or a skill of the caller's own "
             + "files (read_only); the body is {error, code}.";
 
     private final SkillApiService skillApiService;

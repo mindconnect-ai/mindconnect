@@ -18,6 +18,7 @@ import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.AdditionalParamSpec;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
@@ -41,11 +42,12 @@ public class LlmConfigApiService {
         this.mergePatch = new MergePatch(json);
     }
 
-    public record ProviderInfo(String name, List<AdditionalParamSpec> additionalParams) {}
+    /** A provider an LLM config may name, as a config names it ({@code name}), and what more it takes. */
+    public record ProviderInfo(LlmModelProvider name, List<AdditionalParamSpec> additionalParams) {}
 
     public List<ProviderInfo> getProviders() {
         return Arrays.stream(StandardLlmModelProvider.values())
-                .map(provider -> new ProviderInfo(provider.id(), provider.additionalParams())).toList();
+                .map(provider -> new ProviderInfo(provider, provider.additionalParams())).toList();
     }
 
     public List<LlmConfig> getConfigs() {

@@ -62,12 +62,12 @@ class EventsTest {
         events.event("{\"type\":\"token\",\"text\":\"Es ist \"}");
         events.event("{\"type\":\"token\",\"text\":\"neun.\"}");
         events.event("{\"type\":\"done\",\"text\":\"Es ist neun.\",\"status\":\"completed\"}");
-        events.event("{\"type\":\"error\",\"code\":\"NOTHING_HEARD\",\"message\":\"Nothing was heard\"}");
+        events.event("{\"type\":\"error\",\"code\":\"nothing_heard\",\"message\":\"Nothing was heard\"}");
         events.event("{\"type\":\"something_new\"}");
 
         assertThat(printed.toString(StandardCharsets.UTF_8))
                 .contains("Connected, session s1\n")
                 .contains("you: Wie spät ist es?\nagent: Es ist neun.\n")
-                .contains("error NOTHING_HEARD: Nothing was heard");
+                .contains("error nothing_heard: Nothing was heard");
     }
 }
