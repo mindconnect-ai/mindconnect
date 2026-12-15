@@ -2,6 +2,7 @@ package ai.mindconnect.agent.starter.namespace;
 
 import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.starter.session.StrictScope;
 import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
@@ -29,7 +30,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Namespaces for a server: where the namespace of a request comes from, who
- * may work in which, and the {@link ThreadBoundScopeSupplier} every store reads.
+ * may work in which, and that the {@link ThreadBoundScopeSupplier} every store reads is strict ({@link StrictScope}).
  *
  * <p>The namespace store is installation-wide and lives in the runtime, as a
  * {@link NamespacePlugin}, because the runtime resolves a namespace's variables;
@@ -45,12 +46,11 @@ public class NamespaceAutoConfiguration {
      * It is <b>strict</b>: a thread that touches a store without a bound scope fails
      * instead of quietly working in the default namespace, because on a server that
      * silence is a leak between namespaces; start-up routines bind
-     * {@code mindconnect.namespace} explicitly.
+     * {@code mindconnect.namespace} explicitly. The session starter makes the scope supplier.
      */
     @Bean
-    @ConditionalOnMissingBean(ScopeSupplier.class)
-    ThreadBoundScopeSupplier scopeSupplier() {
-        return ScopeSupplier.strict();
+    StrictScope strictScope() {
+        return new StrictScope();
     }
 
     /**
