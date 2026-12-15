@@ -91,27 +91,30 @@ stable text such as `file`, `postgres` or `acme`; a plugin that is no alternativ
 or settings. Which one does not depend on the order they were added in:
 
 1. the only one added;
-2. else the one the host added itself — `plugin(…)` on the builder, a `Plugin` bean in Spring — over
-   the runtime's own and those found on the class path;
-3. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
+2. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
    the builder;
-4. else the start fails, naming every such name at once:
+3. else the start fails, naming every such name at once:
    `Plugin vector-stores comes as postgres and as acme. Choose one with preferPlugin("vector-stores", "acme"), or leave one out.`
 
-The same plugin, or two of one name and implementation, is installed once. The registry installs what
-was added once something is asked of it or it starts; the start log says which implementation was
-chosen and which left out.
+Whose plugin it is — the program's, the runtime's own, one found on the class path — decides nothing.
+A plugin added twice, the same object or one `equals` to it, is installed once; two different plugins of
+one name and implementation fail the start. The registry installs what was added once something is
+asked of it or it starts; the start log says which implementation was chosen and which left out.
 
 ## When two plugins provide the same service
 
-Plugins of different names that provide one type are not alternatives:
+Plugins of different names that provide one type are not alternatives, and a service has one provider:
 
-- what the host's plugin provides wins over what the runtime's own and found plugins provide; the
-  start log says `X from A in place of the one from B`;
-- every other double — two of the runtime's or found plugins, two of the host's, two `provideDefault`
-  with no `provide` — fails the start, all in one message:
+- a `provideDefault` loses to any `provide`;
+- every other double — two `provide`, two `provideDefault` with no `provide` — fails the start, all in
+  one message:
   `VectorStore is provided twice: by vector-stores-pg and by acme-vector. Give them one name, as alternatives of each other, or leave one out.`
-- a `provideDefault` loses to any `provide`.
+
+To replace a service the runtime brings there are two ways, both said where they are decided: the
+runtime offers it as a default — the model ports `LlmChatGateway` and `ModelGateway`, the file store,
+the data source, the env-var resolver, sessions in memory — and any plugin's `provide` takes its place;
+or the replacing plugin carries the built-in's name with an implementation of its own, and the host
+prefers it: `preferPlugin("session-repository-file", "in-memory")`.
 
 The stores of one kind — on files, in Postgres — still choose themselves by their setting.
 
@@ -162,8 +165,7 @@ The builder adds the plugins in one list, each name once ([alternatives](#altern
 
 A program's plugin **of a class the builder installs itself takes that one's place**, in the same
 position: `.plugin(new SubAgentPlugin())` configures the sub-agents instead of adding a second set.
-`without(Class)` leaves a default out. The program's plugins are the host's, so their services win over
-the stores' and the defaults'. Order matters only where plugins add to the prompt or a hook point one
+`without(Class)` leaves a default out. Order matters only where plugins add to the prompt or a hook point one
 after another; what a plugin needs of another it asks the registry for on first use.
 
 `ManagementRuntimeBuilder` builds on the same list and adds the installation's plugins; their order
@@ -173,7 +175,8 @@ is on [Architecture](./architecture.md#what-an-installation-adds).
 
 The builders load every plugin a jar lists in `META-INF/services/ai.mindconnect.plugin.Plugin`,
 through `ServiceLoader`, sorted by name so that a run does not depend on the class path order. A
-plugin the program hands over under the same name is used instead. The extension demo's file:
+plugin of the same class the program hands over is used instead; one of the same name and another class
+is an [alternative](#alternatives-one-name-several-implementations). The extension demo's file:
 
 ```text
 ai.mindconnect.extension.demo.DemoPlugin

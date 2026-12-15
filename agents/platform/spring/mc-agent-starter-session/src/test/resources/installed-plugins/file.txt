@@ -74,7 +74,6 @@ session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetent
 == provided by
 ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
 ai.mindconnect.agent.loop.port.out.MediaReader <- files
-ai.mindconnect.agent.loop.port.out.ModelGateway <- model-gateway
 ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-pebble
 ai.mindconnect.agent.management.agent.AgentEditingService <- agent-editing
 ai.mindconnect.agent.management.attachment.SessionAttachmentService <- session-attachments
@@ -180,14 +179,13 @@ ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-repository-file
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- test-data-source
-== in place of
-LlmChatGateway from test-model in place of the one from llm-gateway
 == defaults
 ai.mindconnect.agent.access.port.in.AccessFilterSupplier
 ai.mindconnect.agent.access.port.in.AccessGrantFollower
 ai.mindconnect.agent.access.port.in.AccessGuard
 ai.mindconnect.agent.access.port.in.AccessPolicy
 ai.mindconnect.agent.access.port.in.PrincipalResolver
+ai.mindconnect.agent.loop.port.out.ModelGateway
 ai.mindconnect.agent.loop.port.out.PromptRenderer
 ai.mindconnect.agent.management.port.out.AgentRepository
 ai.mindconnect.agent.management.skill.port.out.SkillRepository
@@ -211,6 +209,7 @@ ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
 ai.mindconnect.filestore.port.out.FileStore
 ai.mindconnect.jdbc.plugin.DataSourceService
+ai.mindconnect.llm.gateway.port.in.LlmChatGateway
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.SecretResolver
 ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory

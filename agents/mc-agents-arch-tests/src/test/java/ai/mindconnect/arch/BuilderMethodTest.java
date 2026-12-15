@@ -41,7 +41,7 @@ class BuilderMethodTest {
                 "mcpServer(McpServer[])", "builtInTools(BuiltInTools)", "approvalMemory(ApprovalMemory)",
                 "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)",
                 // For a builder that builds on the session builder: this one installs nothing of its own first.
-                "registryWithSettings()", "runtimePlugin(Plugin[])",
+                "registryWithSettings()",
                 // The home holds the data directory, and the sessions are kept on files there.
                 "dataDirectory(Path)")));
     }
@@ -53,7 +53,7 @@ class BuilderMethodTest {
                 "builtInTools(BuiltInTools)", "mcpServer(McpServer[])", "skillDirectory(Path)",
                 "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)",
                 // It builds on the session builder's registry itself.
-                "registryWithSettings()", "runtimePlugin(Plugin[])")));
+                "registryWithSettings()")));
     }
 
     @Test
@@ -65,7 +65,7 @@ class BuilderMethodTest {
                 "install()",
                 // A typed setting moves what plugins keep, and a bare loop has no plugins.
                 "dataDirectory(Path)", "setting(Object)", "setting(String, Object)",
-                "settingSource(SettingSource)", "registryWithSettings()", "runtimePlugin(Plugin[])",
+                "settingSource(SettingSource)", "registryWithSettings()",
                 "preferPlugin(String, String)")));
     }
 

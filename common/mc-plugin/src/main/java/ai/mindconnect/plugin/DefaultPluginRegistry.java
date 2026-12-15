@@ -72,8 +72,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     private volatile boolean waiting;
     /** The plugin whose install runs now; {@code null} for what the host does around them. */
     private Plugin installing;
-    /** Whether the plugin installing now is the runtime's own or one found, rather than the host's. */
-    private boolean installingBuiltIn;
     /** Whether the listeners of {@link RegistryHook#INSTALL} are being told: they only observe. */
     private boolean observing;
     private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
@@ -89,32 +87,22 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         serviceMaker.provideDefault(SettingService.class, () -> new RegistrySettingService(this));
     }
 
-    @Override
-    public PluginRegistry install(Plugin plugin) {
-        // One a plugin installs inside its own install is of the same hand.
-        return add(plugin, installing == null || !installingBuiltIn);
-    }
-
-    @Override
-    public PluginRegistry installBuiltIn(Plugin plugin) {
-        return add(plugin, false);
-    }
-
     /**
      * Adds a plugin; it is installed, one of each name, once something is asked of the registry or it starts. One
      * a plugin installs inside its own install is installed at once.
      */
-    private synchronized PluginRegistry add(Plugin plugin, boolean host) {
+    @Override
+    public synchronized PluginRegistry install(Plugin plugin) {
         requireNotObserving();
         if (state != State.ADDING) {
             throw new IllegalStateException("Registry already started; cannot install " + plugin.name());
         }
-        if (installing != null) {
-            if (!plugins.containsKey(plugin.name())) {
-                installNow(plugin, !host);
-            }
+        if (installing == null) {
+            alternatives.add(plugin);
+            waiting = true;
+        } else if (alternatives.installsNow(plugin)) {
+            installNow(plugin);
         } else {
-            alternatives.add(plugin, host);
             waiting = true;
         }
         return this;
@@ -128,16 +116,14 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         alternatives.prefer(name, implementation);
     }
 
-    private void installNow(Plugin plugin, boolean builtIn) {
+    private void installNow(Plugin plugin) {
         Map<String, Plugin> added = new LinkedHashMap<>(plugins);
         added.put(plugin.name(), plugin);
         plugins = added;
         plugin.settings().forEach(setting -> settingReader.declare(setting, plugin.name()));
         Plugin outer = installing;
-        boolean outerBuiltIn = installingBuiltIn;
         boolean outerObserving = observing;
         installing = plugin;
-        installingBuiltIn = builtIn;
         try {
             run(RegistryHook.INSTALL, plugin, installed -> {
                 installed.install(this);
@@ -147,7 +133,6 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             });
         } finally {
             installing = outer;
-            installingBuiltIn = outerBuiltIn;
             observing = outerObserving;
         }
     }
@@ -169,7 +154,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             synchronized (this) {
                 // What waits is installed before anything is asked: one of each name, whatever the order added.
                 while (installing == null && alternatives.waiting()) {
-                    alternatives.choose().forEach(added -> installNow(added.plugin(), !added.host()));
+                    alternatives.choose().forEach(this::installNow);
                 }
                 waiting = installing != null && alternatives.waiting();
             }
@@ -191,8 +176,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     @Override
     public synchronized <T> void provide(Class<T> type, Supplier<? extends T> factory) {
         requireNotObserving();
-        providers.provide(type, installing != null ? installing.name() : "the host", installing == null || !installingBuiltIn,
-                factory).ifPresent(made -> serviceMaker.provide(type, made));
+        providers.provide(type, installing != null ? installing.name() : "the host", factory);
+        serviceMaker.provide(type, factory);
     }
 
     @Override
@@ -395,9 +380,8 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             throw new IllegalStateException("No plugin provides a required service: "
                     + missing.stream().collect(Collectors.joining("; ")));
         }
-        // Said once, where it is decided: which plugin's service another plugin's took the place of.
+        // Said once, where it is decided: which plugin of a name was chosen.
         alternatives.leftOut().forEach(line -> log.info("{}", line));
-        providers.replaced().forEach(line -> log.info("Service {}", line));
         List<String> conflicts = new ArrayList<>(alternatives.conflicts());
         conflicts.addAll(providers.conflicts());
         if (!conflicts.isEmpty()) {

@@ -9,73 +9,47 @@ import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
- * Who provides each service, and which of them the registry makes it with. What the host adds itself wins over
- * what the runtime brings — its own plugins and those found on the class path; a default loses to any provide.
- * Two providers that nothing tells apart are a conflict, said at the start, all of them at once. Guarded by the
- * registry.
+ * Who provides each service. A service has one provider: two plugins of different names that provide it are a
+ * conflict, as are two defaults where nobody provides; a default loses to any provide. Said at the start, all of
+ * them at once. Guarded by the registry.
  */
 final class Providers {
 
-    /** One provide: by which plugin, or the host itself, and whether the host added it. */
-    private record Provider(String name, boolean host, Supplier<?> factory) {
+    /** One provide: by which plugin, or the host itself. */
+    private record Provider(String name, Supplier<?> factory) {
     }
 
     private final Map<Class<?>, List<Provider>> provided = new LinkedHashMap<>();
     private final Map<Class<?>, List<Provider>> defaults = new LinkedHashMap<>();
-    private final List<String> replaced = new ArrayList<>();
 
-    /**
-     * Notes a provide and answers the factory the type is made with from now on, or nothing where the one
-     * there before stays.
-     */
-    Optional<Supplier<?>> provide(Class<?> type, String name, boolean host, Supplier<?> factory) {
-        List<Provider> providers = provided.computeIfAbsent(type, t -> new ArrayList<>());
-        Provider before = providers.isEmpty() ? null : winner(providers);
-        // A plugin that provides a type again changes its own answer.
-        providers.removeIf(provider -> provider.name().equals(name));
-        providers.add(new Provider(name, host, factory));
-        Provider now = winner(providers);
-        // Said where it is decided, not where it is a conflict.
-        if (before != null && !before.name().equals(now.name()) && now.host() != before.host()) {
-            replaced.add(type.getSimpleName() + " from " + now.name() + " in place of the one from " + before.name());
-        }
-        return now.factory() == factory ? Optional.of(factory) : Optional.empty();
+    /** Notes a provide; a plugin that provides a type again changes its own answer. */
+    void provide(Class<?> type, String name, Supplier<?> factory) {
+        note(provided, type, name, factory);
     }
 
     /** Notes a default; answers whether it is the first, the one the type is made with unless provided. */
     boolean provideDefault(Class<?> type, String name, Supplier<?> factory) {
-        List<Provider> providers = defaults.computeIfAbsent(type, t -> new ArrayList<>());
+        return note(defaults, type, name, factory) == 1;
+    }
+
+    private static int note(Map<Class<?>, List<Provider>> into, Class<?> type, String name, Supplier<?> factory) {
+        List<Provider> providers = into.computeIfAbsent(type, t -> new ArrayList<>());
         providers.removeIf(provider -> provider.name().equals(name));
-        providers.add(new Provider(name, false, factory));
-        return providers.size() == 1;
+        providers.add(new Provider(name, factory));
+        return providers.size();
     }
 
-    /** The host's, else the runtime's: the last of them until the start says. */
-    private static Provider winner(List<Provider> providers) {
-        boolean anyHost = providers.stream().anyMatch(Provider::host);
-        List<Provider> candidates = providers.stream().filter(provider -> provider.host() == anyHost).toList();
-        return candidates.get(candidates.size() - 1);
-    }
-
-    /** Which plugin's service each provided type is made with now. */
+    /** Which plugin's service each provided type is made with now: the last, until the start says. */
     Map<Class<?>, String> providedBy() {
         Map<Class<?>, String> by = new LinkedHashMap<>();
-        provided.forEach((type, providers) -> by.put(type, winner(providers).name()));
+        provided.forEach((type, providers) -> by.put(type, providers.get(providers.size() - 1).name()));
         return by;
     }
 
-    /** Which plugin's service another plugin's took the place of, in the order it happened. */
-    List<String> replaced() {
-        return List.copyOf(replaced);
-    }
-
-    /** Every double nothing decides. */
+    /** Every double. */
     List<String> conflicts() {
         List<String> conflicts = new ArrayList<>();
-        provided.forEach((type, providers) -> {
-            boolean anyHost = providers.stream().anyMatch(Provider::host);
-            twice(type, providers.stream().filter(provider -> provider.host() == anyHost).toList()).ifPresent(conflicts::add);
-        });
+        provided.forEach((type, providers) -> twice(type, providers).ifPresent(conflicts::add));
         defaults.forEach((type, providers) -> {
             if (!provided.containsKey(type)) {
                 twice(type, providers).ifPresent(conflicts::add);

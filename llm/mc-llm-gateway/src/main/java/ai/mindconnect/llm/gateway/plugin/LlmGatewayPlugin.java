@@ -26,7 +26,7 @@ import ai.mindconnect.plugin.RegistryHook;
  * chat model per provider family behind one chat that routes by the configuration's name, embeddings,
  * transcription and speech where the model bundle has them, each config resolved by the registry's
  * {@link SecretResolver} right before a call; and the {@link LlmConfigTestService} over whichever of them the
- * registry has.
+ * registry has. The chat is a default: a plugin that provides its own {@link LlmChatGateway} replaces it.
  *
  * <p>The models come from the given model bundle, such as {@code StandardLlmModelBundle.create()}: which
  * HTTP client they speak through is the bundle's business, not the runtime's. The plugin closes the
@@ -56,7 +56,8 @@ public final class LlmGatewayPlugin implements Plugin {
         registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         registry.provide(DefaultLlmChatGateway.class, () -> new DefaultLlmChatGateway(
                 registry.get(LlmConfigRepository.class), modelBundle(registry).chatModel(), registry.get(SecretResolver.class)));
-        registry.provide(LlmChatGateway.class, () -> registry.get(DefaultLlmChatGateway.class));
+        // A default: the one seam a host or a test speaks to its own model through.
+        registry.provideDefault(LlmChatGateway.class, () -> registry.get(DefaultLlmChatGateway.class));
         registry.provide(LlmEmbeddingModel.class, () -> modelBundle(registry).embedding().orElse(null));
         registry.provide(LlmEmbeddingGateway.class, () -> registry.find(LlmEmbeddingModel.class)
                 .map(embedding -> new DefaultLlmEmbeddingGateway(registry.get(LlmConfigRepository.class), embedding,

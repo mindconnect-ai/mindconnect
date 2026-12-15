@@ -29,9 +29,6 @@ final class InstalledPlugins {
                 .append(plugin.getClass().isAnonymousClass() ? "(anonymous)" : plugin.getClass().getName()).append('\n'));
         section(out, "provided by", ((Map<Class<?>, String>) answer(field(registry, "providers"), "providedBy")).entrySet().stream()
                 .map(entry -> entry.getKey().getName() + " <- " + entry.getValue()).toList());
-        // What the start log says, in the order it says it.
-        out.append("== in place of\n");
-        ((List<String>) answer(field(registry, "providers"), "replaced")).forEach(line -> out.append(line).append('\n'));
         section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
         List<String> contributions = new ArrayList<>();

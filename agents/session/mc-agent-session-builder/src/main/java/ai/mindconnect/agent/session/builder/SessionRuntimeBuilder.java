@@ -317,16 +317,6 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * A plugin of the runtime itself, for a builder that builds on this one: installed where {@link #plugin}
-     * puts it, but what the host's own plugins provide wins over its services.
-     */
-    public SessionRuntimeBuilder runtimePlugin(Plugin... plugin) {
-        plugin(plugin);
-        part.runtimePlugins.addAll(List.of(plugin));
-        return this;
-    }
-
-    /**
      * The registry the runtime will be installed in, with every setting given — in code, by the
      * {@link #settingSource}, the data directory — and no plugin installed yet; the same registry each
      * time. For a builder that builds on this one and installs plugins of its own first.

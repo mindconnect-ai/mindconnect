@@ -49,9 +49,9 @@ import ai.mindconnect.taskqueue.TaskQueue;
 /**
  * The plugins a runtime is installed from, in their order: the host's scope and queue, the
  * mappers, the session store, the model, the turn service, what the program handed over in code,
- * the default plugins; the plugins found on the class path where the stores go, unless the program
- * hands over one of the same name; of one name the registry installs one. A plugin of the program of a kind installed here takes that one's
- * place, so what the plugins add to a prompt keeps its order; every other one comes after.
+ * the default plugins; the plugins found on the class path where the stores go. A plugin of the program of a
+ * class installed here or found takes that one's place, so what the plugins add to a prompt keeps its order;
+ * every other one comes after. Of one name the registry installs one, the only one or the one preferred.
  */
 final class SessionPluginList {
 
@@ -125,9 +125,9 @@ final class SessionPluginList {
         plugins.replaceAll(own -> replacing.stream()
                 .filter(given -> given.getClass() == own.getClass()).findFirst().orElse(own));
         part.plugins.stream().filter(given -> !replacing.contains(given)).forEach(plugins::add);
-        // Where the stores were: before every plugin of the program, whose own services win over theirs.
-        Set<String> named = plugins.stream().map(Plugin::name).collect(Collectors.toSet());
-        plugins.addAll(storesAt, found().stream().filter(plugin -> !named.contains(plugin.name())).toList());
+        // Where the stores were, but those the program configured itself.
+        Set<Class<?>> given = plugins.stream().map(Plugin::getClass).collect(Collectors.toSet());
+        plugins.addAll(storesAt, found().stream().filter(plugin -> !given.contains(plugin.getClass())).toList());
         return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
     }
 

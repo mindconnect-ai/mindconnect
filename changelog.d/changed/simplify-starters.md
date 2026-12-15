@@ -33,6 +33,6 @@
   `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
   gone; `build()` is `install()` and `runtime.start()`. In Spring the runtime starts before the web server opens.
   Builders take `settingSource(…)`. A plugin looks up no service while it installs; `decorate` wraps another's.
-- **plugins:** **plugins of one name are alternatives** (`Plugin.implementation()`): one is installed — the only one,
-  the host's, or the one `preferPlugin(name, implementation)` names — else the start fails. Two plugins of different
-  names that provide one service fail the start unless one is the host's; two `provideDefault` for one type do too.
+- **plugins:** **plugins of one name are alternatives** (`Plugin.implementation()`): one is installed — the only one
+  or the one `preferPlugin(name, implementation)` names — else the start fails. A service two plugins `provide` fails
+  the start, whoever added them; `LlmChatGateway` and `ModelGateway` are now defaults that any `provide` replaces.

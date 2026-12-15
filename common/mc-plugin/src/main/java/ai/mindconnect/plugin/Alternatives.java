@@ -9,47 +9,45 @@ import java.util.Set;
 
 /**
  * The plugins added and not installed yet, by name: plugins of one name are alternatives of each other, and one
- * of them is installed. The only one added; else the one the host added; else the one the host prefers. What
- * nothing decides is a conflict, said at the start, all of them at once. Guarded by the registry.
+ * of them is installed — the only one added, else the one preferred. What that does not decide is a conflict, said
+ * at the start, all of them at once. Guarded by the registry.
  */
 final class Alternatives {
 
-    /** One plugin added, and whether the host added it rather than the runtime or the class path. */
-    record Added(Plugin plugin, boolean host) {
-    }
-
-    private final Map<String, List<Added>> waiting = new LinkedHashMap<>();
+    private final Map<String, List<Plugin>> waiting = new LinkedHashMap<>();
     private final Map<String, String> preferred = new LinkedHashMap<>();
-    /** The names installed, with the implementation chosen. */
-    private final Map<String, String> chosen = new LinkedHashMap<>();
+    /** The plugins installed, by name. */
+    private final Map<String, Plugin> chosen = new LinkedHashMap<>();
     private final Set<String> conflicts = new LinkedHashSet<>();
     private final List<String> leftOut = new ArrayList<>();
 
-    /**
-     * Notes a plugin; the same one, or one of the same name and implementation, is kept once — the host's where
-     * the runtime brought one too.
-     */
-    void add(Plugin plugin, boolean host) {
-        String installedAs = chosen.get(plugin.name());
-        if (installedAs != null) {
-            if (!installedAs.equals(plugin.implementation())) {
-                conflicts.add("Plugin " + plugin.name() + " is installed as " + installedAs + " before "
+    /** Notes a plugin; one added again — the same, or one equal to it — is kept once. */
+    void add(Plugin plugin) {
+        Plugin installed = chosen.get(plugin.name());
+        if (installed != null) {
+            if (!installed.equals(plugin)) {
+                conflicts.add("Plugin " + plugin.name() + " is installed as " + installed.implementation() + " before "
                         + plugin.implementation() + " was added: add both before anything is asked of the registry.");
             }
             return;
         }
-        List<Added> added = waiting.computeIfAbsent(plugin.name(), name -> new ArrayList<>());
-        for (int at = 0; at < added.size(); at++) {
-            Added one = added.get(at);
-            if (one.plugin().implementation().equals(plugin.implementation())) {
-                // Of one name and implementation the host's stands in for the runtime's; else the first stays.
-                if (host && !one.host()) {
-                    added.set(at, new Added(plugin, true));
-                }
-                return;
-            }
+        List<Plugin> added = waiting.computeIfAbsent(plugin.name(), name -> new ArrayList<>());
+        if (!added.contains(plugin)) {
+            added.add(plugin);
         }
-        added.add(new Added(plugin, host));
+    }
+
+    /**
+     * For a plugin another installs inside its own install: whether to install it at once — so, where no plugin of
+     * its name is added or installed; else it is noted as one more of that name.
+     */
+    boolean installsNow(Plugin plugin) {
+        if (chosen.containsKey(plugin.name()) || waiting.containsKey(plugin.name())) {
+            add(plugin);
+            return false;
+        }
+        chosen.put(plugin.name(), plugin);
+        return true;
     }
 
     void prefer(String name, String implementation) {
@@ -61,41 +59,37 @@ final class Alternatives {
     }
 
     /** The plugins to install now, one of each name, in the order their names were first added. */
-    List<Added> choose() {
-        List<Added> install = new ArrayList<>();
+    List<Plugin> choose() {
+        List<Plugin> install = new ArrayList<>();
         waiting.forEach((name, added) -> {
-            Added one = choose(name, added);
-            chosen.put(name, one.plugin().implementation());
+            Plugin one = choose(name, added);
+            chosen.put(name, one);
             install.add(one);
             added.stream().filter(other -> other != one).forEach(other -> leftOut.add("Plugin " + name + " ("
-                    + one.plugin().implementation() + ") chosen, " + other.plugin().implementation() + " left out"));
+                    + one.implementation() + ") chosen, " + other.implementation() + " left out"));
         });
         waiting.clear();
         return install;
     }
 
-    private Added choose(String name, List<Added> added) {
+    private Plugin choose(String name, List<Plugin> added) {
         String implementation = preferred.get(name);
-        if (implementation != null) {
-            for (Added one : added) {
-                if (one.plugin().implementation().equals(implementation)) {
-                    return one;
-                }
-            }
+        List<Plugin> candidates = implementation == null ? added
+                : added.stream().filter(one -> one.implementation().equals(implementation)).toList();
+        if (candidates.isEmpty()) {
+            candidates = added;
         }
-        if (added.size() == 1) {
-            return added.get(0);
+        if (candidates.size() > 1) {
+            List<String> implementations = candidates.stream().map(Plugin::implementation).toList();
+            conflicts.add(implementations.stream().distinct().count() < implementations.size()
+                    ? "Plugin " + name + " is added " + candidates.size() + " times as " + String.join(" and as ", implementations)
+                            + ": two plugins of one name and implementation. Give each its own implementation(), or leave one out."
+                    : "Plugin " + name + " comes as " + String.join(" and as ", implementations)
+                            + ". Choose one with preferPlugin(\"" + name + "\", \"" + implementations.get(implementations.size() - 1)
+                            + "\"), or leave one out.");
         }
-        List<Added> host = added.stream().filter(Added::host).toList();
-        if (host.size() == 1) {
-            return host.get(0);
-        }
-        List<String> implementations = added.stream().map(one -> one.plugin().implementation()).toList();
-        conflicts.add("Plugin " + name + " comes as " + String.join(" and as ", implementations)
-                + ". Choose one with preferPlugin(\"" + name + "\", \"" + implementations.get(implementations.size() - 1)
-                + "\"), or leave one out.");
         // Until the start says so: the last, as a later plugin of a name once replaced the earlier.
-        return (host.isEmpty() ? added : host).get((host.isEmpty() ? added : host).size() - 1);
+        return candidates.get(candidates.size() - 1);
     }
 
     /** Which implementation of a name was chosen and which left out, to be said at the start. */
@@ -107,7 +101,8 @@ final class Alternatives {
     List<String> conflicts() {
         List<String> all = new ArrayList<>(conflicts);
         preferred.forEach((name, implementation) -> {
-            if (!implementation.equals(chosen.get(name))) {
+            Plugin installed = chosen.get(name);
+            if (installed == null || !implementation.equals(installed.implementation())) {
                 all.add("preferPlugin(\"" + name + "\", \"" + implementation + "\") names no plugin added");
             }
         });

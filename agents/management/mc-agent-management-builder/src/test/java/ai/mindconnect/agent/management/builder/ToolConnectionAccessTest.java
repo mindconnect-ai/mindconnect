@@ -35,7 +35,6 @@ import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
-import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -75,7 +74,7 @@ class ToolConnectionAccessTest {
     void setUp() {
         runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer("ok"))
                 .dataDirectory(data).without(SessionTitleGeneratorPlugin.class)
-                .plugin(new CredentialsPlugin(), Plugin.of("mailbox",
+                .plugin(Plugin.of("mailbox",
                         registry -> registry.contribute(ToolFactory.class, mailRead())))
                 .build();
         NamespaceService namespaces = runtime.namespaceService();

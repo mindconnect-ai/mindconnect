@@ -278,15 +278,15 @@ public final class DirectorySessionRuntimeBuilder {
         sessionRuntimeBuilder.dataDirectory(home.resolve("data"))
                 // In a session, the tools work in the session's working directory.
                 .builtInTools(BuiltInTools.all())
-                .runtimePlugin(new DirectoryPromptPlugin())
+                .plugin(new DirectoryPromptPlugin())
                 .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
-                .runtimePlugin(new SkillFilePlugin())
+                .plugin(new SkillFilePlugin())
                 .setting(SkillFilePlugin.USER_SKILLS, home.resolve("skills").toString())
-                .runtimePlugin(new SettingsFilePlugin())
+                .plugin(new SettingsFilePlugin())
                 .setting(SettingsFilePlugin.USER_SETTINGS, home.toString())
-                .runtimePlugin(new ProjectAgentPlugin())
+                .plugin(new ProjectAgentPlugin())
                 // After the project's: a project's agent of the same name stands in for the user's.
-                .runtimePlugin(new UserAgentPlugin())
+                .plugin(new UserAgentPlugin())
                 .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
         plugins.forEach(sessionRuntimeBuilder::plugin);
         return sessionRuntimeBuilder.install();

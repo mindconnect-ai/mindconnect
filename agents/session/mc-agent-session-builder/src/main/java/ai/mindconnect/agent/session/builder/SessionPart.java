@@ -2,8 +2,6 @@ package ai.mindconnect.agent.session.builder;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.function.Function;
@@ -74,8 +72,6 @@ final class SessionPart {
     PluginRegistry registry = new DefaultPluginRegistry();
     /** Where the settings not given in code come from; none: every such setting has its default. */
     SettingSource settingSource;
-    /** Of {@link #plugins}, those a builder that builds on this one adds as the runtime's own, not the host's. */
-    final Set<Plugin> runtimePlugins = Collections.newSetFromMap(new IdentityHashMap<>());
     /** The registry with every setting given, once it is made: the one the runtime is installed in. */
     PluginRegistry settled;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
