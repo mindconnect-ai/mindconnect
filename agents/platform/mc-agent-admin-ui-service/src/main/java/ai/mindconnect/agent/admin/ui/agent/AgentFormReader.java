@@ -3,6 +3,7 @@ package ai.mindconnect.agent.admin.ui.agent;
 import ai.mindconnect.agent.admin.ui.common.FormDiff;
 import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
@@ -25,7 +26,8 @@ import java.util.function.UnaryOperator;
 
 /**
  * Agent screens: reads the submitted agent form and tool form as the change of the agent or tool
- * binding to save; the voice section's speech configs and greeting go into the agent's voice map beside what else it holds.
+ * binding to save; the voice section's speech configs and greeting go into the agent's voice map beside what else it holds,
+ * and the search-index checkbox into the agent's indexing of uploads.
  */
 final class AgentFormReader {
 
@@ -65,6 +67,11 @@ final class AgentFormReader {
             if (changed.contains("subAgents")) definition = definition.withSubAgents(body.strList("subAgents"));
             if (changed.contains(AgentMetadata.CALLABLE)) {
                 definition = AgentMetadata.withCallable(definition, Boolean.TRUE.equals(body.bool(AgentMetadata.CALLABLE)));
+            }
+            if (changed.contains(Indexing.METADATA_KEY)) {
+                Indexing uploadIndexing = Boolean.TRUE.equals(body.bool(Indexing.METADATA_KEY))
+                        ? Indexing.SEARCH_INDEX : Indexing.NONE;
+                definition = definition.withMetadata(uploadIndexing.writeTo(definition.metadata()));
             }
             if (changed.contains("responseReviewers")) {
                 definition = ResponseReviewPlugin.withReviewers(definition, body.strList("responseReviewers"));
