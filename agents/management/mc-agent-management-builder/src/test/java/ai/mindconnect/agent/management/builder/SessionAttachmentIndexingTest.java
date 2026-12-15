@@ -24,6 +24,7 @@ import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.AttachResult;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -54,6 +55,7 @@ class SessionAttachmentIndexingTest {
             .withInstructions("You help.");
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
+    private static final UserId CAROL = UserId.of("carol");
     private static final Scope AS_ANNA = Scope.of(ACME, ANNA);
 
     @TempDir
@@ -139,6 +141,55 @@ class SessionAttachmentIndexingTest {
         assertThat(attachedOf(session).indexed()).isFalse();
     }
 
+    @Test
+    void without_a_choice_the_sessions_agent_decides_and_an_explicit_choice_wins() throws Exception {
+        start(null);
+        SessionId offSession = sessionOf(agent("reader", Indexing.NONE));
+        SessionId onSession = sessionOf(agent("indexer", Indexing.SEARCH_INDEX));
+        SessionId onButNone = sessionOf(agent("indexer-two", Indexing.SEARCH_INDEX));
+        SessionId offButIndexed = sessionOf(agent("reader-two", Indexing.NONE));
+
+        as(() -> attachments.upload(offSession, "a.md", "text/markdown", text(""), Indexing.AS_AGENT));
+        as(() -> attachments.upload(onSession, "b.md", "text/markdown", text(""), Indexing.AS_AGENT));
+        as(() -> attachments.upload(onButNone, "c.md", "text/markdown", text(""), Indexing.NONE));
+        as(() -> attachments.upload(offButIndexed, "d.md", "text/markdown", text(""), Indexing.SEARCH_INDEX));
+
+        assertThat(attachedOf(offSession).indexed()).as("agent off").isFalse();
+        assertThat(attachedOf(onSession).indexed()).as("agent on").isTrue();
+        assertThat(attachedOf(onButNone).indexed()).as("NONE wins over the agent").isFalse();
+        assertThat(attachedOf(offButIndexed).indexed()).as("SEARCH_INDEX wins over the agent").isTrue();
+    }
+
+    @Test
+    void a_session_without_its_stored_agent_is_not_indexed() throws Exception {
+        start(null);
+        SessionId session = newSession();
+
+        as(() -> attachments.upload(session, "a.md", "text/markdown", text(""), Indexing.AS_AGENT));
+
+        assertThat(attachedOf(session).indexed()).isFalse();
+    }
+
+    @Test
+    void an_agent_stored_before_the_setting_and_one_saying_none_leave_uploads_unindexed() {
+        assertThat(Indexing.ofAgent(Map.of("callable", true))).isEqualTo(Indexing.NONE);
+        assertThat(Indexing.ofAgent(null)).isEqualTo(Indexing.NONE);
+        assertThat(Indexing.ofAgent(Indexing.SEARCH_INDEX.writeTo(Map.of("callable", true))))
+                .isEqualTo(Indexing.SEARCH_INDEX);
+        assertThat(Indexing.NONE.writeTo(Map.of(Indexing.METADATA_KEY, "SEARCH_INDEX", "callable", true)))
+                .isEqualTo(Map.of("callable", true));
+    }
+
+    private ManagedAgent agent(String name, Indexing uploadIndexing) throws Exception {
+        AgentDefinition definition = ASSISTANT.withName(name);
+        return runtime.scopeSupplier().callIn(Scope.of(ACME, CAROL), () -> runtime.agentManagement().create(
+                ManagedAgent.of(definition.withMetadata(uploadIndexing.writeTo(definition.metadata())))));
+    }
+
+    private SessionId sessionOf(ManagedAgent agent) throws Exception {
+        return as(() -> runtime.get(SessionManagement.class).createSession(agent.sessionSpec(ANNA)).id());
+    }
+
     /** @param ingestionWorkflow the workflow the chat store's template names; null for the direct ingestion */
     private void start(String ingestionWorkflow) throws Exception {
         IngestionWorkflow indexesNothing = new IngestionWorkflow() {
@@ -159,7 +210,7 @@ class SessionAttachmentIndexingTest {
                         new VectorStorePlugin(), Plugin.of("indexes-nothing",
                                 registry -> registry.provide(IngestionWorkflow.class, () -> indexesNothing)))
                 .build();
-        runtime.namespaceService().create(ACME.value(), "Acme", UserId.of("carol"));
+        runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
         attachments = runtime.get(SessionAttachmentService.class);
         VectorStoreTemplate template = VectorStoreTemplate.of(VectorStoreTemplate.CHAT_UPLOADS, "embeddings")
                 .withIngestionWorkflow(ingestionWorkflow);

@@ -19,11 +19,15 @@ import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.filestore.domain.StoredFile;
 
 /**
- * Whether an attached document goes into the session's search index is the caller's choice, {@code indexing}, and
- * not indexed by default. This runtime has no workflow engine for the chat store's ingestion: a document asked into
+ * Whether an attached document goes into the session's search index is the caller's choice, {@code indexing}; without
+ * one the session's agent decides, and an agent that says nothing leaves it unindexed. This runtime has no workflow engine for the chat store's ingestion: a document asked into
  * the index is still attached, and the answer says why it is not in the index.
  */
 class SessionFileApiControllerIndexingTest {
@@ -89,6 +93,23 @@ class SessionFileApiControllerIndexingTest {
                         .content("{\"fileId\":\"" + stored.id().value() + "\",\"indexing\":\"SEARCH_INDEX\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
+    }
+
+    @Test
+    void without_indexing_an_agent_set_to_index_uploads_decides_and_an_explicit_none_wins() throws Exception {
+        AgentDefinition definition = AgentDefinition.of("indexer", "any").withDescription("Indexes.")
+                .withInstructions("Work.");
+        ManagedAgent indexer = api.runtime.in(Scope.of(ApiRuntime.ACME, ApiRuntime.CAROL)).agentManagement()
+                .create(ManagedAgent.of(definition.withMetadata(Indexing.SEARCH_INDEX.writeTo(definition.metadata()))));
+        String indexersSession = api.sessionOf(ALICE, indexer).id().value();
+
+        mvc.perform(multipart("/api/sessions/{id}/files", indexersSession).file(notes("asked.txt")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
+        mvc.perform(multipart("/api/sessions/{id}/files", indexersSession).file(notes("plain.txt"))
+                        .param("indexing", "NONE"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("plain.txt attached — the agent can read it."));
     }
 
     @Test

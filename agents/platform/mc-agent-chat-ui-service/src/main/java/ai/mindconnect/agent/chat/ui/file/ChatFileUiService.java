@@ -86,7 +86,7 @@ public class ChatFileUiService {
     private SessionAttachmentService.AttachResult upload(ManagedSessionHandle chat, UiUploadedFile file) {
         try (InputStream content = file.content().open()) {
             return attachmentService.upload(chat.sessionId(), file.name(), file.contentType(), content,
-                    SessionAttachmentService.Indexing.NONE);
+                    SessionAttachmentService.Indexing.AS_AGENT);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

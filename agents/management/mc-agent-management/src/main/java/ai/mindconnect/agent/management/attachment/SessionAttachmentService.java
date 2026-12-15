@@ -2,6 +2,7 @@ package ai.mindconnect.agent.management.attachment;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 
@@ -29,9 +30,13 @@ public interface SessionAttachmentService {
 
     /**
      * Whether an attached document goes into the session's search index as well. Without it the agent reads the
-     * file with the file and document tools, and no embedding model is asked; an image is never indexed.
+     * file with the file and document tools, and no embedding model is asked; an image is never indexed. An agent
+     * says it for the uploads to its chats in its metadata under {@link #METADATA_KEY}: {@link #SEARCH_INDEX}, or
+     * nothing for {@link #NONE}.
      */
     enum Indexing {
+        /** As the session's agent says ({@link #ofAgent}); {@link #NONE} for a session whose agent is gone. */
+        AS_AGENT,
         /** Attached only: the agent reads it by its path. */
         NONE,
         /**
@@ -39,7 +44,27 @@ public interface SessionAttachmentService {
          * a large file. Where the ingestion fails the file stays attached as with {@link #NONE}, and the result says
          * why it is not in the index.
          */
-        SEARCH_INDEX
+        SEARCH_INDEX;
+
+        /** The key in an agent's metadata of the indexing of uploads to its chats. */
+        public static final String METADATA_KEY = "uploadIndexing";
+
+        /** The indexing an agent's metadata names for the uploads to its chats; {@link #NONE} where it names none. */
+        public static Indexing ofAgent(Map<String, ?> agentMetadata) {
+            return agentMetadata != null && SEARCH_INDEX.name().equals(agentMetadata.get(METADATA_KEY))
+                    ? SEARCH_INDEX : NONE;
+        }
+
+        /** {@code agentMetadata} with this as the indexing of uploads, every other entry kept; none for {@link #NONE}. */
+        public Map<String, Object> writeTo(Map<String, ?> agentMetadata) {
+            Map<String, Object> written = agentMetadata == null ? new HashMap<>() : new HashMap<>(agentMetadata);
+            if (this == SEARCH_INDEX) {
+                written.put(METADATA_KEY, name());
+            } else {
+                written.remove(METADATA_KEY);
+            }
+            return written;
+        }
     }
 
     /**

@@ -52,15 +52,17 @@ public class SessionFileApiController {
     @Operation(tags = "Sessions", summary = "Upload and attach a file to the chat",
             description = "Stores the file, copies it into the session's directory and switches on the file and "
                     + "document tools for the agent — one call, Responses-API-style. The optional field "
-                    + "indexing=SEARCH_INDEX also ingests a document into the session's vector store and "
-                    + "activates vector_search (recommended for large files); the default NONE indexes nothing "
-                    + "and needs no embedding model. Where the ingestion fails the file stays attached and "
-                    + "message says why it is not in the search index; store is then null.")
+                    + "indexing decides whether a document is also ingested into the session's vector store "
+                    + "and vector_search activated (recommended for large files): SEARCH_INDEX does, NONE does "
+                    + "not and needs no embedding model, and the default AS_AGENT does what the session's agent "
+                    + "says for uploads (not indexed unless the agent is set to). Where the ingestion fails the "
+                    + "file stays attached and message says why it is not in the search index; store is then "
+                    + "null.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadAndAttach(@PathVariable String sessionId,
                                                                @RequestParam("file") MultipartFile file,
-                                                               @RequestParam(value = "indexing", defaultValue = "NONE")
-                                                               Indexing indexing)
+                                                               @RequestParam(value = "indexing",
+                                                                       defaultValue = "AS_AGENT") Indexing indexing)
             throws IOException {
         try (InputStream content = file.getInputStream()) {
             return ResponseEntity.ok(toResponse(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
@@ -71,7 +73,7 @@ public class SessionFileApiController {
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
             description = "Same as the multipart variant, for a file already in the file "
                     + "store: body {\"fileId\": \"file-…\", \"indexing\": \"SEARCH_INDEX\"}, indexing optional "
-                    + "and NONE by default.")
+                    + "and AS_AGENT by default.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
                                                               @RequestBody AttachFileRequest body) {
