@@ -57,14 +57,30 @@ class RunningTurnApiControllerTest {
         when(turnService.steer(alices, "Use the other file.")).thenReturn(java.util.Optional.of(TurnId.of("t1")),
                 java.util.Optional.empty());
 
-        mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
-                        .content("Use the other file."))
+        mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Use the other file.\"}"))
                 .andExpect(status().isNoContent());
-        mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
-                        .content("Use the other file."))
+        mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Use the other file.\"}"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("turn_not_running"));
         org.mockito.Mockito.verify(turnService, org.mockito.Mockito.never()).submit(any(), any());
+    }
+
+    @Test
+    void steering_takes_chats_body_in_text_alone() throws Exception {
+        String steer = "/api/sessions/" + alices.value() + "/steer";
+
+        mvc.perform(post(steer).contentType(MediaType.TEXT_PLAIN).content("Use the other file."))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("invalid"));
+        mvc.perform(post(steer).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"message\":\"Look.\",\"parts\":[{\"kind\":\"image\",\"fileId\":\"file-1\"}]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"));
+        mvc.perform(post(steer).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\" \"}"))
+                .andExpect(status().isBadRequest());
+        org.mockito.Mockito.verify(turnService, org.mockito.Mockito.never()).steer(any(SessionId.class), any(String.class));
     }
 
     @Test
@@ -94,7 +110,7 @@ class RunningTurnApiControllerTest {
     void a_session_that_is_not_there_is_not_found_and_reaches_no_turn() throws Exception {
         String missing = SessionId.random().value();
 
-        mvc.perform(post("/api/sessions/" + missing + "/steer").contentType(MediaType.TEXT_PLAIN).content("Hi"))
+        mvc.perform(post("/api/sessions/" + missing + "/steer").contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hi\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/api/sessions/" + missing + "/waiting-messages")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/" + missing + "/waiting-messages/m1")).andExpect(status().isNotFound());

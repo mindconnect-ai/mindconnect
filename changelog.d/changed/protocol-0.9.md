@@ -4,14 +4,15 @@
   grants. `hasMore` is `false` everywhere until an endpoint pages.
 - **agents:** **REST resources are named like the Java verbs.** `GET /api/sessions/{id}/history` is
   `GET /api/sessions/{id}/messages`; `POST /api/sessions/{id}/chat` takes only the JSON body
-  `{message, parts?}` (the plain-text body is gone); `POST /api/llm-configs` creates a config (id and version
+  `{message, parts?}` (the plain-text body is gone), `POST /api/sessions/{id}/steer` takes `{message}` the same way; `POST /api/llm-configs` creates a config (id and version
   are the store's) and `PATCH /api/llm-configs/{id}` changes one by merge patch, as for agents and skills —
   both answer the config as stored, with its version.
 - **agents:** **every REST refusal is `{error, code, expectedVersion, storedVersion}`** with a stable `code`
   — no more `{"error": …}` of a single controller, plain-text or empty error bodies. New codes:
   `unauthorized` (401), `too_large` (413), `not_configured` (503: vector stores, memory, attachments — the
   memory endpoints answered 404), `failed` (500: a failed attach, which answered 200 with `status: "failed"`).
-  An unknown vector-store template or index, and a file one may not read attached by id, answer 404.
+  An unknown vector-store template or index, and a file one may not read attached by id, answer 404. With sign-in
+  on, the 401/403 of the sign-in itself is `{error, code}` too (was `{status, error, message}`).
 - **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
   `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
   `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`

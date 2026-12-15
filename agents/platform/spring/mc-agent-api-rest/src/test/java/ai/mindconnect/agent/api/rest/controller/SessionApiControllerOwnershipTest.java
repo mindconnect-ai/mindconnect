@@ -153,7 +153,7 @@ class SessionApiControllerOwnershipTest {
         mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isForbidden());
         mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.TEXT_PLAIN).content("Stop."))
+        mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Stop.\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
 
@@ -269,7 +269,7 @@ class SessionApiControllerOwnershipTest {
                 get("/api/sessions/{id}/interruptions", sessionId),
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"),
-                post("/api/sessions/{id}/steer", sessionId).contentType(MediaType.TEXT_PLAIN).content("Stop."),
+                post("/api/sessions/{id}/steer", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Stop.\"}"),
                 get("/api/sessions/{id}/waiting-messages", sessionId),
                 delete("/api/sessions/{id}/waiting-messages/{message}", sessionId, "m1"),
                 put("/api/sessions/{id}/directories", sessionId).contentType(MediaType.APPLICATION_JSON)
