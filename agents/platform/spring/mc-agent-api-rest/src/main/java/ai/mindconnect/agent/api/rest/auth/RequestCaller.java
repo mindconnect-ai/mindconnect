@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.auth;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
@@ -16,8 +17,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * The REST API's one signed-in requirement: an endpoint of this module answers a request without a caller with 401
- * before it runs, since without the access plugin the runtime checks nothing. The caller is the user of the scope the
+ * The REST API's one signed-in requirement: an endpoint of this module, all but the version
+ * ({@link ApiVersionController}), answers a request without a caller with 401 before it runs, since without the access plugin the runtime checks nothing. The caller is the user of the scope the
  * request filter bound from the sign-in ({@link ScopeSupplier}); with authentication off that is the dev user the
  * app's {@code DevUserFilter} signs in. Also resolves {@link CurrentUser} parameters.
  */
@@ -68,8 +69,10 @@ public final class RequestCaller {
 
         @Override
         public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
+            // The version is for anybody: a client asks it before it signs in.
             if (handler instanceof HandlerMethod method
-                    && method.getBeanType().getPackageName().startsWith(API_PACKAGE)) {
+                    && method.getBeanType().getPackageName().startsWith(API_PACKAGE)
+                    && method.getBeanType() != ApiVersionController.class) {
                 requireCaller(scope);
             }
             return true;

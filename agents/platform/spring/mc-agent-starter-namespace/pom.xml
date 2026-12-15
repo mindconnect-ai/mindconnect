@@ -69,6 +69,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-security</artifactId>
         </dependency>
+        <!-- The version is answered with no scope bound (ApiVersionController.answers). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-rest</artifactId>
+        </dependency>
         <!-- SessionRuntimeBuilder: the namespaces live in the runtime, the beans here hand them out of its registry -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

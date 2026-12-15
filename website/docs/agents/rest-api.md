@@ -31,6 +31,21 @@ The caller is always the authenticated user; no endpoint takes a user id from
 the request. In Swagger UI, **Authorize** takes the token. See
 [Authentication](./authentication.md).
 
+## Version
+
+`GET /api/version` is the one request answered without sign-in, in every mode
+and on every host that serves the API. A client asks it before anything else:
+
+```json
+{"version": "0.9.0", "api": 2}
+```
+
+`version` is the server's build version, `api` the number of the REST and SSE
+protocol. It rises only when a release breaks the API for an existing client —
+a path, field or frame removed or renamed, a meaning changed — and stays when
+something is added. A server without this endpoint (0.8.4 and earlier) speaks
+`1`. Only `GET` is open; the rest of the API asks for sign-in as before.
+
 ## Agents and sessions
 
 | | |
