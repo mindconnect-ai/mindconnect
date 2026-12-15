@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.scripted;
+package ai.mindconnect.llm.model.scripted;
 
 import java.util.List;
 import java.util.Set;

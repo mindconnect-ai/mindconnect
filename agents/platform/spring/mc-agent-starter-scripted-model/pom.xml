@@ -22,26 +22,14 @@
     </description>
 
     <dependencies>
+        <!-- The provider and its model, handed to the runtime as a Plugin bean. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-model-api</artifactId>
+            <artifactId>mc-llm-model-scripted</artifactId>
         </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-management-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-jackson</artifactId>
-        </dependency>
-        <!-- The provider and its model reach the runtime as a Plugin bean. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-plugin</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.fasterxml.jackson.core</groupId>
-            <artifactId>jackson-databind</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

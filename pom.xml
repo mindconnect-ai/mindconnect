@@ -136,6 +136,7 @@
         <module>llm/mc-llm-management-api</module>
         <module>llm/mc-llm-model-standard</module>
         <module>llm/mc-llm-model-assemblyai</module>
+        <module>llm/mc-llm-model-scripted</module>
         <module>llm/mc-llm-model-catalog</module>
         <module>llm/mc-llm-management</module>
         <module>llm/mc-llm-gateway</module>

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.scripted;
+package ai.mindconnect.llm.model.scripted;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,8 +10,6 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.autoconfigure.AutoConfigurations;
-import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -28,7 +26,6 @@ import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 class ScriptedChatModelTest {
@@ -107,19 +104,14 @@ class ScriptedChatModelTest {
     }
 
     @Test
-    void the_provider_is_offered_only_when_switched_on() {
-        ApplicationContextRunner runner = new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(ScriptedModelAutoConfiguration.class));
+    void the_plugin_offers_the_provider_and_its_model() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.install(new ScriptedModelPlugin());
 
-        runner.run(context -> assertThat(context).doesNotHaveBean(Plugin.class));
-        runner.withPropertyValues("mindconnect.llm.scripted.enabled=true").run(context -> {
-            PluginRegistry registry = new DefaultPluginRegistry();
-            registry.install(context.getBean(Plugin.class));
-            assertThat(registry.all(LlmModelProvider.class)).singleElement()
-                    .extracting(LlmModelProvider::id).isEqualTo("SCRIPTED");
-            assertThat(registry.all(LlmModelBundle.class)).singleElement()
-                    .satisfies(bundle -> assertThat(bundle.chatModel()).containsKey(ScriptedModelProvider.SCRIPTED.providerId()));
-        });
+        assertThat(registry.all(LlmModelProvider.class)).singleElement()
+                .extracting(LlmModelProvider::id).isEqualTo("SCRIPTED");
+        assertThat(registry.all(LlmModelBundle.class)).singleElement()
+                .satisfies(bundle -> assertThat(bundle.chatModel()).containsKey(ScriptedModelProvider.SCRIPTED.providerId()));
     }
 
     private static LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools) {

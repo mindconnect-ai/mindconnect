@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.scripted;
+package ai.mindconnect.llm.model.scripted;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -16,7 +16,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.starter.scripted.ModelScript.Step;
+import ai.mindconnect.llm.model.scripted.ModelScript.Step;
 import ai.mindconnect.llm.model.domain.Cancellation;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
@@ -41,11 +41,11 @@ import ai.mindconnect.llm.model.port.out.LlmChatModel;
  * tool when the request offers none — the closing call at the round cap — answers instead. Held and
  * streamed steps listen to the cancellation, as a provider's connection would be closed.
  */
-final class ScriptedChatModel implements LlmChatModel {
+public final class ScriptedChatModel implements LlmChatModel {
 
     private final ObjectMapper objectMapper;
 
-    ScriptedChatModel(ObjectMapper objectMapper) {
+    public ScriptedChatModel(ObjectMapper objectMapper) {
         this.objectMapper = objectMapper;
     }
 

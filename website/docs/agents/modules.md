@@ -213,7 +213,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-starter-workflow` | Workflows for a server: the stores per namespace, the admin's runs, and the plugins of `mc-agent-management-workflow` wired in. | Spring Boot |
 | `mc-agent-starter-mcp` | The MCP gateway for a server: file or Postgres stores, bundled registrations, catalog. | Spring Boot |
 | `mc-agent-starter-virtual-env` | The virtual environment server's tools for a server, with the endpoint for the on-behalf tokens' key. | Spring Boot |
-| `mc-agent-starter-scripted-model` | The LLM provider `scripted` for a server under test: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |
+| `mc-agent-starter-scripted-model` | Adds `mc-llm-model-scripted` to a Spring server under test, the LLM provider `scripted`: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |
 | `mc-agent-security` | Login and API-token security for both applications. | Spring Security, OAuth2 resource server |
 | `mc-agent-api-rest` | The [REST API](./rest-api.md) as a library. | Spring Web, springdoc, Jackson, OkHttp |
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
@@ -257,6 +257,7 @@ a program needs.
 | `mc-llm-model-api` | What a model implements (chat, embedding, transcription, speech), on the JDK alone. | — |
 | `mc-llm-model-standard` | Our models: OpenAI, Azure OpenAI, OpenAI-compatible servers, Claude, Gemini. | OkHttp, Jackson |
 | `mc-llm-model-assemblyai` | Speech-to-text through AssemblyAI, for configs of the provider `ASSEMBLYAI`. | OkHttp, Jackson |
+| `mc-llm-model-scripted` | The LLM provider `scripted` for a server under test, without Spring: `ScriptedModelPlugin` hands a runtime the provider and its model, which answers from the script in the user message. A host adds it on purpose; in no distribution. | Jackson |
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |
 | `mc-llm-builder` | `LlmGatewayBuilder`, the gateway without wiring it by hand. | Jackson |

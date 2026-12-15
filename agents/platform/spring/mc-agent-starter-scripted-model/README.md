@@ -24,6 +24,9 @@ mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run -Psc
 The start logs a warning that the scripted model is on. Without the property the module does
 nothing.
 
+The model itself is in `mc-llm-model-scripted`, without Spring: a host that builds its runtime by
+hand adds `new ScriptedModelPlugin()`; this starter only adds that plugin when the property is set.
+
 ## Script
 
 A message is a script when its first line is `#script`; each following line is one round of the
