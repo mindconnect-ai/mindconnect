@@ -42,6 +42,13 @@ it changes anything.
 
 Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
 
+Ten more, all of 0.9.0, rewrite stored documents to the form this version reads:
+`stored-keys-follow-java-names`, `tool-calls-follow-java-names`, `workflow-steps-by-type-id`,
+`memory-window-the-agent-form-wrote`, `turn-task-state-follows-java-names`,
+`inline-media-follows-java-names`, `turn-task-inline-media-follows-java-names`,
+`steering-text-becomes-content`, `turn-task-outcome-current-form` and
+`namespace-created-by-and-users`.
+
 The Admin UI's **Initial data updates** section is something else: it reconciles the bundled seed data with
 what is stored — see [Admin UI: Initial data updates](../admin-ui/initial-data-updates.md).
 

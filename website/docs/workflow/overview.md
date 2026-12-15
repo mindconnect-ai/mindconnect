@@ -65,7 +65,7 @@ These goals shaped the architecture:
   scoped variables.
 - **Persistence** — pause and resume long-running workflow instances. Definitions
   and suspended runs live in files by default or, since 0.3.0, in Postgres
-  (`mc-workflow-persistence-pg`, switched by `mindconnect.persistence=postgres`).
+  (`mc-workflow-persistence-pg`, switched by `mindconnect.persistence.kind=postgres`).
 - **Authoring** — build workflows in Java, from JSON (Jackson), or from
   **PlantUML** diagrams.
 - **UI** — a diagram view and an embeddable web admin (optional add-on modules).

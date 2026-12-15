@@ -222,10 +222,10 @@ Two things follow from how they are stored, and both are deliberate:
   the condition come back — a connection removed, a key revoked — you get a
   fresh notice rather than silence.
 
-For hosts: anything can contribute a notice by implementing `SetupCheck` as a
-Spring bean and returning `Notification.Draft`s for whatever is missing right
-now. `NotificationService` handles the collapsing, and `UserSetup` clears what
-a check has stopped reporting. Where no `NotificationRepository` is assembled
+For hosts: anything can contribute a notice by handing `Notification.Draft`s
+for whatever is missing right now to `NotificationService.raiseAll`.
+`NotificationService` handles the collapsing, and its `resolveOthers` clears
+what a check has stopped reporting. Where no `NotificationRepository` is assembled
 there is no bell and nothing is raised.
 
 ## Time zone

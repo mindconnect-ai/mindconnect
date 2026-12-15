@@ -15,11 +15,11 @@ A port is an interface. This is the one for sessions (excerpt from `SessionRepos
 
 ```java
 public interface SessionRepository {
-    Session create(Session session);
-    Optional<Session> find(SessionId id);
+    Session insert(Session session);
+    Optional<Session> findById(SessionId id);
     Optional<Session> update(SessionId id, UnaryOperator<Session> change);
     List<Session> findAll();
-    boolean delete(SessionId id);
+    boolean deleteById(SessionId id);
     // …
 }
 ```
@@ -107,7 +107,7 @@ An adapter is built once and asks the current scope for the namespace on every c
 `PgSessionRepository`):
 
 ```java
-public Optional<Session> find(SessionId id) {
+public Optional<Session> findById(SessionId id) {
     return sessions.findById(scope.namespace().value(), id.value());
 }
 ```

@@ -15,6 +15,14 @@ modes.
 | **Off** (default) | — | the dev user, `MC_DEV_USER` (default `mc_user`) |
 | **On** | Admin UI: the `keycloak` Spring profile · agent server: `MC_AUTH_ENABLED=true` | the authenticated user; without authentication, nothing is answered but [`GET /api/version`](./rest-api.md#version) |
 
+With authentication on, a few things besides `GET /api/version`
+(`{"version": "…", "api": 2}`) are still open, none of them data: in the Admin
+UI the start and login page (`/`, `/login`) with its scripts and stylesheets,
+`/branding/**` and the *no access* page; on the agent server the OpenAPI
+description and Swagger UI (`/v3/api-docs/**`, `/swagger-ui/**`); on both
+`/.well-known/mc-virtual-env/jwks.json`. Neither app has a health endpoint —
+they bring no Spring Boot Actuator.
+
 The user id is the identity provider's `preferred_username` — for a browser
 login, a JWT and an API token alike, so a user's sessions are the same whichever
 way they come in.

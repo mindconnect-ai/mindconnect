@@ -130,7 +130,8 @@ sessions in memory:
 ```
 
 The stores are named `sessions` (with their messages), `agents`, `skills`, `llm-traces`,
-`todo-lists`, `user-memories`, `migrations`, `llm-configs` and `workflows`.
+`todo-lists`, `user-memories`, `migrations`, `llm-configs`, `workflows`, `users`, `namespaces`,
+`credentials`, `extensions`, `registries` and `vector-store`.
 
 ## The same as properties
 
