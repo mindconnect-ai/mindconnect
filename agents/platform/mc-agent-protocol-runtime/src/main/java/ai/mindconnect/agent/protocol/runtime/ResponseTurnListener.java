@@ -55,7 +55,8 @@ final class ResponseTurnListener implements TurnListener {
             case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().orElseThrow().value(),
                     started.agentName(), event.sessionId().value());
             case SessionStreamEvent.SubAgentDone ended ->
-                    assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.text());
+                    assembler.subAgentEnded(event.turnId().orElseThrow().value(),
+                            ended.error() != null ? "Error: " + ended.error() : ended.text());
             default -> { }
         }
     }

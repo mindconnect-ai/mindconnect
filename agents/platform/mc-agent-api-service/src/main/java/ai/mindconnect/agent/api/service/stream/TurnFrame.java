@@ -52,7 +52,7 @@ public record TurnFrame(String type, String text,
             case TurnEventView.SubAgentStarted started ->
                     subAgentStarted(started.taskId(), started.agentName(), 1, started.subSessionId().value());
             case TurnEventView.SubAgentDone ended ->
-                    subAgentDone(ended.taskId(), ended.agentName(), ended.subSessionId().value(), ended.text());
+                    subAgentDone(ended);
             case TurnEventView.SubAgentEvent wrapped -> subAgentEvent(wrapped.taskId(), from(wrapped.inner()));
         };
     }
@@ -168,9 +168,14 @@ public record TurnFrame(String type, String text,
                 null, null, inner, null, null, null, null, null);
     }
 
-    private static TurnFrame subAgentDone(String taskId, String agentName, String subSessionId, String text) {
-        return new TurnFrame("sub_agent_done", text, null, null, null, null, null, null, null, taskId, agentName,
-                null, null, subSessionId, null, null, null, null, null, null);
+    /**
+     * A sub-agent is over, however it ended: {@code status} says how — {@code completed}, {@code incomplete},
+     * {@code cancelled} or {@code failed} —, {@code text} is its answer, {@code error} why a failed one broke off.
+     */
+    private static TurnFrame subAgentDone(TurnEventView.SubAgentDone ended) {
+        return new TurnFrame("sub_agent_done", ended.text(), null, null, null, null, null, wire(ended.status()), null,
+                ended.taskId(), ended.agentName(), null, ended.error(), ended.subSessionId().value(), null, null, null,
+                null, null, null);
     }
 
     /** An enum value as the REST API writes every one. */

@@ -98,14 +98,14 @@ class TurnEventViewMapperTest {
     void a_sub_agent_starts_and_ends_under_its_task_with_its_own_session() {
         assertThat(view(sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project")))))
                 .contains(new TurnEventView.SubAgentStarted(SUB_TASK, "explorer", CHILD));
-        assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", "found"))))
-                .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, "found"));
+        assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "found", null))))
+                .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, TurnStatus.COMPLETED, "found", null));
     }
 
     @Test
     void the_own_turn_is_no_sub_agent_of_itself() {
         assertThat(view(own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())))).isEmpty();
-        assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", "found")))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "found", null)))).isEmpty();
     }
 
     @Test

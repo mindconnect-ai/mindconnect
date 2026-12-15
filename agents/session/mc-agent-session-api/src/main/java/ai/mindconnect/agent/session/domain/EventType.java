@@ -101,8 +101,11 @@ public record EventType<T extends StreamEvent>(String kind, Function<Map<String,
     public static final EventType<SessionStreamEvent.SubAgentDone> SUB_AGENT_DONE =
             new EventType<>("sub_agent_done", details -> new SessionStreamEvent.SubAgentDone(
                     text(details, "agentName"),
+                    // Told without a status before a failed sub-agent was told of too.
+                    status(details),
                     // Told under finalText before the key followed the component's name.
-                    details.containsKey("text") ? text(details, "text") : text(details, "finalText")));
+                    details.containsKey("text") ? text(details, "text") : text(details, "finalText"),
+                    text(details, "error")));
 
     /**
      * The runtime's own kinds: the loop's, then what the runtime adds. Not the loop's text and

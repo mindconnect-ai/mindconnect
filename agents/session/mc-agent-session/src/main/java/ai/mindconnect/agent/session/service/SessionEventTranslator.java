@@ -9,6 +9,7 @@ import java.util.stream.Stream;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.StreamEvent;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnOutcome;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.service.SubAgentToolResolver;
@@ -84,13 +85,16 @@ public final class SessionEventTranslator {
     }
 
     /**
-     * The turn came to an outcome: a turn another turn started is told of as the agent that is
-     * done. Its own {@code done} is not told here but once the task has recorded the end, by
-     * whoever watches the task — so whoever hears it and asks finds the turn ended.
+     * The turn ended, however it did: a turn another turn started is told of as the agent that is
+     * done, with how it ended and, when it broke off, why. Its own {@code done} is not told here but
+     * once the task has recorded the end, by whoever watches the task — so whoever hears it and asks
+     * finds the turn ended.
      */
-    public void ended(TurnOutcome outcome) {
+    public void ended(Turn ended) {
         if (caller.isPresent()) {
-            publishForCaller(new SessionStreamEvent.SubAgentDone(agent.name(), outcome.text()));
+            publishForCaller(new SessionStreamEvent.SubAgentDone(agent.name(), ended.status(),
+                    ended.outcome().map(TurnOutcome::text).orElse(null),
+                    ended.failure().map(TurnFailure::message).orElse(null)));
         }
     }
 

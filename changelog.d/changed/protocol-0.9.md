@@ -22,3 +22,6 @@
   `max_tool_calls`.
 - **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the
   session, chat, user and transcription streams; a missing field reads as none.
+- **agents:** **`sub_agent_done` comes for every end of a sub-agent**, with `status` (`completed`, `incomplete`,
+  `cancelled`, `failed`) and, for a failed one, `error` — a sub-agent that broke off was told of by nothing but
+  its caller's tool call. 0.8.4's `sub_agent_error` is not coming back.

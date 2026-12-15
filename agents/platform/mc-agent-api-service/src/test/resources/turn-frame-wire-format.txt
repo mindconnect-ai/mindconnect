@@ -28,7 +28,8 @@ turn_usage t2: -
 done t2: -
 error t2: -
 sub_agent_done t1: -
-sub_agent_done t2: {"type":"sub_agent_done","text":"Main.java holds it.","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"explorer","subSessionId":"child"}
+sub_agent_done t2: {"type":"sub_agent_done","text":"Main.java holds it.","status":"completed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"explorer","subSessionId":"child"}
+sub_agent_done t2: {"type":"sub_agent_done","status":"failed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"critic","error":"The model is unreachable.","subSessionId":"child"}
 review.started t1: -
 steered t1: {"type":"steered","text":"Skip vendor C.","taskId":"m1"}
 cancelled t1: {"type":"done","status":"cancelled"}
