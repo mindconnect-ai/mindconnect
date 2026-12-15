@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.Map;
@@ -67,6 +68,10 @@ final class SessionPart {
     PromptRenderer promptRenderer;
     ApprovalMemory approvalMemory;
     PluginRegistry registry;
+    /** Where the settings not given in code come from; none: every such setting has its default. */
+    SettingSource settingSource;
+    /** The registry with every setting given, once it is made: the one the runtime is installed in. */
+    PluginRegistry settled;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
     /** Typed settings given in code, in the order given; set on the registry before anything is installed. */

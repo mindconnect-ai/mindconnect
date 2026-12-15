@@ -27,13 +27,11 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
-import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
@@ -79,20 +77,17 @@ public class SessionAutoConfiguration {
     LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context,
                                              ThreadBoundScopeSupplier scope, ObjectProvider<Plugin> more,
                                              ObjectProvider<JsonMapperCustomizer> json) {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        // A plugin's setting is the application's property of that name under mindconnect — there before
-        // any plugin is installed, so one may read its settings while it installs.
-        registry.provide(SettingSource.class, () -> PropertySetting.source(environment));
-        // Before the runtime's own: the application's services, and the namespace the LLM configs and workflows are kept in.
-        registry.install(new ApplicationPlugin(environment, context, json.orderedStream().toList()));
-        registry.install(new NamespaceScopePlugin());
-
-        var builder = new ManagementRuntimeBuilder().registry(registry).scope(scope)
-                .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
+        var builder = new ManagementRuntimeBuilder().scope(scope)
+                // A plugin's setting is the application's property of that name under mindconnect.
+                .settingSource(PropertySetting.source(environment))
+                .dataDirectory(PropertySetting.read(environment, InstallationSetting.DATA_DIRECTORY))
                 .userHomes()
                 // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
-                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE));
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE,
+                        PropertySetting.read(environment, InstallationSetting.TASK_QUEUE_PERSISTENCE))
+                // The application's services, and the namespace the LLM configs and workflows are kept in.
+                .plugin(new ApplicationPlugin(environment, context, json.orderedStream().toList()), new NamespaceScopePlugin());
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         new ApplicationPartReader(context).readInto(builder);
@@ -100,7 +95,7 @@ public class SessionAutoConfiguration {
 
         // Installed, not started: RuntimeStart starts it once every bean is made.
         LocalManagementRuntime runtime = builder.install();
-        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
+        Persistence persistence = runtime.get(SettingService.class).get(PersistenceSetting.class).kind();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope.home().isEmpty() ? "per call" : PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return runtime;

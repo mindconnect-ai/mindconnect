@@ -9,9 +9,7 @@ import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin;
 import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
-import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 
 /**
@@ -26,8 +24,9 @@ final class AreaPlugins {
     private AreaPlugins() {
     }
 
-    static List<Plugin> of(PluginRegistry registry, ManagementPart part) {
-        boolean storedModels = !part.modelGiven && registry.provides(LlmModelBundle.class);
+    static List<Plugin> of(ManagementPart part) {
+        // Without a model named here, the models are those of the stored configs, over the bundle a plugin provides.
+        boolean storedModels = !part.modelGiven;
         List<Plugin> plugins = new ArrayList<>(List.of(new FileStorePlugin(), new SessionAttachmentPlugin()));
         if (storedModels) {
             plugins.add(new LlmConfigPlugin());

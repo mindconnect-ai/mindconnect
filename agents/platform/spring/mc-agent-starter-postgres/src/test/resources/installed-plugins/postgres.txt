@@ -1,6 +1,4 @@
 == plugins
-application ai.mindconnect.agent.starter.session.ApplicationPlugin
-namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 files ai.mindconnect.agent.plugin.filestore.FileStorePlugin
 session-attachments ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin
 llm-configs ai.mindconnect.llm.management.plugin.LlmConfigPlugin
@@ -79,6 +77,8 @@ namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
 credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
 credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
+application ai.mindconnect.agent.starter.session.ApplicationPlugin
+namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 test-data-source (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
@@ -263,7 +263,7 @@ answer [before=[], after=[ai.mindconnect.agent.plugin.guard.OutputGuardPlugin], 
 instructions [before=[], after=[ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.session.directory.DirectoryPromptPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin], around=[], listeners=[]]
 model.call [before=[ai.mindconnect.agent.plugin.memory.MemoryPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin], after=[], around=[], listeners=[]]
 registry.close [before=[], after=[ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin, ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin, ai.mindconnect.agent.session.adapter.pg.JdbcTaskQueuePlugin, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin], around=[], listeners=[]]
-registry.start [before=[ai.mindconnect.agent.starter.session.ApplicationPlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.user.plugin.UserPlugin, ai.mindconnect.credentials.plugin.CredentialsPlugin, ai.mindconnect.agent.management.builder.StartupMigrationPlugin @1000, ai.mindconnect.agent.management.builder.StoredSecretRewrite @1001], after=[ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin @-1000, ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin, ai.mindconnect.agent.management.builder.SessionRetentionSchedule], around=[], listeners=[]]
+registry.start [before=[ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.user.plugin.UserPlugin, ai.mindconnect.credentials.plugin.CredentialsPlugin, ai.mindconnect.agent.starter.session.ApplicationPlugin, ai.mindconnect.agent.management.builder.StartupMigrationPlugin @1000, ai.mindconnect.agent.management.builder.StoredSecretRewrite @1001], after=[ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin @-1000, ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin, ai.mindconnect.agent.management.builder.SessionRetentionSchedule], around=[], listeners=[]]
 tool.call [before=[ai.mindconnect.namespace.access.service.ToolAccessHook @-1000, ai.mindconnect.agent.plugin.permission.PermissionPlugin], after=[ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin], around=[], listeners=[]]
 tool.offer [before=[], after=[ai.mindconnect.namespace.access.service.ToolAccessHook @-1000, ai.mindconnect.agent.session.builder.SessionPluginList, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin], around=[], listeners=[ai.mindconnect.agent.session.builder.SessionPluginList]]
 turn.agent [before=[], after=[ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin], around=[], listeners=[]]

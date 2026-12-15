@@ -40,11 +40,11 @@ final class SessionAdapterFactory {
             "ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle");
 
     /**
-     * Fails at once, naming the artifact, when the module {@code model(LlmConfig...)} needs is missing —
-     * unless the program's registry brings a model bundle of its own.
+     * Fails, naming the artifact, when the module {@code model(LlmConfig...)} needs is missing — unless a
+     * plugin brings a model bundle of its own. Asked once every plugin is installed.
      */
     static void requireLlmModel(PluginRegistry registry) {
-        if (registry == null || !registry.provides(LlmModelBundle.class)) {
+        if (!registry.provides(LlmModelBundle.class)) {
             STANDARD_MODEL.require("model(LlmConfig...)");
         }
     }
@@ -58,7 +58,9 @@ final class SessionAdapterFactory {
     static List<Plugin> llmGateway(List<LlmConfig> configs) {
         List<LlmConfig> given = List.copyOf(configs);
         Plugin configured = Plugin.of("llm-configs-given", registry -> {
-            registry.provideDefault(LlmModelBundle.class, StandardModels::create);
+            if (STANDARD_MODEL.isPresent()) {
+                registry.provideDefault(LlmModelBundle.class, StandardModels::create);
+            }
             // Stored as the runtime starts, in the store the plugins chose.
             registry.before(RegistryHook.START, RegistryHook.preparing(
                     () -> given.forEach(registry.get(LlmConfigRepository.class)::save)));

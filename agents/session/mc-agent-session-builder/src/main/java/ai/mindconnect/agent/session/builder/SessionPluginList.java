@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.session.builder;
 
-import ai.mindconnect.agent.session.setting.InstallationSetting;
-import java.nio.file.Path;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -77,8 +75,7 @@ final class SessionPluginList {
                 new IdJsonPlugin(),
                 new LlmJsonPlugin(),
                 new SessionPlugin()));
-        // Where the file stores keep their files; the stores found on the class path go here, at the end.
-        plugins.addAll(dataDirectory(part));
+        // The stores found on the class path go here, at the end.
         int storesAt = plugins.size();
         plugins.addAll(modelPlugins);
         plugins.add(new TaskQueuePlugin());
@@ -134,13 +131,6 @@ final class SessionPluginList {
         Set<String> named = plugins.stream().map(Plugin::name).collect(Collectors.toSet());
         plugins.addAll(storesAt, found().stream().filter(plugin -> !named.contains(plugin.name())).toList());
         return once(plugins).stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
-    }
-
-    /** The data directory, where one was given: the file stores keep their files below it. */
-    private static List<Plugin> dataDirectory(SessionPart part) {
-        Path directory = part.dataDirectory;
-        return directory == null ? List.of()
-                : List.of(Plugin.of("data-directory", into -> into.set(InstallationSetting.DATA_DIRECTORY, directory)));
     }
 
     /**

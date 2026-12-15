@@ -14,7 +14,6 @@ import ai.mindconnect.agent.migration.plugin.MigrationPlugin;
 import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin;
 import ai.mindconnect.agent.tools.todo.plugin.TodoPlugin;
@@ -43,12 +42,12 @@ final class InstallationPlugins {
     private InstallationPlugins() {
     }
 
-    static List<Plugin> of(SessionRuntimeBuilder sessionRuntimeBuilder, PluginRegistry registry, ManagementPart part) {
+    static List<Plugin> of(PluginRegistry registry, ManagementPart part) {
         SettingService settingService = registry.get(SettingService.class);
         boolean files = settingService.get(PersistenceSetting.class).kind() == Persistence.FILE;
         List<Plugin> plugins = new ArrayList<>(List.of(new MigrationPlugin(), new LlmCallTracePlugin(),
                 new ToolRegistryPlugin()));
-        plugins.addAll(DirectoryPlugins.of(sessionRuntimeBuilder, registry, part));
+        plugins.addAll(DirectoryPlugins.of(registry, part));
         // Sessions in memory, kept a day unless set otherwise.
         Duration sessionRetention = settingService.get(PersistenceSetting.class, "sessions").kind() == Persistence.MEMORY
                 ? SessionRetentionPlugin.IN_MEMORY_RETENTION : Duration.ZERO;

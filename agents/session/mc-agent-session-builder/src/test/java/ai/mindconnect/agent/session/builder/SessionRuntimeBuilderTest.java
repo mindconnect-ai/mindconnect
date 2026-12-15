@@ -130,7 +130,7 @@ class SessionRuntimeBuilderTest {
     @Test
     void a_model_from_a_config_needs_its_modules_and_says_which() {
         assertThatThrownBy(() -> new SessionRuntimeBuilder().model(LlmConfig.of("gpt-test", StandardLlmModelProvider.OPENAI, "gpt-test")
-                .withApiKey("key")))
+                .withApiKey("key")).build())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("model(LlmConfig...)")
                 .hasMessageContaining("ai.mindconnect:mc-llm-model-standard");

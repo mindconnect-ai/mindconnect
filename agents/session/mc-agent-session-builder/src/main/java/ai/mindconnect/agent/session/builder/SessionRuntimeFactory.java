@@ -27,6 +27,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.local.LocalTaskQueue;
@@ -47,18 +48,9 @@ final class SessionRuntimeFactory {
         List<Plugin> model = part.modelPlugin();
         // Made only when no plugin brings a queue, and then the runtime's to close.
         AtomicReference<LocalTaskQueue> local = new AtomicReference<>();
-        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        PluginRegistry registry = registryWithSettings(part);
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
                 : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
-        // Before any plugin is installed: one may read its settings while it installs.
-        part.settingValues.forEach((setting, value) -> set(registry, setting, value));
-        SettingService settingService = registry.get(SettingService.class);
-        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
-        // Without a data directory nothing is kept on files: every store in memory unless the program said where.
-        if (part.dataDirectory == null && !part.settingValues.containsKey(SharedSetting.DATA_DIRECTORY)
-                && part.typedSettings.stream().noneMatch(typed -> typed.value() instanceof PersistenceSetting)) {
-            settingService.set(PersistenceSetting.of(Persistence.MEMORY));
-        }
         SessionPluginList.of(part, model, queue).forEach(registry::install);
 
         // The default model — defaultModel's, else the first of model(LlmConfig...): the config a new agent is
@@ -91,6 +83,9 @@ final class SessionRuntimeFactory {
                 return values;
             });
         }
+        if (!part.configs.isEmpty()) {
+            SessionAdapterFactory.requireLlmModel(registry);
+        }
         // The one service nothing here brings by default: say how to bring it.
         if (model.isEmpty() && !registry.provides(ModelGateway.class)) {
             throw new IllegalStateException("A runtime needs a model: call model(LlmConfig...), "
@@ -105,6 +100,35 @@ final class SessionRuntimeFactory {
         });
         CloseableGroup closing = new CloseableGroup("the session runtime", owned);
         return new PluginSessionRuntime(registry, closing::close);
+    }
+
+    /**
+     * The registry the runtime is installed in, once with every setting given: the setting source, then what
+     * the program set in code, the data directory among them — before any plugin is installed, so one may read
+     * its settings while it installs.
+     */
+    static PluginRegistry registryWithSettings(SessionPart part) {
+        if (part.settled != null) {
+            return part.settled;
+        }
+        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        if (part.settingSource != null) {
+            SettingSource source = part.settingSource;
+            registry.provide(SettingSource.class, () -> source);
+        }
+        part.settingValues.forEach((setting, value) -> set(registry, setting, value));
+        if (part.dataDirectory != null) {
+            registry.set(SharedSetting.DATA_DIRECTORY, part.dataDirectory);
+        }
+        SettingService settingService = registry.get(SettingService.class);
+        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
+        // Without a data directory nothing is kept on files: every store in memory unless the program said where.
+        if (part.dataDirectory == null && !part.settingValues.containsKey(SharedSetting.DATA_DIRECTORY)
+                && part.typedSettings.stream().noneMatch(typed -> typed.value() instanceof PersistenceSetting)) {
+            settingService.set(PersistenceSetting.of(Persistence.MEMORY));
+        }
+        part.settled = registry;
+        return registry;
     }
 
     @SuppressWarnings("unchecked")

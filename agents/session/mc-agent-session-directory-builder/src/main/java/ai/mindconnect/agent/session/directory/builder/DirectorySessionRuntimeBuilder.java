@@ -31,6 +31,7 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
  * The session runtime whose set-up comes from directories: one home directory and the working
@@ -200,6 +201,12 @@ public final class DirectorySessionRuntimeBuilder {
             throw new IllegalArgumentException("The setting " + setting.key() + " follows the home: call home(Path)");
         }
         sessionRuntimeBuilder.setting(setting, value);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
+    public DirectorySessionRuntimeBuilder settingSource(SettingSource source) {
+        sessionRuntimeBuilder.settingSource(source);
         return this;
     }
 

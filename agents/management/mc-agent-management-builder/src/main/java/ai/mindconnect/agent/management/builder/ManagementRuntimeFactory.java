@@ -9,7 +9,6 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.plugin.setting.Persistence;
@@ -37,28 +36,25 @@ final class ManagementRuntimeFactory {
             throw new IllegalStateException("An installation keeps its sessions and agents on files: "
                     + "call dataDirectory(Path) before build()");
         }
-        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        // Every setting given before anything is installed: which stores are on files decides which plugins are.
+        PluginRegistry registry = sessionRuntimeBuilder.registryWithSettings();
         // The runtime's one supplier: the scope is the calling thread's, the home scope where none is bound.
         ThreadBoundScopeSupplier scope = part.scope != null ? part.scope : ScopeSupplier.withHome(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
         // The registry itself, for a host that asks the runtime for it: runtime.get(PluginRegistry.class).
         registry.provide(PluginRegistry.class, () -> registry);
-        // Before the plugins are chosen: which stores are on files decides which of them are installed.
-        SettingService settingService = registry.get(SettingService.class);
-        part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
-        if (settingService.get(PersistenceSetting.class).kind() == Persistence.POSTGRES) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class).kind() == Persistence.POSTGRES) {
             POSTGRES_STORES.require("persistence.kind=postgres");
         }
         // First, after what the host installed itself: the areas beside the agents, which the agents' plugins use.
-        AreaPlugins.of(registry, part).forEach(registry::install);
-        sessionRuntimeBuilder.registry(registry);
+        AreaPlugins.of(part).forEach(registry::install);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
             // tools are the registry's alone, switched on by whoever runs the installation.
             sessionRuntimeBuilder.builtInTools(BuiltInTools.all());
         }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
-        InstallationPlugins.of(sessionRuntimeBuilder, registry, part).forEach(sessionRuntimeBuilder::plugin);
+        InstallationPlugins.of(registry, part).forEach(sessionRuntimeBuilder::plugin);
         part.plugins.forEach(sessionRuntimeBuilder::plugin);
         // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
         // kind the program hands over itself: the session builder would leave that one out as well.

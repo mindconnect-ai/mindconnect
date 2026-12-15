@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.nio.file.Path;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -63,7 +64,6 @@ public final class SessionRuntimeBuilder {
      * unless a plugin of the program provides an {@code LlmModelBundle}.
      */
     public SessionRuntimeBuilder model(LlmConfig... config) {
-        SessionAdapterFactory.requireLlmModel(part.registry);
         part.configs.addAll(List.of(config));
         return this;
     }
@@ -298,6 +298,25 @@ public final class SessionRuntimeBuilder {
     public SessionRuntimeBuilder without(Class<? extends Plugin> plugin) {
         part.left.add(plugin);
         return this;
+    }
+
+    /**
+     * Where the plugins' settings come from that the program does not give in code — an application's
+     * properties, say: {@code key -> Optional.ofNullable(properties.getProperty("mindconnect." + key))}.
+     * Read before any plugin is installed, so one may read its settings while it installs.
+     */
+    public SessionRuntimeBuilder settingSource(SettingSource source) {
+        part.settingSource = source;
+        return this;
+    }
+
+    /**
+     * The registry the runtime will be installed in, with every setting given — in code, by the
+     * {@link #settingSource}, the data directory — and no plugin installed yet; the same registry each
+     * time. For a builder that builds on this one and installs plugins of its own first.
+     */
+    public PluginRegistry registryWithSettings() {
+        return SessionRuntimeFactory.registryWithSettings(part);
     }
 
     /**

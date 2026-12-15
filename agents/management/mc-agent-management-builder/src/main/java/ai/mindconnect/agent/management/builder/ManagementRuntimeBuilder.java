@@ -19,12 +19,17 @@ import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.InputGuard;
 import ai.mindconnect.agent.session.port.out.OutputGuard;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.session.directory.SkillFilePlugin;
+import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
  * Puts one installation together in this process: sessions, stored agents, stored skills, users,
@@ -111,6 +116,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder instructionFiles(Path userDirectory) {
         part.instructionDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, userDirectory.toString());
         return this;
     }
 
@@ -120,6 +126,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder skillFiles(Path userDirectory) {
         part.skillDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(SkillFilePlugin.USER_SKILLS, userDirectory.toString());
         return this;
     }
 
@@ -132,6 +139,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder settingsFiles(Path userDirectory) {
         part.settingsDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(SettingsFilePlugin.USER_SETTINGS, userDirectory.toString());
         return this;
     }
 
@@ -151,6 +159,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder userAgents(Path directory) {
         part.userAgentDirectory = directory;
+        sessionRuntimeBuilder.setting(UserAgentPlugin.USER_AGENTS, directory.toString());
         return this;
     }
 
@@ -257,7 +266,13 @@ public final class ManagementRuntimeBuilder {
      * and closes it with itself.
      */
     public ManagementRuntimeBuilder registry(PluginRegistry registry) {
-        part.registry = registry;
+        sessionRuntimeBuilder.registry(registry);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
+    public ManagementRuntimeBuilder settingSource(SettingSource source) {
+        sessionRuntimeBuilder.settingSource(source);
         return this;
     }
 
@@ -307,7 +322,7 @@ public final class ManagementRuntimeBuilder {
      * {@code setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))}.
      */
     public ManagementRuntimeBuilder setting(String name, Object setting) {
-        part.typedSettings.add(new ManagementPart.TypedSetting(name, setting));
+        sessionRuntimeBuilder.setting(name, setting);
         return this;
     }
 
