@@ -2,8 +2,6 @@ package ai.mindconnect.agent.api.rest.auth;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import org.springdoc.core.utils.SpringDocUtils;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -13,42 +11,19 @@ import org.springframework.web.method.support.ModelAndViewContainer;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
-import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
-import java.util.List;
 
 /**
  * The REST API's one signed-in requirement: an endpoint of this module answers a request without a caller with 401
  * before it runs, since without the access plugin the runtime checks nothing. The caller is the user of the scope the
  * request filter bound from the sign-in ({@link ScopeSupplier}); with authentication off that is the dev user the
- * app's {@code DevUserFilter} signs in. Also resolves {@link CurrentUser} parameters and keeps them out of the OpenAPI
- * description.
+ * app's {@code DevUserFilter} signs in. Also resolves {@link CurrentUser} parameters.
  */
-@Configuration
-public class CurrentUserWebConfig implements WebMvcConfigurer {
+public final class RequestCaller {
 
-    static {
-        SpringDocUtils.getConfig().addAnnotationsToIgnore(CurrentUser.class);
-    }
-
-    private final ScopeSupplier scope;
-
-    public CurrentUserWebConfig(ScopeSupplier scope) {
-        this.scope = scope;
-    }
-
-    @Override
-    public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new SignedIn(scope));
-    }
-
-    @Override
-    public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
-        resolvers.add(new Resolver(scope));
+    private RequestCaller() {
     }
 
     /**

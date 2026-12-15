@@ -10,7 +10,7 @@ import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.responses.ResponsesMapper;
 import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -52,7 +52,7 @@ public class ResponsesApiConfiguration {
     @ConditionalOnMissingBean
     public AgentRuntimeBackend responsesRuntimeBackend(PluginRegistry registry, ManagementRuntime runtime,
                                                        ScopeSupplier scope) {
-        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> CurrentUserWebConfig.requireCaller(scope));
+        AgentRuntimeBackend backend = AgentRuntimeBackend.on(registry, () -> RequestCaller.requireCaller(scope));
         Optional<FileStore> store = runtime.find(FileStore.class);
         Optional<SessionAttachmentService> attachmentService = runtime.find(SessionAttachmentService.class);
         if (store.isEmpty() || attachmentService.isEmpty()) {

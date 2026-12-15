@@ -6,7 +6,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -85,7 +85,7 @@ class SkillApiControllerTest {
         return MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
-                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
+                .setCustomArgumentResolvers(new RequestCaller.Resolver(
                         ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV))))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }

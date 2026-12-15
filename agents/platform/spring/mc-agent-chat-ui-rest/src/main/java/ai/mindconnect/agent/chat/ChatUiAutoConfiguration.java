@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
@@ -35,7 +35,7 @@ public class ChatUiAutoConfiguration {
 
     @Bean
     public UiRequestCustomizer callerOfTheRequest(ScopeSupplier scope) {
-        return (http, request) -> request.value(UserId.class, () -> CurrentUserWebConfig.requireCaller(scope));
+        return (http, request) -> request.value(UserId.class, () -> RequestCaller.requireCaller(scope));
     }
 
     @Bean

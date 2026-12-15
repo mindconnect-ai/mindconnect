@@ -4,7 +4,9 @@ import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -186,7 +188,7 @@ class ApiFilterChainTest {
 
     @Configuration
     @EnableWebSecurity
-    @Import({Echo.class, CurrentUserWebConfig.class})
+    @Import(Echo.class)
     static class TestApp {
 
         @Bean
@@ -204,6 +206,16 @@ class ApiFilterChainTest {
         ScopeSupplier scopeSupplier() {
             return () -> Scope.of(Namespace.DEFAULT, SecurityCurrentUserResolver.userIdOf(
                     SecurityContextHolder.getContext().getAuthentication()).orElse(null));
+        }
+
+        @Bean
+        WebMvcConfigurer currentUserParameters(ScopeSupplier scope) {
+            return new WebMvcConfigurer() {
+                @Override
+                public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+                    resolvers.add(new RequestCaller.Resolver(scope));
+                }
+            };
         }
 
         @Bean
