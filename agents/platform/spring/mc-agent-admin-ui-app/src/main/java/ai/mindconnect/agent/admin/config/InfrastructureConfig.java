@@ -32,8 +32,9 @@ public class InfrastructureConfig {
     }
 
     /**
-     * The key stored LLM credentials are encrypted with. Required, with no default
-     * on purpose: a hard-coded fallback would be a publicly known key.
+     * The encryption key as a bean, for the Spring beans that ask for one (the MCP starter's). The runtime
+     * reads the same property itself; this bean makes a start without it fail at once. Required, with no
+     * default on purpose: a hard-coded fallback would be a publicly known key.
      */
     @Bean
     SecretCipher secretCipher(

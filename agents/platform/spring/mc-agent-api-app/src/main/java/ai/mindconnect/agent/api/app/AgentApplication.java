@@ -42,7 +42,10 @@ public class AgentApplication {
         return mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT);
     }
 
-    /** The key the runtime encrypts stored LLM credentials with — required on a server. */
+    /**
+     * The encryption key as a bean, for the Spring beans that ask for one (the MCP starter's). The runtime
+     * reads the same property itself; this bean makes a server start without it fail at once.
+     */
     @Bean
     SecretCipher secretCipher(
             @Value("${mindconnect.encryption.secret-key:}") String secretKey) {

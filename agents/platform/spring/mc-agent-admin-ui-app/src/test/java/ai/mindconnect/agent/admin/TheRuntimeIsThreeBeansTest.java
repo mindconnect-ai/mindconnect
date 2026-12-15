@@ -50,7 +50,7 @@ class TheRuntimeIsThreeBeansTest {
             ObjectMapper.class, JsonMapperFactory.class,
             // The namespaces' address book, which the application hands the runtime and may replace.
             UserEmailResolver.class,
-            // The key stored secrets are encrypted with: the application's, which the runtime takes up.
+            // The application's encryption key, for its Spring beans; the runtime reads the same property itself.
             SecretCipher.class);
 
     @DynamicPropertySource
