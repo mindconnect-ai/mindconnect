@@ -29,7 +29,7 @@
   to the admin UI with an `AdminEndpointContribution` bean, as the registry and MCP gateway screens do.
 - **spring:** `CurrentUserWebConfig` is now the plain class `RequestCaller` (same `requireCaller`, `Resolver`, `SignedIn`); `@Import` it no more, `ApiRestAutoConfiguration` registers it.
 - **spring:** a host hands its own services to the runtime through `Plugin` beans; a `DataSource`/`EnvVarResolver`/model provider bean alone is no longer picked up.
-- **spring:** the `Tool`, `@ToolMethod`, `PermissionRule`, `SkillDefinition` and `AgentDefinition` beans are read when the runtime first asks for them, not while it is built: such a bean may inject `LocalManagementRuntime`.
+- **spring:** the `Tool`, `@ToolMethod`, `PermissionRule`, `SkillDefinition` and `AgentDefinition` beans are found by `SpringAgentBeanPlugin` when the runtime first asks for them, not while it is built: such a bean may inject `LocalManagementRuntime`.
 - **admin UI:** an extension's route reached with no namespace bound is refused with a 404 instead of let through (on a server every request is bound; only the error page is not).
 - **spring:** the session starter alone decides the scope supplier: strict where a `StrictScope` bean (the namespace starter's) says so, else `mindconnect.namespace`; the namespace starter's `scopeSupplier` bean is `strictScope`, and an application's own `ScopeSupplier` with a home beside it fails the start.
 - **spring:** `SpringServiceBeanPlugin(name, context, types...)` offers listed application beans to the runtime as services; the unlisted fallback for tools is to go.
