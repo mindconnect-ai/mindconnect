@@ -18,6 +18,8 @@
         Postgres adapter of the mc-extension-api port: one JSONB row per decision
         in mc_extension_activation, keyed by (namespace, extension_id). Needs a
         DataSource via mc-jdbc — no Spring required.
+        On the class path it offers both plugins through ServiceLoader: a host that
+        has this module has the extensions, with or without Spring.
     </description>
 
     <dependencies>
