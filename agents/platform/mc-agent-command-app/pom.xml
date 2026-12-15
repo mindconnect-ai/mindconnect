@@ -22,6 +22,9 @@
     </description>
 
     <properties>
+        <!-- An application, not a library anyone consumes: stays out of Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
         <mainClass>ai.mindconnect.agent.command.CommandApplication</mainClass>
     </properties>
 

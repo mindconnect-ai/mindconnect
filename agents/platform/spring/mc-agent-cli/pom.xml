@@ -16,6 +16,12 @@
     <packaging>jar</packaging>
     <description>Terminal REPL client — wires all agent platform modules in a single JVM</description>
 
+    <properties>
+        <!-- An application, not a library anyone consumes: its runnable jar goes to the GitHub release, nothing to Maven Central. -->
+        <skipPublishing>true</skipPublishing>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
