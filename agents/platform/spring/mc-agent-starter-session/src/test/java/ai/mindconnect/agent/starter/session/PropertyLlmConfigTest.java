@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.NestedExceptionUtils;
 
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -137,7 +138,7 @@ class PropertyLlmConfigTest {
     @Test
     void a_wrong_config_stops_the_start_and_names_its_property() {
         application().withPropertyValues("mindconnect.llm.configs.luna.provider=openia")
-                .run(context -> assertThat(context).getFailure().rootCause()
+                .run(context -> assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
                         .hasMessageStartingWith("mindconnect.llm.configs.luna.provider 'openia' is no provider"));
     }
 

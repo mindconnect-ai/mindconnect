@@ -7,6 +7,7 @@ import javax.sql.DataSource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.ApplicationContext;
@@ -101,7 +102,7 @@ public class SessionAutoConfiguration {
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
 
-        // Installed, not started: RuntimeStart starts it once every bean is made.
+        // Installed, not started: runtimeStart starts it once every bean is made.
         LocalManagementRuntime runtime = builder.install();
         Persistence persistence = runtime.get(SettingService.class).get(PersistenceSetting.class).kind();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
@@ -116,12 +117,13 @@ public class SessionAutoConfiguration {
     }
 
     /**
-     * The runtime's start, once every bean is made and before the web server takes a request: see
-     * {@link RuntimeStart}.
+     * The runtime's start, once every bean is made — its plugins prepare, the data is migrated, the tools are
+     * bound — then the turns an earlier process left run; before any lifecycle bean starts, so before the web
+     * server takes a request. A failed start fails the context, which closes the runtime.
      */
     @Bean
-    RuntimeStart runtimeStart(LocalManagementRuntime runtime) {
-        return new RuntimeStart(runtime);
+    SmartInitializingSingleton runtimeStart(LocalManagementRuntime runtime) {
+        return runtime::start;
     }
 
     /** Spring's mapper is the runtime's: built from the modules the plugins contribute, as the application's customizers say. */

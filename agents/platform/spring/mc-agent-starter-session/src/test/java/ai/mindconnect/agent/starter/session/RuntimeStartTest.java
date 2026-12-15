@@ -24,7 +24,7 @@ import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * The runtime starts once, after every bean is made and before the context's own refresh listeners hear of it:
- * the stored secrets are rewritten as it prepares, then the turns run.
+ * the stored secrets are rewritten as it prepares, then the turns run. A failed start fails the context.
  */
 class RuntimeStartTest {
 
@@ -73,6 +73,32 @@ class RuntimeStartTest {
                     assertThat(happened).containsSubsequence("every bean made", "stored secrets rewritten", "turns run",
                             "context refreshed");
                     assertThat(happened).containsOnlyOnce("turns run", "context refreshed");
+                });
+    }
+
+    @Test
+    void a_failed_start_fails_the_context_and_closes_the_runtime() {
+        List<String> happened = new CopyOnWriteArrayList<>();
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
+                .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.migrations.enabled=false",
+                        "mindconnect.encryption.secret-key=0123456789abcdef")
+                .withBean("refreshed", ApplicationListener.class,
+                        () -> (ApplicationListener<ContextRefreshedEvent>) event -> happened.add("context refreshed"))
+                .withBean(Plugin.class, () -> Plugin.of("failing-start", registry -> {
+                    registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
+                    registry.before(RegistryHook.START, start -> {
+                        throw new IllegalStateException("the start fails");
+                    });
+                    registry.after(RegistryHook.CLOSE, (closing, none) -> {
+                        happened.add("runtime closed");
+                        return none;
+                    });
+                }))
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context).getFailure().hasStackTraceContaining("the start fails");
+                    assertThat(happened).containsExactly("runtime closed");
                 });
     }
 }
