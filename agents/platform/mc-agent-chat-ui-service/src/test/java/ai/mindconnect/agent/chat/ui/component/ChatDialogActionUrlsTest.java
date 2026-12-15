@@ -145,6 +145,16 @@ class ChatDialogActionUrlsTest {
     }
 
     @Test
+    void aDocumentNotIndexedIsReadByTheAgentInsteadOfSearched() throws Exception {
+        List<SessionAttachment> unindexed = List.of(new SessionAttachment(Optional.of("f-3"), "b.pdf",
+                Optional.of("application/pdf"), 10, Optional.of("/home/b.pdf"), false));
+
+        assertThat(json(ChatAttachmentsComponent.node(SESSION, ChatAttachmentsComponent.Kind.DOCUMENTS, unindexed,
+                Map.of()))).contains("document with the next message · file the agent reads")
+                .doesNotContain("searchable");
+    }
+
+    @Test
     void documentsAndImagesAreListedApart() throws Exception {
         String documents = json(ChatAttachmentsComponent.node(SESSION,
                 ChatAttachmentsComponent.Kind.DOCUMENTS, FILES, Map.of()));
@@ -158,6 +168,6 @@ class ChatDialogActionUrlsTest {
     }
 
     private static final List<SessionAttachment> FILES = List.of(
-            new SessionAttachment(Optional.of("f-1"), "a.pdf", Optional.of("application/pdf"), 10, Optional.empty(), false),
+            new SessionAttachment(Optional.of("f-1"), "a.pdf", Optional.of("application/pdf"), 10, Optional.empty(), true),
             new SessionAttachment(Optional.of("f-2"), "photo.png", Optional.of("image/png"), 20, Optional.empty(), false));
 }
