@@ -8,6 +8,10 @@ sidebar_position: 12
 The format of a file in
 [`initial-data/agent-definitions/`](./initial-data.md). One file per agent.
 
+This is the earlier flat form, which the seeds are written in. A file with a `definition` object is
+read as the stored form instead, the `ManagedAgent` as the stores keep it and an export writes it
+(`AgentJson`).
+
 ## Example (trimmed)
 
 ```json title="agent-definitions/research-lead.json"
@@ -50,6 +54,7 @@ The format of a file in
 | `description` | string | Short summary shown in lists and to orchestrators. |
 | `group` | string? | The rubric the admin list files the agent under — the seeds use `assistants`, `sub-agents`, `utilities` and `reviewer`; absent means `general`. `reviewer` is the one group with a meaning: only agents filed there are offered as `responseReviewers` in the admin UI. |
 | `systemPrompt` | string | The agent's role and instructions. Supports template vars like `{{ current_date }}`. |
+| `icon` | string? | Optional name of the icon the admin UI shows with the agent. |
 | `welcomeMessage` | string? | Optional greeting shown when a session starts. |
 | `llmConfigName` | string | Which [LLM config](./llm-config-json.md) to use (e.g. `agent-default`). |
 | `maxIterations` | int | Max tool-loop rounds per turn (0 means the default of 10). When the cap hits, a note lands in the chat and the agent answers without tools. |
@@ -84,13 +89,14 @@ Each entry grants the agent one tool.
 | Field | Description |
 |-------|-------------|
 | `id` | UUID for this tool binding. |
-| `agentDefinitionId` | The owning agent's `id`. |
+| `agentDefinitionId` | The owning agent's `id`. Written in the seeds; not read. |
 | `name` | Tool name, e.g. `web_search`, `file_read`. `run_agent`, `run_agents`, `list_agents` and `tool_search` are dropped when the file is read. |
 | `description` | Shown to the model; can override the default description. |
-| `enabled` | `true` to make the tool callable. |
+| `enabled` | `true` to make the tool callable (the default); an entry with `false` is dropped when the file is read. |
 | `overrides` | Optional per-agent config map for the tool, e.g. `{ "baseDir": "/tmp" }`. Which keys a tool accepts is shown in the Admin UI tool catalog. |
 | `deferred` | `true` keeps the tool out of the prompt until the agent finds it with `tool_search` — for large tool sets like MCP bundles. An agent gets `tool_search` as soon as one tool is deferred, and it finds only the deferred ones. Default `false`. |
 | `needsApproval` | `true` requires a human to approve every call before it runs (the turn waits for approval). Default `false`. |
+| `maxResultChars` | Optional. A longer result is handed to the model in [pages](./memory.md#related-how-much-of-a-tool-result-the-model-reads). |
 
 #### A tool under another name, with fixed and required parameters
 

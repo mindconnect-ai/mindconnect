@@ -296,6 +296,9 @@ env.getString("api-key");        // Optional<String>
 env.requireString("base-dir");   // throws if missing
 ```
 
+For a tool that works on one service, extend `ServiceToolFactory<S>` (`mc-agent-tool-api`) instead: it
+holds these three methods, and the shipped `TodoReadToolFactory` is written that way.
+
 A factory should request **only** what it uses — there is no shared
 god-context. If a required value is missing, return `false` from
 `isAvailable()` and the tool is quietly left out instead of crashing the agent.

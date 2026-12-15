@@ -91,13 +91,13 @@ tool run unasked with `mindconnect.agent.tools.permission-mode=ALLOW`
 
 ## Skills
 
-`coding-assistant` and `default-chat` ship with [skills](./skills.md) switched
-on and no names selected, which means every skill this installation, the user
+`coding-assistant` and `default-chat` ship with [skills](./skills.md) set to
+all (`"skills": {"mode": "ALL"}`), which means every skill this installation, the user
 and the session's project have. It costs nothing while there are none: the
 `skill` tool is only added to an agent that actually has one to load, and the
-prompt's skills section only appears then. The Admin UI and the CLI seed one
-example skill, `pull-request-review`, so the screen is not empty on a fresh
-install.
+prompt's skills section only appears then. The Admin UI and the CLI seed two
+skills: `pull-request-review` as an example, so the screen is not empty on a fresh
+install, and `pptx-builder` for `presentation-builder`.
 
 ## Customizing
 

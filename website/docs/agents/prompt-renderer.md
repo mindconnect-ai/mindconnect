@@ -11,8 +11,11 @@ its tools, the current todo list — so the same definition produces a prompt ta
 
 ## Templating with Pebble
 
-The default `PromptRenderer` uses [Pebble](https://pebbletemplates.io/) (a
-Jinja2-style engine). Three constructs cover almost everything:
+The `PromptRenderer` that ships uses [Pebble](https://pebbletemplates.io/) (a
+Jinja2-style engine): `PebblePromptRenderer` in `mc-agent-loop-pebble`, which
+`mc-agent-starter-bundle` and `mc` bring. A builder without that module reads the
+instructions as they are written, unless it is given `promptRenderer(new PebblePromptRenderer())`.
+Three constructs cover almost everything:
 
 ```text
 {{ current_date }}                      # insert a variable

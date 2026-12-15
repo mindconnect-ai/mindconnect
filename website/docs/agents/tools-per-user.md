@@ -150,8 +150,8 @@ shows local times asks for the user's zone, never `ZoneId.systemDefault()` (exce
 ```
 
 The caller is empty where nobody calls in particular (a bare loop, the catalog reading a
-description); a tool that needs a user then says so in its result, or its factory returns
-`Optional.empty()` and it is not offered. Where the zone comes from is in
+description); a tool that needs a user then says so in its result, or its
+`MultiToolProvider` returns `Optional.empty()` from `create` and it is not offered. Where the zone comes from is in
 [the user's time zone](./prompt-renderer.md#the-users-time-zone). A tool that has to ask a person
 returns `ToolOutput.interrupt(…)` ([Approvals and questions](./approvals.md#tools-that-need-an-approval));
 one that hands the call to other agents returns `ToolOutput.delegate(new AgentTask(agent, task))`.
@@ -180,5 +180,5 @@ the same lifecycle as a factory. What differs:
   fails, so it may run alongside the first lookups and more than once. It begins when the runtime
   starts (`tools.warm-up-at-start`, on unless set); a host whose own services the tools use installs
   the runtime first and starts it once they are up, as the Spring starter does.
-- Tool names are `group() + "_" + localName` by convention (`gmail_search_messages`); `create`
+- Tool names are `group() + "_" + localName` by convention (`gmail_search_emails`); `create`
   returns `Optional.empty()` for a name it does not serve.

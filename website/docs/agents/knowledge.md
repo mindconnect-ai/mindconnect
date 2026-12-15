@@ -20,7 +20,7 @@ id-addressed file storage for uploads:
 | `mc-vector-store-file` | The stores and the index on files under the data directory. |
 | `mc-vector-store-pgvector` | All Postgres: `PgEmbeddingIndex` in one pgvector table and the stores' records in tables, on plain JDBC. |
 | `mc-agent-tools-vector` | The `knowledge` tool group (`vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`). |
-| `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — with a `filesystem` backend built in. |
+| `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — on files with `mc-file-store-file` (`file`), in Postgres with `mc-file-store-pg`. |
 
 ## An agent that answers from a document
 
@@ -119,14 +119,14 @@ only again when its version changes:
 
 ```java
 EntityRef mail = EntityRef.of(EntityType.MAIL, "email.freemail", "1712345678-42").withContainer("INBOX");
-index.replace(mail, alice, etag, model, chunks);             // atomic, serialised per entity
+index.replace(mail, Optional.of(alice), etag, model, chunks); // atomic, serialised per entity
 index.relocate(mail, mail.movedTo("Archive", "1712345699-7")); // moved, not re-embedded
 EntityRef file = EntityRef.file(storedFile.id());            // the same ref in every store that lists it
 ```
 
-`EntityType` names the kinds this repository indexes (`file`, `document`,
-`mail`, `calendar-event`, `todo`, `drive-item`); a module that brings another
-kind names it with `EntityType.of("…")`. `source` is the account or store an
+`EntityType` is the enum of the kinds this repository indexes (`file`, `document`,
+`mail`, `calendar-event`, `todo`, `drive-item`); `EntityType.fromWire("…")` reads one
+from that name. `source` is the account or store an
 entity comes from, `container` where it lies in it — a mail folder, a calendar,
 a todo list — so a search can take "Alice's mail in `INBOX`" without listing
 ids.

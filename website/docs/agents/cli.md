@@ -15,6 +15,14 @@ server.
 mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 
+Without a checkout, take a released version's runnable jar. It is an asset of the version's GitHub
+release (with a `.sha256` beside it), not an artifact on Maven Central:
+
+```bash
+curl -LO https://github.com/mindconnect-ai/mindconnect/releases/download/v<version>/mc-agent-cli-<version>-exec.jar
+java -jar mc-agent-cli-<version>-exec.jar
+```
+
 On start it lets you pick an agent, and resumes or starts a session. It
 remembers where you were (agent and session) and jumps straight back in on the
 next start; in the session picker, `/delete <n>` removes a stored session.
@@ -149,7 +157,8 @@ agents/platform/mc-agent-command-app/mc help     # or link the script into a dir
 
 The script runs `java -jar` on the module's
 `target/mc-agent-command-app-<version>-jar-with-dependencies.jar`, adding any
-JVM options from `MC_JAVA_OPTS`.
+JVM options from `MC_JAVA_OPTS`. `mc` is built from a checkout: its jar is neither on
+Maven Central nor an asset of the GitHub release.
 
 ### The home
 

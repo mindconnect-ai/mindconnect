@@ -9,7 +9,8 @@ An **LLM config** tells an agent which model to call and how to authenticate.
 Each agent references one by name (`llmConfigName`). The same configs ship with
 both the Admin UI and the CLI, under `initial-data/llm-configs/` of
 `agents/platform/mc-agent-seeds`; the Admin UI adds `embeddings`,
-`openai-embeddings` and `speech-to-text` in its own resources.
+`openai-embeddings`, `speech-to-text`, `text-to-speech` and the three `assemblyai-*` configs in its own
+resources.
 
 You select a model per agent by setting its `llmConfigName` to one of these.
 
@@ -159,7 +160,7 @@ mindconnect:
         model: gpt-6-luna               # for Azure OpenAI the deployment name
         api-key: ${OPENAI_API_KEY}      # a reference, resolved at each call
         base-url: https://api.openai.com   # unset: the provider's default (Azure OpenAI has none)
-        type: chat                      # chat (default), embedding or speech-to-text
+        type: chat                      # chat (default), embedding, speech-to-text or text-to-speech
         default-temperature: 0.7
         max-output-tokens: 8192
         context-window-tokens: 400000

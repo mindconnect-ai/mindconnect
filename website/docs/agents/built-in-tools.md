@@ -60,7 +60,6 @@ Always available; no API keys required.
 | Tool | Description | Needs |
 |------|-------------|-------|
 | `get_current_datetime` | Returns the current date and time in the user's [time zone](./prompt-renderer.md#the-users-time-zone), in ISO-8601 with the offset and the zone id (`2026-09-24T17:36:05+02:00[Europe/Zurich]`). | — |
-| `list_agents` | Lists the agents this one may call, with their names and descriptions. Added by the runtime with `run_agent`. | — |
 | `bash` | Runs a bash command in the session's working directory; output drained as it comes, capped at 30,000 characters; `timeout` per call (default 120 s, max 600); a timed-out or cancelled command is killed with everything it spawned. `background` starts a server or watcher detached, watches it for three seconds and returns its pid, whether it is still running or already exited with which code, the log so far, and the log file (`logs/` in the session's directory). A command inherits none of the server's environment variables beyond what it needs to run (`PATH`, `HOME`, locale, proxies); `mindconnect.tools.bash.inherited-variables` passes more through. | Working dir |
 | `process_list` | Lists the background processes of this session: pid, running or exited, command and log file. Read-only. | — |
 | `process_kill` | Ends a background process of this session by pid, with everything it spawned; without a pid it ends nothing and points to `process_list`. Whatever still runs when the runtime stops is killed with it. | — |
@@ -70,7 +69,6 @@ Always available; no API keys required.
 | `file_list` | Lists files and directories under a path. | Working dir |
 | `glob` | Finds files by name pattern, newest first. | Working dir |
 | `grep` | Searches file contents for a regular expression under a directory or in one file, `file:line: text`, with `glob`, `ignore_case`, `context`, `files_only` and a result cap; binary files and build directories skipped. | Working dir |
-| `fetch_tool_result` | Reads again a tool result that [memory](./memory.md#how-a-history-is-made-to-fit) replaced with a note, by the id the note names. | — |
 
 ## Orchestration tools (`mc-agent-session`, `mc-agent-plugins-standard`)
 
@@ -78,11 +76,13 @@ Always available; no API keys required.
 |------|-------------|-------|
 | `run_agent` | Delegates a task to another agent by name — see [sub-agents](./sub-agents.md). Added by the runtime when the agent names sub-agents (`subAgents`). | — |
 | `run_agents` | Fans several sub-agent calls out in parallel. Added with `run_agent`. | — |
+| `list_agents` | Lists the agents this one may call, with their names and descriptions. Added by the runtime with `run_agent`. | — |
 | `send_to_agent` | Sends a message into a sub-agent's session, which still knows what it did there. Added with `run_agent`. | — |
 | `ask_user` | Asks the user a question; the answer is the call's result, and the turn waits for it — see [what a call asks](./approvals.md#tools-that-need-an-approval). Offered to an agent that names it. | — |
 | `tool_search` | Lets the agent find and activate its *deferred* tools on demand. Added by the runtime when a tool is deferred. | — |
 | `skill` | Loads the full instructions of one [skill](./skills.md); the prompt carries only names and descriptions. Injected, not assigned. | The agent's `skills` config |
 | `view_attachment` | Shows an attached image or PDF to the model again — as a message of its own in the running turn, since media goes with a message in its own turn only. Activated for a session when an image or PDF is attached; see [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts). | — |
+| `fetch_tool_result` | Reads again a tool result that [memory](./memory.md#how-a-history-is-made-to-fit) replaced with a note, by the id the note names. | — |
 
 The file tools resolve paths against the session's **working directory** —
 the directory the user is in. The CLI sets it to the directory it was

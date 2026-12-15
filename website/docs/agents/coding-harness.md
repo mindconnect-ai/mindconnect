@@ -50,7 +50,7 @@ builder installs:
   `deny` or an `ask` given here holds against a file's `allow`.
 
 There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-session-directory-builder` does not bring. Nor
-is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for this session" is kept with the session), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
+is there `builtInTools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for this session" is kept with the session), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
 one of those puts its runtime together with `SessionRuntimeBuilder`.
 
 MCP servers come in through `toolResolver(…)`: [MCP servers](./mcp.md#with-the-directory-builder).

@@ -37,7 +37,7 @@ script answered — instructions, tools and messages for assertions — and
 under way: a call that finds no step waits up to ten seconds for one. The
 runtime's own calls, such as a session's title after its first turn, take steps
 too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
-`forRequests(request -> request.turnId().startsWith("session-title"), …)`.
+`forRequests(request -> request.turnId().value().startsWith("session-title"), …)`.
 
 ## A demo under test
 
@@ -59,7 +59,7 @@ Plugin embeddings = Plugin.of("embeddings", registry -> {
 
 try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
         .plugin(embeddings).build()) {
-    assertThat(KnowledgeDemo.index(runtime)).isEqualTo(5);
+    assertThat(KnowledgeDemo.index(runtime)).isEqualTo(4);
     assertThat(KnowledgeDemo.run(runtime)).contains("14 days");
 }
 
