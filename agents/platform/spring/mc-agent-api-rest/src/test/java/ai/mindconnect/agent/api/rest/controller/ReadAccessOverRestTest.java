@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
@@ -90,7 +89,7 @@ class ReadAccessOverRestTest {
         registry.provide(LlmConfigService.class, () -> stored);
         MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(RegistryRuntime.over(registry), json))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(json))).build();
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(json))).build();
 
         mvc.perform(get("/api/llm-configs")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("open", "premium")));

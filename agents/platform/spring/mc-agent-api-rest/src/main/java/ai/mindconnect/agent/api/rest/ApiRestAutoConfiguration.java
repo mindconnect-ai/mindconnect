@@ -21,10 +21,7 @@ import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.fasterxml.jackson.databind.MapperFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.cfg.EnumFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
@@ -33,6 +30,7 @@ import io.swagger.v3.oas.models.media.StringSchema;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
@@ -44,7 +42,7 @@ import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
  * controllers and advice, the 401 of a request without a caller ({@link RequestCaller}), cross-origin calls
  * ({@code mindconnect.cors.allowed-origins}, every origin by default, the session cookie only for named origins), and
  * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path,
- * an enum value in lower snake case ({@link #wire}).
+ * an enum value in lower snake case ({@link WireJson}).
  */
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -79,24 +77,11 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         return mapper -> mapper.addModule(new TurnMessageJsonModule()).addModule(pathsAsText());
     }
 
-    /**
-     * The JSON of the REST API: the host's, but every enum value is written in lower snake case
-     * ({@code needs_approval}) and read in either case. Only what goes over HTTP is written so: the stores keep
-     * the host's mapper, so what they hold — and every installation's data — stays as it is.
-     */
-    public static ObjectMapper wire(ObjectMapper host) {
-        if (host instanceof JsonMapper json) {
-            return json.rebuild().enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE)
-                    .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS).build();
-        }
-        return host.copy().configure(EnumFeature.WRITE_ENUMS_TO_LOWERCASE, true);
-    }
-
-    /** Every JSON body of the application is written as {@link #wire} writes it. */
+    /** Every JSON body of the application is written as {@link WireJson} writes it. */
     @Override
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
         converters.replaceAll(converter -> converter instanceof MappingJackson2HttpMessageConverter json
-                ? new MappingJackson2HttpMessageConverter(wire(json.getObjectMapper())) : converter);
+                ? new MappingJackson2HttpMessageConverter(WireJson.of(json.getObjectMapper())) : converter);
     }
 
     /** A parameter names an enum value as a body does: {@code indexing=search_index}, in either case. */

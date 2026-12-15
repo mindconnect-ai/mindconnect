@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.scope.Scope;
@@ -85,7 +84,7 @@ class SkillApiControllerTest {
     private MockMvc mvc() {
         return MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(new StringHttpMessageConverter(),
-                        new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(AgentApiControllerAgentTest.JSON)))
+                        new MappingJackson2HttpMessageConverter(WireJson.of(AgentApiControllerAgentTest.JSON)))
                 .setCustomArgumentResolvers(new RequestCaller.Resolver(
                         ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV))))
                 .setControllerAdvice(new ApiErrorAdvice()).build();

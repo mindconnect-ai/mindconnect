@@ -23,7 +23,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
@@ -92,7 +91,7 @@ class LlmAndWorkflowWritesOverRestTest {
                 new JsonMapperFactory(List.of()));
         mvc = MockMvcBuilders.standaloneSetup(configs, workflows)
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(json)))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(json)))
                 .addFilters(scopeOfTheCaller()).build();
     }
 

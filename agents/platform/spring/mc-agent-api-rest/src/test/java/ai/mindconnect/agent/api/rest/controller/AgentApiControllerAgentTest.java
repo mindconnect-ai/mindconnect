@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,7 @@ class AgentApiControllerAgentTest {
         registry.provide(AgentEditingService.class, () -> new DefaultAgentEditingService(registry));
         mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(
                 RegistryRuntime.over(registry), JSON))
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(JSON)))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(JSON)))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         scout = stored.create(ManagedAgent.of(AgentDefinition.of("scout", "small")
                 .withModelSettings(ModelSettings.of("small").withTemperature(0.2).withMaxOutputTokens(900)
@@ -113,10 +112,18 @@ class AgentApiControllerAgentTest {
     }
 
     @Test
+    void anEnumValueIsReadAsTheApiWritesIt_inLowerCase_andAsStoredBefore() throws Exception {
+        patch(scout, "{\"status\": \"deprecated\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("deprecated"));
+        patch(scout, "{\"status\": \"ACTIVE\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("active"));
+    }
+
+    @Test
     void anAgentAsReadReadsBack() throws Exception {
         String read = mvc.perform(get(path(scout))).andReturn().getResponse().getContentAsString();
 
-        assertThat(ApiRestAutoConfiguration.wire(JSON).readValue(read, ManagedAgent.class).definition().modelSettings())
+        assertThat(WireJson.of(JSON).readValue(read, ManagedAgent.class).definition().modelSettings())
                 .isEqualTo(scout.definition().modelSettings());
     }
 

@@ -40,7 +40,7 @@ public class AgentApiController {
     private final AgentApiService agentApiService;
 
     public AgentApiController(ManagementRuntime runtime, ObjectMapper json) {
-        this.agentApiService = new AgentApiService(runtime, json);
+        this.agentApiService = new AgentApiService(runtime, WireJson.of(json));
     }
 
     @Operation(summary = "List agents")

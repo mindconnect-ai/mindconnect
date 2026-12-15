@@ -43,7 +43,7 @@ public class SkillApiController {
     private final SkillApiService skillApiService;
 
     public SkillApiController(ManagementRuntime runtime, ObjectMapper json) {
-        this.skillApiService = new SkillApiService(runtime, json);
+        this.skillApiService = new SkillApiService(runtime, WireJson.of(json));
     }
 
     @Operation(summary = "List skills",

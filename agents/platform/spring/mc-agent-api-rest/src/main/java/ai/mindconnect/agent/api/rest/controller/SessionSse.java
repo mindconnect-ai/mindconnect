@@ -9,7 +9,6 @@ import ai.mindconnect.agent.api.service.stream.AttachedFrame;
 import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.agent.api.service.stream.UserAttachedFrame;
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -52,7 +51,7 @@ final class SessionSse implements AutoCloseable {
      * fields its type does not use — a frame names what it carries, a client reads a missing field as none.
      */
     static ObjectMapper frames(ObjectMapper host) {
-        return ApiRestAutoConfiguration.wire(host).copy().disable(SerializationFeature.INDENT_OUTPUT)
+        return WireJson.of(host).copy().disable(SerializationFeature.INDENT_OUTPUT)
                 .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
     }
 

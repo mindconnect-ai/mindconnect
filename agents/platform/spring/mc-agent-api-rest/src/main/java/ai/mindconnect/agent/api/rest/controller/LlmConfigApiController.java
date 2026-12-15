@@ -59,7 +59,8 @@ public class LlmConfigApiController {
 
     public LlmConfigApiController(ManagementRuntime runtime, ObjectMapper json) {
         this.llmConfigApiService = new LlmConfigApiService(new ReadCheckedLlmConfigService(
-                runtime.get(LlmConfigService.class), () -> runtime.find(AccessGuard.class)), runtime, json);
+                runtime.get(LlmConfigService.class), () -> runtime.find(AccessGuard.class)), runtime,
+                WireJson.of(json));
     }
 
     @Operation(summary = "List providers and their additional parameters",

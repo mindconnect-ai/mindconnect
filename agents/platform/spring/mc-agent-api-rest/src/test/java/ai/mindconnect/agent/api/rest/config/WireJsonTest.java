@@ -1,12 +1,12 @@
 package ai.mindconnect.agent.api.rest.config;
 
+import ai.mindconnect.agent.api.rest.controller.WireJson;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 
@@ -16,7 +16,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
  */
 class WireJsonTest {
 
-    private final com.fasterxml.jackson.databind.ObjectMapper wire = ApiRestAutoConfiguration.wire(HostJson.MAPPER);
+    private final com.fasterxml.jackson.databind.ObjectMapper wire = WireJson.of(HostJson.MAPPER);
 
     @Test
     void the_wire_writes_lower_snake_case_and_the_stored_form_stays_as_it_was() throws Exception {

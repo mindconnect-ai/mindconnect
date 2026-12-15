@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.config;
 
+import ai.mindconnect.agent.api.rest.controller.WireJson;
 import java.util.List;
 
 import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
@@ -38,6 +39,6 @@ public final class HostJson {
     /** For a stand-alone MockMvc: bytes and text as Spring reads them, JSON as the REST API writes it. */
     public static HttpMessageConverter<?>[] converters() {
         return new HttpMessageConverter<?>[] {new ByteArrayHttpMessageConverter(), new StringHttpMessageConverter(),
-                new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(MAPPER))};
+                new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(WireJson.of(MAPPER))};
     }
 }
