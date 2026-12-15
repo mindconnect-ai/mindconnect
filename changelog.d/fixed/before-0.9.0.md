@@ -6,3 +6,6 @@
   who may not manage agents in `acme`, and stopped with an
   `AccessDeniedException`; the demo and *Many users* now create them as each
   namespace's system.
+- **agents:** **the shortest loop program starts without a warning.** With the
+  model configs in memory the LLM builder set `persistence.llm-configs.kind`,
+  which no installed plugin reads, and the registry warned about it at start.

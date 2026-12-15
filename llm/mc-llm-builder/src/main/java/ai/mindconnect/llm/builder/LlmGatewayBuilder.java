@@ -74,7 +74,8 @@ public final class LlmGatewayBuilder {
     private final Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider = new LinkedHashMap<>();
     private final List<LlmModelBundle> modelBundles = new ArrayList<>();
     private final List<LlmConfig> configs = new ArrayList<>();
-    private final Map<String, String> settings = new LinkedHashMap<>(Map.of(PERSISTENCE, "memory"));
+    /** Only what a plugin installed here reads: in memory, the default, no store plugin reads a persistence. */
+    private final Map<String, String> settings = new LinkedHashMap<>();
     private final List<Consumer<PluginRegistry>> settingValues = new ArrayList<>();
     private LlmEmbeddingModel embedding;
     private LlmTranscriptionModel transcription;
@@ -199,7 +200,7 @@ public final class LlmGatewayBuilder {
 
     /** @throws IllegalStateException when configs in memory were given together with another store of configs */
     public LlmGatewayBundle build() {
-        if (!configs.isEmpty() && (configRepository != null || !"memory".equals(settings.get(PERSISTENCE)))) {
+        if (!configs.isEmpty() && (configRepository != null || settings.containsKey(PERSISTENCE))) {
             throw new IllegalStateException("config(...) keeps configs in memory; with another store of configs, "
                     + "save them through configService() instead");
         }
@@ -214,7 +215,7 @@ public final class LlmGatewayBuilder {
                 new GivenModelBundle(chatModelByProvider, embedding, transcription, transcriptionModelByProvider, speech,
                         speechModelByProvider),
                 scope, secretResolver, dataSource, configRepository, priceRepository, List.copyOf(configs))));
-        switch (settings.get(PERSISTENCE)) {
+        switch (settings.getOrDefault(PERSISTENCE, "memory")) {
             case "file" -> StorePlugins.file().forEach(registry::add);
             case "postgres" -> StorePlugins.postgres().forEach(registry::add);
             default -> { }
