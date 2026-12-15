@@ -34,7 +34,7 @@ public class AgentApiController {
     private static final String REFUSALS = " Refused with 400 (invalid) for a field the agent does not have, a value "
             + "of the wrong type or one no agent could run with, 403 (forbidden) when the caller may not manage the "
             + "agent, 404 (not_found) for an agent the caller cannot see, 409 for a name another agent has "
-            + "(name_taken) or a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
+            + "(name_taken) or a `version` that is no longer the stored one (stale_version, with expectedVersion and "
             + "storedVersion); the body is {error, code}.";
 
     private final AgentApiService agentApiService;
@@ -58,7 +58,7 @@ public class AgentApiController {
     @Operation(summary = "Create an agent",
             description = "The agent in the shape GET returns, laid over a new one: only `definition.name` is "
                     + "needed. `definition.modelSettings.model` is the installation's default model and refused "
-                    + "(400) where there is none, `definition.maxRounds` is 20, `status` ACTIVE, a list or map "
+                    + "(400) where there is none, `definition.maxRounds` is 20, `status` active, a list or map "
                     + "left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the store's and "
                     + "ignored." + REFUSALS)
     @PostMapping

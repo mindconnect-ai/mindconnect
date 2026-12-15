@@ -80,7 +80,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Read one of the caller's sessions",
             description = "The session as a list shows it, read anew: also whether the stored agent it was "
-                    + "opened on changed since (agentOutdated: AGENT_CHANGED, AGENT_DELETED, or null) and "
+                    + "opened on changed since (agentOutdated: agent_changed, agent_deleted, or null) and "
                     + "whether the session changed its own copy of the agent (agentChangedInSession). A "
                     + "session keeps the agent's definition as it was when it began. 404 when the session is "
                     + "not the caller's.")

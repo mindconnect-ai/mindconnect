@@ -101,11 +101,11 @@ public class SessionApiService {
         return SessionSummary.of(runtime.sessionManagement().forkAsChild(existing(sessionId)), Optional.empty());
     }
 
-    public int deleteMessages(SessionId sessionId, int fromSeq, int toSeq) {
+    public int deleteMessages(SessionId sessionId, int fromSequence, int toSequence) {
         existing(sessionId);
-        if (fromSeq > toSeq) throw new IllegalArgumentException("fromSeq must be <= toSeq");
+        if (fromSequence > toSequence) throw new IllegalArgumentException("fromSequence must be <= toSequence");
         try {
-            return runtime.sessionManagement().deleteMessagesInRange(sessionId, fromSeq, toSeq);
+            return runtime.sessionManagement().deleteMessagesInRange(sessionId, fromSequence, toSequence);
         } catch (IllegalStateException turnUnderWay) {
             throw ConflictException.unfinishedTurn(turnUnderWay);
         }

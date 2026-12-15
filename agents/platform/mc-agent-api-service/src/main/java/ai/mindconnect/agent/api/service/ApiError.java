@@ -2,6 +2,8 @@ package ai.mindconnect.agent.api.service;
 
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 
@@ -12,7 +14,11 @@ import ai.mindconnect.common.StaleVersionException;
  * @param code            the same for a program
  * @param expectedVersion the version the request was made from; {@code null} but for {@link Code#STALE_VERSION}
  * @param storedVersion   the version stored now; {@code null} but for {@link Code#STALE_VERSION}
+ *
+ * <p>A version that is {@code null} is left out of the body, as a stream leaves out what a frame does not carry:
+ * only a {@code stale_version} has the two.
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiError(String error, Code code, Long expectedVersion, Long storedVersion) {
 
     /** Why a request was refused. */

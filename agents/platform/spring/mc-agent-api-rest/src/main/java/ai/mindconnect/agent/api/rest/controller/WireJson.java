@@ -31,12 +31,15 @@ import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
+import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
 /**
  * The JSON of the REST API: the host's, but every enum value is written in lower snake case
  * ({@code needs_approval}) and read in that spelling alone — an upper-case or unknown value is refused, naming
  * the values there are. A message's {@code type} and an image part's {@code detail} are spelled so too, though the
- * session files keep them in upper case. Only what goes over HTTP is written so: the stores keep the host's mapper
+ * session files keep them in upper case. A standard LLM provider ({@code openai}) likewise, while a stored config
+ * names it {@code OPENAI}; a provider of the application's own ({@code scripted}) keeps its id. Only what goes over HTTP is written so: the stores keep the host's mapper
  * and their converter, so what they hold — and every installation's data — stays as it is. Here beside the
  * controllers, which read and write with it, so that they need nothing of the auto-configuration that creates them.
  */
@@ -94,6 +97,27 @@ public final class WireJson {
                                                          KeyDeserializer deserializer) {
                 return type.isEnumType() && namedByJava(config, config.introspectClassAnnotations(type))
                         ? new LowerCaseEnumKey(type.getRawClass()) : deserializer;
+            }
+        });
+        module.addSerializer(LlmModelProvider.class, new StdSerializer<>(LlmModelProvider.class) {
+            @Override
+            public void serialize(LlmModelProvider named, JsonGenerator out, SerializerProvider provider)
+                    throws IOException {
+                out.writeString(named instanceof StandardLlmModelProvider standard ? wireName(standard) : named.id());
+            }
+        });
+        module.addDeserializer(LlmModelProvider.class, new StdDeserializer<>(LlmModelProvider.class) {
+            @Override
+            public LlmModelProvider deserialize(JsonParser in, DeserializationContext context) throws IOException {
+                String id = in.getValueAsString();
+                for (StandardLlmModelProvider standard : StandardLlmModelProvider.values()) {
+                    if (wireName(standard).equals(id)) return standard;
+                    if (standard.name().equals(id)) {
+                        throw context.weirdStringException(id, LlmModelProvider.class,
+                                "a standard provider is named " + wireName(standard));
+                    }
+                }
+                return LlmModelProvider.of(id);
             }
         });
         module.addSerializer(TurnMessage.class, new StdSerializer<>(TurnMessage.class) {

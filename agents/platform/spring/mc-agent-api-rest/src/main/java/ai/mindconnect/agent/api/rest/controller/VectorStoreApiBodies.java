@@ -23,8 +23,8 @@ public final class VectorStoreApiBodies {
     /**
      * @param entities  only these entries of the store — {@code {"id": …}} plus {@code type},
      *                  {@code source}, {@code container} where the id alone is ambiguous; omit for all
-     * @param filters   metadata conditions: {@code EQ} on any key; {@code IN}, {@code GTE}, {@code LTE}
-     *                  on keys declared as metadata fields
+     * @param filters   metadata conditions {@code {"key", "op", "values"}}: {@code op} {@code eq} on any key;
+     *                  {@code in}, {@code gte}, {@code lte} on keys declared as metadata fields
      */
     public record SearchRequest(String query, Integer topK, List<EntitySelector> entities, List<MetadataFilter> filters) {}
 

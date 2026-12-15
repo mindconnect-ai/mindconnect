@@ -58,8 +58,8 @@ public class RunningTurnApiController {
 
     @Operation(tags = "Sessions", summary = "List what waits to be taken up",
             description = "Oldest first: the messages said into the running turn that no round has taken "
-                    + "yet (STEERING), then the messages sent while a turn ran that wait for their own "
-                    + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
+                    + "yet (steering), then the messages sent while a turn ran that wait for their own "
+                    + "turn (follow_up). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
     public ApiList<WaitingMessage> getWaitingMessages(@PathVariable String sessionId) {
         return ApiList.of(runningTurnApiService.getWaitingMessages(SessionId.of(sessionId)));
