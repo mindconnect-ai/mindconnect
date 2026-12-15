@@ -85,6 +85,29 @@ class ScopeBindingFilterTest {
     }
 
     @Test
+    void theVersionIsAnsweredWithNoScopeBoundAndNoNamespaceTold() throws Exception {
+        signIn("david");
+        AtomicReference<Boolean> boundInside = new AtomicReference<>();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        filter.doFilter(new MockHttpServletRequest("GET", "/api/version"), response,
+                (req, res) -> boundInside.set(bound.isBound()));
+
+        assertThat(boundInside.get()).isFalse();
+        assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isNull();
+    }
+
+    @Test
+    void anotherMethodOnTheVersionsPathOrAPathBelowItIsBoundAsEverywhere() throws Exception {
+        for (MockHttpServletRequest request : List.of(new MockHttpServletRequest("POST", "/api/version"),
+                new MockHttpServletRequest("GET", "/api/version/x"))) {
+            seen.set(null);
+            filter.doFilter(request, new MockHttpServletResponse(), freshChain());
+            assertThat(seen.get()).as(request.getMethod() + " " + request.getRequestURI()).isEqualTo(Scope.of(Namespace.DEFAULT));
+        }
+    }
+
+    @Test
     void withAuthenticationOffAnApiCallWorksForTheDevUser() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/sessions");
 

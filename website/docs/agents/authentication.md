@@ -13,7 +13,7 @@ modes.
 | Mode | Switched on by | Every request runs as |
 |---|---|---|
 | **Off** (default) | — | the dev user, `MC_DEV_USER` (default `mc_user`) |
-| **On** | Admin UI: the `keycloak` Spring profile · agent server: `MC_AUTH_ENABLED=true` | the authenticated user; without authentication, nothing is answered |
+| **On** | Admin UI: the `keycloak` Spring profile · agent server: `MC_AUTH_ENABLED=true` | the authenticated user; without authentication, nothing is answered but [`GET /api/version`](./rest-api.md#version) |
 
 The user id is the identity provider's `preferred_username` — for a browser
 login, a JWT and an API token alike, so a user's sessions are the same whichever

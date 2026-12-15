@@ -66,6 +66,18 @@ class RestIdFormatTest {
     }
 
     @Test
+    void the_version_a_client_reads_first_answers_with_sign_in_off_too() throws Exception {
+        ResponseEntity<String> response = http.getForEntity("/api/version", String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        JsonNode version = new ObjectMapper().readTree(response.getBody());
+        assertThat(version.get("version").isTextual()).isTrue();
+        assertThat(version.get("api").isInt()).isTrue();
+        assertThat(version.get("api").asInt()).isEqualTo(2);
+        assertThat(version.size()).isEqualTo(2);
+    }
+
+    @Test
     void one_agent_read_by_its_id_carries_it_as_a_string() throws Exception {
         String id = new ObjectMapper().readTree(http.getForEntity("/api/agents", String.class).getBody())
                 .get(0).get("id").asText();

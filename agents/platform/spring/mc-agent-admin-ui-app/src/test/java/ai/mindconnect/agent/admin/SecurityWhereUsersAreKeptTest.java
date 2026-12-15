@@ -15,6 +15,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.FilteredClassLoader;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.security.web.SecurityFilterChain;
 
 import ai.mindconnect.agent.security.ApiAuthentication;
 import ai.mindconnect.agent.security.MindconnectSecurityAutoConfiguration;
@@ -61,6 +62,9 @@ class SecurityWhereUsersAreKeptTest {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBeanNamesForType(ApiAuthentication.class)).hasSize(expected ? 1 : 0);
                     assertThat(context.getBeanNamesForType(UserRecorder.class)).hasSize(expected ? 1 : 0);
+                    assertThat(context.getBeanNamesForType(SecurityFilterChain.class))
+                            .as("the version's chain never stands alone, in the place of Spring Boot's default chain")
+                            .isEmpty();
                 });
     }
 

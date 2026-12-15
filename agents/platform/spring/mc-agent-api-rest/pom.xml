@@ -138,4 +138,24 @@
         <!-- In-memory conversations, so controller tests run on the real session service. -->
     </dependencies>
 
+    <build>
+        <resources>
+            <!-- The build version for GET /api/version (ApiVersion); nothing else is filtered. -->
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>ai/mindconnect/agent/api/rest/controller/api-version.properties</include>
+                </includes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>ai/mindconnect/agent/api/rest/controller/api-version.properties</exclude>
+                </excludes>
+            </resource>
+        </resources>
+    </build>
+
 </project>
