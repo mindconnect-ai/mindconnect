@@ -126,6 +126,37 @@ System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server
 UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
 ```
 
+## In Spring
+
+In a Spring Boot application the gateway comes with `mc-agent-starter-mcp`, which
+[`mc-agent-starter-bundle`](./dependencies.md#the-spring-boot-starters) brings together with the MCP
+client `mc-agent-tools-mcp`. The starter makes the in-process `McpGateway` and its `McpRegistryAdmin`
+beans and lists both as services of the runtime (`McpGatewayRuntimeServiceAutoConfiguration`): a bean
+injects them, and the runtime's tools and plugins ask the registry, `registry.get(McpRegistryAdmin.class)`.
+
+| Property | Default | What it decides |
+|----------|---------|-----------------|
+| `mindconnect.mcp.enabled` | `true` | Whether the starter sets up the gateway |
+| `mindconnect.mcp.allow-process`, `mindconnect.mcp.allow-docker` | on while `mindconnect.auth.enabled` is false, off once it is true | Whether `process` and `docker` targets start |
+| `mindconnect.mcp.container-runtime` | `auto` | The container runtime `docker` targets start with |
+| `mindconnect.mcp.catalog.enabled` | `false` | Suggestions from Docker's MCP catalog; with it `catalog.url` (empty: Docker's catalog), `catalog.ttl` (`PT6H`) and `catalog.timeout` (`PT10S`) |
+
+- **The store** is files under `mindconnect.data.base-dir`. A `McpStoreFactory` bean of the application
+  takes its place: it makes the `McpServerRepository` and the `McpDiscoveryStore`. With
+  `mc-agent-starter-postgres` and `mindconnect.persistence.kind=postgres` that starter has one.
+- **The gateway** is replaced with a `McpGateway` bean of the application; the starter's backs off.
+- **Encryption.** The values of `env` and `headers` are stored encrypted where the application has a
+  `SecretCipher` bean. `mindconnect.encryption.secret-key` alone does not do it in a host on the starter:
+
+```java
+@Bean
+SecretCipher secretCipher(@Value("${mindconnect.encryption.secret-key}") String key) {
+    return new SecretCipher(key);
+}
+```
+
+Every setting: [Environment variables](./environment-variables.md#runtime-configuration-spring-properties).
+
 ## Registered in the Admin UI
 
 Tools from [Model Context Protocol](https://modelcontextprotocol.io) servers are

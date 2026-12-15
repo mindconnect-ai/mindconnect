@@ -58,6 +58,107 @@ Spring Boot 3.5 and Java 21.
 The smallest application is `SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo).
 
+## A host from zero
+
+A new host is three files: the POM, `application.yaml` and one class. What the class declares is on
+this page: [the beans the starter reads](#the-beans-the-starter-reads),
+[the application's own services](#the-applications-own-services) and [a web host](#a-web-host).
+
+### The POM
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- Spring Boot is the application's: its parent manages the Spring versions and the plugins. -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.5.13</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example</groupId>
+    <artifactId>agent-host</artifactId>
+    <version>1.0.0</version>
+
+    <properties>
+        <java.version>21</java.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-bom</artifactId>
+                <version>@mc.version@</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-bundle</artifactId>
+            <type>pom</type>
+        </dependency>
+        <!-- A host without a web server takes spring-boot-starter instead, as the demo does. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
+
+An application with a parent of its own imports `spring-boot-dependencies` beside `mc-bom` instead.
+The other starters, one row each, are on
+[Dependencies & bundles](./dependencies.md#the-spring-boot-starters).
+
+### `application.yaml`
+
+```yaml
+mindconnect:
+  namespace: local          # the one namespace the host works in; local is the default
+  data:
+    base-dir: ./data        # where the files are kept, a folder per namespace; data is the default
+  persistence:
+    kind: file              # file (the default), postgres or memory
+  encryption:
+    secret-key: ${MINDCONNECT_ENCRYPTION_SECRET_KEY}   # 16, 24 or 32 characters
+  llm:
+    configs:
+      openai:
+        provider: openai
+        model: gpt-6-luna
+        api-key: ${OPENAI_API_KEY}   # resolved by the gateway at each call, not by Spring
+```
+
+- Only the model is needed; the other keys have the defaults shown. The model's keys are under
+  [Models from `application.yaml`](#models-from-applicationyaml).
+- `mindconnect.encryption.secret-key` is the key stored secrets are encrypted with. A host on the starter
+  starts without it, stores them unencrypted and warns in the log (`No SecretCipher — …`). Written as
+  above, Spring resolves the variable, and the start fails when it is not set.
+  MCP registrations need a `SecretCipher` bean besides ([MCP servers](./mcp.md#in-spring)).
+- `memory` keeps nothing after the run. `postgres` needs `mc-agent-starter-postgres` and
+  `mindconnect.datasource.*` ([Choosing where data is stored](./persistence/index.md)).
+
+Every key: [Environment variables](./environment-variables.md#runtime-configuration-spring-properties).
+
 ## The beans the starter reads
 
 The starter installs every `Plugin` bean after its own plugins. It reads these beans when the runtime first
@@ -111,6 +212,82 @@ caller on any thread.
 A tool that changes something asks before it runs; in a `CommandLineRunner` nobody answers, so use
 reading tools or a `PermissionRule` bean. The whole rule:
 [what asks for approval by default](./approvals.md#which-calls-ask).
+
+A rule, a skill and a sub-agent are beans of the same kind:
+
+```java
+/** The clock only reads: no session asks before it runs. */
+@Bean
+PermissionRule allowClock() {
+    return PermissionRule.allow("current_time");
+}
+
+@Bean
+SkillDefinition houseStyle() {
+    return SkillDefinition.of("house-style", "How we write to customers.",
+            "Write short sentences. Name the time zone with every time.");
+}
+
+@Bean
+AgentDefinition translator() {
+    return AgentDefinition.of("translator", "openai")
+            .withDescription("Translates a text into German.")
+            .withInstructions("Answer with the German translation and nothing else.");
+}
+```
+
+An agent uses them by name: `.withSkills("house-style")` and `.withSubAgents("translator")` on its
+`AgentDefinition`. The second argument of `AgentDefinition.of` is the name of an LLM config.
+
+## A web host
+
+A controller injects `ManagementRuntime`, creates a session and asks:
+
+```java
+@RestController
+class ChatController {
+
+    private static final AgentDefinition ASSISTANT = AgentDefinition.of("assistant", "openai")
+            .withInstructions("You answer in one sentence.")
+            .withTools("current_time");
+
+    private final ManagementRuntime runtime;
+
+    ChatController(ManagementRuntime runtime) {
+        this.runtime = runtime;
+    }
+
+    /** A new session and the answer to its first message. */
+    @PostMapping("/chat")
+    Map<String, String> start(@RequestBody String message) {
+        ManagedSession session = runtime.sessionManagement().createSession(SessionSpec.of(ASSISTANT));
+        String answer = runtime.turnService().ask(session.id(), message);
+        return Map.of("sessionId", session.id().value(), "answer", answer);
+    }
+
+    /** The next message of a session, not waited for: the turn runs on and its id is returned. */
+    @PostMapping("/chat/{sessionId}")
+    String next(@PathVariable String sessionId, @RequestBody String message) {
+        TurnId turn = runtime.turnService().submit(TurnRequest.text(SessionId.of(sessionId), message), TurnListener.NOBODY);
+        return turn.value();
+    }
+}
+```
+
+`ask` waits for the answer; `submit` returns at once, and `awaitStandstill(turn)` or a `TurnListener`
+follows the turn ([Streaming](./streaming.md)).
+
+Without the namespace starter every request is the same caller: the system of the one namespace,
+`mindconnect.namespace`, with no user. A session made with `SessionSpec.of(agent)` belongs to the user
+`local`, and `runtime.openSession("name")`, which opens a stored agent for the caller's user, fails with
+`The scope local (system) has no user`. Who may call the controller is the application's to decide.
+
+Add `mc-agent-starter-namespace` when requests belong to different users or namespaces. It makes the
+scope strict and binds the namespace and the signed-in user to each request
+([Scope, own beans and the start](#scope-own-beans-and-the-start)). It brings `mc-agent-security`, the
+parts for sign-in — bearer tokens of an identity provider, API tokens, the user record — and with it
+Spring Security, so the application then declares its `SecurityFilterChain`
+([Authentication](./authentication.md)). It also brings the REST API (`mc-agent-api-rest`).
 
 ## The beans the starter exports
 
