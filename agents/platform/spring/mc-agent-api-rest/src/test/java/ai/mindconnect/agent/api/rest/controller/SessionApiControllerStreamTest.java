@@ -180,8 +180,8 @@ class SessionApiControllerStreamTest {
                 .andExpect(request().asyncStarted()).andReturn();
         assertThat(stream.getRequest().getAsyncContext().getTimeout()).as("no time limit closes it").isLessThanOrEqualTo(0);
 
-        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
-                .content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Run it.\"}")).andExpect(request().asyncStarted()).andReturn();
         assertThat(turn.getRequest().getAsyncContext().getTimeout()).as("no time limit cuts a long turn")
                 .isLessThanOrEqualTo(0);
         await(turn, content -> content.contains("\"type\":\"incomplete\""));
@@ -207,7 +207,7 @@ class SessionApiControllerStreamTest {
                 .andExpect(jsonPath("$.turns[0]").value(liveTurnOf(late)));
         await(stream, content -> content.contains("\"type\":\"done\""));
 
-        mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN).content("Hi again."))
+        mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hi again.\"}"))
                 .andExpect(request().asyncStarted());
         await(stream, content -> count(content, "\"type\":\"done\"") == 2);
 
@@ -235,7 +235,7 @@ class SessionApiControllerStreamTest {
         MvcResult coarse = mvc.perform(get("/api/sessions/{id}/stream", id).param("deltas", "false"))
                 .andExpect(request().asyncStarted()).andReturn();
 
-        mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN).content("Hi."))
+        mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hi.\"}"))
                 .andExpect(request().asyncStarted());
         await(whole, content -> content.contains("\"type\":\"done\""));
         await(coarse, content -> content.contains("\"type\":\"done\""));
@@ -254,7 +254,7 @@ class SessionApiControllerStreamTest {
         broken = "The model broke off";
 
         MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", session.id().value())
-                .contentType(MediaType.TEXT_PLAIN).content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+                .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Run it.\"}")).andExpect(request().asyncStarted()).andReturn();
         awaitClosed(turn);
 
         assertThat(contentOf(turn)).contains("\"type\":\"error\"").contains("The model broke off");
@@ -274,8 +274,8 @@ class SessionApiControllerStreamTest {
         MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
                 .andExpect(request().asyncStarted()).andReturn();
 
-        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
-                .content("Weather?")).andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Weather?\"}")).andExpect(request().asyncStarted()).andReturn();
         awaitClosed(turn);
 
         assertThat(contentOf(turn)).as("asked on the turn's stream, with what a client draws and answers")
@@ -317,8 +317,8 @@ class SessionApiControllerStreamTest {
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()),
                 ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
-        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
-                .content("Go.")).andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Go.\"}")).andExpect(request().asyncStarted()).andReturn();
         awaitClosed(turn);
         await(() -> openIds(id).equals(List.of("c1", "q1")));
 
@@ -346,8 +346,8 @@ class SessionApiControllerStreamTest {
         Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
         String id = session.id().value();
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("q1", "ask_user", Map.of("question", "Which city?")))));
-        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
-                .content("Weather?")).andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Weather?\"}")).andExpect(request().asyncStarted()).andReturn();
         awaitClosed(turn);
 
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
@@ -384,8 +384,8 @@ class SessionApiControllerStreamTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
         MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
                 .andExpect(request().asyncStarted()).andReturn();
-        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.TEXT_PLAIN)
-                .content("Run it.")).andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Run it.\"}")).andExpect(request().asyncStarted()).andReturn();
         awaitClosed(turn);
 
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")

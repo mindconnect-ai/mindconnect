@@ -70,7 +70,7 @@ final class ApiClient {
     /** The stored messages, oldest first, each the {@code message} of the history entry. */
     List<JsonNode> history(String sessionId) {
         List<JsonNode> messages = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/history", null).path("data").forEach(entry -> messages.add(entry));
+        send("GET", "/api/sessions/" + sessionId + "/messages", null).path("data").forEach(entry -> messages.add(entry));
         return messages;
     }
 
@@ -84,8 +84,8 @@ final class ApiClient {
     /** Submits the message and follows the turn's own stream. */
     SseStream chat(String sessionId, String message) {
         return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/chat"))
-                .header("Content-Type", "text/plain").header("Accept", "text/event-stream")
-                .POST(HttpRequest.BodyPublishers.ofString(message)).build());
+                .header("Content-Type", "application/json").header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(json(Map.<String, Object>of("message", message)))).build());
     }
 
     /** Attaches to the session's stream after {@code lastSeq}. */

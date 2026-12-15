@@ -85,7 +85,7 @@ class LlmAndWorkflowWritesOverRestTest {
         // The system writes the workflow, as seeding does; the controllers get the registry's services.
         storedWorkflows.save("payroll", new WorkflowData());
 
-        LlmConfigApiController configs = new LlmConfigApiController(runtime);
+        LlmConfigApiController configs = new LlmConfigApiController(runtime, json);
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
                 registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
                 new JsonMapperFactory(List.of()));

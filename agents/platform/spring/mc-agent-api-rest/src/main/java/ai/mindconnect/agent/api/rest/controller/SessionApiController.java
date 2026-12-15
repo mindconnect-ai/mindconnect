@@ -41,7 +41,7 @@ import ai.mindconnect.agent.session.domain.TurnRefusedException;
 
 /**
  * External REST API for the chat sessions on agents: session lifecycle, chat
- * streaming, history and working memory; the agents themselves are {@link AgentApiController}'s, the
+ * streaming, messages and working memory; the agents themselves are {@link AgentApiController}'s, the
  * directories {@link SessionDirectoryApiController}'s.
  *
  * <p>Sessions belong to the caller the request filter bound: one is opened for
@@ -79,7 +79,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
-                    + "the returned id addresses chat, history, memory and file endpoints. Body "
+                    + "the returned id addresses chat, messages, memory and file endpoints. Body "
                     + "{agentId, workingDirectory?, additionalDirectories?}; the session's user is the caller.")
     @PostMapping("/sessions")
     public SessionSummary startSession(@RequestBody StartSessionRequest req) {
@@ -114,31 +114,20 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Send a chat message (SSE stream)",
-            description = "Submits the message (plain-text body) and streams the turn as "
+            description = "JSON body {message, parts?:[{kind:image|file, fileId}]}. The files were "
+                    + "uploaded through POST /api/files; the message carries them as content "
+                    + "parts — an image is sent to a vision model as the picture, a PDF to a "
+                    + "document-reading model as the document. Submits the message and streams the turn as "
                     + "Server-Sent Events: token deltas, tool calls, task updates, then a final "
-                    + "Done frame. The stream closes when the turn completes or fails, or with an "
+                    + "done frame. The stream closes when the turn completes or fails, or with an "
                     + "incomplete frame when it waits for an answer — to a tool approval, to a question "
                     + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
                     + "session's stream carries the turn on.")
-    @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter submit(@PathVariable String sessionId, @RequestBody String message) {
-        SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), message);
-        log.info("POST /api/sessions/{}/chat ({} characters)", sessionId, message.length());
-        return sse.turn(turn.session(), turn.request());
-    }
-
-    @Operation(tags = "Sessions", summary = "Send a chat message with files (SSE stream)",
-            description = "JSON body {message, parts:[{kind:image|file, fileId}]}. The files were "
-                    + "uploaded through POST /api/files; the message carries them as content "
-                    + "parts — an image is sent to a vision model as the picture, a PDF to a "
-                    + "document-reading model as the document. Streams the turn as Server-Sent "
-                    + "Events like the plain-text variant.")
     @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter submitWithParts(@PathVariable String sessionId,
-                                      @RequestBody SubmitTurnRequest request) {
-        SessionApiService.TurnToRun turn = sessionApiService.submitWithParts(SessionId.of(sessionId), request);
-        log.info("POST /api/sessions/{}/chat (json, {} characters, {} parts)", sessionId,
+    public SseEmitter submit(@PathVariable String sessionId, @RequestBody SubmitTurnRequest request) {
+        SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), request);
+        log.info("POST /api/sessions/{}/chat ({} characters, {} parts)", sessionId,
                 request.message() == null ? 0 : request.message().length(),
                 request.parts() == null ? 0 : request.parts().size());
         return sse.turn(turn.session(), turn.request());
@@ -176,7 +165,7 @@ public class SessionApiController {
                     + "first frame is {type:'attached'} with the buffer bounds, the live "
                     + "turn (null when idle) and the questions that wait (interruptions); a "
                     + "firstBufferedSeq beyond lastSeq+1 means the replay has a gap and the client "
-                    + "should refresh from the history. Every following frame carries seq (the "
+                    + "should read the messages anew. Every following frame carries seq (the "
                     + "cursor for the next reconnect), turnId and run around the usual event payload. "
                     + "The stream stays open across everything — a turn that waits for an answer, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
@@ -193,15 +182,15 @@ public class SessionApiController {
         return sse.sessionEvents(session, lastSeq, deltas);
     }
 
-    @Operation(tags = "Sessions", summary = "Load the session's message history",
+    @Operation(tags = "Sessions", summary = "List the session's messages",
             description = "Every message with its place (sequence), when it was kept (sentAt), how long "
                     + "producing it took (durationMillis) and its tokens; the message itself as a session "
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
-    @GetMapping("/sessions/{sessionId}/history")
+    @GetMapping("/sessions/{sessionId}/messages")
     public ApiList<ManagedMessage> getMessages(@PathVariable String sessionId) {
-        List<ManagedMessage> history = sessionApiService.getMessages(SessionId.of(sessionId));
-        log.info("Returning {} message(s) for session {}", history.size(), sessionId);
-        return ApiList.of(history);
+        List<ManagedMessage> messages = sessionApiService.getMessages(SessionId.of(sessionId));
+        log.info("Returning {} message(s) for session {}", messages.size(), sessionId);
+        return ApiList.of(messages);
     }
 
     @Operation(tags = "Sessions", summary = "Delete a session")

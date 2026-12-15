@@ -28,7 +28,8 @@ class LlmConfigApiControllerReadOnlyTest {
     private final CompositeLlmConfigRepository configs = new CompositeLlmConfigRepository(
             InMemoryLlmConfigRepository.of(), new ReadOnlyLlmConfigRepository(List.of(configured)));
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(LlmConfigApiControllerKeyTest.serving(
-            new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local())))))
+            new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local()))),
+            new com.fasterxml.jackson.databind.ObjectMapper()))
             .setControllerAdvice(new ApiErrorAdvice()).build();
 
     @Test

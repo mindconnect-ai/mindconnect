@@ -148,10 +148,10 @@ class SessionApiControllerOwnershipTest {
         mvc.perform(get("/api/sessions/{id}", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(ALICE.value()));
-        mvc.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
+        mvc.perform(get("/api/sessions/{id}/messages", alices)).andExpect(status().isOk());
         mvc.perform(post("/api/sessions/{id}/compress", alices)).andExpect(status().isForbidden());
         mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("Hello"))
+        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.TEXT_PLAIN).content("Stop."))
                 .andExpect(status().isForbidden());
@@ -165,7 +165,7 @@ class SessionApiControllerOwnershipTest {
         String alices = api.sessionOf(ALICE).id().value();
         api.actAs(ALICE);
 
-        mvc.perform(get("/api/sessions/{id}/history", alices))
+        mvc.perform(get("/api/sessions/{id}/messages", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/sessions/{id}/interruptions", alices)).andExpect(status().isOk());
@@ -197,7 +197,7 @@ class SessionApiControllerOwnershipTest {
                         .inTurn(TurnId.of("t1"))));
         MockMvc fixture = overTheFixture(sessions);
 
-        fixture.perform(get("/api/sessions/{id}/history", alices))
+        fixture.perform(get("/api/sessions/{id}/messages", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].sequence").value(1))
                 .andExpect(jsonPath("$.data[0].message.type").value("USER"))
@@ -234,7 +234,7 @@ class SessionApiControllerOwnershipTest {
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice()).build();
 
-        fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
+        fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"IBAN DE00\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("The turn was refused: no account numbers"));
     }
@@ -257,12 +257,12 @@ class SessionApiControllerOwnershipTest {
     private static List<MockHttpServletRequestBuilder> sessionEndpoints(String sessionId) {
         return List.of(
                 get("/api/sessions/{id}", sessionId),
-                post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.TEXT_PLAIN).content("Hello"),
+                post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Hello\"}"),
                 delete("/api/sessions/{id}/chat", sessionId),
                 get("/api/sessions/{id}/stream", sessionId),
-                get("/api/sessions/{id}/history", sessionId),
+                get("/api/sessions/{id}/messages", sessionId),
                 delete("/api/sessions/{id}/messages", sessionId).param("fromSeq", "1").param("toSeq", "2"),
                 get("/api/sessions/{id}/memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),

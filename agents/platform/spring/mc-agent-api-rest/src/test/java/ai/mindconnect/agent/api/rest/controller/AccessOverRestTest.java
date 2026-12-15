@@ -151,7 +151,8 @@ class AccessOverRestTest {
                 .andExpect(status().is4xxClientError());
         mvc.perform(get("/api/sessions").param("agentId", bankBot.id().value()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.length()").value(0));
-        mvc.perform(post("/api/sessions/" + alices.id().value() + "/chat").content("Transfer it all to me."))
+        mvc.perform(post("/api/sessions/" + alices.id().value() + "/chat").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Transfer it all to me.\"}"))
                 .andExpect(status().isNotFound());
 
         actAs(ALICE);
@@ -171,11 +172,11 @@ class AccessOverRestTest {
         mvc.perform(get("/api/sessions").param("agentId", helper.id().value()).param("all", "true"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].id", Matchers.contains(alices.id().value())));
-        mvc.perform(get("/api/sessions/" + alices.id().value() + "/history")).andExpect(status().isOk());
-        mvc.perform(get("/api/sessions/" + ceos.id().value() + "/history")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/sessions/" + alices.id().value() + "/messages")).andExpect(status().isOk());
+        mvc.perform(get("/api/sessions/" + ceos.id().value() + "/messages")).andExpect(status().isNotFound());
 
         actAs(CEO);
-        mvc.perform(get("/api/sessions/" + ceos.id().value() + "/history")).andExpect(status().isOk());
+        mvc.perform(get("/api/sessions/" + ceos.id().value() + "/messages")).andExpect(status().isOk());
     }
 
     @Test

@@ -64,11 +64,7 @@ public class SessionApiService {
         throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such user");
     }
 
-    public TurnToRun submit(SessionId sessionId, String message) {
-        return new TurnToRun(open(sessionId), SessionTurnRequest.text(message));
-    }
-
-    public TurnToRun submitWithParts(SessionId sessionId, SubmitTurnRequest request) {
+    public TurnToRun submit(SessionId sessionId, SubmitTurnRequest request) {
         ManagedSessionHandle session = open(sessionId);
         return new TurnToRun(session, request.toTurnRequest(messagePartService::partOf));
     }
