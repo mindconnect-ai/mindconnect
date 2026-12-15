@@ -119,7 +119,7 @@ class AgentUiEndpointTest {
         var tools = new AgentToolUiService(new DefaultAgentEditingService(vanishing), noTools, json,
                 new AgentDetailLoader(vanishingRuntime, List::of, new UserMemoryAdminUiService(vanishingRuntime), mappers,
                         noTools, new SessionOwnership(vanishingRuntime)), mappers);
-        var router = AdminUiEndpointConfig.refusals(new UiRouter()
+        var router = AdminScreens.refusals(new UiRouter()
                 .add(AgentBinding.bind(service))
                 .add(AgentToolBinding.bind(tools)));
         UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);

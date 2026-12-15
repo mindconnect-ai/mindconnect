@@ -7,16 +7,15 @@ import ai.mindconnect.ui.endpoint.UiHandler;
 import ai.mindconnect.ui.endpoint.UiRequest;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
-import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Configuration;
 
 /** Admin UI namespaces: forgets the session's chosen namespace once a switch has navigated away. */
-@Configuration
-public class NamespaceSwitchConfig {
+public final class NamespaceSwitch {
 
-    @Bean
-    UiEndpointFilter forgetSessionNamespaceAfterSwitch() {
-        return UiEndpointFilter.of(NamespaceSwitchConfig::changesNamespace, NamespaceSwitchConfig::forgetSessionNamespace);
+    private NamespaceSwitch() {
+    }
+
+    static UiEndpointFilter forgetSessionNamespaceAfterSwitch() {
+        return UiEndpointFilter.of(NamespaceSwitch::changesNamespace, NamespaceSwitch::forgetSessionNamespace);
     }
 
     static boolean changesNamespace(Class<?> type) {

@@ -43,7 +43,7 @@ class SessionFileUiEndpointTest {
     void setUp() throws Exception {
         root = SessionFileFixture.directory(tmp);
         SessionFileUiService service = SessionFileFixture.service(root, () -> Optional.ofNullable(caller.get()));
-        var router = AdminUiEndpointConfig.refusals(new UiRouter().add(SessionFileBinding.bind(service)));
+        var router = AdminScreens.refusals(new UiRouter().add(SessionFileBinding.bind(service)));
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();
     }
 

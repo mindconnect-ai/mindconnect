@@ -69,7 +69,7 @@ class ProfileSignInTest {
         MockHttpServletRequest http = new MockHttpServletRequest();
         http.setUserPrincipal(new TestingAuthenticationToken(principal("alice"), null));
         UiRequest.Builder request = UiRequest.of(ProfileRoutes.PAGE);
-        new AdminUiExportConfig().signInOfTheRequest().customize(http, request);
+        new AdminUiConfig().formTokenAndSignInOfTheRequest().customize(http, request);
         UiRequest signedIn = request.build();
 
         String page = json(profile().page(UserId.of("alice"), signedIn.value(ProfileUiService.SIGN_IN_NAME, String.class),

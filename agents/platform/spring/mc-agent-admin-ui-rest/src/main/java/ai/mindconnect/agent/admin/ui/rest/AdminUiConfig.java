@@ -3,41 +3,43 @@ package ai.mindconnect.agent.admin.ui.rest;
 import java.util.Optional;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.csrf.CsrfToken;
 
 import okhttp3.OkHttpClient;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
-import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
+import ai.mindconnect.agent.admin.chat.AdminChatConnectionSource;
+import ai.mindconnect.agent.admin.chat.AdminChatHost;
 import ai.mindconnect.agent.admin.ui.AdminEndpointContribution;
-import ai.mindconnect.agent.admin.ui.AdminExtensionInput;
-import ai.mindconnect.agent.admin.ui.AdminHost;
 import ai.mindconnect.agent.admin.ui.AdminUi;
-import ai.mindconnect.agent.admin.ui.AdminUiInput;
-import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
+import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
+import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
+import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.registry.port.in.RegistryService;
-import ai.mindconnect.agent.session.domain.PluginTool;
-import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
-import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
-import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
-import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
+import ai.mindconnect.ui.endpoint.UiAppShell;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
+import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
 
 /**
- * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows
- * (branding, build, request, the beans the runtime does not hold, the screens of the modules on the classpath); the
- * configs beside it hand to Spring what Spring calls. All are found by component scanning, so extension
- * auto-configurations can ask for the {@link AdminUi}.
+ * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows, and
+ * hands Spring what Spring calls of it: the router's screens, filters, request values and SPA shell, the seeding
+ * once every bean is there, and what the chat and the workflow screens, modules that cannot see the {@link AdminUi},
+ * take from it. Found by component scanning, so extension auto-configurations can ask for the {@link AdminUi}.
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminUiConfig {
@@ -54,26 +56,61 @@ public class AdminUiConfig {
                     ObjectProvider<SuiAssetRegistry> assetRegistry,
                     ObjectProvider<AdminMenuContribution> menuContributions,
                     ObjectProvider<AdminEndpointContribution> endpointContributions) {
-        AdminHost host = new AdminHost(branding, new BrandHostNamespaceResolver(branding), buildInfo(build, git),
-                environment.getProperty("mindconnect.auth.enabled", Boolean.class, false)
-                        ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
-                runtime.find(RegistryService.class).isPresent()
-                        ? AdminHost.AgentRegistry.INSTALLED : AdminHost.AgentRegistry.ABSENT,
-                httpClient, InitialDataPatternResolver::resolve);
-        AdminExtensionInput extensionInput = new AdminExtensionInput(Optional.ofNullable(assetRegistry.getIfAvailable()),
-                registry.find(ExtensionAudit.class).orElseGet(ExtensionAudit::clean),
-                registry.find(ContributionChecker.class), menuContributions.orderedStream().toList(),
-                endpointContributions.orderedStream().toList());
-        return new AdminUi(new AdminUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
-                ReadCheckedWorkflowRepository.of(registry),
-                new ServletAdminRequest(),
-                () -> registry.all(PluginTool.class), host, extensionInput));
+        return SpringAdminHost.adminUi(runtime, registry,
+                SpringAdminHost.host(runtime, branding, build, git, environment, httpClient),
+                SpringAdminHost.extensionInput(registry, assetRegistry, menuContributions, endpointContributions));
     }
 
-    private static BuildInfo buildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
-        return new BuildInfo(build.map(BuildProperties::getVersion).orElse(null),
-                build.map(BuildProperties::getTime).orElse(null),
-                git.map(GitProperties::getShortCommitId).orElse(null),
-                git.map(GitProperties::getBranch).orElse(null));
+    @Bean
+    UiRequestCustomizer formTokenAndSignInOfTheRequest() {
+        return (http, request) -> {
+            request.value(CsrfFormToken.class, () -> http.getAttribute(CsrfToken.class.getName())
+                    instanceof CsrfToken token ? new CsrfFormToken(token.getParameterName(), token.getToken()) : null);
+            if (http.getUserPrincipal() instanceof Authentication signedIn
+                    && signedIn.getPrincipal() instanceof OidcUser user) {
+                request.value(ProfileUiService.SIGN_IN_NAME, user.getFullName());
+                request.value(ProfileUiService.SIGN_IN_EMAIL, user.getEmail());
+            }
+        };
+    }
+
+    @Bean
+    UiEndpointFilter adminLayout(AdminUi adminUi) {
+        return AdminScreens.adminLayout(adminUi);
+    }
+
+    @Bean
+    UiEndpointFilter forgetSessionNamespaceAfterSwitch() {
+        return NamespaceSwitch.forgetSessionNamespaceAfterSwitch();
+    }
+
+    @Bean
+    UiRouterCustomizer adminEndpoints(AdminUi adminUi, ObjectProvider<UiEndpointFilter> endpointFilters) {
+        return AdminScreens.endpointsWithRefusals(adminUi, endpointFilters);
+    }
+
+    @Bean
+    UiAppShell spaShell(AdminUi adminUi) {
+        return (request, page) -> UiResponse.html(adminUi.brandedDocuments().index(request.host()));
+    }
+
+    @Bean
+    SmartInitializingSingleton namespaceSeedingOnFirstUse(AdminUi adminUi) {
+        return () -> SpringAdminHost.seedNamespacesOnFirstUse(adminUi);
+    }
+
+    @Bean
+    AdminChatConnectionSource adminChatConnectionSource(AdminUi adminUi) {
+        return adminUi.profileAdminUi().adminChatConnectionSource();
+    }
+
+    @Bean
+    AdminChatHost adminChatHost(AdminUi adminUi) {
+        return adminUi.profileAdminUi().adminChatHost();
+    }
+
+    @Bean
+    public static WorkflowAccessDialog workflowAccessDialog() {
+        return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
     }
 }
