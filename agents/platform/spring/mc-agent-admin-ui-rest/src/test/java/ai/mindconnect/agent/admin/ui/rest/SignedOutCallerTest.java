@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
-import ai.mindconnect.agent.chat.ChatUiEndpointConfig;
+import ai.mindconnect.agent.chat.ChatUiAutoConfiguration;
 import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -74,7 +74,7 @@ class SignedOutCallerTest {
         var router = AdminScreens.refusals(new UiRouter()
                 .add(SessionUsageBinding.bind(usage)).add(NamespaceGroupBinding.bind(groups)));
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
-                List.of(new ChatUiEndpointConfig().callerOfTheRequest(nobody)))).build();
+                List.of(new ChatUiAutoConfiguration().callerOfTheRequest(nobody)))).build();
     }
 
     @Test
