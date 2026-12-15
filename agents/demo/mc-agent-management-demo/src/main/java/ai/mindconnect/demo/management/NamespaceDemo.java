@@ -2,6 +2,7 @@ package ai.mindconnect.demo.management;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.List;
 
 import ai.mindconnect.agent.UserId;
@@ -29,35 +30,44 @@ public final class NamespaceDemo {
     private NamespaceDemo() {
     }
 
-    public static void main(String[] args) throws IOException {
-        UserId anna = UserId.of("anna");
-        Scope acme = Scope.of(new Namespace("acme"), anna);
-        Scope globex = Scope.of(new Namespace("globex"), anna);
+    static final UserId ANNA = UserId.of("anna");
+    static final Namespace ACME = new Namespace("acme");
+    static final Namespace GLOBEX = new Namespace("globex");
+    static final AgentDefinition ACME_ASSISTANT = AgentDefinition.of("assistant", "gpt-6-luna")
+            .withDescription("Answers for Acme.")
+            .withInstructions("You work for Acme, which makes rocket skates. One sentence.");
+    static final AgentDefinition GLOBEX_ASSISTANT = AgentDefinition.of("assistant", "gpt-6-luna")
+            .withDescription("Answers for Globex.")
+            .withInstructions("You work for Globex, which makes doomsday devices. One sentence.");
 
+    public static void main(String[] args) throws IOException {
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("namespace-demo"))
                 .build()) {
-            // The same name in both namespaces, with different instructions.
-            runtime.in(acme).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
-                    .withDescription("Answers for Acme.")
-                    .withInstructions("You work for Acme, which makes rocket skates. One sentence.")));
-            runtime.in(globex).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
-                    .withDescription("Answers for Globex.")
-                    .withInstructions("You work for Globex, which makes doomsday devices. One sentence.")));
+            run(runtime).forEach(System.out::println);
+        }
+    }
 
-            for (Scope scope : List.of(acme, globex)) {
-                // Opened in the scope's namespace for its user, the handle stays there.
-                try (ManagedSessionHandle session = runtime.in(scope).openSession("assistant")) {
-                    System.out.println(scope.namespace().value() + ": "
-                            + session.ask("Who do you work for, and what do you make?"));
-                }
-            }
-            for (Scope scope : List.of(acme, globex, Scope.of(Namespace.DEFAULT, anna))) {
-                int numberOfSessions = runtime.in(scope).sessionManagement().getSessions(anna).size();
-                System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
+    /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
+    static List<String> run(LocalManagementRuntime runtime) {
+        // The same name in both namespaces, with different instructions; stored by each namespace's system,
+        // as an installation sets up its namespaces: anna uses the agents, she does not manage them.
+        runtime.in(Scope.system(ACME)).agentManagement().create(ManagedAgent.of(ACME_ASSISTANT));
+        runtime.in(Scope.system(GLOBEX)).agentManagement().create(ManagedAgent.of(GLOBEX_ASSISTANT));
+
+        List<String> lines = new ArrayList<>();
+        for (Namespace namespace : List.of(ACME, GLOBEX)) {
+            // Opened in the namespace for anna, the handle stays there.
+            try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, ANNA)).openSession("assistant")) {
+                lines.add(namespace.value() + ": " + session.ask("Who do you work for, and what do you make?"));
             }
         }
+        for (Namespace namespace : List.of(ACME, GLOBEX, Namespace.DEFAULT)) {
+            int numberOfSessions = runtime.in(Scope.of(namespace, ANNA)).sessionManagement().getSessions(ANNA).size();
+            lines.add("anna's sessions in " + namespace.value() + ": " + numberOfSessions);
+        }
+        return lines;
     }
 }
