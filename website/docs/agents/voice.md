@@ -84,7 +84,7 @@ In the admin UI the agent form has a **Voice** section with both selects
 JSON Merge Patch, so
 `{"definition": {"metadata": {"voice": {"textToSpeech": "tts-calm"}}}}` sets
 that one name and keeps every other entry of `voice`, and `null` for a field
-removes it. `AgentVoiceSetting` in `mc-agent-api-service` reads and writes the
+removes it. `AgentVoiceSetting` in `mc-agent-plugin-llm` reads and writes the
 two fields and the [greeting](#greeting) for Java code; its `writeTo` keeps the
 map's other entries.
 
@@ -322,7 +322,7 @@ Until then the demo saves the sentences as files.
 
 ### From the browser
 
-A page does what `voice-conversation.js` in `mc-agent-chat-ui-rest` does, which
+A page does what `voice-conversation.js` in `mc-agent-chat-ui-service` does, which
 is the working example:
 
 1. Ask for the microphone with `navigator.mediaDevices.getUserMedia({audio: true})`.
@@ -376,7 +376,7 @@ origin check is what keeps another site from talking as the signed-in user.
 only on a server that serves this path.
 
 Hands-free listening is tuned in `TUNING` at the top of
-`voice-conversation.js` (mc-agent-chat-ui-rest): how loud counts as speech,
+`voice-conversation.js` (mc-agent-chat-ui-service): how loud counts as speech,
 how long a pause ends an utterance, how long the user must talk to interrupt.
 The microphone needs a secure context, as for dictation.
 

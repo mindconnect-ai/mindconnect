@@ -28,8 +28,10 @@ curl -H "Authorization: Bearer mct_…" http://localhost:8080/api/agents
 ```
 
 The caller is always the authenticated user; no endpoint takes a user id from
-the request. In Swagger UI, **Authorize** takes the token. See
-[Authentication](./authentication.md).
+the request. With authentication on, a request without a token, or with one that is
+rejected, answers `401` with a `WWW-Authenticate` header and
+`{"status": 401, "error": "Unauthorized", "message": "…"}`. In Swagger UI,
+**Authorize** takes the token. See [Authentication](./authentication.md).
 
 ## Version
 
@@ -226,6 +228,7 @@ A refused change to an agent or a skill answers with one body, whatever it is ab
 | 400 | `INVALID` | a value the agent or skill cannot be saved with: a field it does not have or a value of the wrong type, a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with |
 | 403 | `FORBIDDEN` | the access policy does not let the caller do this |
 | 404 | `NOT_FOUND` | there is none, or none the caller may see |
+| 404 | `TURN_NOT_RUNNING` | no turn runs in the session, so nothing was said into one (`POST …/steer`) |
 | 409 | `STALE_VERSION` | the object was saved since you read it; nothing was written |
 | 409 | `NAME_TAKEN` | another agent or skill has the name |
 | 409 | `READ_ONLY` | the LLM config comes from the application's configuration, the skill from the caller's own `SKILL.md` files; each is changed there |
@@ -343,11 +346,11 @@ Each event is one JSON frame with a `type`:
 | `tool_call_started` | `callId`, `toolName`, `arguments` — one frame for every call, also when the model asks for several at once |
 | `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMs` is how long it ran, without the time an answer took, `null` where nobody measured it |
 | `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMs` as there, `null` also for a call that never ran |
-| `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text` |
+| `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_started` also `depth`, always `1`; `sub_agent_done` carries the sub-agent's answer in `text` |
 | `sub_agent_event` | `taskId`; `inner` is the sub-agent's own frame |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
 | `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
-| `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
+| `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `call` — whose `callId` is the question's id —, `kind` and `details` and the session and turn that wait — see below |
 | `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `verdict` how it was settled — `APPROVED` or `REJECTED` for an approval, `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected), `ANSWERED` for a reply in words, which the call's `tool_call_result` carries; take the card away |
 | `incomplete` | `turnId`, `interruptions` — the turn waits for an answer and nothing of it works any more; the questions open in the session and the sessions beneath it are listed, of every kind (see [Interruptions](#interruptions)) |
 | `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
@@ -572,7 +575,7 @@ the answer:
 | 200 | `notDelivered` is empty | the call has the answer; `turns` are the turns that go on with it |
 | 404 | `notDelivered` names the answer and the `reason` (`NOT_WAITING`) | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
 | 409 | a [conflict](#refusals), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
-| 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
+| 400 | `{"error": …}` | the body is neither a decision nor a reply, or both, or has other keys than `approved`, `remember` and `text` |
 | 404 | the server's plain error, without `notDelivered` | the session is not the caller's |
 
 The id is enough: the server answers the turn whose call waits, a sub-agent's
@@ -717,10 +720,16 @@ the caller (`/api/memories`), the file store, session attachments and the vector
 stores under `/api` as well. Those follow plain
 CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
 `GET /api/sessions/{id}/files` lists the attached files with `fileId`,
-`name`, `mediaType`, `sizeBytes` and `chunks` — the searchable chunks an
-ingested file produced, 0 for an image, which goes to the model with the
-next message instead. `DELETE …/files?name=` detaches the file of that
+`name`, `mediaType`, `sizeBytes`, `indexed` — whether the file is in the
+session's search index — and `chunks` — the searchable chunks an
+ingested file produced, 0 for a file that is not indexed and for an image,
+which goes to the model with the next message instead. `DELETE …/files?name=` detaches the file of that
 `name`.
+
+Groups and grants are under `/api/access`
+([Permissions](./permissions.md#groups-and-grants)). An extension serves an API
+of its own under `/api/<id>/**` on a server that loads extensions, as the
+Admin UI app does ([Extensions](./extensions.md#route-homes)).
 
 A vector store lists entries — stored files and documents of its own — whose
 chunks live once in the namespace's embedding index.
