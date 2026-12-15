@@ -69,6 +69,12 @@ dependencies, so it is declared with `<type>pom</type>`:
 The group id stays `ai.mindconnect`. [Modules](./modules.md) lists what each
 bundle brings.
 
+Maven Central has the libraries only. The runnable jars of the Admin UI and the
+CLI (`mc-agent-admin-ui-app-<version>-exec.jar`, `mc-agent-cli-<version>-exec.jar`,
+each with a `.sha256`) are assets of the GitHub release, no longer on Maven
+Central (see [Run the Admin UI](./run-admin-ui.md)); demos and
+`mc-workflow-test` are not published.
+
 ### Artifacts that are gone, and what replaces them
 
 | 0.8.4 artifact | @mc.version@ |
@@ -112,7 +118,7 @@ Spring wiring that moved into starters of its own: the registry
 MCP gateway (`mc-agent-starter-mcp`) and the virtual environment
 (`mc-agent-starter-virtual-env`). `mc-agent-starter-session` no longer brings
 Postgres, Pebble or JTokkit: add `mc-agent-starter-postgres` for
-`mindconnect.persistence=postgres`, `mc-agent-loop-pebble` and
+`mindconnect.persistence.kind=postgres`, `mc-agent-loop-pebble` and
 `mc-agent-plugin-jtokkit` where you used them — or take
 `mc-agent-starter-bundle`, which brings Pebble and JTokkit.
 
@@ -183,6 +189,17 @@ In a Spring Boot application an extension's `Plugin` may also be a bean; an
 own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean
 (`mc-jackson-plugin`), since the runtime's mapper is the application's.
 
+The runtime's services are no Spring beans. The starter's beans are
+`LocalManagementRuntime` (also injected as `ManagementRuntime`),
+`ThreadBoundScopeSupplier` and `PluginRegistry`, beside `ObjectMapper`,
+`JsonMapperFactory` and, under Postgres, the data source `mindconnectDataSource`.
+Inject the runtime and call its getter or `runtime.get(X.class)` /
+`runtime.find(X.class)`. The other way round, a service of your own reaches the
+runtime through a `Plugin` bean that provides it, or through a
+`SpringServiceBeanPlugin(name, context, types...)` bean that lists the bean
+types; a bean of the service's type alone is not picked up
+(see [Spring Boot](./spring-starter.md) and [Plugins](./plugins.md)).
+
 ## Tools that change things ask first
 
 A tool that changes something outside the conversation says so
@@ -224,6 +241,8 @@ is read as its new one, and the log says once which key and value to use — exc
 
 | 0.8.4 | @mc.version@ |
 |---|---|
+| `mindconnect.persistence` = `file` \| `postgres` | `mindconnect.persistence.kind` = `file` \| `postgres` \| `memory` (default `file`) |
+| `mindconnect.postgres.url`, `.username`, `.password`, `.pool-size` | `mindconnect.datasource.url`, `.username`, `.password`, `.pool-size` |
 | `mindconnect.task-queue.store` = `memory` \| `jdbc` | `mindconnect.task-queue.persistence` = `memory` \| `file` \| `postgres` (default `memory`) |
 | `mindconnect.file-store.backend` = `filesystem` \| … | `mindconnect.file-store.persistence` = `file` \| `postgres` \| a registered backend (unset: `postgres` under Postgres persistence, else `file`) |
 | `mindconnect.vector-store.backend` = `memory` \| `pgvector` | `mindconnect.persistence.vector-store.kind` = `memory` \| `file` \| `postgres` (unset follows `mindconnect.persistence.kind`) |
@@ -231,7 +250,7 @@ is read as its new one, and the log says once which key and value to use — exc
 Every store choice now has the values `memory`, `file` and `postgres`: the task
 queue and the file store as `mindconnect.<area>.persistence`, the vector store as
 `mindconnect.persistence.vector-store.kind` like every other store. The file store and the vector store follow
-`mindconnect.persistence` as before; the turns' task queue does **not**, and
+`mindconnect.persistence.kind` as before; the turns' task queue does **not**, and
 stays in memory unless `mindconnect.task-queue.persistence` says otherwise. A
 value no store exists for is refused at start, naming the values there are.
 
@@ -240,7 +259,7 @@ and later replaced by a note that `fetch_tool_result` reads again),
 `mindconnect.remote.url`, `mindconnect.remote.token` and `MC_REMOTE_TOKEN`
 (the CLI has no remote mode any more).
 
-New and worth knowing: `mindconnect.persistence=memory` (nothing kept past the
+New and worth knowing: `mindconnect.persistence.kind=memory` (nothing kept past the
 process), `mindconnect.migrations.enabled`, `mindconnect.agent.sub-agents.max-depth`
 (default 5), `mindconnect.sessions.delete-directory` (default `false`),
 `mindconnect.llm.configs.<name>.*` and `mindconnect.llm.default-config`.
@@ -282,9 +301,21 @@ config you stored yourself is not changed.
   `PUT /api/agents/{id}/tools` and `PUT /api/skills/{id}` are gone. Read `agentId` for
   `agentDefinitionId`. A refused change answers `{error, code}` with 400, 403, 404 or 409
   (see [REST API](./rest-api.md#refusals)).
+- `GET /api/version` is new and answered without sign-in: `{"version": "…", "api": 2}`.
+  `api` rises only when the REST or SSE API breaks; a server without the endpoint
+  (0.8.4 and earlier) speaks `1`. A client asks it first, and a client written for
+  0.8.4 has to be updated ([REST API](./rest-api.md#version)).
 - `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
-  type, status, workingDir, additionalDirs, createdAt, turnId, turnStatus}`;
+  type, status, workingDirectory, additionalDirectories, createdAt, turnId,
+  turnStatus, agentOutdated, agentChangedInSession}`;
   `status` is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT`.
+- `PUT /api/sessions/{id}/working-dir` is `PUT /api/sessions/{id}/directories`, with
+  `workingDirectory` and `additionalDirectories` in the body (they were `workingDir`
+  and `additionalDirs`).
+- `GET /api/sessions/{id}/stream` resumes with `?lastSeq=` (was `afterSeq`).
+- `DELETE /api/sessions/{id}/files` detaches by `?name=` (was `?file=`, an id or a name).
+- `POST /api/vector-stores/stores/{name}/chunks` is gone: write a text with
+  `PUT /api/vector-stores/stores/{name}/documents/{id}`.
 - `GET /api/sessions/{id}/history` answers with the session's messages:
   `sequence`, `sentAt` and `message` (`type` `USER`, `ASSISTANT`, `TOOL_CALL`,
   `TOOL_DISPATCHED`, `TOOL_RESULT`, `INTERRUPTION` — what a call asked, with its
@@ -308,7 +339,8 @@ config you stored yourself is not changed.
 
 ## Data migrations
 
-What runs by itself, once per namespace when it is first used after start,
+What runs by itself, once per namespace when it is first used after start
+(the three for turn tasks once per installation, before the queue opens),
 recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
 (files):
 
@@ -320,6 +352,12 @@ recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
 | `stored-keys-follow-java-names` | renames stored keys to the Java names: in a session's metadata `workingDir`, `additionalDirs`, `attachedFiles` to `workingDirectory`, `additionalDirectories`, `attachments`; in an agent's metadata (stored agents and sessions) `callableByAgents`, `responseReviewers` to `callable`, `reviewers`; in a tool binding `agentToolId` to `toolBindingId` and, in its overrides, `params`, `requiredParams` to `fixedParameters`, `requiredParameters`. Queued tasks are not rewritten; the old keys are still read |
 | `workflow-steps-by-type-id` | rewrites stored workflow definitions so each step names its type by its id in `"type"` (`toolcall`, `foreach`, …) instead of by its Java class in `"@class"`; a step class it does not know, such as one a plugin brings, keeps its class name as its `"type"`. Instances of halted runs hold no steps and stay as they are. The old form is still read, so workflows from a registry package or a file written by hand keep loading |
 | `memory-window-the-agent-form-wrote` | removes the memory setting `{"strategy": "window"}` (that key alone) from stored agents and from the agent copies sessions keep, a chat's own settings and sub-agent sessions included: the admin UI's agent form wrote it for an agent without a setting whenever it was saved, so without it such an agent gets the default, `compact`. A `window` with any other key, such as `maxMessages`, was chosen and stays. Queued turns are not rewritten |
+| `tool-calls-follow-java-names` | in each tool call of a stored message, `name` becomes `toolName` |
+| `inline-media-follows-java-names` | in an inline media source of stored messages and of messages waiting to steer, `data` becomes `base64Data` |
+| `steering-text-becomes-content` | a message waiting to steer that kept its words in `text` gets them as `content` |
+| `turn-task-state-follows-java-names` | in a finished turn task's state, `turnStatus` becomes `status` and `inputTokens`, `outputTokens` go into `usage` |
+| `turn-task-inline-media-follows-java-names` | `data` becomes `base64Data` in the messages a turn task carries |
+| `turn-task-outcome-current-form` | in a finished turn task's outcome, the status `WAITING_FOR_TOOLS` becomes `WAITING` and an answer kept as `text` becomes `answer` |
 
 Also at the first start: stored secrets (LLM keys, connection credentials,
 OAuth client secrets, index passwords, namespace and user variables) are
@@ -352,6 +390,7 @@ What you do by hand:
 
 - [Choose your level](./choose-your-level.md) — which builder for which program.
 - [Architecture](./architecture.md), [Many users and namespaces](./many-users.md) and [Spring Boot](./spring-starter.md).
+- [Plugins](./plugins.md) — what replaces a `RuntimeFeature`.
 - [Persistence](./persistence/index.md) — the stores and their keys.
 - [What is kept and what is cleaned up](./persistence/retention.md) — retentions and time limits.
 - The full list of changes: the @mc.version@ section of `CHANGELOG.md`.
