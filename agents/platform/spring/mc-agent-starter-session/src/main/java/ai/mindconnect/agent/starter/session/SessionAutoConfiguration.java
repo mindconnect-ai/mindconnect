@@ -147,9 +147,6 @@ public class SessionAutoConfiguration {
                             .ifPresent(own -> into.provide(DataSource.class, () -> (DataSource) own));
                     // Spring's ObjectMapper is the runtime's, so the application's customizers go into it.
                     json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
-                    Optional.ofNullable(blankToNull(environment.getProperty("mindconnect.agent.stateless.llm-config-name")))
-                            .ifPresent(name -> into.provide(BackgroundModel.class,
-                                    () -> BackgroundModel.named(name)));
                     // A resolver of the application's own wins; else the sources the plugins contribute.
                     hostBean(context, EnvVarResolver.class)
                             .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
@@ -176,12 +173,6 @@ public class SessionAutoConfiguration {
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, taskQueue);
         SignInOffAccess.addTo(builder, environment);
-        // Off unless the installation says so: deleting a chat must not take files with it.
-        if (environment.getProperty("mindconnect.sessions.delete-directory", Boolean.class, false)) {
-            builder.plugin(Plugin.of("session-directory-cleanup", into -> into.contribute(
-                    SessionCleanup.class,
-                    session -> new SessionDirectoryCleanup(into.get(UserHome.class)).deleted(session))));
-        }
         more.orderedStream().forEach(builder::plugin);
         new ApplicationPartReader(context).readInto(builder);
         LlmConfigPropertyReader.defaultConfig(environment, configured).ifPresent(builder::defaultModel);
