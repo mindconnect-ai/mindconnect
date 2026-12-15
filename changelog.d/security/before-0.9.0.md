@@ -12,3 +12,6 @@
   its own. Work handed to another thread is handed its scope
   (`ThreadBoundScopeSupplier.wrap`, or `runIn` with the scope read before);
   the chat's connection check now is.
+  The tool warm-up hands its threads the scope the start binds (on a strict
+  host the system of `mindconnect.namespace`); a warm-up started outside any
+  scope on a strict host picks no namespace.

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.loop.tool.PinnedParamsTool;
 import ai.mindconnect.agent.SessionId;
@@ -188,9 +190,24 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         for (MultiToolProvider provider : providers) {
             Thread worker = Thread.ofVirtual()
                     .name("tool-warmup-" + provider.getClass().getSimpleName())
-                    .start(() -> bindWithRetries(provider, environment));
+                    .start(inTheCallersScope(() -> bindWithRetries(provider, environment)));
             warmUpThreads.add(worker);
         }
+    }
+
+    /**
+     * {@code body} handed the scope bound on the calling thread — the start-up scope where the runtime starts
+     * the warm-up — since a thread does not inherit it: a provider that lists a namespace's store while it binds
+     * lists the one the start works in. Where the caller has no binding, the threads have none either: the
+     * home scope on a host with one, and on a strict host no namespace at all, so what needs one fails rather
+     * than picking one.
+     */
+    private Runnable inTheCallersScope(Runnable body) {
+        return Optional.ofNullable(environment).flatMap(env -> env.find(ScopeSupplier.class))
+                .filter(ThreadBoundScopeSupplier.class::isInstance).map(ThreadBoundScopeSupplier.class::cast)
+                .filter(ThreadBoundScopeSupplier::isBound)
+                .map(scope -> scope.wrap(body))
+                .orElse(body);
     }
 
     /**

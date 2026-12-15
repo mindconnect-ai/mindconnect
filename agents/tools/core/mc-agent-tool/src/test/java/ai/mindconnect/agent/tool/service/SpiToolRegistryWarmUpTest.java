@@ -10,6 +10,10 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
 /**
@@ -35,6 +39,39 @@ class SpiToolRegistryWarmUpTest {
     @AfterEach
     void tearDown() {
         if (registry != null) registry.close();
+    }
+
+    @Test
+    void theProvidersBindInTheScopeTheWarmUpWasStartedIn() {
+        ThreadBoundScopeSupplier strict = ScopeSupplier.strict();
+        Scope startUp = Scope.system(new Namespace("acme"));
+
+        strict.runIn(startUp, () -> {
+            registry = new SpiToolRegistry(offering(strict), getClass().getClassLoader(), new long[0]);
+        });
+
+        assertThat(WarmUpProviders.fastBindScope).as("the warm-up thread was handed the start-up scope")
+                .contains(startUp);
+    }
+
+    @Test
+    void onAStrictHostAWarmUpStartedOutsideAnyScopePicksNoNamespace() {
+        registry = new SpiToolRegistry(offering(ScopeSupplier.strict()), getClass().getClassLoader(), new long[0]);
+
+        assertThat(registry.knownToolNames()).contains("fast_tool");
+        assertThat(WarmUpProviders.fastBindScope).isEmpty();
+    }
+
+    /** An environment holding the host's scope supplier and nothing else. */
+    private static ToolEnvironment offering(ScopeSupplier scope) {
+        return new ToolEnvironment() {
+            @Override
+            public <T> Optional<T> find(Class<T> type) {
+                return type == ScopeSupplier.class ? Optional.of(type.cast(scope)) : Optional.empty();
+            }
+
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
+        };
     }
 
     @Test
