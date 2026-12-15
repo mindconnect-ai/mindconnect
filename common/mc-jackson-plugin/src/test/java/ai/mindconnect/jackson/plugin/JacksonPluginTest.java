@@ -2,6 +2,7 @@ package ai.mindconnect.jackson.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Instant;
 import java.util.Map;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -53,5 +54,15 @@ class JacksonPluginTest {
                 .isEqualTo("{\n  \"a\" : \"hello\"\n}");
         assertThat(registry.get(JsonMapperFactory.class).create().isEnabled(SerializationFeature.INDENT_OUTPUT))
                 .as("the factory's mappers are not the host's").isFalse();
+    }
+
+    @Test
+    void the_shared_mapper_writes_a_date_as_iso_text_without_a_customizer() throws Exception {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.add(new JacksonPlugin());
+        registry.start();
+
+        assertThat(registry.get(ObjectMapper.class).writeValueAsString(Instant.parse("2026-12-15T10:15:30Z")))
+                .isEqualTo("\"2026-12-15T10:15:30Z\"");
     }
 }

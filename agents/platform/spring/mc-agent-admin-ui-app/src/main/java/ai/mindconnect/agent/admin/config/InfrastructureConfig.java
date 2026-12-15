@@ -3,13 +3,10 @@ package ai.mindconnect.agent.admin.config;
 import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import okhttp3.OkHttpClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -17,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.concurrent.TimeUnit;
 
-/** The admin UI's own infrastructure: its HTTP client, its JSON settings, the credentials key, the registry's workflow installer. */
+/** The admin UI's own infrastructure: its HTTP client, the credentials key, the registry's workflow installer. */
 @Configuration
 public class InfrastructureConfig {
 
@@ -32,14 +29,6 @@ public class InfrastructureConfig {
                 .readTimeout(0, TimeUnit.SECONDS)  // no timeout for SSE streams
                 .writeTimeout(30, TimeUnit.SECONDS)
                 .build();
-    }
-
-    /** How this application writes JSON; the runtime builds the mapper, Spring's ObjectMapper is that one. */
-    @Bean
-    JsonMapperCustomizer jsonMapperCustomizer() {
-        return mapper -> mapper
-                .addModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
     }
 
     /**
