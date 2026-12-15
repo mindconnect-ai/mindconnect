@@ -2,7 +2,14 @@ package ai.mindconnect.agent.starter.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,7 +21,11 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpGateway;
+import ai.mindconnect.mcp.gateway.domain.McpServerId;
+import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
+import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.mcp.gateway.port.out.McpServerRepository;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -54,6 +65,35 @@ class McpGatewayInTheRuntimeTest {
             assertThat(runtime.find(McpGateway.class)).isEmpty();
             assertThat(runtime.find(McpRegistryAdmin.class)).isEmpty();
         });
+    }
+
+    @Test
+    void with_the_encryption_key_set_env_and_headers_are_stored_encrypted() {
+        // A host of starters alone: no SecretCipher bean, only the property the runtime reads.
+        runner().withPropertyValues("mindconnect.encryption.secret-key=0123456789abcdef").run(context -> {
+            assertThat(context).hasNotFailed();
+            McpServerRepository repository = context.getBean(McpServerRepository.class);
+            repository.save(new McpServerRegistration(McpServerId.of("vault"), "vault", null, true, "vault",
+                    new McpTarget.Process(List.of("vault-mcp"), Map.of("VAULT_TOKEN", "s3cr3t-env")), null));
+            repository.save(new McpServerRegistration(McpServerId.of("remote"), "remote", null, true, "remote",
+                    new McpTarget.Http(URI.create("https://mcp.example.com"),
+                            Map.of("Authorization", "Bearer s3cr3t-header")), null));
+
+            assertThat(storedRegistrations()).contains("VAULT_TOKEN", "Authorization")
+                    .doesNotContain("s3cr3t-env", "s3cr3t-header");
+        });
+    }
+
+    private String storedRegistrations() throws IOException {
+        try (Stream<Path> files = Files.list(dataDirectory.resolve("test/system/mcp-servers"))) {
+            return files.map(file -> {
+                try {
+                    return Files.readString(file);
+                } catch (IOException e) {
+                    throw new IllegalStateException(e);
+                }
+            }).collect(Collectors.joining("\n"));
+        }
     }
 
     private ApplicationContextRunner runner() {

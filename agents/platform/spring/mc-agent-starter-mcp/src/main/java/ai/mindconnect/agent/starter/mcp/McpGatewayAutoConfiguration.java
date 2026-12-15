@@ -67,8 +67,8 @@ public class McpGatewayAutoConfiguration {
      * The registrations, in the namespace of the call. The default namespace is
      * seeded here, before anything is served, because the first tool lookup happens
      * while the tool registry is being built; existing files are never overwritten.
-     * With an encryption key the values of {@code env} and {@code headers} are
-     * stored encrypted.
+     * With the runtime's encryption key ({@code mindconnect.encryption.secret-key}) the values of
+     * {@code env} and {@code headers} are stored encrypted.
      */
     @Bean
     @ConditionalOnMissingBean({McpServerRepository.class, McpGateway.class})
@@ -80,12 +80,14 @@ public class McpGatewayAutoConfiguration {
             @Value("${mindconnect.namespace:local}") String defaultNamespace,
             @Value("${mindconnect.data.base-dir:./data}") String dataBaseDir,
             JsonMapperFactory json,
-            ObjectProvider<SecretCipher> encryption) {
+            ObjectProvider<PluginRegistry> registry) {
         ScopeSupplier current = scope.getIfAvailable(ScopeSupplier::local);
         McpServerRepository stored = stores.getIfAvailable(() -> fileStores(environment, dataBaseDir, json))
                 .serverRepository(current);
-        SecretCipher key = encryption.getIfAvailable();
-        McpServerRepository repository = key == null ? stored : new EncryptingMcpServerRepository(stored, key);
+        McpServerRepository repository = Optional.ofNullable(registry.getIfAvailable())
+                .flatMap(found -> found.find(SecretCipher.class))
+                .<McpServerRepository>map(key -> new EncryptingMcpServerRepository(stored, key))
+                .orElse(stored);
         StartupScope.run(current, new Namespace(defaultNamespace),
                 () -> BundledMcpRegistrations.seed(repository,
                         InitialDataPatternResolver.resolve("classpath:initial-data/mcp-servers/*.json"), json));
