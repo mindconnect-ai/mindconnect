@@ -57,12 +57,14 @@ through it.
 
 A file attached to a chat is copied into the session's own directory, and
 the file and document tools are switched on for the session: the agent opens
-it by its path. Only where the attach asks for it — the
-`SessionAttachmentService` call with `Indexing.SEARCH_INDEX`, the REST
-endpoint `POST /api/sessions/{id}/files` with `indexing=SEARCH_INDEX` — is a
-document also ingested into the session's vector store and `vector_search`
-activated; that is the way into a large file, and it needs an embedding
-model. Without it nothing is indexed and no embedding model is asked. An
+it by its path. A document is also ingested into the session's vector store
+and `vector_search` activated only where the session's agent says so — the
+agent form's **Add uploaded files to the search index**, kept in the agent's
+metadata as `uploadIndexing: SEARCH_INDEX` — or where the attach chooses it:
+the `SessionAttachmentService` call with `Indexing.SEARCH_INDEX` or `NONE`
+instead of `AS_AGENT`, the REST endpoint `POST /api/sessions/{id}/files`
+with `indexing`. Indexing is the way into a large file and needs an
+embedding model; without it no embedding model is asked. An
 ingestion that fails leaves the file attached and unindexed, and the answer
 says why — for a scanned PDF, that no text was found in it. Files indexed
 before stay searchable. An **image** is never indexed, and an image or

@@ -1,5 +1,6 @@
-- **agents:** **a document attached to a chat is no longer indexed unless
-  asked.** It is copied for the document tools only — no vector store, no
-  embedding call; `SessionAttachmentService.upload`/`attach` take an
-  `Indexing`, the REST endpoint an optional `indexing=SEARCH_INDEX`. A failed
-  ingestion leaves the file attached and says why.
+- **agents:** **a document attached to a chat is indexed only where its agent
+  says so.** Otherwise it is copied for the document tools only — no vector
+  store, no embedding call. The agent form's "Add uploaded files to the search
+  index" sets it; `SessionAttachmentService.upload`/`attach` take an
+  `Indexing` (`AS_AGENT`, `NONE`, `SEARCH_INDEX`), the REST endpoint an
+  optional `indexing`. A failed ingestion leaves the file attached and says why.
