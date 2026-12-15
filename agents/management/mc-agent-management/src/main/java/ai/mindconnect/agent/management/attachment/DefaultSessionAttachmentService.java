@@ -17,7 +17,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -31,7 +30,8 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 /**
  * {@link SessionAttachmentService} on the registry's file store and sessions, for whoever the current work runs for.
  * Attaching a stored file is a copy into the session's own directory ({@link SessionUploadCopyService}), where chosen
- * ingestion into the session's vector store ({@link SessionFileIngestionService}), and the tools to reach it switched
+ * ingestion into the session's vector store ({@link SessionFileIngestionService}; the session's agent decides where
+ * the caller does not, {@link AgentUploadIndexingService}), and the tools to reach it switched
  * on ({@link AttachmentToolActivationService}); what the store holds is read with {@link SessionChatStoreService}. A
  * file the session refers to is read as the system, once the reference is found.
  */
@@ -46,6 +46,7 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     private final SessionUploadCopyService uploadCopy;
     private final AttachmentToolActivationService toolActivation;
     private final AttachmentRecordingService recorder;
+    private final AgentUploadIndexingService uploadIndexing;
 
     DefaultSessionAttachmentService(FileStore fileStore, PluginRegistry registry, VectorStoreUploadSpool spool) {
         this.fileStore = fileStore;
@@ -55,6 +56,7 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
         this.uploadCopy = new SessionUploadCopyService(fileStore, registry);
         this.toolActivation = new AttachmentToolActivationService(registry);
         this.recorder = new AttachmentRecordingService();
+        this.uploadIndexing = new AgentUploadIndexingService(registry);
     }
 
     @Override
@@ -141,8 +143,7 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
         if (attached.isImage()) {
             return attachImage(session.get(), stored, attached);
         }
-        return attachDocument(session.get(), stored, attached,
-                indexing == Indexing.AS_AGENT ? indexingOfAgent(session.get()) : indexing);
+        return attachDocument(session.get(), stored, attached, uploadIndexing.resolve(indexing, session.get()));
     }
 
     /**
@@ -228,14 +229,6 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
         return stored.name() + " attached — the agent can read it.";
     }
 
-    /** What the session's stored agent says for the uploads to its chats; read as the system, as it is a setting. */
-    private Indexing indexingOfAgent(ManagedSession session) {
-        return session.agentId()
-                .flatMap(agentId -> scope().callAsSystem(() -> agentManagement().findAgentById(agentId)))
-                .map(agent -> Indexing.ofAgent(agent.definition().metadata()))
-                .orElse(Indexing.NONE);
-    }
-
     /** The session's own directory, where the copy lies: only a session with a copy needs it. */
     private Optional<Path> ownDirectoryOf(SessionId sessionId, Optional<Path> copy) {
         return copy.isEmpty() ? Optional.empty()
@@ -248,10 +241,6 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
 
     private SessionManagement sessionManagement() {
         return registry.get(SessionManagement.class);
-    }
-
-    private AgentManagement agentManagement() {
-        return registry.get(AgentManagement.class);
     }
 
     private ScopeSupplier scope() {
