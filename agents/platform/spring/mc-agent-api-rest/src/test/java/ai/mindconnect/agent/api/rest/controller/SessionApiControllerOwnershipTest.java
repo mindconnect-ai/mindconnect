@@ -232,7 +232,7 @@ class SessionApiControllerOwnershipTest {
         MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
 
         fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"IBAN DE00\"}"))
                 .andExpect(status().isBadRequest())
@@ -245,7 +245,7 @@ class SessionApiControllerOwnershipTest {
         return MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
     }
 
     /** The fixture's runtime has no file store: no endpoint here stores a file. */

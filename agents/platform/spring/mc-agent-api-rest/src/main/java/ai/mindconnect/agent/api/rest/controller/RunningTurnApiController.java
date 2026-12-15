@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiList;
-import java.util.List;
+import java.util.NoSuchElementException;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.ApiError;
@@ -11,7 +11,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -52,8 +51,7 @@ public class RunningTurnApiController {
         boolean steered = runningTurnApiService.steer(SessionId.of(sessionId), message);
         log.info("POST /api/sessions/{}/steer → steered={}", sessionId, steered);
         return steered ? ResponseEntity.noContent().build()
-                : ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
+                : ApiErrorAdvice.answer(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "List what waits to be taken up",
@@ -72,6 +70,7 @@ public class RunningTurnApiController {
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId) {
         boolean withdrawn = runningTurnApiService.withdrawMessage(SessionId.of(sessionId), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
-        return withdrawn ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        if (!withdrawn) throw new NoSuchElementException("No message " + messageId + " waits in session " + sessionId);
+        return ResponseEntity.noContent().build();
     }
 }

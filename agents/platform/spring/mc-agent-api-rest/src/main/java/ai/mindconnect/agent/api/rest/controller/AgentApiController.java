@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;

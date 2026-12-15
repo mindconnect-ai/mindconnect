@@ -106,7 +106,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     private MockMvc mvc(VectorStoreApiController controller) {
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
+                .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
     }
 
     private void asSystem(Runnable body) {

@@ -2,23 +2,35 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.NoSuchElementException;
 
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
+import org.springframework.web.ErrorResponseException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ConflictException;
+import ai.mindconnect.agent.api.service.NotConfiguredException;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 
 /**
- * What the REST API refuses, as an {@link ApiError}: invalid as {@code 400}, forbidden as {@code 403}, not found
- * as {@code 404}, a conflict with what is stored — a stale version, a name taken — as {@code 409}. Before the
- * advice every screen shares, so the API answers a refusal of the access policy with the same body.
+ * Every refusal of the REST API, as an {@link ApiError}: invalid as {@code 400}, no caller as {@code 401}, forbidden
+ * as {@code 403}, not found as {@code 404}, a conflict with what is stored — a stale version, a name taken — as
+ * {@code 409}, a capability the application does not have as {@code 503}. Before the advice every screen shares
+ * ({@link AccessDeniedAdvice}), so the API answers a refusal of the access policy with the same body.
  */
 @RestControllerAdvice(basePackages = "ai.mindconnect.agent.api.rest")
 @Order(Ordered.LOWEST_PRECEDENCE - 1)
@@ -53,13 +65,68 @@ public class ApiErrorAdvice {
         return answer(ApiError.of(ApiError.Code.NOT_FOUND, e.getMessage()));
     }
 
-    private static ResponseEntity<ApiError> answer(ApiError error) {
-        HttpStatus status = switch (error.code()) {
+    /** A session the caller may not see or change, refused before anything is done. */
+    @ExceptionHandler(RequestRefusedException.class)
+    public ResponseEntity<ApiError> refused(RequestRefusedException e) {
+        return answer(ApiError.of(switch (e.reason()) {
+            case NOT_FOUND -> ApiError.Code.NOT_FOUND;
+            case FORBIDDEN -> ApiError.Code.FORBIDDEN;
+        }, e.getMessage()));
+    }
+
+    /**
+     * What the request says cannot be used: a value the runtime refuses, a body that is no JSON or of the wrong
+     * shape, a parameter of the wrong type, a message a guard stops before its turn exists.
+     */
+    @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class,
+            TypeMismatchException.class, TurnRefusedException.class})
+    public ResponseEntity<ApiError> invalid(Exception e) {
+        return answer(ApiError.of(ApiError.Code.INVALID, e.getMessage() == null ? "Bad request" : e.getMessage()));
+    }
+
+    @ExceptionHandler(NotConfiguredException.class)
+    public ResponseEntity<ApiError> notConfigured(NotConfiguredException e) {
+        return answer(ApiError.of(ApiError.Code.NOT_CONFIGURED, e.getMessage()));
+    }
+
+    /**
+     * What Spring refuses around the controller, with the status it gives: a request without a caller (401), a
+     * parameter or part missing, a media type the endpoint does not take.
+     */
+    @ExceptionHandler({ErrorResponseException.class, ServletRequestBindingException.class,
+            HttpMediaTypeNotSupportedException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<ApiError> refusedAroundTheController(Exception e) {
+        ErrorResponse refusal = (ErrorResponse) e;
+        HttpStatusCode status = refusal.getStatusCode();
+        ApiError.Code code = switch (status.value()) {
+            case 401 -> ApiError.Code.UNAUTHORIZED;
+            case 403 -> ApiError.Code.FORBIDDEN;
+            case 404 -> ApiError.Code.NOT_FOUND;
+            case 413 -> ApiError.Code.TOO_LARGE;
+            case 503 -> ApiError.Code.NOT_CONFIGURED;
+            default -> status.is5xxServerError() ? ApiError.Code.FAILED : ApiError.Code.INVALID;
+        };
+        String detail = refusal.getBody().getDetail();
+        return ResponseEntity.status(status).body(ApiError.of(code,
+                detail != null ? detail : HttpStatus.valueOf(status.value()).getReasonPhrase()));
+    }
+
+    /** The status of a refusal by its code. */
+    static HttpStatus statusOf(ApiError.Code code) {
+        return switch (code) {
             case INVALID -> HttpStatus.BAD_REQUEST;
+            case UNAUTHORIZED -> HttpStatus.UNAUTHORIZED;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
             case NOT_FOUND, TURN_NOT_RUNNING -> HttpStatus.NOT_FOUND;
-            default -> HttpStatus.CONFLICT;
+            case TOO_LARGE -> HttpStatus.PAYLOAD_TOO_LARGE;
+            case NOT_CONFIGURED -> HttpStatus.SERVICE_UNAVAILABLE;
+            case FAILED -> HttpStatus.INTERNAL_SERVER_ERROR;
+            case STALE_VERSION, NAME_TAKEN, READ_ONLY, UNFINISHED_TURN, WRONG_KIND -> HttpStatus.CONFLICT;
         };
-        return ResponseEntity.status(status).body(error);
+    }
+
+    /** {@code error} with the status of its code. */
+    static ResponseEntity<ApiError> answer(ApiError error) {
+        return ResponseEntity.status(statusOf(error.code())).body(error);
     }
 }

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -62,7 +63,7 @@ public class TranscriptionApiController {
             @RequestParam(value = "language", required = false) String language,
             @RequestParam(value = "prompt", required = false) String prompt) throws IOException {
         if (file.isEmpty()) {
-            return ResponseEntity.badRequest().build();
+            throw new IllegalArgumentException("The recording is empty");
         }
         TranscriptionJob job = transcriptionApiService.submit(
                 TranscriptionSubmission.of(file.getBytes(), file.getOriginalFilename())
@@ -83,8 +84,8 @@ public class TranscriptionApiController {
     public ResponseEntity<TranscriptionJob> result(
             @PathVariable String taskId,
             @RequestParam(value = "wait", required = false) Integer wait) {
-        return ResponseEntity.of(transcriptionApiService.result(taskId,
-                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))));
+        return ResponseEntity.ok(transcriptionApiService.result(taskId,
+                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))).orElseThrow(() -> notFound(taskId)));
     }
 
     @Operation(tags = "Transcriptions", summary = "Stream a transcription job's events (SSE)",
@@ -103,7 +104,7 @@ public class TranscriptionApiController {
                     if (event.ended()) emitter.complete();
                 });
         if (watching.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw notFound(taskId);
         }
         emitter.onCompletion(() -> close(watching.get()));
         emitter.onTimeout(() -> close(watching.get()));
@@ -121,6 +122,10 @@ public class TranscriptionApiController {
             // salvage here: the job carries on and its result stays fetchable.
             emitter.completeWithError(e);
         }
+    }
+
+    private static NoSuchElementException notFound(String taskId) {
+        return new NoSuchElementException("There is no transcription job " + taskId);
     }
 
     private static void close(Subscription subscription) {

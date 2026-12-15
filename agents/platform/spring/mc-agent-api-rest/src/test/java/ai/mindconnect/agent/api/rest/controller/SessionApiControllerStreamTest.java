@@ -170,6 +170,19 @@ class SessionApiControllerStreamTest {
     }
 
     @Test
+    void a_message_is_sent_as_json_only_and_anything_else_is_refused_with_an_api_error() throws Exception {
+        Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
+
+        mvc.perform(post("/api/sessions/{id}/chat", session.id().value()).contentType(MediaType.TEXT_PLAIN)
+                        .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON).content("Hello"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(jsonPath("$.code").value("INVALID"));
+        mvc.perform(post("/api/sessions/{id}/chat", session.id().value()).param("message", "Hello"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID"));
+    }
+
+    @Test
     void one_session_stream_carries_a_wait_the_answer_the_continuation_and_the_next_turn() throws Exception {
         Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
         String id = session.id().value();

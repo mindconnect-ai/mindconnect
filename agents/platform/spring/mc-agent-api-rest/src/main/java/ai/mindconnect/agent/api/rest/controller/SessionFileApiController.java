@@ -1,12 +1,13 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiList;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -18,10 +19,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
 import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
@@ -58,33 +61,34 @@ public class SessionFileApiController {
                     + "not and needs no embedding model, and the default AS_AGENT does what the session's agent "
                     + "says for uploads (not indexed unless the agent is set to). Where the ingestion fails the "
                     + "file stays attached and message says why it is not in the search index; store is then "
-                    + "null.")
+                    + "null. An attach that fails answers 500 (FAILED) and leaves nothing attached; 503 "
+                    + "(NOT_CONFIGURED) where the application has no attachments.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<Map<String, Object>> uploadAndAttach(@PathVariable String sessionId,
+    public Map<String, Object> uploadAndAttach(@PathVariable String sessionId,
                                                                @RequestParam("file") MultipartFile file,
                                                                @RequestParam(value = "indexing",
                                                                        defaultValue = "AS_AGENT") Indexing indexing)
             throws IOException {
         try (InputStream content = file.getInputStream()) {
-            return ResponseEntity.ok(toResponse(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
-                    file.getOriginalFilename(), file.getContentType(), content, indexing)));
+            return attached(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
+                    file.getOriginalFilename(), file.getContentType(), content, indexing));
         }
     }
 
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
             description = "Same as the multipart variant, for a file already in the file "
                     + "store: body {\"fileId\": \"file-…\", \"indexing\": \"SEARCH_INDEX\"}, indexing optional "
-                    + "and AS_AGENT by default.")
+                    + "and AS_AGENT by default. A file the caller may not read answers 404, like one that does not "
+                    + "exist.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
-                                                              @RequestBody AttachFileRequest body) {
+    public Map<String, Object> attachExisting(@PathVariable String sessionId,
+                                              @RequestBody AttachFileRequest body) {
         String fileId = body.fileId();
         if (fileId == null) {
-            return unknownFile(null);
+            throw new IllegalArgumentException("A fileId is needed — upload via POST /api/files first.");
         }
-        return sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId, body.indexing())
-                .map(result -> ResponseEntity.ok(toResponse(result)))
-                .orElseGet(() -> unknownFile(fileId));
+        return attached(sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId, body.indexing())
+                .orElseThrow(() -> new NoSuchElementException("There is no file " + fileId)));
     }
 
     @Operation(tags = "Sessions", summary = "List the files attached to a chat",
@@ -107,20 +111,16 @@ public class SessionFileApiController {
         return ResponseEntity.noContent().build();
     }
 
-    private static ResponseEntity<Map<String, Object>> unknownFile(String fileId) {
-        return ResponseEntity.badRequest().body(Map.of("error",
-                "Unknown fileId '" + fileId + "' — upload via POST /api/files first."));
-    }
-
-    private static Map<String, Object> toResponse(SessionAttachmentService.AttachResult result) {
+    /** The attached file; an attach that failed is the server's failure, with its reason. */
+    private static Map<String, Object> attached(SessionAttachmentService.AttachResult result) {
+        if (!result.success()) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, result.message());
+        }
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("file", result.file());
         response.put("store", result.store());
-        response.put("status", result.success() ? "completed" : "failed");
+        response.put("status", "completed");
         response.put("message", result.message());
-        if (!result.success()) {
-            response.put("error", result.message());
-        }
         return response;
     }
 }

@@ -47,7 +47,7 @@ class RunningTurnApiControllerTest {
         RunningTurnApiController controller = new RunningTurnApiController(sessions.runtime());
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
         alices = sessions.openOn("a1", "alice").id();
         callers.actAs("alice");
     }

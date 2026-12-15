@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 import java.util.Map;
 
@@ -10,7 +9,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,6 +23,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.ApiError;
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
@@ -37,7 +37,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
-import ai.mindconnect.agent.session.domain.TurnRefusedException;
 
 /**
  * External REST API for the chat sessions on agents: session lifecycle, chat
@@ -63,18 +62,6 @@ public class SessionApiController {
         this.sessionApiService = new SessionApiService(runtime, runtime.get(FileStore.class));
         this.runningTurnApiService = new RunningTurnApiService(runtime);
         this.sse = sse;
-    }
-
-    /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */
-    @ExceptionHandler(TurnRefusedException.class)
-    public ResponseEntity<Map<String, String>> refused(TurnRefusedException e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
-    }
-
-    /** A request that names an unknown file or part kind is the caller's mistake: 400, not 500. */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
     }
 
     @Operation(tags = "Sessions", summary = "Start a chat session",
@@ -123,8 +110,7 @@ public class SessionApiController {
                     + "incomplete frame when it waits for an answer — to a tool approval, to a question "
                     + "to the user: answer with POST …/interruptions/{interruptionId}/answer; the "
                     + "session's stream carries the turn on.")
-    @PostMapping(value = "/sessions/{sessionId}/chat", consumes = MediaType.APPLICATION_JSON_VALUE,
-            produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    @PostMapping(value = "/sessions/{sessionId}/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter submit(@PathVariable String sessionId, @RequestBody SubmitTurnRequest request) {
         SessionApiService.TurnToRun turn = sessionApiService.submit(SessionId.of(sessionId), request);
         log.info("POST /api/sessions/{}/chat ({} characters, {} parts)", sessionId,
@@ -149,14 +135,15 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Cancel the running chat turn",
-            description = "Cooperative cancel: 204 if a live turn was signalled, 404 if none is "
-                    + "running. The SSE stream still ends with its normal Done event once the "
+            description = "Cooperative cancel: 204 if a live turn was signalled, 404 with the code "
+                    + "TURN_NOT_RUNNING if none is running. The SSE stream still ends with its normal Done event once the "
                     + "loop reaches the next cancel-check point.")
     @DeleteMapping("/sessions/{sessionId}/chat")
-    public ResponseEntity<Void> cancel(@PathVariable String sessionId) {
+    public ResponseEntity<ApiError> cancel(@PathVariable String sessionId) {
         boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId));
         log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
-        return cancelled ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        return cancelled ? ResponseEntity.noContent().build()
+                : ApiErrorAdvice.answer(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
 
     @Operation(tags = "Sessions", summary = "Attach to the session's event stream",

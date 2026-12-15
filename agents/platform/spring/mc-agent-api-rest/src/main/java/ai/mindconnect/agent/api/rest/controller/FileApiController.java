@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.ApiList;
 import java.io.IOException;
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
@@ -19,6 +19,7 @@ import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -76,8 +77,8 @@ public class FileApiController {
 
     @Operation(summary = "Get file metadata")
     @GetMapping("/{id}")
-    public ResponseEntity<StoredFile> findFile(@PathVariable String id) {
-        return ResponseEntity.of(fileApiService.findFile(id));
+    public StoredFile getFile(@PathVariable String id) {
+        return fileApiService.findFile(id).orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Download the file content")
@@ -87,7 +88,7 @@ public class FileApiController {
         return fileApiService.content(id)
                 .map(found -> StoredFileResponse.ok(found.file().name(), found.file().contentType(), false)
                         .body(new InputStreamResource(found.content())))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Delete a file",
@@ -95,7 +96,12 @@ public class FileApiController {
                     + "upload. Chunks already ingested into vector stores stay.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) throws IOException {
-        return fileApiService.delete(id)
-                ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        if (!fileApiService.delete(id)) throw notFound(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Someone else's file answers as one that does not exist. */
+    private static NoSuchElementException notFound(String id) {
+        return new NoSuchElementException("There is no file " + id);
     }
 }

@@ -2,9 +2,11 @@ package ai.mindconnect.agent.api.service.vectorstore;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import ai.mindconnect.agent.api.service.NotConfiguredException;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Entry;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -43,17 +45,21 @@ public class VectorStoreApiService {
         return vectorStoreService().findTemplates();
     }
 
-    public Optional<VectorStoreTemplate> saveTemplate(VectorStoreTemplate template) {
-        if (template.name() == null || template.name().isBlank() || isDefault(template.name())) {
-            return Optional.empty();
+    public VectorStoreTemplate saveTemplate(VectorStoreTemplate template) {
+        if (template.name() == null || template.name().isBlank()) {
+            throw DomainException.invalid("A template needs a name");
         }
-        return Optional.of(vectorStoreService().saveTemplate(template));
+        if (isDefault(template.name())) {
+            throw DomainException.invalid("The built-in template '" + VectorStoreTemplate.DEFAULT + "' cannot be overwritten");
+        }
+        return vectorStoreService().saveTemplate(template);
     }
 
-    public boolean deleteTemplate(String name) {
-        if (isDefault(name)) return false;
+    public void deleteTemplate(String name) {
+        if (isDefault(name)) {
+            throw DomainException.invalid("The built-in template '" + VectorStoreTemplate.DEFAULT + "' cannot be deleted");
+        }
         vectorStoreService().deleteTemplate(name);
-        return true;
     }
 
     public List<VectorStoreDefinition> listStores() {
@@ -64,8 +70,16 @@ public class VectorStoreApiService {
         return vectorStoreService().findDefinition(name);
     }
 
+    /**
+     * @return empty when the store was not there after it was made
+     * @throws NoSuchElementException for a template that does not exist
+     */
     public Optional<VectorStoreDefinition> createStore(String name, String template) {
+        if (name == null || name.isBlank()) throw DomainException.invalid("A store needs a name");
         VectorStoreService vectorStoreService = vectorStoreService();
+        if (template != null && vectorStoreService.findTemplates().stream().noneMatch(t -> t.name().equals(template))) {
+            throw new NoSuchElementException("There is no vector store template '" + template + "'");
+        }
         vectorStoreService.getOrCreate(name.trim(), VectorStoreSpec.of().withTemplate(template));
         return vectorStoreService.findDefinition(name.trim());
     }
@@ -82,33 +96,40 @@ public class VectorStoreApiService {
         return editing().saveIndex(index);
     }
 
-    public boolean deleteIndex(String name) {
-        return vectorStoreService().deleteIndex(name);
+    public void deleteIndex(String name) {
+        if (editing().findIndexes().stream().noneMatch(index -> index.name().equals(name))) {
+            throw new NoSuchElementException("There is no index '" + name + "'");
+        }
+        if (!vectorStoreService().deleteIndex(name)) {
+            throw DomainException.invalid("The built-in index '" + name + "' was never redefined in this namespace");
+        }
     }
 
     public String ingest(String storeName, String fileId) throws IOException {
         return editing().ingest(storeName, fileId);
     }
 
-    public Optional<UpsertedDocument> putDocument(String storeName, String id, List<TextChunk> chunks) {
+    public UpsertedDocument putDocument(String storeName, String id, List<TextChunk> chunks) {
         if (chunks == null || chunks.isEmpty() || chunks.stream().anyMatch(c -> c.text() == null || c.text().isBlank())) {
-            return Optional.empty();
+            throw DomainException.invalid("A document needs chunks, each with text");
         }
         VectorStore store = vectorStoreService().getOrCreate(storeName, VectorStoreSpec.of());
-        return Optional.of(new UpsertedDocument(id,
-                store.index(store.documentRef(id), TextChunk.versionOf(chunks), chunks)));
+        return new UpsertedDocument(id, store.index(store.documentRef(id), TextChunk.versionOf(chunks), chunks));
     }
 
     public List<Entry> entries(String storeName) {
         return content.entries(storeName);
     }
 
-    public int removeEntry(String storeName, String entityId) {
-        return editing().removeMember(storeName, entityId);
+    public void removeEntry(String storeName, String entityId) {
+        if (editing().removeMember(storeName, entityId) == 0) {
+            throw new NoSuchElementException("Store '" + storeName + "' lists no entry " + entityId);
+        }
     }
 
     public List<Hit> search(String storeName, String query, int topK, List<EntitySelector> entities,
                             List<MetadataFilter> filters) {
+        if (query == null || query.isBlank()) throw DomainException.invalid("A search needs a query");
         return content.search(storeName, query, topK > 0 ? topK : DEFAULT_TOP_K, 0,
                 Optional.of(entities).filter(picked -> !picked.isEmpty()), filters);
     }
