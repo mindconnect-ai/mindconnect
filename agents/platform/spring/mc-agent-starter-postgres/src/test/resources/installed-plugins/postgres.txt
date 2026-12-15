@@ -191,6 +191,13 @@ ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-repository-pg
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- test-data-source
+== in place of
+FileStore from files-pg in place of the one from files
+LlmChatGateway from test-model in place of the one from llm-gateway
+== lifecycle
+start [application, tool-registry, users, credentials, startup-migrations]
+startWork [transcription, runtime, session-retention-schedule]
+close [task-queue-file, tool-registry, runtime, task-queue-jdbc, datasource-hikari, llm-gateway]
 == defaults
 ai.mindconnect.agent.access.port.in.AccessFilterSupplier
 ai.mindconnect.agent.access.port.in.AccessGrantFollower

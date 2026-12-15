@@ -28,6 +28,10 @@ final class InstalledPlugins {
                 .append(plugin.getClass().isAnonymousClass() ? "(anonymous)" : plugin.getClass().getName()).append('\n'));
         section(out, "provided by", ((Map<Class<?>, String>) field(registry, "providedBy")).entrySet().stream()
                 .map(entry -> entry.getKey().getName() + " <- " + entry.getValue()).toList());
+        // What the start log says, in the order it says it.
+        out.append("== in place of\n");
+        ((List<String>) field(registry, "replaced")).forEach(line -> out.append(line).append('\n'));
+        lifecycle(out, ((Map<String, Plugin>) field(registry, "plugins")).values());
         section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
         List<String> contributions = new ArrayList<>();
@@ -50,6 +54,31 @@ final class InstalledPlugins {
                 .map(entry -> entry.getKey() + "=" + entry.getValue()).toList());
         section(out, "settings", registry.settings().stream().map(setting -> setting.key()).toList());
         return out.toString();
+    }
+
+    /** Which plugins start, take up work and close, each in the order the registry calls them. */
+    private static void lifecycle(StringBuilder out, java.util.Collection<Plugin> plugins) throws ReflectiveOperationException {
+        out.append("== lifecycle\n");
+        for (String step : List.of("start", "startWork", "close")) {
+            List<String> names = new ArrayList<>();
+            for (Plugin plugin : plugins) {
+                if (plugin.getClass().getMethod(step).getDeclaringClass() != Plugin.class) {
+                    names.add(plugin.name());
+                }
+            }
+            if (step.equals("close")) {
+                java.util.Collections.reverse(names);
+            }
+            out.append(step).append(' ').append(names).append('\n');
+        }
+    }
+
+    /** {@code text}, also written to {@code target/installed-plugins/<name>.txt}: what to compare a snapshot with. */
+    static String keptAs(String name, String text) throws java.io.IOException {
+        java.nio.file.Path file = java.nio.file.Path.of("target", "installed-plugins", name + ".txt");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, text);
+        return text;
     }
 
     private static void section(StringBuilder out, String name, List<String> lines) {

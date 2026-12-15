@@ -61,8 +61,8 @@ class InstalledPluginsTest {
                         registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
                     }
                 })
-                .run(context -> assertThat(InstalledPlugins.of(context.getBean(PluginRegistry.class))
-                        .replace(dataDirectory.toString(), "<data>"))
+                .run(context -> assertThat(InstalledPlugins.keptAs(persistence, InstalledPlugins.of(
+                        context.getBean(PluginRegistry.class)).replace(dataDirectory.toString(), "<data>")))
                         .isEqualTo(expected(persistence)));
     }
 
