@@ -30,6 +30,7 @@
 - **spring:** `CurrentUserWebConfig` is now the plain class `RequestCaller` (same `requireCaller`, `Resolver`, `SignedIn`); `@Import` it no more, `ApiRestAutoConfiguration` registers it.
 - **spring:** a host hands its own services to the runtime through `Plugin` beans; a `DataSource`/`EnvVarResolver`/model provider bean alone is no longer picked up.
 - **spring:** the `Tool`, `@ToolMethod`, `PermissionRule`, `SkillDefinition` and `AgentDefinition` beans are read when the runtime first asks for them, not while it is built: such a bean may inject `LocalManagementRuntime`.
+- **admin UI:** an extension's route reached with no namespace bound is refused with a 404 instead of let through (on a server every request is bound; only the error page is not).
 - **plugins:** **the start and the close are hooks of the registry** (`RegistryHook.START`, `CLOSE`): `Plugin.start()`,
   `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
   gone; `build()` is `install()` and `runtime.start()`. In Spring the runtime starts before the web server opens.

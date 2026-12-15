@@ -464,6 +464,27 @@ class ScopeBindingFilterTest {
         assertThat(ranBound.get()).as("the chain ran, unbound").isFalse();
     }
 
+    /** The one dispatch that reaches the app unbound: the error page, which runs in no request's namespace. */
+    @Test
+    void theErrorDispatchBindsNothing() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+        // As the container sets it: the request that failed.
+        request.setAttribute(org.springframework.web.util.WebUtils.ERROR_REQUEST_URI_ATTRIBUTE, "/admin/scheduler");
+
+        java.util.concurrent.atomic.AtomicBoolean ranBound = new java.util.concurrent.atomic.AtomicBoolean(true);
+        MockFilterChain unbound = new MockFilterChain(new jakarta.servlet.http.HttpServlet() {
+            @Override
+            protected void service(jakarta.servlet.http.HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res) {
+                ranBound.set(bound.isBound());
+            }
+        });
+
+        filter.doFilter(request, new MockHttpServletResponse(), unbound);
+
+        assertThat(ranBound.get()).as("the chain ran, unbound").isFalse();
+    }
+
     @Test
     void theScopeCarriesTheGroupsOfTheCallersVerifiedToken() throws Exception {
         signIn("david", List.of("/support", "billing"));
