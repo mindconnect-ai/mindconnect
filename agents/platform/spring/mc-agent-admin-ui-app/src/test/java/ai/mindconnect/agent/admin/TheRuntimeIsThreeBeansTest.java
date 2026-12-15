@@ -23,6 +23,8 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
+import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.port.out.UserEmailResolver;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -51,7 +53,9 @@ class TheRuntimeIsThreeBeansTest {
             // The namespaces' address book, which the application hands the runtime and may replace.
             UserEmailResolver.class,
             // The application's encryption key, for its Spring beans; the runtime reads the same property itself.
-            SecretCipher.class);
+            SecretCipher.class,
+            // The MCP gateway and its administration, beans of the MCP starter that it hands the runtime.
+            McpGateway.class, McpRegistryAdmin.class);
 
     @DynamicPropertySource
     static void tempDataDir(DynamicPropertyRegistry registry) {
