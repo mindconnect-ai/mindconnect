@@ -36,6 +36,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-proxy</artifactId>
         </dependency>
+        <!-- SpringServiceBeanPlugin: the gateway and its administration as services of the runtime -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-session</artifactId>
+        </dependency>
         <!-- Resolves the classpath pattern of the bundled registrations for their seeding. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

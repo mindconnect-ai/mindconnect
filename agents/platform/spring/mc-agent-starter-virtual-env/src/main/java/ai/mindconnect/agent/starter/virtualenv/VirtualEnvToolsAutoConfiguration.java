@@ -1,11 +1,13 @@
 package ai.mindconnect.agent.starter.virtualenv;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.starter.session.SpringServiceBeanPlugin;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvPlugin;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.setting.Setting;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -13,6 +15,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -47,6 +50,12 @@ public class VirtualEnvToolsAutoConfiguration {
                                                                    JsonMapperFactory json) {
         return VirtualEnvPlugin.workspaceProvider(settings(env), onBehalf.getIfAvailable(),
                 scopes.getIfAvailable(), json);
+    }
+
+    /** The workspace provider as a service of the runtime, the application's own where it has one. */
+    @Bean
+    Plugin virtualEnvWorkspace(ApplicationContext context) {
+        return new SpringServiceBeanPlugin("virtual-env-workspace", context, WorkspaceProvider.class);
     }
 
     /**
