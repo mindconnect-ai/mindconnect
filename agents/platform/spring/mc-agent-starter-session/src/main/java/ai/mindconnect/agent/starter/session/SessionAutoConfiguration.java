@@ -97,7 +97,7 @@ public class SessionAutoConfiguration {
         LocalManagementRuntime runtime = builder.install();
         Persistence persistence = runtime.get(SettingService.class).get(PersistenceSetting.class).kind();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
-                scope.home().isEmpty() ? "per call" : PropertySetting.read(environment, SharedSetting.NAMESPACE));
+                scope.home().map(home -> home.namespace().value()).orElse("per call"));
         return runtime;
     }
 

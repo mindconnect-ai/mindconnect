@@ -4,16 +4,14 @@ import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.management.initialdata.InitialDataUpdateService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
-import ai.mindconnect.agent.starter.session.setting.PropertySetting;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.SharedSetting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -32,14 +30,14 @@ public class InitialDataLoader implements ApplicationRunner {
 
     private final NamespaceSeeding seeding;
     private final InitialDataUpdateService initialDataUpdateService;
-    private final ScopeSupplier scope;
+    private final ThreadBoundScopeSupplier scope;
     private final Namespace startupNamespace;
 
-    public InitialDataLoader(AdminUi adminUi, ObjectProvider<ScopeSupplier> scope, Environment environment) {
+    public InitialDataLoader(AdminUi adminUi, ThreadBoundScopeSupplier scope, PluginRegistry registry) {
         this.seeding = adminUi.installationAdminUi().namespaceSeeding();
         this.initialDataUpdateService = adminUi.installationAdminUi().initialDataUpdateService();
-        this.scope = scope.getIfAvailable();
-        this.startupNamespace = new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE));
+        this.scope = scope;
+        this.startupNamespace = new Namespace(registry.setting(SharedSetting.NAMESPACE));
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */
