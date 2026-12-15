@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.agent.admin.chat.AdminChatConnectionSource;
 import ai.mindconnect.agent.admin.chat.AdminChatHost;
+import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
 import ai.mindconnect.agent.admin.ui.AdminEndpointContribution;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
@@ -50,14 +51,25 @@ public class AdminUiConfig {
         return new BrandingProperties();
     }
 
+    /**
+     * Which namespace a brand's address stands for: the scope binding filter of the namespace starter finds it as
+     * a bean, the admin UI gets the same one through its host. Without the bean the filter knows no brand.
+     */
+    @Bean
+    BrandHostNamespaceResolver brandHostNamespaceResolver(BrandingProperties branding) {
+        return new BrandHostNamespaceResolver(branding);
+    }
+
     @Bean(destroyMethod = "close")
     AdminUi adminUi(LocalManagementRuntime runtime, PluginRegistry registry, BrandingProperties branding,
-                    Optional<BuildProperties> build, Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
+                    BrandHostNamespaceResolver hostNamespaceResolver, Optional<BuildProperties> build,
+                    Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry,
                     ObjectProvider<AdminMenuContribution> menuContributions,
                     ObjectProvider<AdminEndpointContribution> endpointContributions) {
         return SpringAdminHost.adminUi(runtime, registry,
-                SpringAdminHost.host(runtime, branding, build, git, environment, httpClient),
+                SpringAdminHost.host(runtime, branding, hostNamespaceResolver, SpringAdminHost.buildInfo(build, git),
+                        environment, httpClient),
                 SpringAdminHost.extensionInput(registry, assetRegistry, menuContributions, endpointContributions));
     }
 

@@ -47,9 +47,10 @@ final class SpringAdminHost {
                 () -> registry.all(PluginTool.class), host, extensionInput));
     }
 
-    static AdminHost host(LocalManagementRuntime runtime, BrandingProperties branding, Optional<BuildProperties> build,
-                          Optional<GitProperties> git, Environment environment, OkHttpClient httpClient) {
-        return new AdminHost(branding, new BrandHostNamespaceResolver(branding), buildInfo(build, git),
+    static AdminHost host(LocalManagementRuntime runtime, BrandingProperties branding,
+                          BrandHostNamespaceResolver hostNamespaceResolver, BuildInfo buildInfo,
+                          Environment environment, OkHttpClient httpClient) {
+        return new AdminHost(branding, hostNamespaceResolver, buildInfo,
                 environment.getProperty("mindconnect.auth.enabled", Boolean.class, false)
                         ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
                 runtime.find(RegistryService.class).isPresent()
@@ -70,7 +71,7 @@ final class SpringAdminHost {
         adminUi.installationAdminUi().namespaceSeeding().seedOnFirstUse();
     }
 
-    private static BuildInfo buildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
+    static BuildInfo buildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
         return new BuildInfo(build.map(BuildProperties::getVersion).orElse(null),
                 build.map(BuildProperties::getTime).orElse(null),
                 git.map(GitProperties::getShortCommitId).orElse(null),
