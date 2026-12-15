@@ -34,7 +34,7 @@ class LlmConfigApiControllerReadOnlyTest {
     @Test
     void the_config_is_listed_and_cannot_be_deleted() throws Exception {
         mvc.perform(get("/api/llm-configs")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].apiKey").value(LlmConfig.MASKED_API_KEY));
+                .andExpect(jsonPath("$.data[0].apiKey").value(LlmConfig.MASKED_API_KEY));
         mvc.perform(delete("/api/llm-configs/" + configured.id().value()))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("READ_ONLY"))

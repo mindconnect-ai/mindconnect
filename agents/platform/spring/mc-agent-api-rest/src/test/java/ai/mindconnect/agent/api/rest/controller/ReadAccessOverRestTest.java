@@ -92,7 +92,7 @@ class ReadAccessOverRestTest {
                 .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 
         mvc.perform(get("/api/llm-configs")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("open", "premium")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("open", "premium")));
         mvc.perform(get("/api/llm-configs/" + secret.id().value())).andExpect(status().isNotFound());
         mvc.perform(post("/api/llm-configs").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(secret.withModel("other"))))
@@ -121,7 +121,7 @@ class ReadAccessOverRestTest {
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/skills")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.contains("open")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.contains("open")));
         mvc.perform(get("/api/skills/" + secret.id().value())).andExpect(status().isNotFound());
         mvc.perform(get("/api/skills/" + secret.id().value() + "/markdown")).andExpect(status().isNotFound());
         mvc.perform(patch("/api/skills/" + secret.id().value()).contentType(MediaType.APPLICATION_JSON)

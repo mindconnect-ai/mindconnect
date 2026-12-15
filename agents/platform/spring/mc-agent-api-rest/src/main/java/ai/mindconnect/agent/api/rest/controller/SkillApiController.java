@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 
 import ai.mindconnect.agent.api.service.skill.SkillApiService;
@@ -49,8 +50,8 @@ public class SkillApiController {
             description = "The stored skills the caller may read, switched-off ones included, then the caller's own "
                     + "SKILL.md files (source USER), whose id is their name.")
     @GetMapping
-    public List<Skill> getSkills() {
-        return skillApiService.getSkills();
+    public ApiList<Skill> getSkills() {
+        return ApiList.of(skillApiService.getSkills());
     }
 
     @Operation(summary = "Get a skill", description = "A stored skill by its id, or one of the caller's own files "

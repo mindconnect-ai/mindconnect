@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
@@ -44,8 +45,8 @@ public class AgentApiController {
 
     @Operation(summary = "List agents")
     @GetMapping
-    public List<ManagedAgent> getAgents() {
-        return agentApiService.getAgents();
+    public ApiList<ManagedAgent> getAgents() {
+        return ApiList.of(agentApiService.getAgents());
     }
 
     @Operation(summary = "Get an agent")

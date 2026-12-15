@@ -287,14 +287,14 @@ class SessionApiControllerStreamTest {
                         "\"question\":\"Which city?\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].call.callId").value("q1"))
-                .andExpect(jsonPath("$[0].kind").value("user_input"))
-                .andExpect(jsonPath("$[0].call.toolName").value("ask_user"))
-                .andExpect(jsonPath("$[0].details.question").value("Which city?"))
-                .andExpect(jsonPath("$[0].sessionId").value(id))
-                .andExpect(jsonPath("$[0].turnId").isNotEmpty())
-                .andExpect(jsonPath("$[0].requestedAt").isNotEmpty());
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].call.callId").value("q1"))
+                .andExpect(jsonPath("$.data[0].kind").value("user_input"))
+                .andExpect(jsonPath("$.data[0].call.toolName").value("ask_user"))
+                .andExpect(jsonPath("$.data[0].details.question").value("Which city?"))
+                .andExpect(jsonPath("$.data[0].sessionId").value(id))
+                .andExpect(jsonPath("$.data[0].turnId").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].requestedAt").isNotEmpty());
 
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "q1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
@@ -308,7 +308,7 @@ class SessionApiControllerStreamTest {
                 .contains("\"verdict\":\"ANSWERED\"").contains("\"interruptionId\":\"q1\"")
                 .contains("\"toolName\":\"ask_user\",\"arguments\":null,\"result\":\"Berlin\"")
                 .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
-        mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.length()").value(0));
+        mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
@@ -410,7 +410,7 @@ class SessionApiControllerStreamTest {
     private List<String> openIds(String sessionId) throws Exception {
         String listed = contentOf(mvc.perform(get("/api/sessions/{id}/interruptions", sessionId)).andReturn());
         List<String> ids = new java.util.ArrayList<>();
-        new ObjectMapper().readTree(listed).forEach(open -> ids.add(open.path("call").path("callId").asText()));
+        new ObjectMapper().readTree(listed).path("data").forEach(open -> ids.add(open.path("call").path("callId").asText()));
         return ids;
     }
 

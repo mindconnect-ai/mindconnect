@@ -108,7 +108,7 @@ class AgentApiControllerAgentTest {
                 .andExpect(jsonPath("$.definition.metadata.id").doesNotExist())
                 .andExpect(jsonPath("$.name").doesNotExist())
                 .andExpect(jsonPath("$.llmConfigName").doesNotExist());
-        mvc.perform(get("/api/agents")).andExpect(jsonPath("$[0].definition.name").value("scout"));
+        mvc.perform(get("/api/agents")).andExpect(jsonPath("$.data[0].definition.name").value("scout"));
     }
 
     @Test

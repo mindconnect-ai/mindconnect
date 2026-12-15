@@ -63,21 +63,21 @@ final class ApiClient {
 
     List<JsonNode> sessions(String agentId) {
         List<JsonNode> sessions = new ArrayList<>();
-        send("GET", "/api/sessions?agentId=" + agentId, null).forEach(sessions::add);
+        send("GET", "/api/sessions?agentId=" + agentId, null).path("data").forEach(sessions::add);
         return sessions;
     }
 
     /** The stored messages, oldest first, each the {@code message} of the history entry. */
     List<JsonNode> history(String sessionId) {
         List<JsonNode> messages = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/history", null).forEach(entry -> messages.add(entry));
+        send("GET", "/api/sessions/" + sessionId + "/history", null).path("data").forEach(entry -> messages.add(entry));
         return messages;
     }
 
     /** What the session tree waits for, of every kind. */
     List<JsonNode> interruptions(String sessionId) {
         List<JsonNode> open = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/interruptions", null).forEach(open::add);
+        send("GET", "/api/sessions/" + sessionId + "/interruptions", null).path("data").forEach(open::add);
         return open;
     }
 

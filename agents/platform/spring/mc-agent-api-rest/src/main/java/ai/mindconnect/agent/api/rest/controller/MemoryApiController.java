@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 import java.util.Map;
 
@@ -48,14 +49,14 @@ public class MemoryApiController {
                     + "(`agentId` set) — most recently changed first. `agent` narrows to one agent's own "
                     + "entries; `agent=shared` to the shared memory.")
     @GetMapping
-    public List<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
+    public ApiList<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
                                   @RequestParam(value = "agent", required = false) String agent) {
         List<MemoryEntry> entries = service().getEntries();
-        if (agent == null || agent.isBlank()) return entries;
+        if (agent == null || agent.isBlank()) return ApiList.of(entries);
         AgentId only = agentOf(agent);
-        return entries.stream()
+        return ApiList.of(entries.stream()
                 .filter(e -> only == null ? e.shared() : only.equals(e.agentId()))
-                .toList();
+                .toList());
     }
 
     @Operation(summary = "Get one of your memory entries",

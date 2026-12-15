@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.io.IOException;
 import java.util.List;
 
@@ -69,8 +70,8 @@ public class FileApiController {
 
     @Operation(summary = "List the caller's files")
     @GetMapping
-    public List<StoredFile> getFiles() {
-        return fileApiService.getFiles();
+    public ApiList<StoredFile> getFiles() {
+        return ApiList.of(fileApiService.getFiles());
     }
 
     @Operation(summary = "Get file metadata")

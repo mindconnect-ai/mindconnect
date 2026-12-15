@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.LinkedHashMap;
@@ -92,8 +93,8 @@ public class SessionFileApiController {
                     + "which goes to the model with the next message) and chunks (searchable chunks; 0 for a "
                     + "file that is not indexed).")
     @GetMapping
-    public ResponseEntity<List<AttachedFile>> listAttachments(@PathVariable String sessionId) {
-        return ResponseEntity.ok(sessionFileApiService.listAttachments(SessionId.of(sessionId)));
+    public ApiList<AttachedFile> listAttachments(@PathVariable String sessionId) {
+        return ApiList.of(sessionFileApiService.listAttachments(SessionId.of(sessionId)));
     }
 
     @Operation(tags = "Sessions", summary = "Detach a file from the chat",

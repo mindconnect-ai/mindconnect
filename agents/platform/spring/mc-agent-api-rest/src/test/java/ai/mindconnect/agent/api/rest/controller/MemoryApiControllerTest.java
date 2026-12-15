@@ -50,10 +50,10 @@ class MemoryApiControllerTest {
                 .withAgentId(SECRETARY).withContent("c"));
         memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").withContent("c"));
 
-        assertThat(controller.list(null)).extracting(MemoryEntry::description)
+        assertThat(controller.list(null).data()).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
-        assertThat(controller.list("shared")).extracting(MemoryEntry::description).containsExactly("Buyer");
-        assertThat(controller.list("secretary")).extracting(MemoryEntry::description).containsExactly("Egencia");
+        assertThat(controller.list("shared").data()).extracting(MemoryEntry::description).containsExactly("Buyer");
+        assertThat(controller.list("secretary").data()).extracting(MemoryEntry::description).containsExactly("Egencia");
     }
 
     @Test

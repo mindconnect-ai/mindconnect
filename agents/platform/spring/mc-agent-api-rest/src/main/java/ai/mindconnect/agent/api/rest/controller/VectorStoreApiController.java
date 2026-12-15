@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.CreateStoreRequest;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.DocumentRequest;
@@ -78,8 +79,8 @@ public class VectorStoreApiController {
 
     @Operation(summary = "List templates")
     @GetMapping("/templates")
-    public List<VectorStoreTemplate> templates() {
-        return service.templates();
+    public ApiList<VectorStoreTemplate> templates() {
+        return ApiList.of(service.templates());
     }
 
     @Operation(summary = "Create or replace a template",
@@ -105,8 +106,8 @@ public class VectorStoreApiController {
             description = "The stores the caller may read: the knowledge bases granted to them or to everyone, "
                     + "and of the chat upload stores only the caller's own.")
     @GetMapping("/stores")
-    public List<StoreView> listStores() {
-        return service.listStores().stream().map(StoreView::of).toList();
+    public ApiList<StoreView> listStores() {
+        return ApiList.of(service.listStores().stream().map(StoreView::of).toList());
     }
 
     @Operation(summary = "Get a store instance")
@@ -149,8 +150,8 @@ public class VectorStoreApiController {
                     + "and the namespace's own — pgvector tables, in the application's database or one of their "
                     + "own, or files. Passwords are never returned.")
     @GetMapping("/indexes")
-    public List<IndexView> indexes() {
-        return service.indexes();
+    public ApiList<IndexView> indexes() {
+        return ApiList.of(service.indexes());
     }
 
     @Operation(summary = "Save an index",
@@ -206,8 +207,8 @@ public class VectorStoreApiController {
     @Operation(summary = "List the entries",
             description = "The files and documents the store lists, with their chunk counts.")
     @GetMapping("/stores/{name}/entries")
-    public ResponseEntity<List<VectorStoreContentService.Entry>> entries(@PathVariable String name) {
-        return ResponseEntity.ok(service.entries(name));
+    public ApiList<VectorStoreContentService.Entry> entries(@PathVariable String name) {
+        return ApiList.of(service.entries(name));
     }
 
     @Operation(summary = "Remove an entry",
@@ -227,13 +228,13 @@ public class VectorStoreApiController {
                     + "similarity) — among the given entities only (id, plus type/source/container where needed), and passing the metadata filters. "
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
-    public ResponseEntity<List<VectorStoreContentService.Hit>> search(@PathVariable String name,
+    public ResponseEntity<ApiList<VectorStoreContentService.Hit>> search(@PathVariable String name,
                                                                   @RequestBody SearchRequest request) {
         if (request.query() == null || request.query().isBlank()) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(service.search(name, request.query(), request.topK() == null ? 0 : request.topK(),
+        return ResponseEntity.ok(ApiList.of(service.search(name, request.query(), request.topK() == null ? 0 : request.topK(),
                 request.entities() == null ? List.of() : request.entities(),
-                request.filters() == null ? List.of() : request.filters()));
+                request.filters() == null ? List.of() : request.filters())));
     }
 }

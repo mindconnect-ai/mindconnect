@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 
 import ai.mindconnect.agent.api.service.access.AccessApiService;
@@ -40,8 +41,8 @@ public class AccessApiController {
 
     @Operation(summary = "List the groups", description = "Each group of the namespace with its members' addresses.")
     @GetMapping("/groups")
-    public List<Group> getGroups() {
-        return access.getGroups();
+    public ApiList<Group> getGroups() {
+        return ApiList.of(access.getGroups());
     }
 
     @Operation(summary = "Read a group", description = "404 for a group the namespace does not have.")
@@ -70,17 +71,17 @@ public class AccessApiController {
                     + "every member. An LLM config's grant restricts choosing it as a model, not a stored agent's "
                     + "own; a workflow's restricts its chat tool workflow_<id>.")
     @GetMapping("/grants/{kind}/{name}")
-    public List<AccessGrant> getGrants(@PathVariable String kind, @PathVariable String name) {
-        return access.getGrants(kind, name);
+    public ApiList<AccessGrant> getGrants(@PathVariable String kind, @PathVariable String name) {
+        return ApiList.of(access.getGrants(kind, name));
     }
 
     @Operation(summary = "Restrict a definition",
             description = "Only the groups and people named — and the managers — may use and see it. A name with * "
                     + "stands for every definition of the kind it matches. Answers the grants that cover it now.")
     @PutMapping("/grants/{kind}/{name}")
-    public List<AccessGrant> putGrant(@PathVariable String kind, @PathVariable String name,
+    public ApiList<AccessGrant> putGrant(@PathVariable String kind, @PathVariable String name,
                                       @RequestBody GrantEdit edit) {
-        return access.putGrant(kind, name, edit);
+        return ApiList.of(access.putGrant(kind, name, edit));
     }
 
     @Operation(summary = "Open a definition", description = "Takes the grants on the name away: every member may "

@@ -61,9 +61,9 @@ class SessionFileApiControllerIndexingTest {
                 .andExpect(jsonPath("$.message").value("notes.txt attached — the agent can read it."));
 
         mvc.perform(get("/api/sessions/{id}/files", session))
-                .andExpect(jsonPath("$[0].name").value("notes.txt"))
-                .andExpect(jsonPath("$[0].indexed").value(false))
-                .andExpect(jsonPath("$[0].chunks").value(0));
+                .andExpect(jsonPath("$.data[0].name").value("notes.txt"))
+                .andExpect(jsonPath("$.data[0].indexed").value(false))
+                .andExpect(jsonPath("$.data[0].chunks").value(0));
     }
 
     @Test
@@ -77,7 +77,7 @@ class SessionFileApiControllerIndexingTest {
                         + "in the search index: the workflow engine is not configured in this application."));
 
         mvc.perform(get("/api/sessions/{id}/files", session))
-                .andExpect(jsonPath("$[0].indexed").value(false));
+                .andExpect(jsonPath("$.data[0].indexed").value(false));
     }
 
     @Test

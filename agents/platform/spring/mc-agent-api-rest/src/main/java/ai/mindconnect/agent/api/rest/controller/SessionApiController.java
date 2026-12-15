@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 import java.util.Map;
 
@@ -103,13 +104,13 @@ public class SessionApiController {
             description = "With all=true an admin of the namespace gets every user's sessions of the "
                     + "agent; anyone else gets their own, all or not.")
     @GetMapping("/sessions")
-    public List<SessionSummary> getSessions(@RequestParam String agentId,
+    public ApiList<SessionSummary> getSessions(@RequestParam String agentId,
                                               @RequestParam(defaultValue = "false") boolean all) {
         log.info("GET /api/sessions agentId={} all={}", agentId, all);
         List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId))
                 : sessionApiService.getOwnSessions(AgentId.of(agentId));
         log.info("Found {} session(s)", sessions.size());
-        return sessions;
+        return ApiList.of(sessions);
     }
 
     @Operation(tags = "Sessions", summary = "Send a chat message (SSE stream)",
@@ -197,10 +198,10 @@ public class SessionApiController {
                     + "producing it took (durationMillis) and its tokens; the message itself as a session "
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/history")
-    public List<ManagedMessage> getMessages(@PathVariable String sessionId) {
+    public ApiList<ManagedMessage> getMessages(@PathVariable String sessionId) {
         List<ManagedMessage> history = sessionApiService.getMessages(SessionId.of(sessionId));
         log.info("Returning {} message(s) for session {}", history.size(), sessionId);
-        return history;
+        return ApiList.of(history);
     }
 
     @Operation(tags = "Sessions", summary = "Delete a session")
@@ -266,10 +267,10 @@ public class SessionApiController {
                     + "is asked, so a client that connects later (or reattaches after a restart) "
                     + "rebuilds its cards from here. 404 when the session is not the caller's.")
     @GetMapping("/sessions/{sessionId}/interruptions")
-    public List<Interruption> openInterruptions(@PathVariable String sessionId) {
+    public ApiList<Interruption> openInterruptions(@PathVariable String sessionId) {
         List<Interruption> open = runningTurnApiService.openInterruptions(SessionId.of(sessionId));
         log.info("GET /api/sessions/{}/interruptions → {} open", sessionId, open.size());
-        return open;
+        return ApiList.of(open);
     }
 
     @Operation(tags = "Sessions", summary = "Answer an interruption",

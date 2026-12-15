@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 
 import ai.mindconnect.agent.SessionId;
@@ -60,8 +61,8 @@ public class RunningTurnApiController {
                     + "yet (STEERING), then the messages sent while a turn ran that wait for their own "
                     + "turn (FOLLOW_UP). Each with id, kind, turnId, content (parts with kind) and createdAt.")
     @GetMapping("/waiting-messages")
-    public List<WaitingMessage> getWaitingMessages(@PathVariable String sessionId) {
-        return runningTurnApiService.getWaitingMessages(SessionId.of(sessionId));
+    public ApiList<WaitingMessage> getWaitingMessages(@PathVariable String sessionId) {
+        return ApiList.of(runningTurnApiService.getWaitingMessages(SessionId.of(sessionId)));
     }
 
     @Operation(tags = "Sessions", summary = "Take back a waiting message",

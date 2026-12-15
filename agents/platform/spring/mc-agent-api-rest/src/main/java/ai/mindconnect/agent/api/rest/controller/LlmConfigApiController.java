@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import java.util.List;
 import java.util.Map;
 
@@ -58,15 +59,15 @@ public class LlmConfigApiController {
                     + "from a config's generic additionalParams map (label, kind, allowed "
                     + "values, config type they apply to).")
     @GetMapping("/providers")
-    public List<LlmConfigApiService.ProviderInfo> getProviders() {
-        return llmConfigApiService.getProviders();
+    public ApiList<LlmConfigApiService.ProviderInfo> getProviders() {
+        return ApiList.of(llmConfigApiService.getProviders());
     }
 
     @Operation(summary = "List LLM configs")
     @GetMapping
-    public List<LlmConfig> getConfigs() {
+    public ApiList<LlmConfig> getConfigs() {
         log.info("GET /api/llm-configs");
-        return llmConfigApiService.getConfigs();
+        return ApiList.of(llmConfigApiService.getConfigs());
     }
 
     @Operation(summary = "Get an LLM config")

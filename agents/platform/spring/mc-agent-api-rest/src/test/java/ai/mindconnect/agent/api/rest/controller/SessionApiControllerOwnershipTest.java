@@ -106,15 +106,15 @@ class SessionApiControllerOwnershipTest {
         api.actAs(ALICE);
         mvc.perform(get("/api/sessions").param("agentId", agent).param("userId", BOB.value()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.contains(alices)));
         mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
-                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.contains(alices)));
 
         api.actAs(CAROL);
         mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
-                .andExpect(jsonPath("$[*].id", Matchers.containsInAnyOrder(alices, bobs)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder(alices, bobs)));
         mvc.perform(get("/api/sessions").param("agentId", agent))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
@@ -167,7 +167,7 @@ class SessionApiControllerOwnershipTest {
 
         mvc.perform(get("/api/sessions/{id}/history", alices))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/sessions/{id}/interruptions", alices)).andExpect(status().isOk());
         mvc.perform(get("/api/sessions/{id}/waiting-messages", alices)).andExpect(status().isOk());
         mvc.perform(post("/api/sessions/{id}/fork-as-child", alices))
@@ -199,14 +199,14 @@ class SessionApiControllerOwnershipTest {
 
         fixture.perform(get("/api/sessions/{id}/history", alices))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].sequence").value(1))
-                .andExpect(jsonPath("$[0].message.type").value("USER"))
-                .andExpect(jsonPath("$[0].message.turnId").value("t1"))
-                .andExpect(jsonPath("$[0].message.content[0].kind").value("text"))
-                .andExpect(jsonPath("$[0].message.content[0].text").value("What time is it?"))
-                .andExpect(jsonPath("$[1].message.type").value("TOOL_CALL"))
-                .andExpect(jsonPath("$[1].message.toolCalls[0].callId").value("call_1"))
-                .andExpect(jsonPath("$[1].message.toolCalls[0].toolName").value("clock"));
+                .andExpect(jsonPath("$.data[0].sequence").value(1))
+                .andExpect(jsonPath("$.data[0].message.type").value("USER"))
+                .andExpect(jsonPath("$.data[0].message.turnId").value("t1"))
+                .andExpect(jsonPath("$.data[0].message.content[0].kind").value("text"))
+                .andExpect(jsonPath("$.data[0].message.content[0].text").value("What time is it?"))
+                .andExpect(jsonPath("$.data[1].message.type").value("TOOL_CALL"))
+                .andExpect(jsonPath("$.data[1].message.toolCalls[0].callId").value("call_1"))
+                .andExpect(jsonPath("$.data[1].message.toolCalls[0].toolName").value("clock"));
         fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));

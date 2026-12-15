@@ -209,9 +209,9 @@ class SkillApiControllerTest {
 
         mvc.perform(get("/api/skills"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("release"))
-                .andExpect(jsonPath("$[1].name").value("notes"))
-                .andExpect(jsonPath("$[1].source").value("USER"));
+                .andExpect(jsonPath("$.data[0].name").value("release"))
+                .andExpect(jsonPath("$.data[1].name").value("notes"))
+                .andExpect(jsonPath("$.data[1].source").value("USER"));
         mvc.perform(get("/api/skills/notes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.instructions").value("Write them down."));
