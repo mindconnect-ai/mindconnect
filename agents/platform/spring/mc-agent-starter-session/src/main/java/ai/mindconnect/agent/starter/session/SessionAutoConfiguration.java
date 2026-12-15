@@ -86,11 +86,12 @@ public class SessionAutoConfiguration {
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE,
                         PropertySetting.read(environment, InstallationSetting.TASK_QUEUE_PERSISTENCE))
-                // The application's services, and the namespace the LLM configs and workflows are kept in.
-                .plugin(new ApplicationPlugin(environment, context, json.orderedStream().toList()), new NamespaceScopePlugin());
+                // The application's services, the namespace the LLM configs and workflows are kept in, and the
+                // tools, rules, skills and agents it declares as beans, read once the runtime asks for them.
+                .plugin(new ApplicationPlugin(environment, context, json.orderedStream().toList()), new NamespaceScopePlugin(),
+                        new ApplicationPartPlugin(context));
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
-        new ApplicationPartReader(context).readInto(builder);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
 
         // Installed, not started: RuntimeStart starts it once every bean is made.

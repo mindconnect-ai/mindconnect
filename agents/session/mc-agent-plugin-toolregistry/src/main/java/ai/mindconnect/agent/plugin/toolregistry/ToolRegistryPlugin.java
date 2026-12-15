@@ -27,8 +27,8 @@ import ai.mindconnect.plugin.RegistryHook;
 /**
  * The tools of an installation: every tool a module on the classpath
  * offers, less the ones the operator disabled, with the operator's settings
- * laid over them. Tools a program contributes under {@link ToolFactory} join
- * the classpath's, as if found there.
+ * laid over them. Tools a program contributes under {@link ToolFactory}, or
+ * makes later through a {@link ToolFactorySource}, join the classpath's, as if found there.
  */
 public final class ToolRegistryPlugin implements Plugin {
 
@@ -80,8 +80,9 @@ public final class ToolRegistryPlugin implements Plugin {
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
             // Deferred: the tools bind their providers on warmUp, once the host is up.
-            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
-                    registry.all(ToolFactory.class));
+            List<ToolFactory> given = new ArrayList<>(registry.all(ToolFactory.class));
+            registry.all(ToolFactorySource.class).forEach(source -> given.addAll(source.factories()));
+            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class), given);
             ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);

@@ -241,7 +241,7 @@ Guide: [Choosing where data is stored](./persistence/index.md).
 is a tool, and the `ManagementRuntime` bean opens sessions:
 
 ```java
-/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
+/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartPlugin}). */
 @Bean
 WorldClock worldClock() {
     return new WorldClock();

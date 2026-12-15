@@ -20,6 +20,7 @@ import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
 import ai.mindconnect.agent.loop.tool.annotation.ToolParameter;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
@@ -35,8 +36,11 @@ import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
-/** Each kind of part an application declares as a bean reaches the runtime the starter builds. */
-class ApplicationPartReaderTest {
+/**
+ * Each kind of part an application declares as a bean reaches the runtime the starter builds, read when the
+ * runtime asks for it: a bean that needs the runtime itself may offer tools.
+ */
+class ApplicationPartPluginTest {
 
     private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
             .withDescription("Helps.")
@@ -61,6 +65,38 @@ class ApplicationPartReaderTest {
         }
     }
 
+    /** A tool of the application that works with the runtime it is a tool of. */
+    static class AgentCount {
+
+        private final LocalManagementRuntime runtime;
+
+        AgentCount(LocalManagementRuntime runtime) {
+            this.runtime = runtime;
+        }
+
+        @ToolMethod("How many agents are stored.")
+        int agentCount() {
+            return runtime.get(AgentManagement.class).getAgents().size();
+        }
+    }
+
+    @Test
+    void a_bean_that_needs_the_runtime_offers_its_tool_methods() {
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
+                .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
+                .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
+                .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
+                .withBean(Plugin.class, ApplicationPartPluginTest::model)
+                .withBean(AgentCount.class)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context.getBean(PluginRegistry.class).get(ToolRegistry.class).knownToolNames())
+                            .contains("agent_count");
+                    assertThat(context.getBean(AgentCount.class).agentCount()).isZero();
+                });
+    }
+
     @Test
     void tools_rules_skills_and_agents_declared_as_beans_reach_the_runtime() {
         PermissionRule rule = PermissionRule.allow("in_stock");
@@ -69,7 +105,7 @@ class ApplicationPartReaderTest {
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
                 .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
                 .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
-                .withBean(Plugin.class, ApplicationPartReaderTest::model)
+                .withBean(Plugin.class, ApplicationPartPluginTest::model)
                 .withBean(Stock.class, Stock::new)
                 .withBean(Tool.class, () -> MethodToolResolver.of(new Echo()).resolve("echo").orElseThrow())
                 .withBean(PermissionRule.class, () -> rule)

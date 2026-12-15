@@ -46,7 +46,7 @@ public class SpringBootDemo {
         }
     }
 
-    /** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
+    /** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartPlugin}). */
     @Bean
     WorldClock worldClock() {
         return new WorldClock();
