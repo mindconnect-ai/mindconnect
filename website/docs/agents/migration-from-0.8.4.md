@@ -463,7 +463,7 @@ New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}
   longer sent, and the fields `reviewerName`, `verdict`, `reason`, `finalText` and `blocked` are gone
   ([the frames](./rest-api.md#chat)).
 - A stale version answers 409 with `{error, code: "stale_version", expectedVersion,
-  storedVersion}`; `expectedVersion` and `storedVersion` are `null` for every other code.
+  storedVersion}`; every other refusal has `error` and `code` alone.
 - `DELETE /api/sessions/{id}/messages` answers 409 (`unfinished_turn`) for messages
   of a turn that has not ended: cancel the turn first.
 - In Java, a cancelled turn is the event kind `cancelled`

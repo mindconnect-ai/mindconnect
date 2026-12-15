@@ -88,6 +88,8 @@ What crosses threads:
   token's groups. The worker binds them again, in another process too. A tool call and a
   sub-agent's turn act as the turn that started them.
 - On a server the async dispatch that ends a stream is bound to the scope the request was answered in.
+- The threads that warm the tools up at the start are handed the scope bound on the thread that starts
+  them.
 
 What does not: any other thread. A binding belongs to its thread alone — a thread started while a
 scope is bound does not inherit it, neither a pool's nor a virtual thread. Hand it work with

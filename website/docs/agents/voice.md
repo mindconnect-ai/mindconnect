@@ -220,8 +220,8 @@ Text frames are JSON objects with a `type`; binary frames are audio. What a
 turn says carries the type and fields of the
 [REST chat stream](./rest-api.md)'s frame for the same thing (`token`,
 `done`, `incomplete`); the start takes `agentId` as `POST /api/sessions` does.
-Unlike a frame of the REST streams, a frame here carries every field of its
-type: one without a value is sent as `null`.
+As in the REST streams, a frame carries only the fields that are set: one
+without a value is left out.
 
 ### What the client sends
 
@@ -250,7 +250,7 @@ type: one without a value is sent as `null`.
 | `incomplete` | `turnId`, `interruptions`, `answerByVoice` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. With `answerByVoice` the agent asks the first of them aloud and the next utterance answers it ([answering by voice](#answering-by-voice)); keep listening. |
 | `answered` | | The last utterance answered what the turn waited for: the turn goes on, and what it says now is spoken. |
 | `turn_done` | | The turn is over; the client may listen again. |
-| `error` | `code`, `message` | Something went wrong. `code` is stable and, unlike the codes of the REST API, in upper case: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
+| `error` | `code`, `message` | Something went wrong. `code` is stable and lower case, as the codes of the REST API: `bad_message`, `bad_request`, `message_too_long`, `not_found`, `forbidden`, `not_started`, `already_started`, `nothing_heard`, `utterance_too_long`, `turn_failed`, `speech_failed`. |
 
 A turn runs `transcript` (for audio), then tokens and sentences interleaved,
 then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
@@ -279,8 +279,7 @@ finds it in `done`.
 ← (binary: mp3)
 ← {"type":"speech","sequence":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","status":"completed",
-   "incompleteReason":null,"roundCap":null}
+← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","status":"completed"}
 ← {"type":"turn_done"}
 → (binary) (binary) (binary)
 → {"type":"audio_end"}
@@ -395,7 +394,7 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   sentences out of noise ("Untertitel der Amara.org-Community"). Where the
   model says how sure it is, a transcript below
   `mindconnect.voice.min-confidence` (0.3) counts as nothing heard
-  (`NOTHING_HEARD`): no turn starts, a running turn is not steered and its
+  (`nothing_heard`): no turn starts, a running turn is not steered and its
   voice goes on, a question asked aloud stays open. The server logs each
   discarded transcript at INFO with its confidence. A Whisper model (OpenAI's
   `whisper-1`, Groq's, a local faster-whisper) is asked for `verbose_json`,
@@ -474,7 +473,7 @@ from the agent as the session took it.
   waiting. A transcript the speech-to-text model made up out of noise does not
   start with a yes word, so it never approves.
 - **A question to the user** is answered by whatever was said.
-- **Nothing heard** (`NOTHING_HEARD`) changes nothing: the question stays open.
+- **Nothing heard** (`nothing_heard`) changes nothing: the question stays open.
 - **What follows is spoken.** Once answered (`answered`), the conversation
   follows the turn as it goes on and speaks it. When it asks again, the next
   question is asked the same way, one after another; a sub-agent's questions

@@ -241,8 +241,8 @@ refused:
  "code": "stale_version", "expectedVersion": 3, "storedVersion": 5}
 ```
 
-`error` is for a person, `code` for a program. `expectedVersion` and `storedVersion` are `null`
-for every code but `stale_version`; a refusal of the sign-in has `error` and `code` alone.
+`error` is for a person, `code` for a program. `expectedVersion` and `storedVersion` are there
+for `stale_version` alone; every other refusal has `error` and `code`.
 
 | status | `code` | |
 |---|---|---|
@@ -853,7 +853,7 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/llm-configs` | always creates a config, from the shape `GET` answers; `name` is needed, `id` and `version` are the store's and ignored; answers the config as stored, its key masked |
 | `PATCH /api/llm-configs/{id}` | change it by [merge patch](#changing-by-merge-patch), `version` optional; a key left out or sent back masked keeps the stored one; answers the config as stored |
 | `DELETE /api/llm-configs/{id}` | delete it, its prices too; 204, or 404 |
-| `GET /api/llm-configs/providers` | the providers a config can name — `name` is the id a config carries as its `provider`, such as `OPENAI`: an id, not an enum value, so it keeps its spelling — each with its additional parameters |
+| `GET /api/llm-configs/providers` | the providers a config can name — `name` is the id a config carries as its `provider`, such as `openai`; a stored config keeps `OPENAI`, and a provider of the application keeps its own id — each with its additional parameters |
 | `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers the reply with its token counts |
 | `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one |
 | `GET /api/skills/{id}/markdown` | the skill as `SKILL.md`, `text/markdown` |
