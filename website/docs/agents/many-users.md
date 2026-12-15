@@ -98,7 +98,7 @@ session runtime takes, made from the stored agent (`ManagedAgent`):
 `sessionManagement().createSession(agent.sessionSpec(user).inDirectory(project))`; one on a
 definition of its own is `sessionManagement().createSession(SessionSpec.of(user, definition))`. There is no
 spec without an agent. The spec
-also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
+also says `childOf(parent)`, `withDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
 started like any other, with the `TurnService`, and
 runs on the definition the session keeps.
@@ -169,12 +169,11 @@ user; how sub-agents work is on [Sub-agents](./sub-agents.md).
 ## What the builder takes
 
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
-installed into it first comes before the installation's plugins (the server: its services, the LLM
-gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
+installed into it first comes before the installation's plugins; `scope(scopeSupplier)` replaces the calling thread's scope
 (a strict one, or one fixed namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
 instead of on files ([Persistence](./persistence/index.md)) (memory: the task queue too); `without(type)` leaves one of the
-installation's plugins out for a host that installs it itself — the server leaves out
-`FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
+installation's plugins out for a host that installs it itself; `preferPlugin(name, implementation)` chooses
+among plugins of one name ([alternatives](./plugins.md#alternatives-one-name-several-implementations)); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a
 project's agents read where the settings say — with the registry's tools alone.
 

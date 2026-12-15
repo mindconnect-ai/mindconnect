@@ -61,7 +61,8 @@ try (SessionHandle session = runtime.openSession(SessionSpec.of(agent))) {
 `run` and `resume` wait until the turn stands still; `submit` and
 `submitResume` are the same without waiting. The handle also finds a turn of its session by id
 (`findTurn`) and lists the sessions of its sub-agents (`getSubAgentSessions`); the `TurnService`
-does the same for any session by id ([Steering and follow-ups](./steering.md#by-session-id)).
+(`findTurn`) and the `SessionService` (`getSubAgentSessions`) do the same for any session by id
+([Steering and follow-ups](./steering.md#by-session-id)).
 
 ## Values and builders
 
@@ -83,7 +84,7 @@ is overloaded or down, after the config's retries and fallbacks),
 and the `message` the turn keeps as its error. `model(LlmConfig...)` is the model of a program
 that states its configs in code, any provider's, through our models: an agent runs on
 the config its model settings name, one that names none on the first; it needs
-`mc-llm-builder` and `mc-llm-model-standard`, optional in the builder, and closing the
+`mc-llm-model-standard` on the class path, which the builder does not bring, and closing the
 runtime ends the model's HTTP client.
 
 The long way, for a program that keeps several models:
@@ -141,8 +142,8 @@ program takes the place of a default of its class, is on
 
 A runtime that keeps its agents, sessions and LLM configurations, reads the
 tools from the classpath and serves several users is the same builder with
-more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, `-llm`,
-`-tools`, `-filestore`, `-jtokkit`), in the areas' store modules and in `mc-agent-management`:
+more plugins. They live in the session modules (`mc-agent-session-file`, `-pg`, and
+`mc-agent-plugin-llm`, `-toolregistry`, `-filestore`, `-jtokkit`), in the areas' store modules and in `mc-agent-management`:
 
 | Plugin | Brings |
 |---|---|

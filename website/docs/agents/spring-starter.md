@@ -46,9 +46,14 @@ on [What is kept and what is cleaned up](./persistence/retention.md).
 
 The bundle brings what the session starter leaves to the application: Pebble for stored agents'
 instructions (`mc-agent-loop-pebble`) and JTokkit for token counts (`mc-agent-plugin-jtokkit`) —
-optional in `mc-agent-starter-session`, which installs each where its library is on the class
+no dependencies of `mc-agent-starter-session`; each installs itself where it is on the class
 path. The Postgres stores, the driver and the pool come only with `mc-agent-starter-postgres`;
-`mindconnect.persistence.kind=postgres` without it stops the start with a message naming it.
+`mindconnect.persistence.kind=postgres` without it stops the start with a message naming the
+missing module, `mc-agent-postgres-bundle`, which that starter brings.
+
+Spring Boot itself is the application's: `mc-bom` manages no Spring version, so `spring-boot-starter`
+gets its version from the application's Spring Boot parent or BOM. The modules are built against
+Spring Boot 3.5 and Java 21.
 
 The smallest application is `SpringBootDemo` in
 [`mc-agent-spring-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-spring-demo).
@@ -109,21 +114,36 @@ reading tools or a `PermissionRule` bean. The whole rule:
 
 ## The beans the starter exports
 
-Each export is the runtime's own service, `registry.get(X.class)` on the registry the starter built:
+The runtime, its registry and its scope supplier are beans, and beside them only what Spring itself wants.
+Every other service of the runtime is asked of the runtime or the registry, not injected:
 
 - the runtime: `LocalManagementRuntime managementRuntime` (closed with the context) — inject it as
   `ManagementRuntime` to use its services in the calling thread's scope, as
-  `LocalManagementRuntime` for `in(scope)` and `scopeSupplier()` —, `PluginRegistry`, and the two services,
-  `SessionService` and `TurnService`, for a bean that works with sessions or turns as such, in the
-  calling thread's scope;
-- management: `AgentManagement`, `SessionManagement`, `ToolActivation`, `ToolRegistry`,
-  `ToolRepository` (on files), `SkillRepository`, `UserSkillDirectory`, `MemoryCompaction`,
-  `TodoListService`, `UserMemoryService`, `UserHome`, `WorkingDirBrowser`, `WorkingDirPolicy`;
-- models and stores: `LlmConfigRepository`, `LlmPriceRepository`, `LlmCallTraceRepository`, the
-  gateways (`DefaultLlmChatGateway`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`,
-  `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStoreService`,
-  `WorkflowDataRepository`, `WorkflowInstanceRepository`;
-- JSON: `ObjectMapper`, `JsonMapperFactory`.
+  `LocalManagementRuntime` for `in(scope)` and `scopeSupplier()`;
+- `PluginRegistry`, the registry the runtime's plugins are installed in;
+- the scope supplier, a `ThreadBoundScopeSupplier` (below);
+- JSON: `ObjectMapper`, `JsonMapperFactory`, the runtime's mappers;
+- with `mindconnect.persistence.kind=postgres` the runtime's `DataSource` (`mindconnectDataSource`), unless
+  the application has a `DataSource` bean.
+
+What a bean works with it gets from these: `runtime.agentManagement()`, `runtime.sessionManagement()`,
+`runtime.turnService()`, `runtime.get(SessionService.class)`, `registry.get(LlmConfigRepository.class)` —
+each acting in the calling thread's scope.
+
+## Scope, own beans and the start
+
+- The scope supplier works in one namespace, `mindconnect.namespace`. With `mc-agent-starter-namespace` it is
+  strict (that starter's `StrictScope` bean): a thread with no scope bound is refused, and each request binds
+  its own.
+- A `ScopeSupplier` bean of the application takes the starter's place — `ScopeSupplier.withHome(…)` or
+  `ScopeSupplier.strict()`. Beside the namespace starter it must be strict, else the start fails:
+  `A StrictScope bean (the namespace starter's) makes the runtime's scope strict, but the application's ScopeSupplier bean has a home namespace: declare it strict, ScopeSupplier.strict(), or leave it to the starter`.
+- A `LocalManagementRuntime` bean of the application takes the place of the starter's runtime. Every other
+  service is replaced with a `Plugin` bean, not with a bean of its type (below).
+- The runtime is built with its bean and started once every singleton is made, before the web server takes
+  a request. A start that fails — a service two plugins provide, a required service nobody provides, a wrong
+  setting — fails the context; the messages are on
+  [Plugins and the plugin registry](./plugins.md#when-two-plugins-provide-the-same-service).
 
 ## The application's own services
 
@@ -189,18 +209,19 @@ are listed above.
 `mc-agent-starter-session` is a Spring Boot starter whose
 auto-configuration runs `ManagementRuntimeBuilder`, which holds the plugin list
 and its order; the starter hands in what is Spring's — the settings source, the
-scope, the queue, the model bundle, the users', namespaces' and extensions'
-`Plugin` beans — and the stores by `mindconnect.persistence.kind`
-(`file`, the default, `postgres` or `memory`), the scope from the namespace
+scope, the model bundle, the models of the properties, the beans that are tools,
+rules, skills and agents, and every `Plugin` bean, the other starters' among
+them. The stores choose themselves by `mindconnect.persistence.kind`
+(`file`, the default, `postgres` or `memory`), the scope is strict with the namespace
 starter — so the runtime works in the namespace of each request — and the
 settings are the `mindconnect.*` properties they always were
 (`mindconnect.tools.*`, `mindconnect.agent.*`, `mindconnect.vector-store.*`,
-`mindconnect.task-queue.*`, …). The starter hands the runtime's services to the
-context — a controller injects `AgentManagement`, `LlmConfigRepository`,
-`ToolRegistry`, … — each of those beans being nothing but
-`registry.get(X.class)` on the registry the starter handed the builder; and every bean of the context is a fallback for the
-runtime's tools — a tool from an optional module finds the host's MCP gateway
-without the runtime naming it.
+`mindconnect.task-queue.*`, …). The starter hands the context the runtime and its
+registry — a controller injects `ManagementRuntime` or `PluginRegistry` and asks
+it: `runtime.agentManagement()`, `registry.get(LlmConfigRepository.class)`, … —
+and, for now, every bean of the context is a fallback for the
+runtime's tools; a starter lists what its tools use, as the MCP starter lists
+its gateway (`SpringServiceBeanPlugin`).
 
 An application contributes to the runtime with a bean:
 
@@ -209,6 +230,6 @@ An application contributes to the runtime with a bean:
 ```
 
 The application reaches what its plugin provides through the bean `PluginRegistry` —
-`registry.get(AuditLog.class)`; `LocalManagementRuntime` (also injected as `ManagementRuntime`),
-`SessionService` and `TurnService` are beans as well.
+`registry.get(AuditLog.class)`; `LocalManagementRuntime` (also injected as `ManagementRuntime`)
+is a bean as well, and `SessionService` and `TurnService` are `runtime.get(…)`.
 

@@ -204,10 +204,10 @@ See [Knowledge (vector stores)](./knowledge.md).
 | Module | What it holds | Brings |
 |--------|---------------|--------|
 | `mc-agent-starter-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
-| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties — see [Spring Boot](./spring-starter.md#the-same-runtime-in-spring-boot). The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot; Pebble, JTokkit optional |
-| `mc-agent-starter-file` | `mindconnect.persistence=file`, the default: the installation-wide stores on files. | Spring Boot |
-| `mc-agent-starter-postgres` | `mindconnect.persistence=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.persistence=postgres`). | Spring Boot, HikariCP, PostgreSQL driver |
-| `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |
+| `mc-agent-starter-session` | The one runtime of a Spring Boot application, built with `ManagementRuntimeBuilder` from the `mindconnect.*` properties and the application's `Plugin` beans — see [Spring Boot](./spring-starter.md#the-same-runtime-in-spring-boot); `SpringServiceBeanPlugin`, which lists beans as services of the runtime. The stores on files and in memory; Pebble and JTokkit where the application has them (the bundle does). | Spring Boot |
+| `mc-agent-starter-file` | `mindconnect.persistence.kind=file`, the default: the installation-wide stores on files. | Spring Boot |
+| `mc-agent-starter-postgres` | `mindconnect.persistence.kind=postgres`: the pooled `DataSource`, the same stores on Postgres and the turns' task queue there (`mindconnect.task-queue.persistence=postgres`). | Spring Boot, HikariCP, PostgreSQL driver |
+| `mc-agent-starter-namespace` | Namespaces for a server: makes the runtime's scope strict (`StrictScope`), binds the namespace and user of each request, and hands the namespaces what the host adds. | Spring Boot, Spring Web, Jackson |
 | `mc-agent-starter-registry` | The registry for a server. | Spring Boot |
 | `mc-agent-starter-extension` | The extensions of an installation. | Spring Boot, Jackson |
 | `mc-agent-starter-workflow` | Workflows for a server: the stores per namespace, the admin's runs, and the plugins of `mc-agent-management-workflow` wired in. | Spring Boot |

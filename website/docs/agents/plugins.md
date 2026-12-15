@@ -195,7 +195,7 @@ The start and the close are hook points of the registry, `RegistryHook`, which a
 
 - `requires()` names services the plugin cannot work without. Whoever provides them may come before
   or after; when the registry starts, every missing one, and every required setting not set, is named
-  at once.
+  at once: `No plugin provides a required service: audit needs AuditLog`.
 - `before(RegistryHook.START, …)` prepares, in order: migrating the data, seeding it, checking a
   setting, binding the tools. `StartupMigrationPlugin` prepares at `Ordered.LAST`, after every
   plugin's own first look at its store.
@@ -234,7 +234,7 @@ public List<Setting<?>> settings() {
 }
 ```
 
-- A setting is made with `Setting.text`, `number`, `flag`, `path` or `duration`, and **has a default
+- A setting is made with `Setting.text`, `number`, `flag`, `list`, `path` or `duration`, and **has a default
   or is required**. A required one that is not set, or one set to text that cannot be read, stops the
   host when it starts — all of them named at once, each with its plugin.
 - `sharedWith(key)` makes a setting stand in for a shared one: its own key where set, the shared key
