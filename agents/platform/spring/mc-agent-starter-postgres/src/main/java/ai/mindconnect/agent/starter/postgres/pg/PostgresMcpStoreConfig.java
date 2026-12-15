@@ -2,7 +2,6 @@ package ai.mindconnect.agent.starter.postgres.pg;
 
 import java.nio.file.Path;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,10 +14,12 @@ import ai.mindconnect.mcp.gateway.adapter.file.FileMcpStoreFactory;
 import ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory;
 import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * The in-process MCP gateway's registrations and discovery cache, per namespace, in the runtime's database.
- * A namespace's registration files are imported the first time it is used, and kept. Imported by
+ * A namespace's registration files, below the runtime's data directory, are imported the first time it is used,
+ * and kept. Imported by
  * {@code PostgresPersistenceConfig}, which applies only under Postgres persistence.
  */
 @Configuration(proxyBeanMethods = false)
@@ -28,9 +29,8 @@ public class PostgresMcpStoreConfig {
 
     @Bean
     @ConditionalOnMissingBean(McpStoreFactory.class)
-    McpStoreFactory mcpStoreFactory(PluginRegistry registry, @Value("${mindconnect.data.base-dir:data}") String baseDir,
-                                    JsonMapperFactory json) {
-        Path dataDir = Path.of(baseDir);
+    McpStoreFactory mcpStoreFactory(PluginRegistry registry, JsonMapperFactory json) {
+        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
         return new PgMcpStoreFactory(registry.get(Sql.class), dataDir, new FileMcpStoreFactory(dataDir, json), json);
     }
 }
