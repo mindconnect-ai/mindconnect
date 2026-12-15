@@ -29,14 +29,14 @@ final class ApplicationPlugin implements Plugin {
 
     private final Environment environment;
     private final ApplicationContext context;
-    private final List<JsonMapperCustomizer> json;
+    private final List<JsonMapperCustomizer> customizers;
     private PluginRegistry registry;
     private List<LlmConfig> configured;
 
-    ApplicationPlugin(Environment environment, ApplicationContext context, List<JsonMapperCustomizer> json) {
+    ApplicationPlugin(Environment environment, ApplicationContext context, List<JsonMapperCustomizer> customizers) {
         this.environment = environment;
         this.context = context;
-        this.json = json;
+        this.customizers = customizers;
     }
 
     @Override
@@ -47,7 +47,7 @@ final class ApplicationPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
-        json.forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer));
+        customizers.forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer));
         if (!LlmConfigPropertyReader.names(environment).isEmpty()) {
             registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured()));
         }
