@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
@@ -52,7 +53,9 @@ class TurnFrameWireFormatTest {
     private static final TurnMessage QUESTION = TurnMessage.interruption("c7", "ask_user", Interruption.USER_INPUT,
             Map.of(Interruption.QUESTION, "Why?")).inTurn(TURN);
 
-    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create();
+    /** As the REST API's streams write a frame: without the fields its type does not use. */
+    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create()
+            .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
 
     @Test
     void every_runtime_event_becomes_the_frame_the_golden_file_holds() throws IOException {

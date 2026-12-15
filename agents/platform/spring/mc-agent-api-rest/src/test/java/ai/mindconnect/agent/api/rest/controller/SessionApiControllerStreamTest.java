@@ -319,7 +319,7 @@ class SessionApiControllerStreamTest {
         assertThat(contentOf(stream)).containsSubsequence("\"type\":\"interruption_requested\"",
                 "\"type\":\"interruption_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"")
                 .contains("\"status\":\"answered\"").contains("\"interruptionId\":\"q1\"")
-                .contains("\"toolName\":\"ask_user\",\"arguments\":null,\"result\":\"Berlin\"")
+                .contains("\"toolName\":\"ask_user\",\"result\":\"Berlin\"")
                 .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.data.length()").value(0));
     }

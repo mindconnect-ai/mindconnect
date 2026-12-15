@@ -48,7 +48,7 @@ public class TranscriptionApiController {
 
     public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
         this.transcriptionApiService = new TranscriptionApiService(runtime);
-        this.objectMapper = objectMapper;
+        this.objectMapper = SessionSse.frames(objectMapper);
     }
 
     @Operation(tags = "Transcriptions", summary = "Queue a recording for transcription",

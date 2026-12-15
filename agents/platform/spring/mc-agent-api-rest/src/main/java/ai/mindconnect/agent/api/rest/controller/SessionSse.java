@@ -14,6 +14,7 @@ import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.Logger;
@@ -43,7 +44,16 @@ final class SessionSse implements AutoCloseable {
     SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, ObjectMapper objectMapper) {
         this.runtime = runtime;
         this.frameStream = frameStream;
-        this.compactMapper = ApiRestAutoConfiguration.wire(objectMapper).copy().disable(SerializationFeature.INDENT_OUTPUT);
+        this.compactMapper = frames(objectMapper);
+    }
+
+    /**
+     * How a frame of every stream of the API is written: as the REST API writes JSON, on one line, and without the
+     * fields its type does not use — a frame names what it carries, a client reads a missing field as none.
+     */
+    static ObjectMapper frames(ObjectMapper host) {
+        return ApiRestAutoConfiguration.wire(host).copy().disable(SerializationFeature.INDENT_OUTPUT)
+                .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
     }
 
     /**

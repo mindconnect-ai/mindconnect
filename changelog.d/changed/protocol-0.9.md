@@ -20,3 +20,5 @@
   is `needs_approval`, not `NEEDS_APPROVAL`, and is read in either case; stored data keeps its form. A message's
   `type` stays as the session file writes it. The Responses API reports the round cap as `max_rounds`, not
   `max_tool_calls`.
+- **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the
+  session, chat, user and transcription streams; a missing field reads as none.
