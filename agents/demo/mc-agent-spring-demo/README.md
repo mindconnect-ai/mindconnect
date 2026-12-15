@@ -21,7 +21,7 @@ It is 9:41 in Canberra.
 |------|-----|
 | `mc-agent-starter-bundle` (type pom) and `spring-boot-starter` | one dependency for a Spring application with agents; Spring Boot and its logging |
 | `spring.main.web-application-type: none` | no web server: the application asks once and ends |
-| `mindconnect.persistence: memory` | sessions and agents in memory: nothing outlives the run |
+| `mindconnect.persistence.kind: memory` | sessions and agents in memory: nothing outlives the run |
 | `mindconnect.data.base-dir` | the runtime's files under the temporary directory, not `./data` in the working directory |
 | `mindconnect.llm.configs.openai` | the model: provider, `gpt-6-luna`, and the key as the reference `${OPENAI_API_KEY}`, which the gateway resolves at each call. A config of the properties is never stored, so no key lands anywhere; the agent names it as its model, `openai` |
 | the `WorldClock` bean with `@ToolMethod` | the agent's one tool, `current_time`, which the agent names with `withTools(...)`. It only reads the clock: a tool which changes things asks by default, and nobody answers in a runner |

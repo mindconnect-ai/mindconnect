@@ -8,7 +8,8 @@ logging:
     root: warn
 mindconnect:
   # Sessions and agents in memory: nothing outlives the run.
-  persistence: memory
+  persistence:
+    kind: memory
   llm:
     configs:
       # The model, read beside any stored config and never stored. The key stays a reference:
