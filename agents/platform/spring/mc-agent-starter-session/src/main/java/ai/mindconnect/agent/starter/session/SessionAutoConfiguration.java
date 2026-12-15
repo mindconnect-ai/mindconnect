@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.starter.session;
 
 import java.util.Locale;
+import java.util.Optional;
 
 import javax.sql.DataSource;
 
@@ -18,6 +19,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -94,10 +96,18 @@ public class SessionAutoConfiguration {
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE,
                         PropertySetting.read(environment, InstallationSetting.TASK_QUEUE_PERSISTENCE))
-                // The application's services, the namespace the LLM configs and workflows are kept in, and the
-                // tools, rules, skills and agents it declares as beans, read once the runtime asks for them.
-                .plugin(new ApplicationPlugin(environment, context, json.orderedStream().toList()), new NamespaceScopePlugin(),
-                        new SpringAgentBeanPlugin(context));
+                .plugin(Plugin.of("spring-json-mapper-customizers", registry -> json.orderedStream()
+                                .forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer))),
+                        new SpringPropertyLlmConfigPlugin(environment),
+                        new ModelBundlePlugin(),
+                        // The namespace the LLM configs and workflows are kept in.
+                        new NamespaceScopePlugin(),
+                        // The tools, rules, skills and agents the application declares as beans.
+                        new SpringAgentBeanPlugin(context),
+                        // Any bean of the context for a tool that asks for a type the runtime has none of; to be
+                        // removed: the application lists such beans in a SpringServiceBeanPlugin.
+                        Plugin.of("spring-bean-fallback", registry -> registry.provide(HostServiceSource.class,
+                                () -> type -> Optional.ofNullable(context.getBeanProvider(type).getIfUnique()))));
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
