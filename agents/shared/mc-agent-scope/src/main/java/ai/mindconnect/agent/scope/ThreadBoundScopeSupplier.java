@@ -15,7 +15,7 @@ import java.util.function.Supplier;
  * and {@link ScopeSupplier#strict()}, one instance per runtime.
  *
  * <p>Whoever calls the runtime binds first with {@link #runIn}: a servlet filter around the request,
- * the task advisor around a queued execution, the runtime around a listener it calls back, start-up
+ * the task queue's worker around a task it runs, the runtime around a listener it calls back, start-up
  * work as the system. Everything underneath merely asks {@link #get()}.
  *
  * <p>A thread started <em>while bound</em> inherits the binding, so the virtual threads a turn fans
@@ -45,7 +45,7 @@ public final class ThreadBoundScopeSupplier implements ScopeSupplier {
         if (scope != null) return scope;
         if (home != null) return home;
         throw new IllegalStateException("No scope is bound to thread '" + Thread.currentThread().getName()
-                + "' — the entry point (request filter, task advisor, start-up routine) did not bind one");
+                + "' — the entry point (request filter, task queue worker, start-up routine) did not bind one");
     }
 
     /** The scope of a thread nobody bound; empty for a strict supplier. */
@@ -78,7 +78,7 @@ public final class ThreadBoundScopeSupplier implements ScopeSupplier {
         });
     }
 
-    /** {@link #runIn(Scope, Supplier)} for a body that throws — the task advisor's shape. */
+    /** {@link #runIn(Scope, Supplier)} for a body that throws — the task queue worker's shape. */
     @Override
     public <T> T callIn(Scope scope, Callable<T> body) throws Exception {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
