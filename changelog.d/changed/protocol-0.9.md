@@ -18,7 +18,7 @@
   (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
   `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
   is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
-  naming the values there are); stored data keeps its form. A message's `type` (`user`, `assistant`, `tool_call`,
+  naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
   `tool_dispatched`, `tool_result`, `interruption`) and an image part's `detail` are lower case on the wire too;
   the session files keep theirs. The Responses API reports the round cap as `max_rounds`, not
   `max_tool_calls`.
