@@ -40,7 +40,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * Each kind of part an application declares as a bean reaches the runtime the starter builds, read when the
  * runtime asks for it: a bean that needs the runtime itself may offer tools.
  */
-class ApplicationPartPluginTest {
+class SpringAgentBeanPluginTest {
 
     private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
             .withDescription("Helps.")
@@ -87,7 +87,7 @@ class ApplicationPartPluginTest {
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
                 .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
                 .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
-                .withBean(Plugin.class, ApplicationPartPluginTest::model)
+                .withBean(Plugin.class, SpringAgentBeanPluginTest::model)
                 .withBean(AgentCount.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
@@ -105,7 +105,7 @@ class ApplicationPartPluginTest {
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
                 .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
                 .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
-                .withBean(Plugin.class, ApplicationPartPluginTest::model)
+                .withBean(Plugin.class, SpringAgentBeanPluginTest::model)
                 .withBean(Stock.class, Stock::new)
                 .withBean(Tool.class, () -> MethodToolResolver.of(new Echo()).resolve("echo").orElseThrow())
                 .withBean(PermissionRule.class, () -> rule)

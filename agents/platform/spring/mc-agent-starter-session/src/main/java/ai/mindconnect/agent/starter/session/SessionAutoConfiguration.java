@@ -96,7 +96,7 @@ public class SessionAutoConfiguration {
                 // The application's services, the namespace the LLM configs and workflows are kept in, and the
                 // tools, rules, skills and agents it declares as beans, read once the runtime asks for them.
                 .plugin(new ApplicationPlugin(environment, context, json.orderedStream().toList()), new NamespaceScopePlugin(),
-                        new ApplicationPartPlugin(context));
+                        new SpringAgentBeanPlugin(context));
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);

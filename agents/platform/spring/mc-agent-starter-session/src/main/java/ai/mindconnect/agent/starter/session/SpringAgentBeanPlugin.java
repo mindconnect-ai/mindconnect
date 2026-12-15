@@ -28,14 +28,11 @@ import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The parts of a runtime an application declares as beans ({@link Tool}, {@link ToolMethod},
- * {@link PermissionRule}, {@link SkillDefinition}, {@link AgentDefinition}), read from the context when the
- * runtime first asks for them, never while it is built: such a bean may need the runtime itself. Tools are
- * registry tools so tool settings and permission rules apply to them; agents are code and never written to the
- * agent store, where an edit in a screen would part them from their source. Rules, skills and agents stand
- * first, ahead of every other source: a name of the program's own is the program's.
+ * Finds the Spring beans agents are made of — {@link Tool}s, beans with {@link ToolMethod} methods,
+ * {@link PermissionRule}s, {@link SkillDefinition}s and {@link AgentDefinition}s — when the runtime first asks for
+ * them, never while it is built, so such a bean may need the runtime itself; they stand ahead of every other source.
  */
-final class ApplicationPartPlugin implements Plugin {
+final class SpringAgentBeanPlugin implements Plugin {
 
     private final ApplicationContext context;
     private final Supplier<List<ToolFactory>> tools = once(this::readTools);
@@ -45,13 +42,13 @@ final class ApplicationPartPlugin implements Plugin {
     private final Supplier<AgentResolver> agents = once(() ->
             AgentResolver.of(beans(AgentDefinition.class).toArray(AgentDefinition[]::new)));
 
-    ApplicationPartPlugin(ApplicationContext context) {
+    SpringAgentBeanPlugin(ApplicationContext context) {
         this.context = context;
     }
 
     @Override
     public String name() {
-        return "application-parts";
+        return "spring-agent-beans";
     }
 
     @Override

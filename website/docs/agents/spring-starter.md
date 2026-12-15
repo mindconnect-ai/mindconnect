@@ -57,7 +57,7 @@ The smallest application is `SpringBootDemo` in
 
 The starter installs every `Plugin` bean after its own plugins. It reads these beans when the runtime first
 asks for them, not while it builds the runtime, so such a bean may inject the runtime itself
-(`ApplicationPartPlugin`); an application without them gets the runtime it had:
+(`SpringAgentBeanPlugin`); an application without them gets the runtime it had:
 
 | Bean | Becomes |
 |------|---------|
@@ -76,7 +76,7 @@ static class WorldClock {
     }
 }
 
-/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartPlugin}). */
+/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code SpringAgentBeanPlugin}). */
 @Bean
 WorldClock worldClock() {
     return new WorldClock();
