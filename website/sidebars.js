@@ -45,8 +45,10 @@ const sidebars = {
           label: 'Multi-user & applications',
           items: [
             'agents/many-users',
+            'agents/scope',
             'agents/permissions',
             'agents/coding-harness',
+            'agents/virtual-env',
             'agents/spring-starter',
             'agents/agent-loop',
             'agents/extensions',

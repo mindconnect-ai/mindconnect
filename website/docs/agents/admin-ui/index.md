@@ -79,6 +79,10 @@ question it waits for to its answer, wherever that question is answered. A tool
 you allowed shows as running until its result is in, and a reload at any point
 shows the chat as it was, then goes on live.
 
+**Files** in a chat's tools lists the session's directories: open, download, edit as text or
+delete a file, or download a folder as a zip. With a virtual environment it shows the chat's
+workspace there instead — see [Virtual environment](../virtual-env.md#the-files-dialog-of-the-admin-ui-chat).
+
 One thing to know about tabs: over HTTP/1.1 a browser keeps at most six
 connections open per site, and every stream the app holds is one of them —
 the user stream on every page, plus the session stream on a chat. A few chats

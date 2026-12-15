@@ -34,8 +34,10 @@ This is not the same as [approvals](./approvals.md), which decide which tool an 
 boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 ```
 
-- **`AccessPrincipal`** — who asks: a user, or nobody. A principal without a user is **the system** — a
-  job, a migration, the command line in `Scope.local()` — and acts for the whole namespace. It holds
+- **`AccessPrincipal`** — who asks: a user, the system, or nobody. **The system** — a job, a migration,
+  the command line in `Scope.local()` — is what its scope says it is, `Scope.system(namespace)`, and acts
+  for the whole namespace; a principal without a user that is not the system is nobody, as an anonymous
+  request, and is let do nothing. It holds
   the namespace the call works in and the groups the user is in there. The runtime makes it from the
   call's `Scope` with the `PrincipalResolver`, which asks every `GroupProvider`.
 - **`AccessAction`** — five fixed verbs: `READ` (see it), `USE` (chat with an agent, have a tool
