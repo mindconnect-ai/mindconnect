@@ -254,7 +254,7 @@ public final class VoiceDemo {
                     out.print(event.get("text"));
                     out.flush();
                 }
-                case "speech" -> announced = new Spoken(((Number) event.get("seq")).intValue(),
+                case "speech" -> announced = new Spoken(((Number) event.get("sequence")).intValue(),
                         (String) event.get("text"), (String) event.get("contentType"), null);
                 case "done" -> endAnswer();
                 case "incomplete" -> {

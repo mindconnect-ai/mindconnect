@@ -26,7 +26,7 @@ class StopSmokeTest extends RunningApplication {
             assertThat(api.stop(session)).isEqualTo(204);
 
             turn.awaitClosed();
-            assertThat(turn.types()).endsWith("done(CANCELLED)").doesNotContain("done(COMPLETED)");
+            assertThat(turn.types()).endsWith("done(cancelled)").doesNotContain("done(completed)");
         }
         assertThat(api.session(session).path("turnId").isNull()).isTrue();
         List<JsonNode> history = api.history(session);
@@ -48,7 +48,7 @@ class StopSmokeTest extends RunningApplication {
             assertThat(api.stop(session)).isEqualTo(204);
 
             turn.awaitClosed();
-            assertThat(turn.types()).endsWith("done(CANCELLED)");
+            assertThat(turn.types()).endsWith("done(cancelled)");
             assertThat(LONG_ANSWER).startsWith(tokens(turn.frames())).isNotEqualTo(tokens(turn.frames()));
         }
         List<JsonNode> history = api.history(session);
@@ -62,7 +62,7 @@ class StopSmokeTest extends RunningApplication {
     private void assertNextTurnRuns(String session) throws Exception {
         try (SseStream next = api.chat(session, script("answer Again."))) {
             next.awaitClosed();
-            assertThat(next.types()).endsWith("done(COMPLETED)");
+            assertThat(next.types()).endsWith("done(completed)");
         }
         assertThat(text(api.history(session).getLast())).isEqualTo("Again.");
     }

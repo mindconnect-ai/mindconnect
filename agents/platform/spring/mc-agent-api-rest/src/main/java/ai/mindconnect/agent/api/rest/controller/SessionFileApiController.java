@@ -57,17 +57,17 @@ public class SessionFileApiController {
             description = "Stores the file, copies it into the session's directory and switches on the file and "
                     + "document tools for the agent — one call, Responses-API-style. The optional field "
                     + "indexing decides whether a document is also ingested into the session's vector store "
-                    + "and vector_search activated (recommended for large files): SEARCH_INDEX does, NONE does "
-                    + "not and needs no embedding model, and the default AS_AGENT does what the session's agent "
+                    + "and vector_search activated (recommended for large files): search_index does, none does "
+                    + "not and needs no embedding model, and the default as_agent does what the session's agent "
                     + "says for uploads (not indexed unless the agent is set to). Where the ingestion fails the "
                     + "file stays attached and message says why it is not in the search index; store is then "
-                    + "null. An attach that fails answers 500 (FAILED) and leaves nothing attached; 503 "
-                    + "(NOT_CONFIGURED) where the application has no attachments.")
+                    + "null. An attach that fails answers 500 (failed) and leaves nothing attached; 503 "
+                    + "(not_configured) where the application has no attachments.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> uploadAndAttach(@PathVariable String sessionId,
                                                                @RequestParam("file") MultipartFile file,
                                                                @RequestParam(value = "indexing",
-                                                                       defaultValue = "AS_AGENT") Indexing indexing)
+                                                                       defaultValue = "as_agent") Indexing indexing)
             throws IOException {
         try (InputStream content = file.getInputStream()) {
             return attached(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
@@ -77,8 +77,8 @@ public class SessionFileApiController {
 
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
             description = "Same as the multipart variant, for a file already in the file "
-                    + "store: body {\"fileId\": \"file-…\", \"indexing\": \"SEARCH_INDEX\"}, indexing optional "
-                    + "and AS_AGENT by default. A file the caller may not read answers 404, like one that does not "
+                    + "store: body {\"fileId\": \"file-…\", \"indexing\": \"search_index\"}, indexing optional "
+                    + "and as_agent by default. A file the caller may not read answers 404, like one that does not "
                     + "exist.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public Map<String, Object> attachExisting(@PathVariable String sessionId,

@@ -228,21 +228,17 @@ public final class ResponsesMapper {
     }
 
     /**
-     * OpenAI knows two reasons; Mindconnect has more, because it can pause a
-     * turn for a human. The ones without a counterpart keep their own name —
-     * a client that does not recognise it still sees that the response is
-     * incomplete and why, which is better than a wrong familiar word.
+     * OpenAI knows {@code max_output_tokens} and {@code content_filter}. {@code max_output_tokens} means the same
+     * here; the round cap has no counterpart — OpenAI's {@code max_tool_calls} is a request parameter that counts
+     * built-in tool calls, not an incomplete reason, and a round is a model call, not a tool call — so it keeps its
+     * own name, {@code max_rounds}, as the session stream says it. A client that does not recognise it still sees
+     * that the response is incomplete and why, which is better than a wrong familiar word.
      */
     private ResponseDto.IncompleteDetailsDto incomplete(IncompleteReason reason) {
         if (reason == null) {
             return null;
         }
-        String name = switch (reason) {
-            case MAX_OUTPUT_TOKENS -> "max_output_tokens";
-            case MAX_ROUNDS -> "max_tool_calls";
-            default -> reason.name().toLowerCase(java.util.Locale.ROOT);
-        };
-        return new ResponseDto.IncompleteDetailsDto(name);
+        return new ResponseDto.IncompleteDetailsDto(reason.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static String text(JsonNode node, String field) {

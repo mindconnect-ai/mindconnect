@@ -75,7 +75,7 @@ class SessionFileApiControllerOwnershipTest {
         mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + bobsFile.id().value() + "\"}"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("not_found"));
         mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"file-0123456789abcdef0123\"}"))
                 .andExpect(status().isNotFound());

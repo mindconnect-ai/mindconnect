@@ -9,6 +9,7 @@ import ai.mindconnect.agent.api.service.stream.AttachedFrame;
 import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.agent.api.service.stream.UserAttachedFrame;
+import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -42,7 +43,7 @@ final class SessionSse implements AutoCloseable {
     SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, ObjectMapper objectMapper) {
         this.runtime = runtime;
         this.frameStream = frameStream;
-        this.compactMapper = objectMapper.copy().disable(SerializationFeature.INDENT_OUTPUT);
+        this.compactMapper = ApiRestAutoConfiguration.wire(objectMapper).copy().disable(SerializationFeature.INDENT_OUTPUT);
     }
 
     /**
@@ -82,19 +83,19 @@ final class SessionSse implements AutoCloseable {
     }
 
     /**
-     * The session's events after {@code lastSeq}, replayed, then live, after an {@code attached} frame with the
+     * The session's events after {@code lastSequence}, replayed, then live, after an {@code attached} frame with the
      * buffer bounds, the live turn and what waits for an answer; the stream ends when the session is deleted, as
      * its owner hears of their sessions in the calling thread's scope — a session under another, or of no user, is not
      * heard of, so its stream ends only when the client goes.
      */
-    SseEmitter sessionEvents(ManagedSessionHandle session, long lastSeq, boolean deltas) {
+    SseEmitter sessionEvents(ManagedSessionHandle session, long lastSequence, boolean deltas) {
         UserId owner = session.getManagedSession().userId();
         SessionId id = session.sessionId();
         SseEmitter emitter = new SseEmitter(0L);
         // The replay runs on the channel's drain thread and could outrun the
         // attached frame below — the latch holds event frames until it is out.
         var attachedSent = new CountDownLatch(1);
-        var attachment = frameStream.attach(session, lastSeq, deltas, frame -> {
+        var attachment = frameStream.attach(session, lastSequence, deltas, frame -> {
             try {
                 attachedSent.await();
                 send(emitter, frame);
@@ -103,7 +104,7 @@ final class SessionSse implements AutoCloseable {
             }
         });
         try {
-            send(emitter, new AttachedFrame("attached", attachment.firstBufferedSeq(), attachment.latestSeq(),
+            send(emitter, new AttachedFrame("attached", attachment.firstBufferedSequence(), attachment.latestSequence(),
                     attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
                     session.getOpenInterruptions()));
         } catch (Exception e) {

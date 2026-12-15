@@ -207,7 +207,7 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.data[1].message.type").value("TOOL_CALL"))
                 .andExpect(jsonPath("$.data[1].message.toolCalls[0].callId").value("call_1"))
                 .andExpect(jsonPath("$.data[1].message.toolCalls[0].toolName").value("clock"));
-        fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
+        fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSequence", "2").param("toSequence", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));
         assertThat(sessions.management().getMessages(SessionId.of(alices))).hasSize(1);
@@ -263,7 +263,7 @@ class SessionApiControllerOwnershipTest {
                 delete("/api/sessions/{id}/chat", sessionId),
                 get("/api/sessions/{id}/stream", sessionId),
                 get("/api/sessions/{id}/messages", sessionId),
-                delete("/api/sessions/{id}/messages", sessionId).param("fromSeq", "1").param("toSeq", "2"),
+                delete("/api/sessions/{id}/messages", sessionId).param("fromSequence", "1").param("toSequence", "2"),
                 get("/api/sessions/{id}/memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),
                 get("/api/sessions/{id}/interruptions", sessionId),

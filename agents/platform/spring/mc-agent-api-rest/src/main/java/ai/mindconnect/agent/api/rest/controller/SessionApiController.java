@@ -147,26 +147,26 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Attach to the session's event stream",
-            description = "The reconnect story: replays every buffered event after lastSeq, "
+            description = "The reconnect story: replays every buffered event after lastSequence, "
                     + "then continues live — a running turn's partial answer included. The "
                     + "first frame is {type:'attached'} with the buffer bounds, the live "
                     + "turn (null when idle) and the questions that wait (interruptions); a "
-                    + "firstBufferedSeq beyond lastSeq+1 means the replay has a gap and the client "
-                    + "should read the messages anew. Every following frame carries seq (the "
+                    + "firstBufferedSequence beyond lastSequence+1 means the replay has a gap and the client "
+                    + "should read the messages anew. Every following frame carries sequence (the "
                     + "cursor for the next reconnect), turnId and run around the usual event payload. "
                     + "The stream stays open across everything — a turn that waits for an answer, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "
-                    + "connection, reattaching with the last seen seq is the intended loop. "
+                    + "connection, reattaching with the last seen sequence is the intended loop. "
                     + "deltas=false leaves out the token and thinking frames, a sub-agent's included, "
                     + "and nothing else; a turn's done frame carries its answer as text either way.")
     @GetMapping(value = "/sessions/{sessionId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter sessionStream(@PathVariable String sessionId,
-                                    @RequestParam(defaultValue = "0") long lastSeq,
+                                    @RequestParam(defaultValue = "0") long lastSequence,
                                     @RequestParam(defaultValue = "true") boolean deltas) {
         ManagedSessionHandle session = sessionApiService.sessionStream(SessionId.of(sessionId));
-        log.info("GET /api/sessions/{}/stream lastSeq={} deltas={}", sessionId, lastSeq, deltas);
-        return sse.sessionEvents(session, lastSeq, deltas);
+        log.info("GET /api/sessions/{}/stream lastSequence={} deltas={}", sessionId, lastSequence, deltas);
+        return sse.sessionEvents(session, lastSequence, deltas);
     }
 
     @Operation(tags = "Sessions", summary = "List the session's messages",
@@ -200,15 +200,15 @@ public class SessionApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Delete a range of messages",
-            description = "Removes messages with sequence numbers in [fromSeq, toSeq] from the "
+            description = "Removes messages with sequence numbers in [fromSequence, toSequence] from the "
                     + "session history and returns how many were deleted. Refused with 409 while the "
                     + "range holds messages of a turn that has not ended: cancel the turn first.")
     @DeleteMapping("/sessions/{sessionId}/messages")
     public ResponseEntity<Map<String, Object>> deleteMessages(@PathVariable String sessionId,
-                                                               @RequestParam int fromSeq,
-                                                               @RequestParam int toSeq) {
-        log.info("DELETE /api/sessions/{}/messages fromSeq={} toSeq={}", sessionId, fromSeq, toSeq);
-        int deleted = sessionApiService.deleteMessages(SessionId.of(sessionId), fromSeq, toSeq);
+                                                               @RequestParam int fromSequence,
+                                                               @RequestParam int toSequence) {
+        log.info("DELETE /api/sessions/{}/messages fromSequence={} toSequence={}", sessionId, fromSequence, toSequence);
+        int deleted = sessionApiService.deleteMessages(SessionId.of(sessionId), fromSequence, toSequence);
         return ResponseEntity.ok(Map.of(
                 "sessionId", sessionId,
                 "deletedMessages", deleted));
@@ -258,7 +258,7 @@ public class SessionApiController {
                     + "of the answer ({turns, notDelivered}): 200 when it was delivered; 404 with the answer "
                     + "under notDelivered when nothing waits under that id — somebody answered first, the "
                     + "approval time limit rejected the call, its turn has ended, or no such call asked; 409 "
-                    + "with the code WRONG_KIND when the question is of the other kind and stays open; 400 "
+                    + "with the code wrong_kind when the question is of the other kind and stays open; 400 "
                     + "for a body that is neither a decision nor a reply, mixes both, or has other keys.")
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,

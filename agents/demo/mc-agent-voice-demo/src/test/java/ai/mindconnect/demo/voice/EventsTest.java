@@ -21,10 +21,10 @@ class EventsTest {
 
     @Test
     void each_binary_frame_is_the_audio_of_the_speech_event_before_it() {
-        events.event("{\"type\":\"speech\",\"seq\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
         events.audio(new byte[] {1});
         events.event("{\"type\":\"token\",\"text\":\"Wie \"}");
-        events.event("{\"type\":\"speech\",\"seq\":2,\"text\":\"Wie geht's?\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"sequence\":2,\"text\":\"Wie geht's?\",\"contentType\":\"audio/wav\"}");
         events.audio(new byte[] {2});
 
         assertThat(spoken).extracting(Spoken::seq).containsExactly(1, 2);
@@ -35,7 +35,7 @@ class EventsTest {
     @Test
     void audio_nobody_announced_is_dropped() {
         events.audio(new byte[] {1});
-        events.event("{\"type\":\"speech\",\"seq\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
         events.audio(new byte[] {2});
         events.audio(new byte[] {3});
 
@@ -46,10 +46,10 @@ class EventsTest {
     @Test
     void after_a_cancel_the_rest_of_the_old_turn_is_not_played() {
         events.ignoreSpeech(true);
-        events.event("{\"type\":\"speech\",\"seq\":3,\"text\":\"Noch was.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"sequence\":3,\"text\":\"Noch was.\",\"contentType\":\"audio/wav\"}");
         events.audio(new byte[] {3});
         events.ignoreSpeech(false);
-        events.event("{\"type\":\"speech\",\"seq\":1,\"text\":\"Neu.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Neu.\",\"contentType\":\"audio/wav\"}");
         events.audio(new byte[] {1});
 
         assertThat(spoken).extracting(Spoken::text).containsExactly("Neu.");
@@ -61,7 +61,7 @@ class EventsTest {
         events.event("{\"type\":\"transcript\",\"text\":\"Wie spät ist es?\"}");
         events.event("{\"type\":\"token\",\"text\":\"Es ist \"}");
         events.event("{\"type\":\"token\",\"text\":\"neun.\"}");
-        events.event("{\"type\":\"done\",\"text\":\"Es ist neun.\",\"verdict\":\"COMPLETED\"}");
+        events.event("{\"type\":\"done\",\"text\":\"Es ist neun.\",\"status\":\"completed\"}");
         events.event("{\"type\":\"error\",\"code\":\"NOTHING_HEARD\",\"message\":\"Nothing was heard\"}");
         events.event("{\"type\":\"something_new\"}");
 

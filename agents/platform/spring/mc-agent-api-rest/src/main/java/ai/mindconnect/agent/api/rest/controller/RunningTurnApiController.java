@@ -44,7 +44,7 @@ public class RunningTurnApiController {
             description = "The plain-text body is taken up by the session's running turn between two of "
                     + "its rounds, before the model is asked again; a turn that ends first hands it on as "
                     + "the session's next turn, so it is never lost. 204 when the turn took it; 404 with the "
-                    + "code TURN_NOT_RUNNING when no turn runs — nothing happened, and the caller decides "
+                    + "code turn_not_running when no turn runs — nothing happened, and the caller decides "
                     + "whether to send it with POST …/chat instead.")
     @PostMapping("/steer")
     public ResponseEntity<ApiError> steer(@PathVariable String sessionId, @RequestBody String message) {

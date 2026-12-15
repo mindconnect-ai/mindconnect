@@ -90,14 +90,14 @@ final class ApiClient {
 
     /** Attaches to the session's stream after {@code lastSeq}. */
     SseStream attach(String sessionId, long lastSeq) {
-        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?lastSeq="
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?lastSequence="
                 + lastSeq)).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the session's stream from its beginning, without the pieces of a message while it is written. */
     SseStream attachWithoutDeltas(String sessionId) {
         return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId
-                + "/stream?lastSeq=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
+                + "/stream?lastSequence=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the caller's own stream: what changes about their sessions. */
@@ -130,7 +130,7 @@ final class ApiClient {
     }
 
     int deleteMessages(String sessionId, long fromSeq, long toSeq) {
-        return status("DELETE", "/api/sessions/" + sessionId + "/messages?fromSeq=" + fromSeq + "&toSeq=" + toSeq);
+        return status("DELETE", "/api/sessions/" + sessionId + "/messages?fromSequence=" + fromSeq + "&toSequence=" + toSeq);
     }
 
     /** The chat page of the session as a browser loads it, as JSON text. */

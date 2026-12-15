@@ -29,18 +29,18 @@ class SessionSmokeTest extends RunningApplication {
                 first.awaitClosed();
                 second.awaitClosed();
 
-                assertThat(first.types()).endsWith("done(COMPLETED)");
+                assertThat(first.types()).endsWith("done(completed)");
                 assertThat(tokens(first.frames())).isEqualTo(SLOW);
-                assertThat(second.types()).endsWith("done(COMPLETED)");
+                assertThat(second.types()).endsWith("done(completed)");
                 assertThat(tokens(second.frames())).isEqualTo("The follow-up.");
             }
             List<JsonNode> ends = sessionStream.awaitCount(type("done"), 2);
             String firstTurn = ends.get(0).path("turnId").asText();
-            long firstEnd = ends.get(0).path("seq").asLong();
+            long firstEnd = ends.get(0).path("sequence").asLong();
             assertThat(sessionStream.frames()).filteredOn(frame -> !frame.path("turnId").asText().equals(firstTurn)
-                            && frame.has("seq"))
+                            && frame.has("sequence"))
                     .as("the follow-up says nothing before the first turn has ended")
-                    .allSatisfy(frame -> assertThat(frame.path("seq").asLong()).isGreaterThan(firstEnd));
+                    .allSatisfy(frame -> assertThat(frame.path("sequence").asLong()).isGreaterThan(firstEnd));
         }
         assertThat(api.history(session)).extracting(TurnSmokeTest::text)
                 .containsSubsequence(SLOW, "The follow-up.");
@@ -56,10 +56,10 @@ class SessionSmokeTest extends RunningApplication {
                 first.awaitClosed();
                 second.awaitClosed();
 
-                assertThat(first.types()).contains("tool_call_result").endsWith("done(COMPLETED)");
+                assertThat(first.types()).contains("tool_call_result").endsWith("done(completed)");
                 assertThat(second.types()).as("its own turn and nothing else")
                         .doesNotContain("sub_agent_event", "tool_call_started", "tool_call_result")
-                        .startsWith("asking_llm").endsWith("done(COMPLETED)");
+                        .startsWith("asking_llm").endsWith("done(completed)");
                 assertThat(second.types().stream().filter("asking_llm"::equals)).hasSize(1);
                 assertThat(second.types().stream().filter(told -> told.startsWith("done"))).hasSize(1);
                 assertThat(tokens(second.frames())).isEqualTo("The follow-up.");
@@ -78,8 +78,8 @@ class SessionSmokeTest extends RunningApplication {
 
                 late.await(type("done"));
                 assertThat(tokens(late.frames())).as("the replay and the live rest, together").isEqualTo(SLOW);
-                assertThat(late.types()).endsWith("done(COMPLETED)");
-                long middle = late.frames().stream().filter(type("token")).toList().get(4).path("seq").asLong();
+                assertThat(late.types()).endsWith("done(completed)");
+                long middle = late.frames().stream().filter(type("token")).toList().get(4).path("sequence").asLong();
 
                 try (SseStream resumed = api.attach(session, middle)) {
                     resumed.await(type("done"));
@@ -108,7 +108,7 @@ class SessionSmokeTest extends RunningApplication {
         try (SseStream next = api.chat(session, script("answer The model read: {roles}"))) {
             next.awaitClosed();
 
-            assertThat(next.types()).endsWith("done(COMPLETED)");
+            assertThat(next.types()).endsWith("done(completed)");
             assertThat(tokens(next.frames())).as("every call is followed by a result in what the model reads")
                     .isEqualTo("The model read: user,assistant,tool,user");
         }
@@ -135,7 +135,7 @@ class SessionSmokeTest extends RunningApplication {
                 .containsExactly(script("answer Before the change."), "Before the change.");
         try (SseStream turn = api.chat(continued.path("id").asText(), script("answer After the change."))) {
             turn.awaitClosed();
-            assertThat(turn.types()).endsWith("done(COMPLETED)");
+            assertThat(turn.types()).endsWith("done(completed)");
         }
         assertThat(text(api.history(continued.path("id").asText()).getLast())).isEqualTo("After the change.");
         assertThat(eventOf(continued).path("id").asText()).isNotEqualTo(session);

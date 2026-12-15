@@ -12,3 +12,11 @@
   `UNAUTHORIZED` (401), `TOO_LARGE` (413), `NOT_CONFIGURED` (503: vector stores, memory, attachments — the
   memory endpoints answered 404), `FAILED` (500: a failed attach, which answered 200 with `status: "failed"`).
   An unknown vector-store template or index, and a file one may not read attached by id, answer 404.
+- **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
+  `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
+  `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
+  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
+  `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
+  is `needs_approval`, not `NEEDS_APPROVAL`, and is read in either case; stored data keeps its form. A message's
+  `type` stays as the session file writes it. The Responses API reports the round cap as `max_rounds`, not
+  `max_tool_calls`.

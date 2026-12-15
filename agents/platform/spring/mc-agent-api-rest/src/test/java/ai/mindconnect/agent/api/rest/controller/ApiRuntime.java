@@ -79,6 +79,7 @@ final class ApiRuntime implements AutoCloseable {
                 .addInterceptors(callers.signedIn())
                 .setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
+                .setConversionService(HostJson.conversion())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .build();
     }

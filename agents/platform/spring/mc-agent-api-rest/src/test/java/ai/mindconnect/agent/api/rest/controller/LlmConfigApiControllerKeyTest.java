@@ -14,6 +14,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.api.rest.ApiRestAutoConfiguration;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -37,7 +38,7 @@ class LlmConfigApiControllerKeyTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
                     serving(service), json))
             .setControllerAdvice(new ApiErrorAdvice())
-            .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
+            .setMessageConverters(new MappingJackson2HttpMessageConverter(ApiRestAutoConfiguration.wire(json))).build();
 
     @Test
     void the_masked_key_with_a_new_base_url_answers_400() throws Exception {
@@ -77,7 +78,7 @@ class LlmConfigApiControllerKeyTest {
         mvc.perform(post("/api/llm-configs").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"main\",\"provider\":\"openai\",\"model\":\"gpt\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("NAME_TAKEN"));
+                .andExpect(jsonPath("$.code").value("name_taken"));
     }
 
     /** A runtime that has the LLM configs of {@code service} and no access guard. */

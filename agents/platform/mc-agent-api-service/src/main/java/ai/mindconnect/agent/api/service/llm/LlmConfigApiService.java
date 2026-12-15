@@ -45,7 +45,7 @@ public class LlmConfigApiService {
 
     public List<ProviderInfo> getProviders() {
         return Arrays.stream(StandardLlmModelProvider.values())
-                .map(provider -> new ProviderInfo(provider.name(), provider.additionalParams())).toList();
+                .map(provider -> new ProviderInfo(provider.id(), provider.additionalParams())).toList();
     }
 
     public List<LlmConfig> getConfigs() {

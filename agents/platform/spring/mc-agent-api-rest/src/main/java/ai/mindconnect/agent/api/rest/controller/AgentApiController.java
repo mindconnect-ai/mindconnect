@@ -31,10 +31,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/agents")
 public class AgentApiController {
 
-    private static final String REFUSALS = " Refused with 400 (INVALID) for a field the agent does not have, a value "
-            + "of the wrong type or one no agent could run with, 403 (FORBIDDEN) when the caller may not manage the "
-            + "agent, 404 (NOT_FOUND) for an agent the caller cannot see, 409 for a name another agent has "
-            + "(NAME_TAKEN) or a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
+    private static final String REFUSALS = " Refused with 400 (invalid) for a field the agent does not have, a value "
+            + "of the wrong type or one no agent could run with, 403 (forbidden) when the caller may not manage the "
+            + "agent, 404 (not_found) for an agent the caller cannot see, 409 for a name another agent has "
+            + "(name_taken) or a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
             + "storedVersion); the body is {error, code}.";
 
     private final AgentApiService agentApiService;

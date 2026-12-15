@@ -63,7 +63,7 @@ class RunningTurnApiControllerTest {
         mvc.perform(post("/api/sessions/" + alices.value() + "/steer").contentType(MediaType.TEXT_PLAIN)
                         .content("Use the other file."))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("TURN_NOT_RUNNING"));
+                .andExpect(jsonPath("$.code").value("turn_not_running"));
         org.mockito.Mockito.verify(turnService, org.mockito.Mockito.never()).submit(any(), any());
     }
 
@@ -79,10 +79,10 @@ class RunningTurnApiControllerTest {
         mvc.perform(get("/api/sessions/" + alices.value() + "/waiting-messages"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].kind").value("STEERING"))
+                .andExpect(jsonPath("$.data[0].kind").value("steering"))
                 .andExpect(jsonPath("$.data[0].content[0].kind").value("text"))
                 .andExpect(jsonPath("$.data[0].content[0].text").value("Shorter, please."))
-                .andExpect(jsonPath("$.data[1].kind").value("FOLLOW_UP"))
+                .andExpect(jsonPath("$.data[1].kind").value("follow_up"))
                 .andExpect(jsonPath("$.data[1].turnId").value("t2"));
         mvc.perform(delete("/api/sessions/" + alices.value() + "/waiting-messages/m1"))
                 .andExpect(status().isNoContent());

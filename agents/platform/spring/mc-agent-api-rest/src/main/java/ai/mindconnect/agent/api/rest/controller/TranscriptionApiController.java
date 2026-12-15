@@ -92,13 +92,13 @@ public class TranscriptionApiController {
             description = "Server-Sent Events from the job's channel: queued, running, and the "
                     + "transcript on completion. The stream starts with the job's state as it is "
                     + "now, so a client that attaches late is not left waiting, and closes when "
-                    + "the job ends. 'lastSeq' resumes a dropped connection without a gap.")
+                    + "the job ends. 'lastSequence' resumes a dropped connection without a gap.")
     @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(
             @PathVariable String taskId,
-            @RequestParam(value = "lastSeq", required = false) Long lastSeq) {
+            @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq,
+        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSequence == null ? 0 : lastSequence,
                 event -> {
                     send(emitter, event);
                     if (event.ended()) emitter.complete();

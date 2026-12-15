@@ -176,10 +176,10 @@ class SessionApiControllerStreamTest {
         mvc.perform(post("/api/sessions/{id}/chat", session.id().value()).contentType(MediaType.TEXT_PLAIN)
                         .accept(MediaType.TEXT_EVENT_STREAM, MediaType.APPLICATION_JSON).content("Hello"))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(post("/api/sessions/{id}/chat", session.id().value()).param("message", "Hello"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
     }
 
     @Test
@@ -206,7 +206,7 @@ class SessionApiControllerStreamTest {
         await(stream, content -> content.contains("\"type\":\"interruption_requested\""));
 
         // A client that comes now learns that the turn waits, and for what.
-        MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("lastSeq", lastSeq(stream)))
+        MvcResult late = mvc.perform(get("/api/sessions/{id}/stream", id).param("lastSequence", lastSeq(stream)))
                 .andExpect(request().asyncStarted()).andReturn();
         await(late, content -> content.contains("\"type\":\"attached\""));
         assertThat(contentOf(late)).containsSubsequence("\"interruptions\":[{", "\"callId\":\"c1\"")
@@ -228,7 +228,7 @@ class SessionApiControllerStreamTest {
         assertThat(all).containsSubsequence("\"type\":\"attached\"", "\"type\":\"interruption_requested\"",
                 "\"type\":\"interruption_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"",
                 "\"type\":\"done\"");
-        assertThat(all).contains("\"verdict\":\"APPROVED\"").contains("\"interruptionId\":\"c1\"");
+        assertThat(all).contains("\"status\":\"approved\"").contains("\"interruptionId\":\"c1\"");
         assertThat(isClosed(stream)).as("still open after all of it").isFalse();
         assertThat(isClosed(late)).isFalse();
 
@@ -318,7 +318,7 @@ class SessionApiControllerStreamTest {
         await(stream, content -> content.contains("\"type\":\"done\""));
         assertThat(contentOf(stream)).containsSubsequence("\"type\":\"interruption_requested\"",
                 "\"type\":\"interruption_resolved\"", "\"type\":\"tool_call_result\"", "\"type\":\"done\"")
-                .contains("\"verdict\":\"ANSWERED\"").contains("\"interruptionId\":\"q1\"")
+                .contains("\"status\":\"answered\"").contains("\"interruptionId\":\"q1\"")
                 .contains("\"toolName\":\"ask_user\",\"arguments\":null,\"result\":\"Berlin\"")
                 .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.data.length()").value(0));
@@ -339,11 +339,11 @@ class SessionApiControllerStreamTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.error").isNotEmpty())
-                .andExpect(jsonPath("$.code").value("WRONG_KIND"));
+                .andExpect(jsonPath("$.code").value("wrong_kind"));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"text\":\"Berlin\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("WRONG_KIND"));
+                .andExpect(jsonPath("$.code").value("wrong_kind"));
 
         assertThat(openIds(id)).as("both still wait").containsExactly("c1", "q1");
         // A client that attaches while the turn waits learns of both kinds.
@@ -372,7 +372,7 @@ class SessionApiControllerStreamTest {
                 .andExpect(jsonPath("$.turns.length()").value(0))
                 .andExpect(jsonPath("$.notDelivered[0].answer.interruptionId").value("q1"))
                 .andExpect(jsonPath("$.notDelivered[0].answer.answer.text").value("Paris"))
-                .andExpect(jsonPath("$.notDelivered[0].reason").value("NOT_WAITING"));
+                .andExpect(jsonPath("$.notDelivered[0].reason").value("not_waiting"));
         mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "never")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":false,\"text\":\"no\"}"))
                 .andExpect(status().isNotFound());
@@ -406,7 +406,7 @@ class SessionApiControllerStreamTest {
                 .andExpect(status().isOk());
 
         await(stream, content -> content.contains("\"type\":\"done\""));
-        assertThat(contentOf(stream)).contains("\"verdict\":\"REJECTED\"").contains("Not on Fridays");
+        assertThat(contentOf(stream)).contains("\"status\":\"rejected\"").contains("Not on Fridays");
     }
 
     @Test
@@ -468,7 +468,7 @@ class SessionApiControllerStreamTest {
     }
 
     private static String lastSeq(MvcResult result) throws Exception {
-        Matcher seq = Pattern.compile("\"seq\":(\\d+)").matcher(contentOf(result));
+        Matcher seq = Pattern.compile("\"sequence\":(\\d+)").matcher(contentOf(result));
         String last = "0";
         while (seq.find()) {
             last = seq.group(1);

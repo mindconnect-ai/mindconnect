@@ -48,10 +48,10 @@ public class LlmConfigApiController {
 
     private static final Logger log = LoggerFactory.getLogger(LlmConfigApiController.class);
 
-    private static final String REFUSALS = " Refused with 400 (INVALID) for a value of the wrong type or a config "
-            + "without a name, 404 (NOT_FOUND) for a config the caller cannot see, 409 for a name another config has "
-            + "(NAME_TAKEN), a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
-            + "storedVersion) or a config of the application's configuration (READ_ONLY); the body is {error, code}.";
+    private static final String REFUSALS = " Refused with 400 (invalid) for a value of the wrong type or a config "
+            + "without a name, 404 (not_found) for a config the caller cannot see, 409 for a name another config has "
+            + "(name_taken), a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
+            + "storedVersion) or a config of the application's configuration (read_only); the body is {error, code}.";
 
     public record TestRequest(String message) {}
 

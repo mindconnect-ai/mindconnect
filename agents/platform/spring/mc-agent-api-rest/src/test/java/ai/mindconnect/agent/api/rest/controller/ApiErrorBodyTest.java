@@ -80,31 +80,31 @@ class ApiErrorBodyTest {
     void a_refusal_of_the_access_policy_is_an_api_error_and_not_the_plain_text_of_the_screens() throws Exception {
         mvc.perform(get("/api/test/denied")).andExpect(status().isForbidden())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.code").value("FORBIDDEN")).andExpect(jsonPath("$.error").isNotEmpty());
+                .andExpect(jsonPath("$.code").value("forbidden")).andExpect(jsonPath("$.error").isNotEmpty());
         mvc.perform(get("/api/test/missing")).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.code").value("not_found"))
                 .andExpect(jsonPath("$.error").value("There is no agent payroll"));
     }
 
     @Test
     void what_the_application_lacks_is_503_and_no_caller_401() throws Exception {
         mvc.perform(get("/api/test/unconfigured")).andExpect(status().isServiceUnavailable())
-                .andExpect(jsonPath("$.code").value("NOT_CONFIGURED"));
+                .andExpect(jsonPath("$.code").value("not_configured"));
         mvc.perform(get("/api/test/signed-out")).andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+                .andExpect(jsonPath("$.code").value("unauthorized"));
     }
 
     @Test
     void what_spring_refuses_around_the_controller_is_an_api_error_too() throws Exception {
         mvc.perform(get("/api/test/param")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(get("/api/test/param").param("count", "many")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(post("/api/test/json").contentType(MediaType.TEXT_PLAIN).content("Hello"))
                 .andExpect(status().isUnsupportedMediaType())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(post("/api/test/json").contentType(MediaType.APPLICATION_JSON).content("{not json"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
     }
 }

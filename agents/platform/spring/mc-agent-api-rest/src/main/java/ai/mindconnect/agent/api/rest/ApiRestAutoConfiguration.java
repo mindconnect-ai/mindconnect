@@ -11,12 +11,20 @@ import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
+import org.springframework.boot.convert.ApplicationConversionService;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.format.FormatterRegistry;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.fasterxml.jackson.databind.MapperFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.cfg.EnumFeature;
+import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
@@ -35,7 +43,8 @@ import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
  * Brings the REST API up wherever this jar is on the classpath, so a host needs nothing but the dependency: its
  * controllers and advice, the 401 of a request without a caller ({@link RequestCaller}), cross-origin calls
  * ({@code mindconnect.cors.allowed-origins}, every origin by default, the session cookie only for named origins), and
- * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path.
+ * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path,
+ * an enum value in lower snake case ({@link #wire}).
  */
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -68,6 +77,32 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     @Bean
     public static JsonMapperCustomizer apiJsonMapperCustomizer() {
         return mapper -> mapper.addModule(new TurnMessageJsonModule()).addModule(pathsAsText());
+    }
+
+    /**
+     * The JSON of the REST API: the host's, but every enum value is written in lower snake case
+     * ({@code needs_approval}) and read in either case. Only what goes over HTTP is written so: the stores keep
+     * the host's mapper, so what they hold — and every installation's data — stays as it is.
+     */
+    public static ObjectMapper wire(ObjectMapper host) {
+        if (host instanceof JsonMapper json) {
+            return json.rebuild().enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE)
+                    .enable(MapperFeature.ACCEPT_CASE_INSENSITIVE_ENUMS).build();
+        }
+        return host.copy().configure(EnumFeature.WRITE_ENUMS_TO_LOWERCASE, true);
+    }
+
+    /** Every JSON body of the application is written as {@link #wire} writes it. */
+    @Override
+    public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+        converters.replaceAll(converter -> converter instanceof MappingJackson2HttpMessageConverter json
+                ? new MappingJackson2HttpMessageConverter(wire(json.getObjectMapper())) : converter);
+    }
+
+    /** A parameter names an enum value as a body does: {@code indexing=search_index}, in either case. */
+    @Override
+    public void addFormatters(FormatterRegistry registry) {
+        ApplicationConversionService.addApplicationConverters(registry);
     }
 
     static SimpleModule pathsAsText() {

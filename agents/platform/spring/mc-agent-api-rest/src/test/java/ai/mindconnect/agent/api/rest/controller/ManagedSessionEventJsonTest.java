@@ -52,7 +52,7 @@ class ManagedSessionEventJsonTest {
         assertThat(titled.path("type").asText()).isEqualTo("session_titled");
         assertThat(titled.path("title").asText()).isEqualTo("Plan");
         assertThat(status.path("type").asText()).isEqualTo("session_status");
-        assertThat(status.path("status").asText()).isEqualTo("IDLE");
+        assertThat(status.path("status").asText()).isEqualTo("idle");
         assertThat(deleted.path("type").asText()).isEqualTo("session_deleted");
         assertThat(deleted.path("sessionId").asText()).isEqualTo("s-1");
     }

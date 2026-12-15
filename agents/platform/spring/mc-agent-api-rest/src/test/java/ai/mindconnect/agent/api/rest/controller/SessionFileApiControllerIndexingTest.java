@@ -69,7 +69,7 @@ class SessionFileApiControllerIndexingTest {
     @Test
     void an_upload_into_the_search_index_that_cannot_be_indexed_stays_attached_and_says_why() throws Exception {
         mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt"))
-                        .param("indexing", "SEARCH_INDEX"))
+                        .param("indexing", "search_index"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("completed"))
                 .andExpect(jsonPath("$.store").value(Matchers.nullValue()))
@@ -90,7 +90,7 @@ class SessionFileApiControllerIndexingTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("a.txt attached — the agent can read it."));
         mvc.perform(post("/api/sessions/{id}/files", session).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"fileId\":\"" + stored.id().value() + "\",\"indexing\":\"SEARCH_INDEX\"}"))
+                        .content("{\"fileId\":\"" + stored.id().value() + "\",\"indexing\":\"search_index\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
     }
@@ -107,7 +107,7 @@ class SessionFileApiControllerIndexingTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
         mvc.perform(multipart("/api/sessions/{id}/files", indexersSession).file(notes("plain.txt"))
-                        .param("indexing", "NONE"))
+                        .param("indexing", "none"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("plain.txt attached — the agent can read it."));
     }

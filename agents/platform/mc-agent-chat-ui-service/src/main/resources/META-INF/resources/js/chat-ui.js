@@ -159,9 +159,9 @@
         }
         switch (event.type) {
             case "session_status":
-                if (event.status === "NEEDS_APPROVAL") setBadge(row, BADGE_NEEDS_APPROVAL);
-                else if (event.status === "NEEDS_INPUT") setBadge(row, BADGE_NEEDS_INPUT);
-                else if (event.status === "BUSY") setBadge(row, BADGE_RUNNING);
+                if (event.status === "needs_approval") setBadge(row, BADGE_NEEDS_APPROVAL);
+                else if (event.status === "needs_input") setBadge(row, BADGE_NEEDS_INPUT);
+                else if (event.status === "busy") setBadge(row, BADGE_RUNNING);
                 else setBadge(row, row.dataset.unseen ? BADGE_NEW : "now");
                 break;
             case "session_deleted":

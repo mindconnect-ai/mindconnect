@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import ai.mindconnect.agent.api.rest.config.HostJson;
+
 import ai.mindconnect.llm.management.adapter.memory.CompositeLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
@@ -30,7 +32,7 @@ class LlmConfigApiControllerReadOnlyTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(LlmConfigApiControllerKeyTest.serving(
             new DefaultLlmConfigService(configs, new InMemoryLlmPriceRepository(TenantScope.local()))),
             new com.fasterxml.jackson.databind.ObjectMapper()))
-            .setControllerAdvice(new ApiErrorAdvice()).build();
+            .setControllerAdvice(new ApiErrorAdvice()).setMessageConverters(HostJson.converters()).build();
 
     @Test
     void the_config_is_listed_and_cannot_be_deleted() throws Exception {
@@ -38,7 +40,7 @@ class LlmConfigApiControllerReadOnlyTest {
                 .andExpect(jsonPath("$.data[0].apiKey").value(LlmConfig.MASKED_API_KEY));
         mvc.perform(delete("/api/llm-configs/" + configured.id().value()))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("READ_ONLY"))
+                .andExpect(jsonPath("$.code").value("read_only"))
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("'luna' is read-only")));
         assertThat(configs.findByName("luna")).contains(configured);
     }
