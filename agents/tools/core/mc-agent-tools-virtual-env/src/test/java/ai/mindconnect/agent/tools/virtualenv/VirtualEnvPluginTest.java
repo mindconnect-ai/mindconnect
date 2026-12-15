@@ -12,21 +12,21 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
-/** A host without Spring: the plugin and its settings, under the keys a Spring host reads. */
+/** A host without Spring: the plugin and its settings, under the keys a Spring host reads below {@code mindconnect}. */
 class VirtualEnvPluginTest {
 
     @Test
-    void the_settings_keep_the_property_keys_and_defaults_of_the_spring_host() {
+    void the_settings_have_the_keys_of_the_spring_hosts_properties_below_mindconnect_and_their_defaults() {
         assertThat(new VirtualEnvPlugin().settings()).extracting(setting -> setting.key()).containsExactly(
-                "mindconnect.virtual-env.client.url",
-                "mindconnect.virtual-env.client.default-template",
-                "mindconnect.virtual-env.client.issuer",
-                "mindconnect.virtual-env.client.audience",
-                "mindconnect.virtual-env.client.token-lifetime",
-                "mindconnect.virtual-env.client.token",
-                "mindconnect.virtual-env.client.queue-timeout",
-                "mindconnect.virtual-env.client.request-timeout",
-                "mindconnect.virtual-env.client.idle-timeout");
+                "virtual-env.client.url",
+                "virtual-env.client.default-template",
+                "virtual-env.client.issuer",
+                "virtual-env.client.audience",
+                "virtual-env.client.token-lifetime",
+                "virtual-env.client.token",
+                "virtual-env.client.queue-timeout",
+                "virtual-env.client.request-timeout",
+                "virtual-env.client.idle-timeout");
         assertThat(VirtualEnvPlugin.DEFAULT_TEMPLATE.defaultValue()).isEqualTo("python");
         assertThat(VirtualEnvPlugin.AUDIENCE.defaultValue()).isEqualTo("mc-virtual-env");
         assertThat(VirtualEnvPlugin.TOKEN_LIFETIME.defaultValue()).isEqualTo(Duration.ofMinutes(5));

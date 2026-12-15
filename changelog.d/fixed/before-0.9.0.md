@@ -17,3 +17,9 @@
   skipped and recorded as migrated, or the run broke off with
   `relation "mc_namespace" does not exist` on every start when `public` held a
   table its own schema did not. They now look where they read.
+- **agents:** **the virtual environment settings have keys like every other
+  setting:** `virtual-env.client.*`, read below `mindconnect.` as
+  `mindconnect.virtual-env.client.*`. Their keys carried `mindconnect.`
+  themselves, so a host reading them through the runtime's settings looked for
+  `mindconnect.mindconnect.virtual-env.client.*`. The properties and the
+  `MC_VIRTUAL_ENV_*` variables are unchanged.
