@@ -4,7 +4,6 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -21,9 +20,11 @@ import java.util.Map;
 
 /**
  * What the API answers a request it does not let through: the status and the
- * {@code WWW-Authenticate} header a bearer client expects, plus a short JSON
- * body a person reading a bare {@code curl} can act on —
- * {@code {"status":401,"error":"Unauthorized","message":"…"}}.
+ * {@code WWW-Authenticate} header a bearer client expects, plus the REST API's
+ * one error shape, so a client reads this refusal as any other —
+ * {@code {"error":"…","code":"unauthorized"}}, {@code forbidden} for a 403,
+ * {@code invalid} for a malformed {@code Authorization} header. The two keys are
+ * written here: this module does not depend on the REST module's error type.
  *
  * <p>Without a token the message says what kind of token to send; with a
  * rejected one it repeats why it was rejected, the same text the
@@ -63,11 +64,13 @@ public class ApiErrorResponder implements AuthenticationEntryPoint, AccessDenied
     }
 
     private void write(HttpServletResponse response, String message) throws IOException {
-        HttpStatus status = HttpStatus.resolve(response.getStatus());
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("status", response.getStatus());
-        body.put("error", status == null ? "" : status.getReasonPhrase());
-        body.put("message", message);
+        body.put("error", message);
+        body.put("code", switch (response.getStatus()) {
+            case 401 -> "unauthorized";
+            case 403 -> "forbidden";
+            default -> "invalid";
+        });
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(json.writeValueAsString(body));

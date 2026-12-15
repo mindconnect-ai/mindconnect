@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -99,6 +101,20 @@ class ApiVersionWithoutSignInTest {
         assertThat(mvc.perform(get("/api/version").header(HttpHeaders.ORIGIN, "vscode-webview://abc"))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isNotNull();
+    }
+
+    @Test
+    void signed_out_the_api_answers_its_one_error_shape_and_a_browser_page_still_goes_to_the_sign_in()
+            throws Exception {
+        mvc.perform(get("/api/agents"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("unauthorized"))
+                .andExpect(jsonPath("$.error").isNotEmpty())
+                .andExpect(jsonPath("$.status").doesNotExist());
+        mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isFound())
+                .andExpect(redirectedUrlPattern("**/login"));
+        mvc.perform(get("/api/version")).andExpect(status().isOk());
     }
 
     @Test
