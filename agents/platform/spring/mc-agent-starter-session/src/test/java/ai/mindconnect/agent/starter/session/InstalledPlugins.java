@@ -9,6 +9,7 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * What a started registry holds, as text to compare: the plugins in their order, which plugin
@@ -31,7 +32,6 @@ final class InstalledPlugins {
         // What the start log says, in the order it says it.
         out.append("== in place of\n");
         ((List<String>) field(registry, "replaced")).forEach(line -> out.append(line).append('\n'));
-        lifecycle(out, ((Map<String, Plugin>) field(registry, "plugins")).values());
         section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
         List<String> contributions = new ArrayList<>();
@@ -54,23 +54,6 @@ final class InstalledPlugins {
                 .map(entry -> entry.getKey() + "=" + entry.getValue()).toList());
         section(out, "settings", registry.settings().stream().map(setting -> setting.key()).toList());
         return out.toString();
-    }
-
-    /** Which plugins start, take up work and close, each in the order the registry calls them. */
-    private static void lifecycle(StringBuilder out, java.util.Collection<Plugin> plugins) throws ReflectiveOperationException {
-        out.append("== lifecycle\n");
-        for (String step : List.of("start", "startWork", "close")) {
-            List<String> names = new ArrayList<>();
-            for (Plugin plugin : plugins) {
-                if (plugin.getClass().getMethod(step).getDeclaringClass() != Plugin.class) {
-                    names.add(plugin.name());
-                }
-            }
-            if (step.equals("close")) {
-                java.util.Collections.reverse(names);
-            }
-            out.append(step).append(' ').append(names).append('\n');
-        }
     }
 
     /** {@code text}, also written to {@code target/installed-plugins/<name>.txt}: what to compare a snapshot with. */
@@ -99,6 +82,19 @@ final class InstalledPlugins {
     /** The class that made a contribution or a hook: a lambda's declaring class, an anonymous class's outer one. */
     private static String origin(Object made) {
         String name = made.getClass().getName();
+        // A hook of the registry's own made of a step: the step's maker is the one who hooked.
+        if (name.startsWith(RegistryHook.class.getName() + "$$Lambda")) {
+            for (Field captured : made.getClass().getDeclaredFields()) {
+                if (Runnable.class.isAssignableFrom(captured.getType())) {
+                    try {
+                        captured.setAccessible(true);
+                        return origin(captured.get(made));
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }
+        }
         int lambda = name.indexOf("$$Lambda");
         return (lambda >= 0 ? name.substring(0, lambda) : name).replaceAll("\\$[0-9]+", "\\$anonymous");
     }

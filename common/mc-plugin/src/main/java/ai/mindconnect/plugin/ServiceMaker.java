@@ -13,7 +13,8 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
- * The services of a registry, each made once, by the thread that first asks for it. One lock holds
+ * The services of a registry, each made once, by the thread that first asks for it; a factory that
+ * makes {@code null} says the service is not there after all. One lock holds
  * for making any of them: two factories that need each other's service on two threads would wait
  * for each other for good if each service had its own. A service that is there is found without it.
  */
@@ -24,6 +25,8 @@ final class ServiceMaker {
     private final Map<Class<?>, Object> services = new ConcurrentHashMap<>();
     /** What wraps each service once it is made, in the order registered: the first innermost. */
     private final Map<Class<?>, List<UnaryOperator<Object>>> decorators = new ConcurrentHashMap<>();
+    /** Kept for a service whose factory made {@code null}: asked again, it is not there. */
+    private static final Object NONE = new Object();
     private final ReentrantLock making = new ReentrantLock();
     /** The types whose factories run now, each asked for by the one before it; guarded by {@link #making}. */
     private final Set<Class<?>> typesUnderway = new LinkedHashSet<>();
@@ -67,7 +70,7 @@ final class ServiceMaker {
         if (service == null && provides(type)) {
             service = made(type);
         }
-        return Optional.ofNullable(type.cast(service));
+        return service == NONE ? Optional.empty() : Optional.ofNullable(type.cast(service));
     }
 
     /** The service, made here unless another thread made it meanwhile. */
@@ -85,6 +88,10 @@ final class ServiceMaker {
             }
             try {
                 service = (factories.containsKey(type) ? factories : defaults).get(type).get();
+                if (service == null) {
+                    services.put(type, NONE);
+                    return NONE;
+                }
                 for (UnaryOperator<Object> decorator : decorators.getOrDefault(type, List.of())) {
                     service = decorator.apply(service);
                 }

@@ -1,6 +1,6 @@
 ---
 title: Plugins and the plugin registry
-description: What a plugin is, the registry as the container of services, contributions and hooks, the order plugins are installed in, discovery through ServiceLoader, start and close, and the settings a plugin declares.
+description: What a plugin is, the registry as the container of services, contributions and hooks, the order plugins are installed in, discovery through ServiceLoader, the start and the close as hooks, and the settings a plugin declares.
 ---
 
 # Plugins and the plugin registry
@@ -73,13 +73,17 @@ A service has exactly one answer per type: the model gateway, the session store.
   `provides(type)` asks without making it; `supplier(type)` looks it up only when called, for a class
   built before its service is provided or one whose service may be replaced later.
 
-To decorate a service, ask for it first and provide your wrapper around it. `DemoPlugin` does this
-with the trace store:
+- `decorate(type, wrapper)` wraps the service whoever provides it, before or after: every `get`,
+  `find` and factory gets the wrapped one; a type nobody provides stays without. `DemoPlugin` counts
+  the calls the trace store keeps:
 
 ```java
-registry.find(LlmCallTraceRepository.class).ifPresent(llmCallTraceRepository ->
-        registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(llmCallTraceRepository, counter)));
+registry.decorate(LlmCallTraceRepository.class, traces -> new CountingTraceRepository(traces, counter));
 ```
+
+A plugin **looks up nothing while it installs** — no `get`, `find`, `all`, `provides` — only its
+settings: who provides a service may be installed after it. It asks in the factories and hooks it
+registers, which run once every plugin is installed; the registry refuses a look-up during an install.
 
 ## Contributions: one of many
 
@@ -151,17 +155,35 @@ Spring Boot application a `Plugin` bean is installed as well.
 
 ## Start and close
 
-- `dependsOn()` names plugin classes that must be installed before this one; a missing one fails the
-  install.
+A host adds its plugins and settings, the registry **installs** them all, then the host **starts** it.
+The start and the close are hook points of the registry, `RegistryHook`, which a plugin hooks in
+`install` like any other:
+
 - `requires()` names services the plugin cannot work without. Whoever provides them may come before
-  or after; when the registry starts, every missing one is named at once.
-- `start()` runs once every plugin is installed, in installation order, after the registry checked
-  the required plugins, services and settings.
-- `startWork()` runs after every plugin has started: here a plugin takes up work that runs by itself,
-  on a queue say. The builder calls it at once unless `workLater()` was given; then the host calls
-  `registry.startWork()` when its own services are ready.
-- `close()` runs when the runtime closes, in reverse installation order; one plugin that fails to
-  close does not keep the others open.
+  or after; when the registry starts, every missing one, and every required setting not set, is named
+  at once.
+- `before(RegistryHook.START, …)` prepares, in order: migrating the data, seeding it, checking a
+  setting, binding the tools. `StartupMigrationPlugin` prepares at `Ordered.LAST`, after every
+  plugin's own first look at its store.
+- `after(RegistryHook.START, …)` takes up work that runs by itself, on a queue say, once every plugin
+  has prepared. After-hooks run in reverse order, as nested calls: the turns' workers begin at
+  `Ordered.FIRST`, last of all.
+- `after(RegistryHook.CLOSE, …)` lets go when the runtime closes, in reverse installation order; one
+  that fails does not keep the others open.
+- `listen(RegistryHook.INSTALL, …)` is told each plugin installed, to observe only.
+
+A start that fails closes the registry; starting again does nothing, and so does closing again.
+`RegistryHook.preparing(step)`, `working(step)` and `closing(step)` turn a `Runnable` into such a hook:
+
+```java
+registry.before(RegistryHook.START, RegistryHook.preparing(this::migrate), Ordered.LAST);
+registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
+```
+
+A builder's `build()` installs and starts; `install()` hands out the runtime installed and not
+started, and `runtime.start()` starts it — for a host whose own services the plugins use, such as a
+Spring application, which starts the runtime once every bean is made and before its web server takes
+a request.
 
 ## Settings a plugin declares
 

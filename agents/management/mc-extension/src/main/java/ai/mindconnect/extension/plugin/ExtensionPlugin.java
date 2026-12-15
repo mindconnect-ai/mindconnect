@@ -25,6 +25,7 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.plugin.setting.SharedSetting;
 
@@ -80,6 +81,7 @@ public final class ExtensionPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
         // The loader of the host that installs this, not of the thread that first asks.
         ClassLoader classLoader = Thread.currentThread().getContextClassLoader();
         registry.provideDefault(ExtensionRepositoryFactory.class, () -> new ExtensionRepositoryFactory() {
@@ -111,8 +113,7 @@ public final class ExtensionPlugin implements Plugin {
     }
 
     /** Audits the classpath at start, so a strict installation refuses to start on a jar without a manifest. */
-    @Override
-    public void start() {
+    private void prepare() {
         installedIn.get(ExtensionAudit.class);
     }
 

@@ -3,6 +3,8 @@ package ai.mindconnect.agent.management.builder;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -212,16 +214,16 @@ class SessionDeleteCleanupTest {
 
             @Override
             public void install(PluginRegistry into) {
-            }
-
-            @Override
-            public void start() {       // before the turn service listens, so heard before it
-                registry.get(TaskQueue.class).addListener(new TaskListener() {
-                    @Override
-                    public void onTerminal(TaskRecord task) {
-                        stored.release();
-                        LockSupport.parkNanos(Duration.ofMillis(500).toNanos());
-                    }
+                // As the runtime prepares: before the turn service listens, so heard before it.
+                into.before(RegistryHook.START, start -> {
+                    into.get(TaskQueue.class).addListener(new TaskListener() {
+                        @Override
+                        public void onTerminal(TaskRecord task) {
+                            stored.release();
+                            LockSupport.parkNanos(Duration.ofMillis(500).toNanos());
+                        }
+                    });
+                    return BeforeOutcome.proceed(start);
                 });
             }
         };

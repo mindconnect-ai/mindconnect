@@ -26,21 +26,25 @@ import ai.mindconnect.plugin.setting.SettingSource;
  */
 public interface PluginRegistry extends AutoCloseable {
 
+    /**
+     * Installs the plugin, inside {@link RegistryHook#INSTALL}: what it registers counts from now on; it may
+     * read settings, and looks up no service while it installs.
+     *
+     * @throws IllegalStateException once the registry starts
+     */
     PluginRegistry install(Plugin plugin);
 
     /** The installed plugin of the given class. */
     <P extends Plugin> P plugin(Class<P> type);
-
-    /** Declares a plugin the host must not run without; {@link #start()} fails if it is missing. */
-    void require(Class<? extends Plugin> type);
 
     /**
      * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
      * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
      *
      * @param factory makes the service, once, on the thread that first asks for it; any other thread
-     *                that asks for a service not made yet waits meanwhile. It may ask for other
-     *                services, and only builds: what works by itself begins in {@link Plugin#startWork}
+     *                that asks for a service not made yet waits meanwhile; {@code null} says the service
+     *                is not there after all, so {@link #find} is empty. It may ask for other
+     *                services, and only builds: what works by itself begins in a hook of {@link RegistryHook#START}
      */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
@@ -173,16 +177,16 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work);
 
-    /** Checks that every required plugin, service and setting is there, then starts the plugins; their work waits for {@link #startWork}. */
+    /**
+     * Checks that every required service and setting is there, then runs {@link RegistryHook#START}: the
+     * plugins prepare, then take up their work. Once: again does nothing. A start that fails closes the
+     * registry.
+     *
+     * @throws IllegalStateException when something is missing or a hook fails, or once the registry is closed
+     */
     void start();
 
-    /**
-     * Lets every plugin take up its work, once the host is ready for it; again does nothing.
-     *
-     * @throws IllegalStateException before {@link #start}
-     */
-    void startWork();
-
+    /** Runs {@link RegistryHook#CLOSE}, once, whether the registry started or not; again does nothing. */
     @Override
     void close();
 

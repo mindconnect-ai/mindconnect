@@ -22,6 +22,7 @@ import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * The tools of an installation: every tool a module on the classpath
@@ -72,6 +73,8 @@ public final class ToolRegistryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         RegistryToolEnvironment.install(registry);
         registry.provide(ToolRegistryPlugin.class, () -> this);
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
@@ -119,8 +122,7 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Every plugin is installed: the services the providers bind to are there. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (installedIn.setting(WARM_UP_AT_START)) {
             warmUp();
         }
@@ -133,8 +135,7 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Stops the warm-up and lets go of what the tools hold: pooled connections, started containers. */
-    @Override
-    public void close() {
+    private void close() {
         if (spiToolRegistry != null) {
             spiToolRegistry.close();
         }

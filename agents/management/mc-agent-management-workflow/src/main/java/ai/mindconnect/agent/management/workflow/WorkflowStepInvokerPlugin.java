@@ -12,6 +12,7 @@ import ai.mindconnect.agent.tools.workflow.step.AgentInvokers;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvokers;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -42,11 +43,11 @@ public final class WorkflowStepInvokerPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
     }
 
     /** Every plugin is installed: whether there is a tool registry is known now. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (!installedIn.provides(ToolRegistry.class)) {
             return;
         }

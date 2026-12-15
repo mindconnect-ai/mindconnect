@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.management.builder;
 
 import ai.mindconnect.agent.scope.Namespace;
 import org.mockito.ArgumentCaptor;

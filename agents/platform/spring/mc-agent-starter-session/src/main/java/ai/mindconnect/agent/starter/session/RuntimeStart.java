@@ -1,57 +1,29 @@
 package ai.mindconnect.agent.starter.session;
 
-import java.util.List;
-
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.SmartLifecycle;
 
-import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.scope.StartupScope;
-import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.namespace.domain.NamespaceDefinition;
-import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.vectorstore.port.in.VectorStoreService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 
 /**
- * The runtime takes up its work once the context is up, in the start-up namespace where nobody acts, and in
- * this order: the tools bind their providers, which are made with the application's own beans; the turns an
- * earlier process left run; what an earlier encryption scheme stored is stored in the current one, in every
- * namespace. Not while the runtime is built inside the context: its tools would find beans half made. In the
- * last phase, as the context's own refresh listeners did: after the web server is up.
+ * Starts the runtime once every bean of the context is made — its plugins prepare, the data migrated and the
+ * tools bound to their providers, which are made with the application's own beans; then the turns an earlier
+ * process left run. Before the web server takes a request: Spring Boot starts it in a later phase.
  */
 final class RuntimeStart implements SmartLifecycle {
 
-    private final PluginRegistry registry;
-    private final ScopeSupplier scope;
-    private final Namespace startup;
-    private final ObjectProvider<SecretCipher> encryption;
-    private final boolean namespaced;
+    /** Ahead of the embedded web server, which Spring Boot starts at {@code Integer.MAX_VALUE - 2048}. */
+    static final int PHASE = Integer.MAX_VALUE - 4096;
+
+    private final LocalManagementRuntime runtime;
     private volatile boolean running;
 
-    /** @param namespaced whether the secrets are rewritten in the runtime's namespaces, else in the start-up namespace alone */
-    RuntimeStart(PluginRegistry registry, ScopeSupplier scope, Namespace startup,
-                 ObjectProvider<SecretCipher> encryption, boolean namespaced) {
-        this.registry = registry;
-        this.scope = scope;
-        this.startup = startup;
-        this.encryption = encryption;
-        this.namespaced = namespaced;
+    RuntimeStart(LocalManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     @Override
     public void start() {
-        StartupScope.run(scope, startup, () -> registry.get(ToolRegistryPlugin.class).warmUp());
-        StartupScope.run(scope, startup, registry::startWork);
-        // The stores are asked only where there is a key: without one nothing is stored encrypted.
-        encryption.ifAvailable(key -> {
-            new StoredSecretRewrite(key, registry.get(LlmConfigRepository.class), registry.get(VectorStoreService.class),
-                    scope).rewriteIn(!namespaced ? List.of(startup) : registry.get(NamespaceService.class)
-                    .getNamespaces().stream().map(NamespaceDefinition::id).toList());
-        });
+        runtime.start();
         running = true;
     }
 
@@ -64,5 +36,10 @@ final class RuntimeStart implements SmartLifecycle {
     @Override
     public boolean isRunning() {
         return running;
+    }
+
+    @Override
+    public int getPhase() {
+        return PHASE;
     }
 }

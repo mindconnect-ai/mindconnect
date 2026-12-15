@@ -8,6 +8,7 @@ import ai.mindconnect.jdbc.Json;
 import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
@@ -31,6 +32,7 @@ public final class HikariDataSourcePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         SettingService settingService = registry.get(SettingService.class);
         dataSourceService = new HikariDataSourceService(settingService);
         if (settingService.get(PersistenceSetting.class).kind() != Persistence.POSTGRES) {
@@ -49,8 +51,7 @@ public final class HikariDataSourcePlugin implements Plugin {
                 .orElseGet(() -> dataSourceService.get(DataSourceService.DEFAULT)), new Json(registry.get(ObjectMapper.class))));
     }
 
-    @Override
-    public void close() {
+    private void close() {
         if (dataSourceService != null) {
             dataSourceService.close();
         }

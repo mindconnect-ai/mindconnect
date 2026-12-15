@@ -13,6 +13,7 @@ import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -57,6 +58,7 @@ public final class JdbcTaskQueuePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         if (!InstallationSetting.POSTGRES.equals(InstallationSetting.taskQueuePersistence(registry))) {
             return;
         }
@@ -71,8 +73,7 @@ public final class JdbcTaskQueuePlugin implements Plugin {
                 registry.get(JsonMapperFactory.class)).initSchema());
     }
 
-    @Override
-    public void close() {
+    private void close() {
         if (queue != null) {
             queue.close();
         }

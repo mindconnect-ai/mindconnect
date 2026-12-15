@@ -12,7 +12,6 @@ import java.util.List;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
@@ -35,15 +34,15 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 
 /**
  * Makes the runtime from what the program said: installs the plugins in a registry — the host's
- * own or a new one — adds what the program handed over, starts the registry and hands out the
- * runtime, which stops a queue it runs itself and closes what was made for it.
+ * own or a new one — adds what the program handed over and hands out the runtime, not started yet,
+ * which stops a queue it runs itself and closes what was made for it.
  */
 final class SessionRuntimeFactory {
 
     private SessionRuntimeFactory() {
     }
 
-    static SessionRuntime create(SessionPart part) {
+    static PluginSessionRuntime create(SessionPart part) {
         part.modelChoice().check();
         List<Plugin> model = part.modelPlugin();
         // Made only when no plugin brings a queue, and then the runtime's to close.
@@ -105,17 +104,7 @@ final class SessionRuntimeFactory {
             if (local.get() != null) local.get().close();
         });
         CloseableGroup closing = new CloseableGroup("the session runtime", owned);
-        SessionRuntime runtime = new PluginSessionRuntime(registry, closing::close);
-        try {
-            registry.start();
-            if (!part.workLater) {
-                registry.startWork();
-            }
-        } catch (RuntimeException e) {
-            runtime.close();        // what was opened before the start failed, with the locks it holds
-            throw e;
-        }
-        return runtime;
+        return new PluginSessionRuntime(registry, closing::close);
     }
 
     @SuppressWarnings("unchecked")

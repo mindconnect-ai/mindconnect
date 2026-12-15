@@ -261,12 +261,6 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#workLater}. */
-    public ManagementRuntimeBuilder workLater() {
-        sessionRuntimeBuilder.workLater();
-        return this;
-    }
-
     /**
      * The runtime's scope supplier, in place of {@code ScopeSupplier.withHome(Scope.local())}, which works
      * in any namespace a call names: a {@linkplain ScopeSupplier#strict() strict} one for a server, which
@@ -318,10 +312,24 @@ public final class ManagementRuntimeBuilder {
     }
 
     /**
+     * As {@link SessionRuntimeBuilder#install}: the installation with every plugin installed and none
+     * started, until {@link LocalManagementRuntime#start()}.
+     *
+     * @throws IllegalStateException without a data directory, or when nothing provides a model
+     */
+    public LocalManagementRuntime install() {
+        return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
+    }
+
+    /**
+     * {@link #install()}, then {@link LocalManagementRuntime#start()}.
+     *
      * @throws IllegalStateException without a data directory, or when nothing provides a model
      * @throws IllegalArgumentException when a {@link #tool} has the name of a tool of the class path
      */
     public LocalManagementRuntime build() {
-        return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
+        LocalManagementRuntime runtime = install();
+        runtime.start();
+        return runtime;
     }
 }

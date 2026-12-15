@@ -12,20 +12,17 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
-import org.springframework.util.ClassUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
-import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
@@ -61,8 +58,6 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 public class SessionAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
-    /** Named, not referenced: where a request names its namespace, the namespaces are the runtime's. */
-    private static final String NAMESPACE_STARTER = "ai.mindconnect.agent.starter.namespace.NamespaceAutoConfiguration";
 
     /**
      * The runtime's scope supplier, for an application without the namespace starter: one namespace,
@@ -94,10 +89,6 @@ public class SessionAutoConfiguration {
 
         var builder = new ManagementRuntimeBuilder().registry(registry).scope(scope)
                 .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
-                // The tools bind once the context is up — see RuntimeStart — not while the runtime is built inside it.
-                .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
-                // Nor do turns an earlier process left run before.
-                .workLater()
                 .userHomes()
                 // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
@@ -107,30 +98,27 @@ public class SessionAutoConfiguration {
         new ApplicationPartReader(context).readInto(builder);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
 
-        // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
-        // unless mindconnect.migrations.enabled says otherwise.
-        LocalManagementRuntime runtime = builder.build();
+        // Installed, not started: RuntimeStart starts it once every bean is made.
+        LocalManagementRuntime runtime = builder.install();
         Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope.home().isEmpty() ? "per call" : PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return runtime;
     }
 
-    /** The registry the runtime's plugins were installed in, started; the runtime closes it. */
+    /** The registry the runtime's plugins were installed in; the runtime starts and closes it. */
     @Bean(destroyMethod = "")
     PluginRegistry pluginRegistry(LocalManagementRuntime runtime) {
         return runtime.get(PluginRegistry.class);
     }
 
     /**
-     * The runtime's work, once the context is up: see {@link RuntimeStart}. Its namespaces are the runtime's
-     * where the namespace starter is there, the start-up namespace alone otherwise.
+     * The runtime's start, once every bean is made and before the web server takes a request: see
+     * {@link RuntimeStart}.
      */
     @Bean
-    RuntimeStart runtimeStart(PluginRegistry registry, ScopeSupplier scope, Environment environment,
-                              ApplicationContext context, ObjectProvider<SecretCipher> encryption) {
-        return new RuntimeStart(registry, scope, new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)),
-                encryption, ClassUtils.isPresent(NAMESPACE_STARTER, context.getClassLoader()));
+    RuntimeStart runtimeStart(LocalManagementRuntime runtime) {
+        return new RuntimeStart(runtime);
     }
 
     /** Spring's mapper is the runtime's: built from the modules the plugins contribute, as the application's customizers say. */

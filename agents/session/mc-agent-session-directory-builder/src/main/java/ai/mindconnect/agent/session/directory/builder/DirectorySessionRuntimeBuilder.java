@@ -246,11 +246,20 @@ public final class DirectorySessionRuntimeBuilder {
     }
 
     /**
+     * As {@link SessionRuntimeBuilder#build}: {@link #install()}, then {@link SessionRuntime#start()}.
+     *
      * @throws IllegalStateException when nothing provides a model, when the home's settings file is
      *                               malformed, has a field of the wrong type, or names a model none
      *                               of the configs given to {@link #model} is called
      */
     public SessionRuntime build() {
+        SessionRuntime runtime = install();
+        runtime.start();
+        return runtime;
+    }
+
+    /** As {@link SessionRuntimeBuilder#install}: the runtime installed, not started. */
+    public SessionRuntime install() {
         checkModelOfSettingsFile();
         sessionRuntimeBuilder.dataDirectory(home.resolve("data"))
                 // In a session, the tools work in the session's working directory.
@@ -266,7 +275,7 @@ public final class DirectorySessionRuntimeBuilder {
                 .plugin(new UserAgentPlugin())
                 .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
         plugins.forEach(sessionRuntimeBuilder::plugin);
-        return sessionRuntimeBuilder.build();
+        return sessionRuntimeBuilder.install();
     }
 
     /** Where the configs are known, a model the settings file names must be one of them: said now, not at the first turn. */

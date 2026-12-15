@@ -312,17 +312,24 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * Builds the runtime with its work not begun: no turn runs until the host calls
-     * {@link PluginRegistry#startWork()} on the {@link #registry} it gave. For a host whose own services,
-     * which the tools use, are not ready yet while the runtime is built.
+     * The runtime with every plugin installed and none started: nothing migrated, no tool bound, no turn
+     * run until {@link SessionRuntime#start()}. For a host that starts it once its own services are up.
+     *
+     * @throws IllegalStateException when nothing provides a model, or it was given more than one way
      */
-    public SessionRuntimeBuilder workLater() {
-        part.workLater = true;
-        return this;
+    public SessionRuntime install() {
+        return SessionRuntimeFactory.create(part);
     }
 
-    /** @throws IllegalStateException when nothing provides a model, or it was given more than one way */
+    /**
+     * The runtime installed and started: {@link #install()}, then {@link SessionRuntime#start()}.
+     *
+     * @throws IllegalStateException when nothing provides a model, or it was given more than one way, or the
+     *                               runtime cannot start
+     */
     public SessionRuntime build() {
-        return SessionRuntimeFactory.create(part);
+        SessionRuntime runtime = install();
+        runtime.start();
+        return runtime;
     }
 }

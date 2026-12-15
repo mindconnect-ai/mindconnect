@@ -22,7 +22,6 @@ import com.fasterxml.jackson.annotation.PropertyAccessor;
 import javax.sql.DataSource;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -36,11 +35,6 @@ public final class PgVectorStorePlugin implements Plugin {
     @Override
     public String name() {
         return "vector-stores-pg";
-    }
-
-    @Override
-    public Set<Class<? extends Plugin>> dependsOn() {
-        return Set.of(VectorStorePlugin.class);
     }
 
     @Override

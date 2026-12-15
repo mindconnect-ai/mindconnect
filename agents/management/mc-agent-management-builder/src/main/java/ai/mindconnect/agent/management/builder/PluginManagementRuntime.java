@@ -27,6 +27,7 @@ import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -40,7 +41,7 @@ import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The {@link LocalManagementRuntime} on the started registry of a session runtime: its services are what
+ * The {@link LocalManagementRuntime} on the registry of a session runtime: its services are what
  * the registry's plugins provide, unwrapped, and act for whoever the scope supplier has bound on the calling
  * thread; {@link #in} hands out a {@link ScopedManagementRuntime} for one fixed scope. A handle opened here
  * acts over such a view for whoever acted at that moment, so it works afterwards on any thread.
@@ -56,15 +57,24 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     private final ThreadBoundScopeSupplier scopeSupplier;
     /** The one namespace a runtime fixed to it works in; {@code null} for any. */
     private final Namespace only;
+    /** The installation's own namespace, which the start works in where nobody acts. */
+    private final Namespace startup;
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ThreadBoundScopeSupplier scopeSupplier,
-                            Namespace only) {
+                            Namespace only, Namespace startup) {
         this.sessionRuntime = sessionRuntime;
         this.registry = registry;
         this.scopeSupplier = scopeSupplier;
         this.only = only;
+        this.startup = startup;
+    }
+
+    /** In the installation's own namespace, where a strict scope would otherwise refuse the unbound thread. */
+    @Override
+    public void start() {
+        StartupScope.run(scopeSupplier, startup, sessionRuntime::start);
     }
 
     @Override
@@ -289,7 +299,9 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
 
     @Override
     public void close() {
-        closed.set(true);
+        if (closed.getAndSet(true)) {
+            return;
+        }
         List.copyOf(listenings).forEach(UserSessionListening::close);
         sessionRuntime.close();
     }

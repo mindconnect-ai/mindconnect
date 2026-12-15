@@ -44,10 +44,8 @@ public final class DemoPlugin implements Plugin {
                 () -> new ScenarioStore(documents(registry, Scenario.class, "scenario", Scenario::id)));
         registry.provide(AdventureStore.class,
                 () -> new AdventureStore(documents(registry, Adventure.class, "adventure", Adventure::id)));
-        // Decorating is providing again around what was provided: the host's store is asked for
-        // now, before this plugin's answer takes its place. A host that keeps no traces has none to count.
-        registry.find(LlmCallTraceRepository.class).ifPresent(llmCallTraceRepository ->
-                registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(llmCallTraceRepository, counter)));
+        // Counts the calls the host's store keeps, whichever plugin provides it; a host that keeps no traces has none to count.
+        registry.decorate(LlmCallTraceRepository.class, traces -> new CountingTraceRepository(traces, counter));
     }
 
     private static <T> DemoStore<T> documents(PluginRegistry registry, Class<T> type, String kind,

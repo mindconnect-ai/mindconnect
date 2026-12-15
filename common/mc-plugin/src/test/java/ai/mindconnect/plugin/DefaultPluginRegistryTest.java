@@ -119,35 +119,100 @@ class DefaultPluginRegistryTest {
                 .hasMessageContaining("Clock -> Greeter -> Clock");
     }
 
-    @Test
-    void work_starts_once_and_only_when_the_host_says_so_after_every_plugin_has_started() {
-        List<String> said = new ArrayList<>();
-        for (String name : List.of("a", "b")) {
-            registry.install(new Plugin() {
-                @Override public String name() {
-                    return name;
-                }
-
-                @Override public void install(PluginRegistry into) {
-                }
-
-                @Override public void start() {
-                    said.add("start " + name);
-                }
-
-                @Override public void startWork() {
-                    said.add("work " + name);
-                }
+    /** A plugin whose start prepares {@code name} and then takes up its work, as hooks of {@link RegistryHook#START}. */
+    private static Plugin starting(String name, List<String> said) {
+        return plugin(name, into -> {
+            into.before(RegistryHook.START, started -> {
+                said.add("prepare " + name);
+                return BeforeOutcome.proceed(started);
             });
-        }
+            into.after(RegistryHook.START, (started, none) -> {
+                said.add("work " + name);
+                return none;
+            });
+            into.after(RegistryHook.CLOSE, (closing, none) -> {
+                said.add("close " + name);
+                return none;
+            });
+        });
+    }
 
-        assertThatThrownBy(registry::startWork).isInstanceOf(IllegalStateException.class);
+    @Test
+    void every_plugin_prepares_before_any_takes_up_its_work_and_the_start_happens_once() {
+        List<String> said = new ArrayList<>();
+        registry.install(starting("a", said)).install(starting("b", said));
+
         registry.start();
-        assertThat(said).containsExactly("start a", "start b");
-        registry.startWork();
-        registry.startWork();
+        registry.start();
 
-        assertThat(said).containsExactly("start a", "start b", "work a", "work b");
+        // The after-hooks in reverse, as nested calls: who prepared first takes up its work last.
+        assertThat(said).containsExactly("prepare a", "prepare b", "work b", "work a");
+    }
+
+    @Test
+    void a_failing_start_closes_what_started_and_the_registry_does_not_start_again() {
+        List<String> said = new ArrayList<>();
+        registry.install(starting("a", said));
+        registry.install(plugin("broken", into -> into.before(RegistryHook.START, started -> {
+            throw new IllegalStateException("cannot prepare");
+        })));
+        registry.install(starting("c", said));
+
+        assertThatThrownBy(registry::start).hasMessage("cannot prepare");
+
+        assertThat(said).containsExactly("prepare a", "close c", "close a");
+        assertThatThrownBy(registry::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("closed");
+        registry.close();
+        assertThat(said).containsExactly("prepare a", "close c", "close a");
+    }
+
+    @Test
+    void a_start_that_fails_its_checks_closes_the_registry_too() {
+        List<String> said = new ArrayList<>();
+        registry.install(starting("a", said));
+        registry.install(new Plugin() {
+            @Override public String name() {
+                return "needs-a-greeter";
+            }
+
+            @Override public Set<Class<?>> requires() {
+                return Set.of(Greeter.class);
+            }
+
+            @Override public void install(PluginRegistry registry) {
+            }
+        });
+
+        assertThatThrownBy(registry::start).hasMessageContaining("needs-a-greeter needs Greeter");
+
+        assertThat(said).containsExactly("close a");
+    }
+
+    @Test
+    void the_install_is_observed_and_only_observed() {
+        List<String> installed = new ArrayList<>();
+        registry.listen(RegistryHook.INSTALL, (plugin, none) -> installed.add(plugin.name()));
+        registry.listen(RegistryHook.INSTALL, (plugin, none) -> registry.provide(Clock.class, () -> () -> 12L));
+
+        registry.install(plugin("one", r -> { })).install(plugin("two", r -> { }));
+
+        assertThat(installed).containsExactly("one", "two");
+        assertThat(registry.find(Clock.class)).isEmpty();
+        assertThatThrownBy(() -> registry.before(RegistryHook.INSTALL, plugin -> BeforeOutcome.proceed(plugin)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_plugin_looks_up_nothing_while_it_installs_but_its_settings() {
+        registry.install(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
+
+        assertThatThrownBy(() -> registry.install(plugin("eager", r -> r.get(Greeter.class))))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("eager looks up Greeter");
+        registry.install(plugin("lazy", r -> {
+            r.setting(PERSISTENCE);
+            r.provide(Clock.class, () -> () -> r.get(Greeter.class).greet("noon").length());
+        }));
+        assertThat(registry.get(Clock.class).now()).isEqualTo("Hi noon".length());
     }
 
     @Test
@@ -389,36 +454,6 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
-    void a_plugin_whose_dependency_is_not_installed_first_is_refused() {
-        class Base implements Plugin {
-            @Override public String name() {
-                return "base";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        }
-        Plugin needsBase = new Plugin() {
-            @Override public String name() {
-                return "extension";
-            }
-
-            @Override public Set<Class<? extends Plugin>> dependsOn() {
-                return Set.of(Base.class);
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        };
-
-        assertThatThrownBy(() -> registry.install(needsBase))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("extension needs Base");
-
-        registry.install(new Base()).install(needsBase);
-        assertThat(registry.plugin(Base.class).name()).isEqualTo("base");
-    }
-
-    @Test
     void starting_fails_and_names_every_service_a_plugin_requires_and_nobody_provides() {
         registry.install(new Plugin() {
             @Override public String name() {
@@ -450,10 +485,10 @@ class DefaultPluginRegistryTest {
             }
 
             @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void start() {
-                started.add("greeting");
+                registry.before(RegistryHook.START, start -> {
+                    started.add("greeting");
+                    return BeforeOutcome.proceed(start);
+                });
             }
         });
         registry.install(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
@@ -464,75 +499,27 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
-    void starting_fails_when_a_plugin_the_host_requires_is_missing() {
-        class Needed implements Plugin {
-            @Override public String name() {
-                return "needed";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        }
-        registry.require(Needed.class);
-
-        assertThatThrownBy(registry::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("Needed");
-    }
-
-    @Test
-    void plugins_start_in_the_order_installed_and_close_in_reverse() {
-        List<String> lifecycle = new ArrayList<>();
-        for (String name : List.of("one", "two")) {
-            registry.install(new Plugin() {
-                @Override public String name() {
-                    return name;
-                }
-
-                @Override public void install(PluginRegistry registry) {
-                }
-
-                @Override public void start() {
-                    lifecycle.add("start " + name);
-                }
-
-                @Override public void close() {
-                    lifecycle.add("close " + name);
-                }
-            });
-        }
+    void plugins_close_in_reverse_of_the_order_installed_once() {
+        List<String> said = new ArrayList<>();
+        registry.install(starting("one", said)).install(starting("two", said));
 
         registry.start();
         registry.close();
+        registry.close();
 
-        assertThat(lifecycle).containsExactly("start one", "start two", "close two", "close one");
+        assertThat(said).containsExactly("prepare one", "prepare two", "work two", "work one", "close two", "close one");
     }
 
     @Test
     void a_plugin_that_fails_to_close_does_not_keep_the_others_open() {
         List<String> closed = new ArrayList<>();
-        registry.install(new Plugin() {
-            @Override public String name() {
-                return "tidy";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void close() {
-                closed.add("tidy");
-            }
-        });
-        registry.install(new Plugin() {
-            @Override public String name() {
-                return "stuck";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void close() {
-                throw new IllegalStateException("cannot close");
-            }
-        });
+        registry.install(plugin("tidy", into -> into.after(RegistryHook.CLOSE, (closing, none) -> {
+            closed.add("tidy");
+            return none;
+        })));
+        registry.install(plugin("stuck", into -> into.after(RegistryHook.CLOSE, (closing, none) -> {
+            throw new IllegalStateException("cannot close");
+        })));
 
         registry.close();
 

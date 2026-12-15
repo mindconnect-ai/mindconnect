@@ -16,6 +16,7 @@ import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * What the application hands the runtime before the runtime's own plugins: the customizers of Spring's mapper,
@@ -47,6 +48,7 @@ final class ApplicationPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
         customizers.forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer));
         if (!LlmConfigPropertyReader.names(environment).isEmpty()) {
             registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured()));
@@ -58,8 +60,7 @@ final class ApplicationPlugin implements Plugin {
     }
 
     /** Reads the configs of the properties now, once every plugin has contributed its providers: a wrong one stops the start. */
-    @Override
-    public void start() {
+    private void prepare() {
         configured();
     }
 

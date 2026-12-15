@@ -26,8 +26,8 @@ public interface Plugin {
     /**
      * A plugin without a class of its own: {@code name} and what it installs, such as
      * {@code Plugin.of("my-clock", registry -> registry.provide(Clock.class, Clock::systemUTC))}.
-     * One install may provide several services, offer defaults or contribute; what needs settings,
-     * dependencies or a start of its own is a class.
+     * One install may provide several services, offer defaults, contribute or hook the start; what
+     * declares settings or required services is a class.
      */
     static Plugin of(String name, Consumer<PluginRegistry> install) {
         return new Plugin() {
@@ -79,11 +79,6 @@ public interface Plugin {
     /** Stable name; installing a second plugin under the same name replaces the first. */
     String name();
 
-    /** Plugins that must be installed before this one. A missing one is an error, not an auto-install. */
-    default Set<Class<? extends Plugin>> dependsOn() {
-        return Set.of();
-    }
-
     /**
      * The services this plugin cannot work without. Whoever provides them
      * may be installed before or after it; that each has a provider is
@@ -104,20 +99,11 @@ public interface Plugin {
         return List.of();
     }
 
-    void install(PluginRegistry registry);
-
-    /** Called once every plugin is installed, in installation order. Work that runs by itself begins in {@link #startWork}. */
-    default void start() {
-    }
-
     /**
-     * Called once, after every plugin has started and when the host is ready for it, in installation
-     * order: here a plugin takes up work that runs by itself, on a queue say.
+     * Steps into the host: provides, contributes, hooks, reads its settings. Looks up nothing of other
+     * plugins here — the order of the installs is the registry's — only in the factories and hooks it
+     * registers, which run once every plugin is installed. What it does at the start, it does in a hook of
+     * {@link RegistryHook#START}; what it lets go of at the end, in one of {@link RegistryHook#CLOSE}.
      */
-    default void startWork() {
-    }
-
-    /** Called when the host closes, in reverse installation order. */
-    default void close() {
-    }
+    void install(PluginRegistry registry);
 }

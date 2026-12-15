@@ -19,8 +19,9 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * Makes the installation from what the program said: the session runtime with the installation's
- * plugins and the program's after them, on the program's registry or one of its own, built in the
- * installation's own namespace, and the data of each namespace migrated before it is first used.
+ * plugins and the program's after them, on the program's registry or one of its own, installed in the
+ * installation's own namespace and not started; started, the data of each namespace is migrated before
+ * it is first used.
  */
 final class ManagementRuntimeFactory {
 
@@ -67,12 +68,12 @@ final class ManagementRuntimeFactory {
         // else the setting's, where a strict scope would otherwise refuse the unbound thread.
         Namespace configured = new Namespace(registry.setting(SharedSetting.NAMESPACE));
         Namespace startup = scope.home().map(Scope::namespace).orElse(configured);
-        // The last to start: after every plugin's own look at the stores.
         sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
+        sessionRuntimeBuilder.plugin(StoredSecretRewrite.plugin(scope, startup));
         sessionRuntimeBuilder.plugin(new SessionRetentionSchedule(scope, startup));
-        SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::build);
+        SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::install);
         // A home the program gave fixes the runtime to the home's namespace; the runtime's own home does not.
         Namespace only = part.scope == null ? null : scope.home().map(Scope::namespace).orElse(null);
-        return new PluginManagementRuntime(runtime, registry, scope, only);
+        return new PluginManagementRuntime(runtime, registry, scope, only, startup);
     }
 }

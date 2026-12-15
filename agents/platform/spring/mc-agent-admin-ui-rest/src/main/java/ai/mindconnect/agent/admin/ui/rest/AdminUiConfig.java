@@ -3,7 +3,6 @@ package ai.mindconnect.agent.admin.ui.rest;
 import java.util.Optional;
 
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
@@ -27,7 +26,10 @@ import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.plugin.Ordered;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 import ai.mindconnect.ui.endpoint.UiAppShell;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -106,9 +108,11 @@ public class AdminUiConfig {
         return (request, page) -> UiResponse.html(adminUi.brandedDocuments().index(request.host()));
     }
 
+    /** As the runtime prepares, after the migrations: a namespace is seeded once its data is migrated. */
     @Bean
-    SmartInitializingSingleton namespaceSeedingOnFirstUse(AdminUi adminUi) {
-        return () -> SpringAdminHost.seedNamespacesOnFirstUse(adminUi);
+    Plugin namespaceSeedingOnFirstUse(ObjectProvider<AdminUi> adminUi) {
+        return Plugin.before(RegistryHook.START, RegistryHook.preparing(
+                () -> SpringAdminHost.seedNamespacesOnFirstUse(adminUi.getObject())), Ordered.LAST + 2);
     }
 
     @Bean

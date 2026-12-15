@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.ui.rest.web.AdminWebConfig;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
@@ -23,7 +24,6 @@ import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -130,8 +130,9 @@ class ScannedGuardsWiringTest {
     }
 
     @Test
-    void the_seeding_binds_to_the_scope_only_once_every_bean_is_built() {
-        assertThat(context.getBean("namespaceSeedingOnFirstUse")).isInstanceOf(SmartInitializingSingleton.class);
+    void the_seeding_binds_to_the_scope_as_the_runtime_starts_after_the_migrations() {
+        assertThat(context.getBean("namespaceSeedingOnFirstUse")).isInstanceOf(Plugin.class);
+        assertThat(context.getBean(PluginRegistry.class).settings()).isNotEmpty();
     }
 
     @Test

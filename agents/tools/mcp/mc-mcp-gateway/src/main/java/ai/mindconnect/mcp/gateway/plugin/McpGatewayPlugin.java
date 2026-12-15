@@ -22,6 +22,7 @@ import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -64,6 +65,8 @@ public final class McpGatewayPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         registry.provideDefault(McpStoreFactory.class, InMemoryStores::new);
         registry.provide(McpGateway.class, () -> gateway(registry));
         registry.provide(McpRegistryAdmin.class, () -> {
@@ -74,8 +77,7 @@ public final class McpGatewayPlugin implements Plugin {
     }
 
     /** With an encryption key, what was stored in plain or in an earlier scheme is stored encrypted. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (installedIn.find(SecretCipher.class).isEmpty()) {
             return;
         }
@@ -89,8 +91,7 @@ public final class McpGatewayPlugin implements Plugin {
     }
 
     /** Ends the connections the gateway opened, and the servers it started. */
-    @Override
-    public synchronized void close() {
+    private synchronized void close() {
         if (gateway != null) {
             gateway.close();
         }

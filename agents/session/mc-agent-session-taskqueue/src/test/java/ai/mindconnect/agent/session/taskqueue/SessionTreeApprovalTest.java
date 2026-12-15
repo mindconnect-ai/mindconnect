@@ -164,7 +164,6 @@ class SessionTreeApprovalTest {
         });
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();
-        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));

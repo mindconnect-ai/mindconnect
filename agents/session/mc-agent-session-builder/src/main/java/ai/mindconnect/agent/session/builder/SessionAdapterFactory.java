@@ -20,6 +20,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
@@ -56,26 +57,12 @@ final class SessionAdapterFactory {
      */
     static List<Plugin> llmGateway(List<LlmConfig> configs) {
         List<LlmConfig> given = List.copyOf(configs);
-        Plugin configured = new Plugin() {
-            @Override
-            public String name() {
-                return "llm-configs-given";
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                registry.provideDefault(LlmModelBundle.class, StandardModels::create);
-                installedIn = registry;
-            }
-
-            private PluginRegistry installedIn;
-
-            @Override
-            public void start() {
-                LlmConfigRepository stored = installedIn.get(LlmConfigRepository.class);
-                given.forEach(stored::save);
-            }
-        };
+        Plugin configured = Plugin.of("llm-configs-given", registry -> {
+            registry.provideDefault(LlmModelBundle.class, StandardModels::create);
+            // Stored as the runtime starts, in the store the plugins chose.
+            registry.before(RegistryHook.START, RegistryHook.preparing(
+                    () -> given.forEach(registry.get(LlmConfigRepository.class)::save)));
+        });
         return List.of(new LlmConfigPlugin(), configured, new LlmGatewayPlugin(), new ModelGatewayPlugin());
     }
 

@@ -177,8 +177,8 @@ the same lifecycle as a factory. What differs:
 - `toolNames()` and `isAvailable()` are asked on every lookup, so read the source there and keep
   them cheap (no network). `isAvailable() == false`, or an exception from it, hides the whole bundle.
 - `bind` runs on its own virtual thread after startup and is retried for about a minute when it
-  fails, so it may run alongside the first lookups and more than once. A host that starts in phases
-  sets `tools.warm-up-at-start` to `false` and calls `ToolRegistryPlugin.warmUp()` itself, as the
-  Spring runtime does.
+  fails, so it may run alongside the first lookups and more than once. It begins when the runtime
+  starts (`tools.warm-up-at-start`, on unless set); a host whose own services the tools use installs
+  the runtime first and starts it once they are up, as the Spring starter does.
 - Tool names are `group() + "_" + localName` by convention (`gmail_search_messages`); `create`
   returns `Optional.empty()` for a name it does not serve.

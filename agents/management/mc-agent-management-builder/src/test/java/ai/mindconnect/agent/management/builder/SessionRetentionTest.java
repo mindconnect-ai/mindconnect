@@ -218,14 +218,14 @@ class SessionRetentionTest {
     }
 
     @Test
-    void a_runtime_that_works_later_queues_no_sweep_before_its_work_begins() {
+    void a_runtime_installed_and_not_started_queues_no_sweep_until_it_starts() {
         try (LocalManagementRuntime runtime = installation().setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1))
-                .workLater().build()) {
+                .install()) {
             TaskQueue queue = registry.get(TaskQueue.class);
             assertThat(queue.byStatus(TaskStatus.QUEUED, 10)).isEmpty();
             assertThat(queue.hasRegisteredType("session-retention")).isFalse();
 
-            registry.startWork();
+            runtime.start();
 
             assertThat(queue.hasRegisteredType("session-retention")).isTrue();
             assertThat(queue.await("session-retention/local/" + Instant.now().getEpochSecond() / 3600, Duration.ofSeconds(10))

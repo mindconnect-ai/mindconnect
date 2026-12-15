@@ -67,8 +67,6 @@ final class SessionPart {
     PromptRenderer promptRenderer;
     ApprovalMemory approvalMemory;
     PluginRegistry registry;
-    /** The host starts the work itself, at the registry. */
-    boolean workLater;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
     /** Typed settings given in code, in the order given; set on the registry before anything is installed. */

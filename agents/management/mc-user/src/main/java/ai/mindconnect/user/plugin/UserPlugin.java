@@ -14,6 +14,7 @@ import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarSource;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.user.adapter.env.EncryptingUserRepository;
 import ai.mindconnect.user.adapter.env.UserEnvVarResolver;
@@ -67,6 +68,7 @@ public final class UserPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
         registry.provideDefault(UserRepositoryFactory.class, InMemoryStores::new);
         // One set of stores, made when the first one is asked for.
         Supplier<UserRepositoryFactory> stores = registry.supplier(UserRepositoryFactory.class);
@@ -88,8 +90,7 @@ public final class UserPlugin implements Plugin {
     }
 
     /** Read on start, not on the first prompt: a zone that is no zone is an error while starting. */
-    @Override
-    public void start() {
+    private void prepare() {
         zone(installedIn);
     }
 

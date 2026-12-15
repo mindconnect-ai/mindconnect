@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.management.builder;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -7,6 +7,11 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.namespace.domain.NamespaceDefinition;
+import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.plugin.Ordered;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
@@ -14,13 +19,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Stores the secrets a namespace keeps as ciphertext it hands through — an
  * LLM config's API key, an index's database password — in the current
  * encryption scheme where an earlier one wrote them. Once at start, in every
- * namespace: both are rewritten when their record is saved, but a config
- * nobody edits would keep its earlier ciphertext for good.
+ * namespace, right after the migrations: both are rewritten when their record
+ * is saved, but a config nobody edits would keep its earlier ciphertext for good.
  */
 class StoredSecretRewrite {
 
@@ -31,6 +37,20 @@ class StoredSecretRewrite {
     private final VectorStoreService vectorStoreService;
     private final ScopeSupplier scope;
 
+    /**
+     * The rewrite as the runtime prepares, after the migrations. Only where the runtime keeps credentials
+     * encrypted — without a key nothing is — and in the start-up namespace alone where the scope has a home.
+     */
+    static Plugin plugin(ThreadBoundScopeSupplier scope, Namespace startup) {
+        return Plugin.of("stored-secret-rewrite", registry -> registry.before(RegistryHook.START, RegistryHook.preparing(
+                () -> registry.find(SecretCipher.class).ifPresent(key -> new StoredSecretRewrite(key,
+                        registry.get(LlmConfigRepository.class), registry.find(VectorStoreService.class).orElse(null), scope)
+                        .rewriteIn(scope.home().isPresent() ? List.of(startup) : registry.get(NamespaceService.class)
+                                .getNamespaces().stream().map(NamespaceDefinition::id).toList()))),
+                Ordered.LAST + 1));
+    }
+
+    /** @param vectorStoreService {@code null} where the runtime keeps no indexes */
     StoredSecretRewrite(SecretCipher encryption, LlmConfigRepository llmConfigRepository,
                         VectorStoreService vectorStoreService, ScopeSupplier scope) {
         this.encryption = encryption;
@@ -76,6 +96,9 @@ class StoredSecretRewrite {
     }
 
     private int rewriteIndexes() {
+        if (vectorStoreService == null) {
+            return 0;
+        }
         int rewritten = 0;
         // A built-in index is the host's, from its settings: only the namespace's own definitions are stored.
         for (IndexView view : vectorStoreService.findIndexes()) {

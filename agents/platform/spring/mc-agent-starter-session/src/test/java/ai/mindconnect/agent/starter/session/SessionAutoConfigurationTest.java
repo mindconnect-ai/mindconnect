@@ -4,6 +4,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.plugin.Plugin;
 import java.nio.file.Files;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -162,11 +163,10 @@ class SessionAutoConfigurationTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
-                    }
-
-                    @Override
-                    public void close() {
-                        closed.incrementAndGet();
+                        registry.after(RegistryHook.CLOSE, (closing, none) -> {
+                            closed.incrementAndGet();
+                            return none;
+                        });
                     }
                 })
                 .run(context -> {
