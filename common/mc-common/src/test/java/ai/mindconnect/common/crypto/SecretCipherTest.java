@@ -51,6 +51,17 @@ class SecretCipherTest {
     }
 
     @Test
+    void a_key_aes_cannot_use_is_refused_when_the_cipher_is_made() {
+        // The key is the AES key itself, no derivation: any other length fails at the first secret stored.
+        for (String key : new String[] {"short", KEY + "0", KEY.substring(1), "ä123456789abcdef"}) {
+            assertThatThrownBy(() -> new SecretCipher(key))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("16, 24 or 32")
+                    .hasMessageNotContaining(key);
+        }
+    }
+
+    @Test
     void two_encryptions_of_one_plaintext_differ() {
         String first = ENCRYPTION.encryptTagged("the same sixteen bytes and more");
         String second = ENCRYPTION.encryptTagged("the same sixteen bytes and more");
