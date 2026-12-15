@@ -85,6 +85,18 @@ public class SessionApiService {
         runtime.sessionManagement().delete(existing(sessionId));
     }
 
+    public SessionSummary rename(SessionId sessionId, String title) {
+        return SessionSummary.of(runtime.sessionManagement().rename(existing(sessionId), title), Optional.empty());
+    }
+
+    public SessionSummary useAgent(SessionId sessionId, AgentId agentId) {
+        return SessionSummary.of(runtime.sessionManagement().useAgent(existing(sessionId), agentId), Optional.empty());
+    }
+
+    public SessionSummary fork(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().fork(existing(sessionId)), Optional.empty());
+    }
+
     public SessionSummary forkAsChild(SessionId sessionId) {
         return SessionSummary.of(runtime.sessionManagement().forkAsChild(existing(sessionId)), Optional.empty());
     }

@@ -25,3 +25,6 @@
 - **agents:** **`sub_agent_done` comes for every end of a sub-agent**, with `status` (`completed`, `incomplete`,
   `cancelled`, `failed`) and, for a failed one, `error` — a sub-agent that broke off was told of by nothing but
   its caller's tool call. 0.8.4's `sub_agent_error` is not coming back.
+- **agents:** **new REST endpoints for what the Java API already does:** `PATCH /api/sessions/{id}`
+  (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
+  `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.

@@ -3,6 +3,7 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.util.List;
 import java.util.Map;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -10,6 +11,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -186,6 +188,48 @@ public class SessionApiController {
         sessionApiService.deleteSession(SessionId.of(sessionId));
         log.info("DELETE /api/sessions/{}", sessionId);
         return ResponseEntity.noContent().build();
+    }
+
+    @Operation(tags = "Sessions", summary = "Change a session",
+            description = "Merge patch of the session's title and agentId, keyed as the session answers: "
+                    + "{\"title\": \"…\"} renames it, {\"agentId\": \"…\"} has it run on that stored agent "
+                    + "from now on, as the agent stands now (its own changes to its copy are dropped). Answers "
+                    + "the session. 400 (invalid) for another key or an agent there is none of, 403 "
+                    + "(forbidden) for a session the caller may read but not change, 404 for one they may not read.")
+    @PatchMapping("/sessions/{sessionId}")
+    public SessionSummary changeSession(@PathVariable String sessionId, @RequestBody JsonNode patch) {
+        SessionId id = SessionId.of(sessionId);
+        if (!patch.isObject()) throw new IllegalArgumentException("A session is changed by a JSON object");
+        patch.fieldNames().forEachRemaining(field -> {
+            if (!field.equals("title") && !field.equals("agentId")) {
+                throw new IllegalArgumentException("A session's " + field + " is not changed here");
+            }
+        });
+        if (patch.has("title")) {
+            sessionApiService.rename(id, text(patch, "title"));
+        }
+        if (patch.has("agentId")) {
+            sessionApiService.useAgent(id, AgentId.of(text(patch, "agentId")));
+        }
+        log.info("PATCH /api/sessions/{} {}", sessionId, patch.properties().stream().map(Map.Entry::getKey).toList());
+        return sessionApiService.getSession(id);
+    }
+
+    private static String text(JsonNode patch, String field) {
+        if (!patch.get(field).isTextual() || patch.get(field).asText().isBlank()) {
+            throw new IllegalArgumentException("A session's " + field + " is a text");
+        }
+        return patch.get(field).asText();
+    }
+
+    @Operation(tags = "Sessions", summary = "Fork a session",
+            description = "A new session that starts where this one stands, with everything said so far, under "
+                    + "the same parent, owner, agent and directories, and on its own from then on.")
+    @PostMapping("/sessions/{sessionId}/fork")
+    public SessionSummary fork(@PathVariable String sessionId) {
+        SessionSummary forked = sessionApiService.fork(SessionId.of(sessionId));
+        log.info("POST /api/sessions/{}/fork → {}", sessionId, forked.id());
+        return forked;
     }
 
     @Operation(tags = "Sessions", summary = "Fork a session as its child",

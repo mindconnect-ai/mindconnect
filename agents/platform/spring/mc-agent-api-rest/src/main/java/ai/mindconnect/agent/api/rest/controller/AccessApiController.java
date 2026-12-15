@@ -7,6 +7,7 @@ import ai.mindconnect.agent.api.service.access.AccessApiService;
 import ai.mindconnect.agent.api.service.access.GrantEdit;
 import ai.mindconnect.agent.api.service.access.Group;
 import ai.mindconnect.agent.api.service.access.GroupEdit;
+import ai.mindconnect.agent.api.service.access.Member;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import io.swagger.v3.oas.annotations.Operation;
@@ -22,10 +23,10 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The groups of the request's namespace and the grants on its definitions, as {@link AccessApiService} keeps
+ * The members and groups of the request's namespace and the grants on its definitions, as {@link AccessApiService} keeps
  * them: for the namespace's managers alone (403 for anyone else). Refusals are answered by {@link ApiErrorAdvice}.
  */
-@Tag(name = "Access", description = "Groups of the namespace, and who may use which agent, tool, MCP server, "
+@Tag(name = "Access", description = "Members and groups of the namespace, and who may use which agent, tool, MCP server, "
         + "vector store, skill, LLM config or workflow. A definition without grants is open to every member; one with grants is for "
         + "the groups (group:<name>) and people (user:<email>) they name and the namespace's managers. "
         + "Managers only (403).")
@@ -63,6 +64,22 @@ public class AccessApiController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGroup(@PathVariable String group) {
         access.deleteGroup(group);
+    }
+
+    @Operation(summary = "List the members", description = "The namespace's members by e-mail address, each in "
+            + "their role (admin or user): its admins, then its users.")
+    @GetMapping("/members")
+    public ApiList<Member> getMembers() {
+        return ApiList.of(access.getMembers());
+    }
+
+    @Operation(summary = "Set a member", description = "Invites the address in the body's role — somebody who has "
+            + "never signed in included, whose first sign-in finds it — or changes the role of a member: "
+            + "{\"role\": \"admin\"}. 400 where the namespace's rules refuse it: the creator stays an admin, the "
+            + "open default namespace lists nobody.")
+    @PutMapping("/members/{email}")
+    public Member putMember(@PathVariable String email, @RequestBody Member edit) {
+        return access.putMember(email, edit);
     }
 
     @Operation(summary = "List the grants on a definition",
