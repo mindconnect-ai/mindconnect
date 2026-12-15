@@ -25,7 +25,7 @@ public interface ToolEnvironment {
      * reads the text set under the setting's key, else the setting's default
      * ({@code null} for a setting without one).
      */
-    default <T> T setting(Setting<T> setting) {
+    default <T> T getSetting(Setting<T> setting) {
         return findString(setting.key()).map(setting.parser()).orElse(setting.defaultValue());
     }
 

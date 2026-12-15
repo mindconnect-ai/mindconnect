@@ -32,7 +32,7 @@ public final class BashToolFactory extends FileRootedToolFactory {
 
     @Override public void bind(ToolEnvironment env) {
         super.bind(env);
-        this.inheritedEnvironment = InheritedEnvironment.of(env.setting(INHERITED_VARIABLES));
+        this.inheritedEnvironment = InheritedEnvironment.of(env.getSetting(INHERITED_VARIABLES));
     }
 
     @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

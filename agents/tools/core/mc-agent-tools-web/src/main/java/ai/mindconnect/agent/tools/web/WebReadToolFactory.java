@@ -40,7 +40,7 @@ public final class WebReadToolFactory implements ToolFactory {
      * (with mc-agent-tools-document, Tika's for documents), and jsoup's for HTML and text last.
      */
     @Override public void bind(ToolEnvironment env) {
-        internalAddresses = env.setting(INTERNAL_ADDRESSES);
+        internalAddresses = env.getSetting(INTERNAL_ADDRESSES);
         List<DocumentTextReader> chain = new ArrayList<>();
         env.find(DocumentTextReader.class).ifPresent(chain::add);
         ServiceLoader.load(DocumentTextReader.class).forEach(chain::add);

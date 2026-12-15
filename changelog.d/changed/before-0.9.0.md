@@ -15,4 +15,5 @@
   builders.
 - **plugin:** `PluginRegistry.setting(Setting)` is now `getSetting(Setting)`,
   beside `findSetting`: `get` returns the value or throws, `find` an
-  `Optional`.
+  `Optional`. `ToolEnvironment.setting(Setting)` is now
+  `getSetting(Setting)` as well.

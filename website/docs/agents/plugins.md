@@ -247,7 +247,7 @@ public List<Setting<?>> settings() {
   `setting(…)`), else the `SettingSource` service under the setting's keys, else the default. Without
   a `SettingSource` every setting has its default.
 - A key that is set and that no installed plugin declared is logged as a warning at the start.
-- A tool reads settings through `ToolEnvironment.setting(…)`, such as `WebSearchToolFactory.API_KEY`;
+- A tool reads settings through `ToolEnvironment.getSetting(…)`, such as `WebSearchToolFactory.API_KEY`;
   `registry.settings()` lists every setting a plugin declared or a tool read.
 - Settings are text, numbers, switches, paths and durations, fixed when the host starts. An object —
   a data source, a clock — is a service, not a setting.

@@ -55,9 +55,9 @@ public final class MapToolEnvironment implements ToolEnvironment {
 
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T setting(Setting<T> setting) {
+    public <T> T getSetting(Setting<T> setting) {
         if (settings == null) {
-            return ToolEnvironment.super.setting(setting);
+            return ToolEnvironment.super.getSetting(setting);
         }
         Object value = settings.apply(setting);
         return value == null || value instanceof String text && text.isBlank()
@@ -101,7 +101,7 @@ public final class MapToolEnvironment implements ToolEnvironment {
         }
 
         /**
-         * Where {@link ToolEnvironment#setting} reads, asked on every call; without one a setting is
+         * Where {@link ToolEnvironment#getSetting} reads, asked on every call; without one a setting is
          * read from the string under its key. A {@code null} or blank answer means the setting's default.
          */
         public Builder settings(Function<Setting<?>, Object> source) {

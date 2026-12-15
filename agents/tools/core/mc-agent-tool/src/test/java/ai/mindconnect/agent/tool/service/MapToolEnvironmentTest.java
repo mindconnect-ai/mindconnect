@@ -53,8 +53,8 @@ class MapToolEnvironmentTest {
 
     @Test
     void a_setting_is_read_from_its_string_without_a_source() {
-        assertThat(MapToolEnvironment.builder().string("tools.key", "set").build().setting(KEY)).isEqualTo("set");
-        assertThat(MapToolEnvironment.builder().string("tools.key", " ").build().setting(KEY)).isEqualTo("fallback");
+        assertThat(MapToolEnvironment.builder().string("tools.key", "set").build().getSetting(KEY)).isEqualTo("set");
+        assertThat(MapToolEnvironment.builder().string("tools.key", " ").build().getSetting(KEY)).isEqualTo("fallback");
     }
 
     @Test
@@ -65,10 +65,10 @@ class MapToolEnvironmentTest {
                 .settings(setting -> values.get(setting.key()))
                 .build();
 
-        assertThat(environment.setting(KEY)).isEqualTo("fallback");
+        assertThat(environment.getSetting(KEY)).isEqualTo("fallback");
         values.put("tools.key", "");
-        assertThat(environment.setting(KEY)).isEqualTo("fallback");
+        assertThat(environment.getSetting(KEY)).isEqualTo("fallback");
         values.put("tools.key", "from source");
-        assertThat(environment.setting(KEY)).isEqualTo("from source");
+        assertThat(environment.getSetting(KEY)).isEqualTo("from source");
     }
 }

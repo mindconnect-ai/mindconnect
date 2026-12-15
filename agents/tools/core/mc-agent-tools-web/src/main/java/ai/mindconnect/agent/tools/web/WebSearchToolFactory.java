@@ -29,7 +29,7 @@ public final class WebSearchToolFactory implements ToolFactory {
     @Override public String group() { return "web"; }
 
     @Override public void bind(ToolEnvironment env) {
-        this.apiKey = env.setting(API_KEY);
+        this.apiKey = env.getSetting(API_KEY);
         this.json = env.get(JsonMapperFactory.class);
     }
 

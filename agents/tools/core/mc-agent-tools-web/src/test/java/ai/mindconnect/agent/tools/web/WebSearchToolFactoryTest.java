@@ -32,7 +32,7 @@ class WebSearchToolFactoryTest {
         assertThat(factory.isAvailable()).isTrue();
     }
 
-    /** Text by key, as the default of {@link ToolEnvironment#setting} reads it. */
+    /** Text by key, as the default of {@link ToolEnvironment#getSetting} reads it. */
     private static ToolEnvironment environment(Map<String, String> text) {
         JsonMapperFactory json = new JsonMapperFactory(List.of());
         return new ToolEnvironment() {
