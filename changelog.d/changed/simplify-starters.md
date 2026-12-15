@@ -33,8 +33,9 @@
   `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
   gone; `build()` is `install()` and `runtime.start()`. In Spring the runtime starts before the web server opens.
   Builders take `settingSource(…)`. A plugin looks up no service while it installs; `decorate` wraps another's.
+  `PluginRegistry.install(plugin)` is `add(plugin)`.
 - **plugins:** **plugins of one name are alternatives** (`Plugin.implementation()`): one is installed — the only one
   or the one `preferPlugin(name, implementation)` names — else the start fails. A service two plugins `provide` fails
   the start, whoever added them; `LlmChatGateway` and `ModelGateway` are now defaults that any `provide` replaces.
 - **hosts without Spring:** a runtime built with `ManagementRuntimeBuilder` gets the extensions from mc-extension-file/-pg on the class path; `AdminUi`/`ChatUi` name all missing services in one start error and mount themselves with `mountOn(UiRouter)` (`AdminScreens`, `ChatScreens`, `UiEndpointRegistrar` and the beans `adminLayout`, `chatRefusalAsToast` are gone); their css/js/img now ship in the service modules (same URLs); `AdminHost` takes no initial-data resolver.
-- **moved:** `HostNamespaceResolver` to `ai.mindconnect.namespace.port.in`; the scripted model to mc-llm-model-scripted (`ai.mindconnect.llm.model.scripted`).
+- **moved:** `HostNamespaceResolver` to `ai.mindconnect.namespace.port.in`; `NamespacedWorkflowStoresAutoConfiguration` is `WorkflowAdminRunAutoConfiguration`; the scripted model to mc-llm-model-scripted (`ai.mindconnect.llm.model.scripted`).
