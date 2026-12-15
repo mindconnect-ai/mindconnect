@@ -27,7 +27,7 @@ public final class PgNamespaceDocuments implements NamespaceDocuments {
     @Override
     public Map<String, ObjectNode> withOwnerOrMembers() {
         Map<String, ObjectNode> found = new LinkedHashMap<>();
-        if (!Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public.mc_namespace"))) {
+        if (!Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "mc_namespace"))) {
             return found;
         }
         // doc -> 'owner' is a JSON null, not an SQL one, when the field is there with null: such a document counts too.

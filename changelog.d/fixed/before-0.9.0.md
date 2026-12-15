@@ -9,3 +9,11 @@
 - **agents:** **the shortest loop program starts without a warning.** With the
   model configs in memory the LLM builder set `persistence.llm-configs.kind`,
   which no installed plugin reads, and the registry warned about it at start.
+- **agents:** **the 0.9.0 data migrations find their tables in a Postgres schema
+  other than `public`.** They looked for `mc_namespace`, `mc_session`,
+  `mc_managed_agent`, `mc_workflow` and the earlier runtime's tables in
+  `public` only. An installation whose connection works in another schema
+  (`currentSchema` in the JDBC URL, or a `search_path`) had its own data
+  skipped and recorded as migrated, or the run broke off with
+  `relation "mc_namespace" does not exist` on every start when `public` held a
+  table its own schema did not. They now look where they read.

@@ -69,6 +69,6 @@ public final class PgEarlierRuntimeData implements EarlierRuntimeData {
     }
 
     private boolean exists(String table) {
-        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table));
+        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, table));
     }
 }
