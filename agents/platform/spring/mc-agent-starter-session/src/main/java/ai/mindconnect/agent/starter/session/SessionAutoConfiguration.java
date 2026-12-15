@@ -23,7 +23,6 @@ import org.springframework.util.ClassUtils;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
 import ai.mindconnect.agent.management.directory.UserHome;
@@ -32,9 +31,6 @@ import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
-import ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin;
-import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -59,8 +55,6 @@ import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin;
-import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
@@ -87,7 +81,6 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
-import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
@@ -149,7 +142,7 @@ public class SessionAutoConfiguration {
         Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         String taskQueue = registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE);
 
-        // Before the runtime's own: the application's services, and the areas beside the agents.
+        // Before the runtime's own: the application's services, and the namespace the LLM configs and workflows are kept in.
         List.of(Plugin.of("application", into -> {
                     // A data source of the application's own is the runtime's; else the runtime makes its pool.
                     hostBean(context, DataSource.class)
@@ -167,9 +160,7 @@ public class SessionAutoConfiguration {
                             List.of(StandardLlmModelBundle.create(), AssemblyAiModelBundle.create()),
                             context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
                     into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }), new NamespaceScopePlugin(), new FileStorePlugin(), new SessionAttachmentPlugin(), new LlmConfigPlugin(),
-                new WorkflowRepositoryPlugin(), new LlmGatewayPlugin(), new ModelGatewayPlugin(),
-                new TranscriptionPlugin())
+                }), new NamespaceScopePlugin())
                 .forEach(registry::install);
 
         var builder = new ManagementRuntimeBuilder()

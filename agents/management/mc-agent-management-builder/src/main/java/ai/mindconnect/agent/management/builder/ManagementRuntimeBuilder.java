@@ -32,7 +32,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * {@link #dataDirectory data directory} unless a {@code PersistenceSetting} keeps a store in memory or in
  * Postgres; the management API over them; the tool registry with the
  * tools of the class path and the program's own; and the built-in tools — bash, files — working in
- * each session's working directory. The model is said as {@link SessionRuntimeBuilder} says it.
+ * each session's working directory; the uploads, the files attached to a session, the workflows and
+ * transcription. The model is said as {@link SessionRuntimeBuilder} says it.
  *
  * <pre>{@code
  * try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
@@ -70,12 +71,14 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
     public ManagementRuntimeBuilder model(LlmConfig... config) {
         sessionRuntimeBuilder.model(config);
+        part.modelGiven = true;
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#chatGateway}. */
     public ManagementRuntimeBuilder chatGateway(LlmChatGateway gateway) {
         sessionRuntimeBuilder.chatGateway(gateway);
+        part.modelGiven = true;
         return this;
     }
 
@@ -88,6 +91,7 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#modelGateway}. */
     public ManagementRuntimeBuilder modelGateway(ModelGateway gateway) {
         sessionRuntimeBuilder.modelGateway(gateway);
+        part.modelGiven = true;
         return this;
     }
 
@@ -248,7 +252,8 @@ public final class ManagementRuntimeBuilder {
     /**
      * The registry the installation is installed in, for a host that asks it for more than the
      * management API. Whatever the host installed into it before comes before the installation's
-     * plugins. The runtime starts it and closes it with itself.
+     * plugins; where it provides an {@code LlmModelBundle} and no model is named here, the models are
+     * those of the stored LLM configs. The runtime starts it and closes it with itself.
      */
     public ManagementRuntimeBuilder registry(PluginRegistry registry) {
         part.registry = registry;

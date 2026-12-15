@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
@@ -83,7 +85,8 @@ class AccessPluginCoverageTest {
     private static final Set<Class<?>> PROTECTED = Set.of(AgentManagement.class, SessionManagement.class,
             SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
-            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class);
+            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class,
+            SessionAttachmentService.class, TranscriptionService.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(

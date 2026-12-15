@@ -36,6 +36,8 @@ final class ManagementRuntimeFactory {
         // Before the plugins are chosen: which stores are on files decides which of them are installed.
         SettingService settingService = registry.get(SettingService.class);
         part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));
+        // First, after what the host installed itself: the areas beside the agents, which the agents' plugins use.
+        AreaPlugins.of(registry, part).forEach(registry::install);
         sessionRuntimeBuilder.registry(registry);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the

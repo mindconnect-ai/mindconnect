@@ -25,6 +25,8 @@ final class ManagementPart {
     /** {@code null} while the user's agents are off. */
     Path userAgentDirectory;
     boolean userHomes;
+    /** Whether the program named the model: configs, a chat gateway or a model gateway. */
+    boolean modelGiven;
     /** {@code null} for a registry of the runtime's own. */
     PluginRegistry registry;
     /** {@code null} for one the runtime makes: the calling thread's scope, {@code Scope.local()} where none is bound. */
