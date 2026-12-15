@@ -209,6 +209,33 @@ store.removeMember(ref);   // a document of the store leaves the index; a stored
 A search only ever sees the store's members, and may narrow down further — to
 some of them, by metadata.
 
+The handle also chunks for itself and shows what it holds:
+
+```java
+EntityRef file = EntityRef.file(fileId);
+if (!store.isIngested(file)) {
+    String summary = store.ingest(file, "handbook.md", text);   // chunks, embeds and lists it
+}
+Set<EntityRef> picked = store.select(List.of(EntitySelector.of(fileId).withType(EntityType.FILE)));
+ChunkPage page = store.findChunks(Optional.of(picked), Optional.of("holiday"), 0, 20);
+List<IndexedEntity> members = store.findIndexedMembers();   // owner, version and chunk count of each
+VectorStore uploads = vectorStores.getOrCreateChatStore(sessionId, Optional.of(userId));
+```
+
+- `ingest(ref, name, text)` chunks the text with `DefaultChunker`'s defaults
+  ([Splitting text](#splitting-text)) and indexes it; each chunk carries `name` as its `file` metadata.
+  It returns a sentence for people. A stored file indexed already is only listed.
+- `isIngested(ref)` says whether `ingest` would embed nothing. Only a stored file can be told without
+  its text: for a document it is always `false`. `isIndexed(ref)` asks at any version.
+- `select(selectors)` returns the members an `EntitySelector` picks: by id, and by type, source or
+  container where the id alone is ambiguous.
+- `findChunks(within, text, offset, limit)` is one page of the members' chunks, among `within` only and
+  containing `text`, both optional; `ChunkPage.total()` counts them all.
+- `findIndexedMembers()` lists the members as the index knows them.
+- `VectorStoreService.getOrCreateChatStore(chat, user)` returns a chat's upload store, made from the
+  `chat-uploads` template and owned by `user`
+  ([A chat's upload store belongs to its user](#a-chats-upload-store-belongs-to-its-user)).
+
 ### Indexes
 
 A store says what belongs together; an **index** says where its chunks are

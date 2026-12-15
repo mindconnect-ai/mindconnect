@@ -410,3 +410,75 @@ The application reaches what its plugin provides through the bean `PluginRegistr
 `registry.get(AuditLog.class)`; `LocalManagementRuntime` (also injected as `ManagementRuntime`)
 is a bean as well, and `SessionService` and `TurnService` are `runtime.get(…)`.
 
+
+## Writing your own starter
+
+A library that brings a feature to Spring hosts is packaged the way the SDK's own starters are
+(`mc-agent-starter-registry`, `mc-agent-starter-mcp`, `mc-agent-starter-virtual-env`). The module depends on
+`mc-agent-starter-session` and `spring-boot-autoconfigure` and holds one auto-configuration class:
+
+```java
+@AutoConfiguration
+@ConditionalOnProperty(prefix = "mindconnect.audit", name = "enabled", havingValue = "true", matchIfMissing = true)
+public class AuditAutoConfiguration {
+
+    /** What works without Spring too: the library's plugin, with its settings, services and hooks. */
+    @Bean
+    Plugin audit() {
+        return new AuditPlugin();
+    }
+
+    /** An object Spring makes; the application's own bean takes its place. */
+    @Bean
+    @ConditionalOnMissingBean
+    AuditSink auditSink() {
+        return new LogAuditSink();
+    }
+
+    /** The sink as a service of the runtime: the plugin asks for it, registry.get(AuditSink.class). */
+    @Bean
+    Plugin auditSinkService(ApplicationContext context) {
+        return new SpringServiceBeanPlugin("audit-sink", context, AuditSink.class);
+    }
+}
+```
+
+The class is listed in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`,
+one class name a line:
+
+```text
+com.example.audit.AuditAutoConfiguration
+```
+
+- **The way in is a `Plugin` bean.** In `install` it provides and contributes like any plugin
+  ([Plugins and the plugin registry](./plugins.md)). The session starter installs every `Plugin` bean
+  after its own, in Spring's bean order.
+- **No order relative to `SessionAutoConfiguration` is needed** for that: the SDK's starters carry a plain
+  `@AutoConfiguration`. An order is stated only for a `@ConditionalOnBean`, which sees the beans registered
+  before: the MCP starter's second class is `@AutoConfiguration(after = McpGatewayAutoConfiguration.class)`,
+  and the workflow starter, whose condition is the `ScopeSupplier` bean, names
+  `afterName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"`.
+- **Settings** are declared by the plugin ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares))
+  and read with `registry.setting(…)`; in a Spring host the key `audit.keep-days` is the property
+  `mindconnect.audit.keep-days`. A bean method that needs a value before the runtime exists reads it the
+  same way with `PropertySetting.read(environment, setting)`.
+- **Objects Spring makes** are listed with `SpringServiceBeanPlugin(name, context, types…)`
+  ([above](#the-applications-own-services)). Give it a name no other plugin has: plugins of one name are
+  [alternatives](./plugins.md#alternatives-one-name-several-implementations).
+- **A service of the runtime is asked of the runtime, not injected.** A bean that needs one injects
+  `PluginRegistry` or `ManagementRuntime` and calls `registry.get(X.class)`; the starter exports no
+  other beans ([above](#the-beans-the-starter-exports)).
+- **Conditions.** `@ConditionalOnPersistence(Persistence.POSTGRES)` (package
+  `ai.mindconnect.agent.starter.session.setting`) applies where `mindconnect.persistence.kind` is of that
+  kind; `@Conditional(UserStoreCondition.class)` where the installation keeps users somebody can sign in
+  as. The rest are Spring's: `@ConditionalOnProperty` for a switch, `@ConditionalOnWebApplication` and
+  `@ConditionalOnClass(name = …)` for web parts and optional modules. For a value that may come from an
+  empty placeholder, the virtual-env starter uses
+  `@ConditionalOnExpression("!'${mindconnect.virtual-env.client.url:}'.isBlank()")`, since
+  `@ConditionalOnProperty` counts an empty value as set.
+
+**When not to write a starter.** A feature that needs nothing of Spring is a plain `Plugin` listed in
+`META-INF/services/ai.mindconnect.plugin.Plugin`. Every builder finds it through `ServiceLoader`, the
+session starter's too, so it works in a Spring host and in a program without Spring
+([Plugins found on the class path](./plugins.md#plugins-found-on-the-class-path)). Write a starter only
+for what Spring must make or decide: beans, conditions, web endpoints.

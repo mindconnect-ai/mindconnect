@@ -89,6 +89,7 @@ one:
 | `retry` | object? | Optional. `enabled`, `maxAttempts`, `baseBackoffMillis`, `maxBackoffMillis`. **Omitting the block means no retry at all** — the built-in defaults only apply when the block is present and enabled. |
 | `fallbackModels` | string[]? | Optional. Other configs, by name, to try in order when this one is rate-limited (HTTP 429) or the provider is overloaded (529) — after `retry` is exhausted. Point them at a different provider: its limit is a different limit. A fallback may name an alias. Omitted or `[]` means the call fails with the rate-limit error. Chat configs only. |
 | `isAlias` / `delegatesTo` | bool / string | Alias configs forward to another config by name — useful to give a stable name (`agent-default`) that you can repoint. |
+| `version` | int? | Written by the store, not by you: `1` at the first save, one higher with each save. A save that carries a version is refused when the stored one is no longer the same (somebody saved meanwhile); a config without one, such as a file in `initial-data/`, is saved without that check. Leave it out of a file you write. |
 
 :::info Env-var placeholders
 `name`, `model`, `baseUrl` and `apiKey` support `${VAR}` / `${VAR:default}`,
