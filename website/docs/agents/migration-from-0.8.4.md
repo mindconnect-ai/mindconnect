@@ -27,10 +27,12 @@ change. This page lists everything that changed between the tag `v0.8.4` and
    `mc-agent-starter-session` (or `mc-agent-starter-bundle`).
 5. Decide about approvals: tools that change things now **ask by default**
    ([below](#tools-that-change-things-ask-first)).
-6. Rename the [setting keys](#renamed-setting-keys) (the old ones still work
+6. On a server with several users, check [who may do what](#who-may-do-what)
+   and the [new defaults](#new-defaults-on-a-server).
+7. Rename the [setting keys](#renamed-setting-keys) (the old ones still work
    in @mc.version@ and log a warning).
-7. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
-8. Start once, read the log for the migration lines and warnings.
+8. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
+9. Start once, read the log for the migration lines and warnings.
 
 ## Dependencies
 
@@ -148,6 +150,16 @@ The types most programs name:
 | `MailProvider` | `ai.mindconnect.mail` | `ai.mindconnect.mail.port.out` |
 | `CalendarProvider` | `ai.mindconnect.calendar` | `ai.mindconnect.calendar.port.out` |
 | `MessageRepository` | `ai.mindconnect.message.port.out` | gone: the conversation area, `ai.mindconnect.conversation` |
+| `MailTools`, `MailToolProvider`, `OfficeTool`, `Accounts` | `ai.mindconnect.office.tools` | `ai.mindconnect.agent.tools.mail` |
+| `CalendarTools`, `CalendarToolProvider` | `ai.mindconnect.office.tools` | `ai.mindconnect.agent.tools.calendar` |
+| `LocalMcpGateway`, `LocalMcpRegistryAdmin`, `McpStartPolicy` | `ai.mindconnect.mcp.gateway.local` | `ai.mindconnect.mcp.gateway.service` |
+| `Skill`, `SkillRepository` | `ai.mindconnect.agent.runtime.skill` | `ai.mindconnect.agent.management.skill.domain`, `….skill.port.out` |
+| `LlmCallTrace` | `ai.mindconnect.agent.runtime.domain` | `ai.mindconnect.agent.plugin.llmtrace.domain` |
+| `TokenCounter` | `ai.mindconnect.agent.runtime.port.out` | `ai.mindconnect.agent.session.port.out` |
+| `DefaultChunker`, `DirectIngestion` | `ai.mindconnect.vectorstore.tools` | `ai.mindconnect.vectorstore.service` (`mc-vector-store`) |
+| `AtomicFiles`, `McEnv` | `ai.mindconnect.common.util` | `ai.mindconnect.common.file`, `ai.mindconnect.common.env` |
+| `EncryptionHelper` | `ai.mindconnect.common.util.encryption` | `SecretCipher` in `ai.mindconnect.common.crypto` |
+| `SharedLockStore` | `ai.mindconnect.taskqueue` (`mc-task-queue`) | `ai.mindconnect.sharedlock` (`mc-shared-lock`) |
 | `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
 
 A tool factory changes its signature: `Tool create(AgentTool, ToolCallScope)`
@@ -162,6 +174,14 @@ extension jar with tools is rebuilt against `mc-agent-tool-api`.
 `with…` methods; the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
 `mistral(…)`, `azureOpenAi(…)`, `deepSeek(…)`, `together(…)`,
 `openRouter(…)` and the others are gone. Stored configs read unchanged.
+
+Chunking: the static `DefaultChunker.chunk(text[, maxTokens, overlapTokens])` is
+`DefaultChunker.of(counter).withMaxTokens(…).withOverlapTokens(…).chunk(text)`,
+with `TokenCounter.ESTIMATE` for the count 0.8.4 used (four characters a token).
+The static `DirectIngestion.ingest(…)` is called on `DirectIngestion.of(chunker)`.
+`vector_ingest_file` counts with the runtime's `TokenCounter`, and a file is
+embedded once: a later ingest skips it unless the chunker changed. 0.8.4 embedded
+it at every ingest.
 
 ## ServiceLoader files
 
@@ -232,6 +252,52 @@ list is read as `ask`). A rule names a tool, never an alias. "Allow for this
 session" (`approveForSession`, formerly `approveAlways`) is remembered for the
 session everywhere, also in the directory runtime, which no longer writes it into
 `settings.json`. The whole decision: [who may call a tool](./approvals.md#which-calls-ask).
+
+## Who may do what
+
+One access policy now decides who may read, use, change or manage sessions,
+agents, tools, stores, skills, LLM configs, workflows and MCP servers. 0.8.4
+checked a session's owner in the REST API and the namespace role in the Admin
+UI; its Java services checked nothing. The rules, groups and settings:
+[Permissions](./permissions.md#the-default-rules).
+
+- **The levels.** `READ` to see a thing, `USE` to chat with an agent, search a
+  store or have a tool called, `WRITE` to change a session or write into a
+  store, `DELETE`, and `MANAGE` to create, change and delete agents, tools,
+  stores, skills, LLM configs, workflows and MCP servers. Every user of a
+  namespace has `READ` and `USE` on its configuration; `MANAGE` is for the
+  namespace's admins and for every user of the open default namespace.
+- **In Java.** `ManagementRuntimeBuilder` installs the checks by default
+  (`AccessPlugin`, `mc-namespace-access`): the services of a `ManagementRuntime`
+  answer for the user of the scope. What that user may not read is not found;
+  what they may read but not do throws `AccessDeniedException`. Code that works
+  for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)`,
+  `callAsSystem(…)` or `runIn(Scope.system(namespace), …)`.
+  `ScopeSupplier.fixed(…)` is gone: `withHome(…)`, `local()` or `strict()`.
+  The checks are an optional plugin: `.without(AccessPlugin.class)` checks
+  nothing, as in 0.8.4, and `SessionRuntimeBuilder` and `AgentLoopBuilder` never
+  install it.
+- **Over REST.** Another user's session still answers 404. New: a namespace
+  admin reads and deletes the other users' sessions, lists them with
+  `GET /api/sessions?all=true`, and gets 403 on a chat, steer or cancel
+  in them unless `mindconnect.access.admin-writes-foreign-sessions=true`. An
+  agent, skill, LLM config, workflow or store the caller may not read answers
+  404, one they may read but not change 403
+  ([where the REST API asks](./permissions.md#spring)).
+- **MCP servers that run on the host** (`PROCESS`, `DOCKER`) are registered
+  only by the installation's admins: `mindconnect.access.installation-admins`,
+  user ids or e-mail addresses, comma-separated, empty by default. With sign-in
+  off the dev user is one.
+
+### New defaults on a server
+
+| What | @mc.version@ | To get the 0.8.4 behaviour |
+|---|---|---|
+| Creating a namespace in the Admin UI | only the installation's admins ([who may create a namespace](./admin-ui/deploying.md#who-may-create-a-namespace)) | `MC_NAMESPACE_CREATORS=*` (`mindconnect.access.namespace-creators`), or list user ids or addresses |
+| A `${VAR}` in a config or workflow written in the Admin UI | reads the user's and the namespace's variables, and of the server's only the names the seed configs use ([the list](./environment-variables.md#which-server-variables-a-var-may-read)) | `MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES`: more names, comma-separated, or `*` |
+| A tool a user added to their own chats | stays out unless it only reads (`web_search`, `file_read`, `mail_read`, …) or an admin ticks **Users may add** in its settings ([tools per user](./tools-per-user.md#a-tool-switched-on-for-one-user)) | tick **Users may add** for the tool |
+| A tool's `baseDir` (`mindconnect.tools.namespace-confined`, default `true`; the shipped apps set it only in their `server` profile) | must lie inside `<data.base-dir>/<namespace>/`; one elsewhere is ignored with a warning | move the files there, or `MC_TOOLS_NAMESPACE_CONFINED=false` |
+| An extension's route outside `/admin/<id>/`, `/ext/<id>/` and `/api/<id>/`, such as `/api/jobs/**` | ignored and reported on the Extensions page; an extension's REST API moves to `/api/<id>/…` ([route homes](./extensions.md#route-homes)) | none |
 
 ## Renamed setting keys
 
@@ -304,7 +370,9 @@ config you stored yourself is not changed.
 - `GET /api/version` is new and answered without sign-in: `{"version": "…", "api": 2}`.
   `api` rises only when the REST or SSE API breaks; a server without the endpoint
   (0.8.4 and earlier) speaks `1`. A client asks it first, and a client written for
-  0.8.4 has to be updated ([REST API](./rest-api.md#version)).
+  0.8.4 has to be updated ([REST API](./rest-api.md#version)). The published
+  clients (`mc-clients`: launcher, chat, VS Code extension) up to 1.5.0 speak `1`;
+  a @mc.version@ server needs their next release, which speaks `2`.
 - `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
   type, status, workingDirectory, additionalDirectories, createdAt, turnId,
   turnStatus, agentOutdated, agentChangedInSession}`;
@@ -333,6 +401,25 @@ config you stored yourself is not changed.
   `REJECTED`, `TIMED_OUT`, `ANSWERED`) in place of the approval frames. `GET /api/sessions/{id}/interruptions`
   lists the open questions of the whole session tree and `POST …/interruptions/{interruptionId}/answer`
   answers one, in place of `…/approvals` ([REST API](./rest-api.md#interruptions)).
+- An approval is answered with a JSON body, no longer with `?approved=&scope=`:
+  `{"approved": true}`, with `"remember": true` for the rest of the session (was
+  `scope=session`), `{"approved": false, "text": "…"}` to reject, `{"text": "…"}`
+  for a question. The answer is `{turns, notDelivered}`: 200 when delivered, 404
+  when nothing waits under that id. `POST …/approvals/{callId}/continue` is gone
+  and the answer has no stream: the turn goes on on `GET /api/sessions/{id}/stream`.
+  The `incomplete` frame lists `interruptions` (was `pendingApprovals`).
+- `tool_call_started`, `tool_call_result` and `tool_call_failed` carry the call's
+  `callId`; `durationMs` is `null` where nobody measured it. The frames
+  `reviewing`, `reviewer_decision`, `response_revised` and `sub_agent_error` are no
+  longer sent, and the fields `reviewerName`, `finalText` and `blocked` are gone:
+  `sub_agent_done` carries the sub-agent's answer in `text`
+  ([the frames](./rest-api.md#chat)).
+- Every `409 Conflict` has the body `{error, code, expectedVersion, storedVersion}`,
+  with the code `STALE_VERSION`, `NAME_TAKEN`, `READ_ONLY`, `UNFINISHED_TURN` or
+  `WRONG_KIND` ([REST API](./rest-api.md#refusals)). In 0.8.4 only a stale version
+  had it; a taken skill name answered plain text.
+- `DELETE /api/sessions/{id}/messages` answers 409 (`UNFINISHED_TURN`) for messages
+  of a turn that has not ended: cancel the turn first.
 - In Java, a cancelled turn is the event kind `cancelled`
   (`EventType.CANCELLED`, `SessionStreamEvent.Cancelled`) and `error`
   (`EventType.FAILED`, `SessionStreamEvent.Failed`) is a failed turn only.
