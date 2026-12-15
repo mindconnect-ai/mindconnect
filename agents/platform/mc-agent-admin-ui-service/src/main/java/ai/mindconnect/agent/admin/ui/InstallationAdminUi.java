@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.agent.admin.ui.extension.ExtensionListPage;
 import ai.mindconnect.agent.admin.ui.extension.ExtensionUiService;
 import ai.mindconnect.agent.admin.ui.initialdata.InitialDataUpdateUiService;
@@ -47,7 +48,7 @@ public final class InstallationAdminUi {
         WorkflowDataRepository workflowDataRepository = input.workflowDataRepository();
         ExtensionService extensionService = runtime.get(ExtensionService.class);
         BundledSeedReader bundledSeedReader = new BundledSeedReader(objectMapper, BundledSeedReader.CLASSPATH,
-                input.host().initialDataResolver(), runtime.get(JsonMapperFactory.class));
+                InitialData::onClasspath, runtime.get(JsonMapperFactory.class));
 
         this.initialDataUpdateService = new InitialDataUpdateService(llmConfigRepository, agentManagement,
                 skillRepository, workflowDataRepository, objectMapper, runtime.find(SecretCipher.class),

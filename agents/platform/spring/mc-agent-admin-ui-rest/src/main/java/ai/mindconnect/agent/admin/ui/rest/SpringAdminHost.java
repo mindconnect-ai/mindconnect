@@ -24,7 +24,6 @@ import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
 import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -55,7 +54,7 @@ final class SpringAdminHost {
                         ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
                 runtime.find(RegistryService.class).isPresent()
                         ? AdminHost.AgentRegistry.INSTALLED : AdminHost.AgentRegistry.ABSENT,
-                httpClient, InitialDataPatternResolver::resolve);
+                httpClient);
     }
 
     static AdminExtensionInput extensionInput(PluginRegistry registry, ObjectProvider<SuiAssetRegistry> assetRegistry,

@@ -107,6 +107,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-credentials-api</artifactId>
         </dependency>
         <!-- OAuthConnections (the tool connections): a class of the implementation. -->
