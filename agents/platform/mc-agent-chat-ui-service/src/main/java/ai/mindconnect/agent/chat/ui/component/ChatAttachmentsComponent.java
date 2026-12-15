@@ -81,8 +81,9 @@ public final class ChatAttachmentsComponent {
 
     private static String reach(SessionAttachment f, long chunks) {
         if (f.isImage()) return "image with the next message";
-        String search = chunks + (chunks == 1 ? " searchable chunk" : " searchable chunks");
-        return f.isPdf() ? "document with the next message · " + search : search;
+        String access = f.indexed() ? chunks + (chunks == 1 ? " searchable chunk" : " searchable chunks")
+                : "file the agent reads";
+        return f.isPdf() ? "document with the next message · " + access : access;
     }
 
     public static ai.mindconnect.ui.model.UiUpload attachZone(
@@ -92,7 +93,7 @@ public final class ChatAttachmentsComponent {
                 .multiple()
                 .dropText(imagesOnly
                         ? "Drop images here — they travel with your next message"
-                        : "Attach files (searchable by the agent)")
+                        : "Attach files (the agent can read them)")
                 .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
                 .uploadTo(ChatFileRoutes.ATTACH.url(sessionId.value()));
         return imagesOnly ? zone.accept("image/*") : zone;
