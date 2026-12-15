@@ -36,8 +36,12 @@ one. `snapshot.txt` next to it names the current build (version, commit, build
 time); the second line reads the version from it.
 
 These are development builds, replaced in place whenever the snapshot workflow
-runs. Released versions live on [Maven
-Central](https://central.sonatype.com/namespace/ai.mindconnect).
+runs. A released version's runnable jars are assets of its GitHub release, each
+with a `.sha256`:
+`https://github.com/mindconnect-ai/mindconnect/releases/download/v<version>/mc-agent-admin-ui-app-<version>-exec.jar`,
+and `mc-agent-cli-<version>-exec.jar` beside it. The libraries are on [Maven
+Central](https://central.sonatype.com/namespace/ai.mindconnect); the
+applications' runnable jars are not.
 
 Prefer not to touch a terminal at all? The [desktop
 launcher](https://github.com/mindconnect-ai/mc-clients/releases/latest)

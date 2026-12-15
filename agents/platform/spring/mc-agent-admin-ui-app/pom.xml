@@ -275,11 +275,15 @@
                         <id>repackage</id>
                         <goals><goal>repackage</goal></goals>
                         <configuration>
-                            <!-- The plain jar stays the main artifact (that is
-                                 what goes to Central); the runnable one rides
-                                 along as -exec.jar, which is what the desktop
-                                 launcher downloads and starts. -->
+                            <!-- The plain jar stays the main artifact and is
+                                 what goes to Central (mc-commercial builds on it).
+                                 The runnable one is written to target/ as -exec.jar
+                                 but not attached, so neither install nor Central
+                                 carries it: the release workflow puts it on the
+                                 GitHub release, where the clients download it, and
+                                 the Dockerfile takes it from target/. -->
                             <classifier>exec</classifier>
+                            <attach>false</attach>
                         </configuration>
                     </execution>
                 </executions>

@@ -109,7 +109,7 @@ jobs:
             --title "Snapshot $GITHUB_REF_NAME · $VERSION ($(date -u +%Y-%m-%d))" \
             --notes "Version \`$VERSION\`, built from \`$GITHUB_REF_NAME\` at ${GITHUB_SHA::7}.
 
-          Not a release: these assets are replaced in place whenever the snapshot workflow runs for this branch. \`main\` publishes to \`snapshot\`; any other branch to \`snapshot-<branch>\`, with \`/\` in the name turned into \`-\`. For something that stays put, take a version from [Maven Central](https://central.sonatype.com/namespace/ai.mindconnect) or a tagged release.
+          Not a release: these assets are replaced in place whenever the snapshot workflow runs for this branch. \`main\` publishes to \`snapshot\`; any other branch to \`snapshot-<branch>\`, with \`/\` in the name turned into \`-\`. For something that stays put, take a tagged release: it carries the same runnable jars of its version.
 
           \`\`\`bash
           curl -LO $base/mc-agent-admin-ui-app-$VERSION-exec.jar
