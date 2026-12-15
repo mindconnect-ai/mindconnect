@@ -98,7 +98,7 @@ class McpServerReadAccessTest {
     void saving_over_a_server_one_may_not_read_is_not_found() throws Exception {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.provide(AccessGuard.class, () -> guard);
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
             admin.save(new McpServerRegistration(McpServerId.of("secret"), "secret", null, true, "secret",
@@ -121,7 +121,7 @@ class McpServerReadAccessTest {
     void a_server_one_may_not_read_is_neither_listed_nor_opened_but_still_serves_the_agents() throws Exception {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.provide(AccessGuard.class, () -> guard);
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
             admin.save(new McpServerRegistration(McpServerId.of("secret"), "Hidden Vault", null, true, "vault",
@@ -155,7 +155,7 @@ class McpServerReadAccessTest {
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.provide(AccessGuard.class, () -> guard);
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             McpRegistryAdmin admin = registry.get(McpRegistryAdmin.class);
             admin.save(new McpServerRegistration(McpServerId.of("secret"), "Hidden Vault", null, true, "vault",

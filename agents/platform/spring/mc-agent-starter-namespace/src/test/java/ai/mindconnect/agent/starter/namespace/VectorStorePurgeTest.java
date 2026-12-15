@@ -27,7 +27,7 @@ class VectorStorePurgeTest {
 
     private static PluginRegistry runtimeWithTheNamespaceHost() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new NamespaceAutoConfiguration().namespaceHost(id -> Optional.empty(),
+        registry.add(new NamespaceAutoConfiguration().namespaceHost(id -> Optional.empty(),
                 new StaticListableBeanFactory().getBeanProvider(NamespacePurge.class)));
         return registry;
     }

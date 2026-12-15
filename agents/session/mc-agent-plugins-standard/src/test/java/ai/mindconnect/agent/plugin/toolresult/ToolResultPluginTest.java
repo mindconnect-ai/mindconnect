@@ -68,7 +68,7 @@ class ToolResultPluginTest {
 
     ToolResultPluginTest() {
         registry.provide(SessionStore.class, ToolResultPluginTest::store);
-        registry.install(new ToolResultPlugin());
+        registry.add(new ToolResultPlugin());
     }
 
     @Test

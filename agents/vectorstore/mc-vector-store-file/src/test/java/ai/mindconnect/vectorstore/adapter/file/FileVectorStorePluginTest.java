@@ -41,8 +41,8 @@ class FileVectorStorePluginTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         return registry.get(VectorStoreService.class);
     }
 
@@ -102,8 +102,8 @@ class FileVectorStorePluginTest {
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.POSTGRES));
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
 
         assertThat(registry.get(VectorStorePersistence.class)).isNotInstanceOf(FileVectorStorePersistence.class);
         assertThat(registry.get(VectorStoreService.class).findIndexes()).extracting(IndexView::location)

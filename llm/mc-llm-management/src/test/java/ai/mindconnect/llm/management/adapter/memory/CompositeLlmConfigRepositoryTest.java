@@ -87,7 +87,7 @@ class CompositeLlmConfigRepositoryTest {
             registry.provide(SecretCipher.class, () -> new SecretCipher("0123456789abcdef"));
             registry.provide(ReadOnlyLlmConfigRepository.class,
                     () -> new ReadOnlyLlmConfigRepository(List.of(configured)));
-            registry.install(new LlmConfigPlugin());
+            registry.add(new LlmConfigPlugin());
             LlmConfigRepository configs = registry.get(LlmConfigRepository.class);
 
             assertThat(configs).isInstanceOf(CompositeLlmConfigRepository.class);
@@ -101,7 +101,7 @@ class CompositeLlmConfigRepositoryTest {
     @Test
     void without_a_read_only_repository_the_plugin_keeps_the_store_alone() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new LlmConfigPlugin());
+            registry.add(new LlmConfigPlugin());
 
             assertThat(registry.get(LlmConfigRepository.class)).isNotInstanceOf(CompositeLlmConfigRepository.class);
         }

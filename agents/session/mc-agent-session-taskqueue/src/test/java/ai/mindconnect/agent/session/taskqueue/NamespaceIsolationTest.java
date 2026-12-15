@@ -89,7 +89,7 @@ class NamespaceIsolationTest {
 
     @BeforeEach
     void assemble_a_runtime_for_several_namespaces() {
-        registry.install(provides(into -> {
+        registry.add(provides(into -> {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
@@ -110,13 +110,13 @@ class NamespaceIsolationTest {
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         }));
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new TaskQueuePlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.start();
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {

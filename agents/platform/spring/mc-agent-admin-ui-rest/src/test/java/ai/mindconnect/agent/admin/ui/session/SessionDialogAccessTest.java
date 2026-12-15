@@ -136,7 +136,7 @@ class SessionDialogAccessTest {
         ai.mindconnect.agent.management.service.DefaultSessionWorkspaceManagement.install(registry);
         // The installation's rules, as the runtime has them; without sign-in the open default namespace's users oversee.
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
-        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+        registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
         LocalManagementRuntime runtime = RegistryRuntime.over(registry);
 

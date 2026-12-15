@@ -50,13 +50,13 @@ class LlmGatewayConfiguration {
     PluginRegistry llmRegistry(Environment environment, BoundTenantScope scope, ObjectProvider<DataSource> dataSource) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(environment.getProperty("mindconnect." + key)));
-        registry.install(Plugin.of("application", into -> {
+        registry.add(Plugin.of("application", into -> {
             into.provide(TenantScope.class, () -> scope);
             into.provide(LlmModelBundle.class, StandardLlmModelBundle::create);
             ApplicationDataSource.provide(into, dataSource);
         }));
         List.of(new JacksonPlugin(), new LlmJsonPlugin(), new LlmConfigPlugin(), new FileLlmConfigPlugin(),
-                new PgLlmConfigPlugin(), new LlmGatewayPlugin()).forEach(registry::install);
+                new PgLlmConfigPlugin(), new LlmGatewayPlugin()).forEach(registry::add);
         registry.start();
         return registry;
     }

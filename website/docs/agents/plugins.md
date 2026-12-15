@@ -188,7 +188,8 @@ Spring Boot application a `Plugin` bean is installed as well.
 
 ## Start and close
 
-A host adds its plugins and settings, the registry **installs** them all, then the host **starts** it.
+A host **adds** its plugins and settings (`add(plugin)`, `preferPlugin`, `set`), the registry **installs**
+them, one per name, at the first look-up or at the start, then the host **starts** it.
 The start and the close are hook points of the registry, `RegistryHook`, which a plugin hooks in
 `install` like any other:
 
@@ -255,7 +256,7 @@ How a program gives the values is on [Guards and hooks](./guards-and-hooks.md#gi
 ## The registry of a runtime
 
 Each runtime has one registry, a `DefaultPluginRegistry` the builder makes. A host that wants more
-than the runtime hands out makes its own and passes it with `registry(…)`; what it installed or
+than the runtime hands out makes its own and passes it with `registry(…)`; what it added or
 provided there before comes first, and the runtime starts and closes it. From `SettingsDemo`:
 
 ```java

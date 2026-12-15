@@ -33,8 +33,8 @@ class JacksonPluginTest {
     @Test
     void the_factory_and_the_shared_mapper_have_every_contributed_module() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin());
-        registry.install(CONTRIBUTING);
+        registry.add(new JacksonPlugin());
+        registry.add(CONTRIBUTING);
         registry.start();
 
         assertThat(registry.get(JsonMapperFactory.class).create().writeValueAsString(HELLO)).isEqualTo("\"hello\"");
@@ -45,8 +45,8 @@ class JacksonPluginTest {
     void the_shared_mapper_is_built_as_the_host_says() throws Exception {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.contribute(JsonMapperCustomizer.class, mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT));
-        registry.install(new JacksonPlugin());
-        registry.install(CONTRIBUTING);
+        registry.add(new JacksonPlugin());
+        registry.add(CONTRIBUTING);
         registry.start();
 
         assertThat(registry.get(ObjectMapper.class).writeValueAsString(Map.of("a", HELLO)))

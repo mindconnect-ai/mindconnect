@@ -82,7 +82,7 @@ public final class SessionFixture {
                 .thenAnswer(call -> store.findById(call.getArgument(0)));
         registry.provide(SessionService.class, () -> found);
         // The installation's rules, as the runtime has them: without namespaces, nobody oversees anybody.
-        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+        registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
         this.registry = registry;
         overTheRegistry();

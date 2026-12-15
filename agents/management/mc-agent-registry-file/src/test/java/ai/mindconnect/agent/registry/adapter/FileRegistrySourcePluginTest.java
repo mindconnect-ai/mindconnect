@@ -29,7 +29,7 @@ class FileRegistrySourcePluginTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.set(SharedSetting.DATA_DIRECTORY, dir);
-        registry.install(new FileRegistrySourcePlugin());
+        registry.add(new FileRegistrySourcePlugin());
         registry.start();
         RegistrySourceRepository sources = registry.get(RegistrySourceRepository.class);
 

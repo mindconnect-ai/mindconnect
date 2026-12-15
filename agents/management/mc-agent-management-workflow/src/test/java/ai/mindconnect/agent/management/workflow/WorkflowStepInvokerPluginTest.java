@@ -29,7 +29,7 @@ class WorkflowStepInvokerPluginTest {
         registry.provide(ToolRegistry.class, () -> {
             throw new AssertionError("the tool registry is made at start");
         });
-        registry.install(new WorkflowStepInvokerPlugin());
+        registry.add(new WorkflowStepInvokerPlugin());
         registry.start();
 
         assertThat(ToolInvokers.getOrNull()).isInstanceOf(RuntimeToolInvoker.class);
@@ -38,7 +38,7 @@ class WorkflowStepInvokerPluginTest {
     @Test
     void without_a_tool_registry_the_steps_are_left_alone() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new WorkflowStepInvokerPlugin());
+        registry.add(new WorkflowStepInvokerPlugin());
         registry.start();
 
         assertThat(ToolInvokers.getOrNull()).isNull();

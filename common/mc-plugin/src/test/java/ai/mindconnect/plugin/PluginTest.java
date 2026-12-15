@@ -15,7 +15,7 @@ class PluginTest {
         Plugin plugin = Plugin.of("greeter", registry -> registry.provide(Greeter.class, () -> () -> "hello"));
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
 
-        registry.install(plugin);
+        registry.add(plugin);
         registry.start();
 
         assertThat(plugin.name()).isEqualTo("greeter");
@@ -25,9 +25,9 @@ class PluginTest {
     @Test
     void a_service_provided_by_such_a_plugin_takes_the_place_of_a_default() {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(Plugin.of("default", into -> into.provideDefault(Greeter.class, () -> () -> "default")));
+        registry.add(Plugin.of("default", into -> into.provideDefault(Greeter.class, () -> () -> "default")));
 
-        registry.install(Plugin.of("own", into -> into.provide(Greeter.class, () -> () -> "own")));
+        registry.add(Plugin.of("own", into -> into.provide(Greeter.class, () -> () -> "own")));
         registry.start();
 
         assertThat(registry.get(Greeter.class).greet()).isEqualTo("own");

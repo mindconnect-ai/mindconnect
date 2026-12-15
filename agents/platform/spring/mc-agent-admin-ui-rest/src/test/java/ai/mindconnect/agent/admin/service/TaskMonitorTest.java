@@ -287,7 +287,7 @@ class TaskMonitorTest {
                 registry -> {
                     registry.provide(NamespaceService.class, () -> namespaces);
                     registry.provide(ScopeSupplier.class, () -> asking(acme, asking::get));
-                    registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+                    registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
                 }));
         try {
             String alices = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),

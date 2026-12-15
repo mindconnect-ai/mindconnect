@@ -180,7 +180,7 @@ class MemoryPluginTest {
             }
         });
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
-        registry.install(new MemoryPlugin());
+        registry.add(new MemoryPlugin());
         registry.start();
     }
 

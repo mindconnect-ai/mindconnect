@@ -124,7 +124,7 @@ class AttachmentPluginTest {
                 throw new UnsupportedOperationException();
             }
         });
-        registry.install(new AttachmentPlugin());
+        registry.add(new AttachmentPlugin());
         registry.start();
     }
 

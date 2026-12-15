@@ -210,17 +210,17 @@ public final class LlmGatewayBuilder {
         Map<String, String> source = Map.copyOf(settings);
         registry.provide(SettingSource.class, () -> SettingSource.of(source));
         settingValues.forEach(value -> value.accept(registry));
-        registry.install(Plugin.of("llm-gateway-builder", new GivenParts(
+        registry.add(Plugin.of("llm-gateway-builder", new GivenParts(
                 new GivenModelBundle(chatModelByProvider, embedding, transcription, transcriptionModelByProvider, speech,
                         speechModelByProvider),
                 scope, secretResolver, dataSource, configRepository, priceRepository, List.copyOf(configs))));
         switch (settings.get(PERSISTENCE)) {
-            case "file" -> StorePlugins.file().forEach(registry::install);
-            case "postgres" -> StorePlugins.postgres().forEach(registry::install);
+            case "file" -> StorePlugins.file().forEach(registry::add);
+            case "postgres" -> StorePlugins.postgres().forEach(registry::add);
             default -> { }
         }
-        registry.install(new LlmConfigPlugin());
-        registry.install(new LlmGatewayPlugin());
+        registry.add(new LlmConfigPlugin());
+        registry.add(new LlmGatewayPlugin());
         registry.start();
         return new LlmGatewayBundle(registry, modelBundles);
     }

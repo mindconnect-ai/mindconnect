@@ -106,7 +106,7 @@ class ScriptedChatModelTest {
     @Test
     void the_plugin_offers_the_provider_and_its_model() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new ScriptedModelPlugin());
+        registry.add(new ScriptedModelPlugin());
 
         assertThat(registry.all(LlmModelProvider.class)).singleElement()
                 .extracting(LlmModelProvider::id).isEqualTo("SCRIPTED");

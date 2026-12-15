@@ -27,7 +27,7 @@ import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
- * {@link PluginRegistry} in memory, for one process. Installing is one
+ * {@link PluginRegistry} in memory, for one process. Adding and installing are one
  * thread's business while the host comes up; running hooks and looking up
  * services is safe from any thread afterwards.
  */
@@ -88,14 +88,14 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     /**
-     * Adds a plugin; it is installed, one of each name, once something is asked of the registry or it starts. One
-     * a plugin installs inside its own install is installed at once.
+     * Adds a plugin; it is installed, one of each name, at the first look-up or at the start. One a plugin adds
+     * inside its own install is installed at once.
      */
     @Override
-    public synchronized PluginRegistry install(Plugin plugin) {
+    public synchronized PluginRegistry add(Plugin plugin) {
         requireNotObserving();
         if (state != State.ADDING) {
-            throw new IllegalStateException("Registry already started; cannot install " + plugin.name());
+            throw new IllegalStateException("Registry already started; cannot add " + plugin.name());
         }
         if (installing == null) {
             alternatives.add(plugin);
@@ -141,7 +141,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     private void requireNotObserving() {
         if (observing) {
             throw new IllegalStateException("A listener of " + RegistryHook.INSTALL.name()
-                    + " only observes: it may not install, provide, contribute or hook");
+                    + " only observes: it may not add a plugin, provide, contribute or hook");
         }
     }
 

@@ -90,7 +90,7 @@ class WorkflowToolAccessTest {
                 return null;
             }
         });
-        built.install(new AccessPlugin());
+        built.add(new AccessPlugin());
         built.start();
         return built;
     }

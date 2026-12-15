@@ -38,8 +38,8 @@ class FileNamespacePluginTest {
         List<Boolean> folderThereForOtherPurge = new ArrayList<>();
         registry.contribute(NamespacePurge.class,
                 namespace -> folderThereForOtherPurge.add(Files.exists(data.resolve(namespace.value()))));
-        registry.install(new NamespacePlugin());
-        registry.install(new FileNamespacePlugin());
+        registry.add(new NamespacePlugin());
+        registry.add(new FileNamespacePlugin());
         NamespaceService namespaces = registry.get(NamespaceService.class);
         UserId anna = UserId.of("anna");
         namespaces.create("acme", null, anna);

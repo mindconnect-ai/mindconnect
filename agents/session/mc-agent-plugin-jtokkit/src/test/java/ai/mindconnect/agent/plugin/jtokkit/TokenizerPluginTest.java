@@ -16,10 +16,10 @@ class TokenizerPluginTest {
     @Test
     void installed_after_the_capabilities_it_is_the_counter_that_answers() {
         PluginRegistry registry = new DefaultPluginRegistry()
-                .install(new SessionPlugin());
+                .add(new SessionPlugin());
         int estimated = registry.get(TokenCounter.class).count("hello world");
 
-        registry.install(new JtokkitTokenizerPlugin());
+        registry.add(new JtokkitTokenizerPlugin());
         TokenCounter counter = registry.get(TokenCounter.class);
 
         assertThat(counter.count("hello world")).as("two words, two tokens").isEqualTo(2);

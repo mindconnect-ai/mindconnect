@@ -23,20 +23,25 @@ import ai.mindconnect.plugin.setting.SettingSource;
  * store — and providing it again replaces it. A <b>contribution</b> is one
  * of many — a tool source, a layer of settings — and every plugin's is
  * kept, in {@linkplain Ordered order}; services have none.
+ *
+ * <p>A host goes through three phases. It <b>adds</b>: plugins with {@link #add}, {@link #preferPlugin},
+ * settings with {@link #set} or a {@link SettingSource} service. The registry <b>installs</b> what was added, one
+ * plugin per name, at the first look-up or at {@link #start()}. {@link #start()} checks and <b>starts</b> it;
+ * {@link #close()} ends it.
  */
 public interface PluginRegistry extends AutoCloseable {
 
     /**
-     * Adds a plugin. Of the plugins of one {@linkplain Plugin#name() name} one is installed: the only one added, or
-     * the one {@link #preferPlugin} names; where that does not decide, the start fails. A plugin added again — the
-     * same object, or one {@linkplain Object#equals equal} to it — is installed once. What is added is installed
-     * inside {@link RegistryHook#INSTALL} once something is asked of the registry or it starts: what it registers
-     * counts from then on; it may read settings, and looks up no service while it installs. One a plugin installs
-     * inside its own install is installed at once.
+     * Adds a plugin, to be installed later. Of the plugins of one {@linkplain Plugin#name() name} one is installed:
+     * the only one added, or the one {@link #preferPlugin} names; where that does not decide, the start fails. A
+     * plugin added again — the same object, or one {@linkplain Object#equals equal} to it — is installed once. What is
+     * added is installed inside {@link RegistryHook#INSTALL} at the first look-up or at the start: what it registers
+     * counts from then on; it may read settings, and looks up no service while it installs. One a plugin adds inside
+     * its own install is installed at once.
      *
      * @throws IllegalStateException once the registry starts
      */
-    PluginRegistry install(Plugin plugin);
+    PluginRegistry add(Plugin plugin);
 
     /** The installed plugin of the given class. */
     <P extends Plugin> P plugin(Class<P> type);

@@ -53,7 +53,7 @@ class HikariDataSourcePluginTest {
     @Test
     void provides_the_service_and_offers_no_default_data_source_without_a_url() {
         PluginRegistry registry = registry(Map.of());
-        registry.install(new HikariDataSourcePlugin());
+        registry.add(new HikariDataSourcePlugin());
 
         assertThat(registry.find(DataSource.class)).isEmpty();
         assertThatThrownBy(() -> registry.get(DataSourceService.class).get("traces"))
@@ -64,7 +64,7 @@ class HikariDataSourcePluginTest {
     @Test
     void offers_no_default_data_source_outside_postgres_persistence_even_with_a_url() {
         PluginRegistry registry = registry(Map.of("persistence", "file", "postgres.url", "jdbc:postgresql://db/app"));
-        registry.install(new HikariDataSourcePlugin());
+        registry.add(new HikariDataSourcePlugin());
 
         assertThat(registry.provides(DataSource.class)).isFalse();
         registry.close();
@@ -75,7 +75,7 @@ class HikariDataSourcePluginTest {
         DataSource own = new com.zaxxer.hikari.HikariDataSource();
         PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
         registry.provide(DataSource.class, () -> own);
-        registry.install(new HikariDataSourcePlugin());
+        registry.add(new HikariDataSourcePlugin());
 
         assertThat(registry.get(DataSource.class)).isSameAs(own);
         assertThat(registry.get(DataSourceService.class).get()).isSameAs(own);
@@ -90,8 +90,8 @@ class HikariDataSourcePluginTest {
     void in_postgres_a_data_source_a_later_plugin_provides_is_the_default_without_a_url() {
         DataSource own = new com.zaxxer.hikari.HikariDataSource();
         PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
-        registry.install(new HikariDataSourcePlugin());
-        registry.install(Plugin.of("host-data-source", into -> into.provide(DataSource.class, () -> own)));
+        registry.add(new HikariDataSourcePlugin());
+        registry.add(Plugin.of("host-data-source", into -> into.provide(DataSource.class, () -> own)));
 
         assertThat(registry.get(DataSource.class)).isSameAs(own);
         assertThat(registry.get(DataSourceService.class).get()).isSameAs(own);
@@ -102,7 +102,7 @@ class HikariDataSourcePluginTest {
     @Test
     void in_postgres_without_a_url_nor_a_data_source_the_default_names_the_missing_url() {
         PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
-        registry.install(new HikariDataSourcePlugin());
+        registry.add(new HikariDataSourcePlugin());
 
         assertThat(registry.find(DataSource.class)).isEmpty();
         assertThatThrownBy(() -> registry.get(DataSourceService.class).get()).hasMessageContaining("datasource.url");
@@ -114,7 +114,7 @@ class HikariDataSourcePluginTest {
         DataSource own = new com.zaxxer.hikari.HikariDataSource();
         PluginRegistry registry = registry(Map.of("datasource.url", "jdbc:postgresql://db/app", "persistence.kind", "postgres"));
         registry.provide(DataSourceService.class, () -> name -> own);
-        registry.install(new HikariDataSourcePlugin());
+        registry.add(new HikariDataSourcePlugin());
 
         assertThat(registry.get(DataSourceService.class).get()).isSameAs(own);
         assertThat(registry.provides(DataSource.class)).isTrue();

@@ -41,7 +41,7 @@ class PluginSessionRuntimeTest {
     void closing_stops_the_workers_and_then_closes_the_registry() {
         List<String> closed = new ArrayList<>();
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(Plugin.of("closing", installedIn -> installedIn.after(RegistryHook.CLOSE, (closing, none) -> {
+        registry.add(Plugin.of("closing", installedIn -> installedIn.after(RegistryHook.CLOSE, (closing, none) -> {
             closed.add("registry");
             return none;
         })));

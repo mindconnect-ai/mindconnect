@@ -70,8 +70,8 @@ class JdbcTaskQueuePluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SettingSource.class, () -> key -> Optional.ofNullable(settings.get(key)));
         registry.provide(DataSource.class, () -> database);
-        registry.install(new JacksonPlugin());
-        registry.install(new JdbcTaskQueuePlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new JdbcTaskQueuePlugin());
         registry.start();
         return registry;
     }

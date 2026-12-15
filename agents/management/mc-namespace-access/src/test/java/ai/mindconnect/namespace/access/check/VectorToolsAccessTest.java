@@ -164,8 +164,8 @@ class VectorToolsAccessTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         // The access plugin's checks on the vector stores.
         AccessCheck.install(registry);
         stores = registry.get(VectorStoreService.class);

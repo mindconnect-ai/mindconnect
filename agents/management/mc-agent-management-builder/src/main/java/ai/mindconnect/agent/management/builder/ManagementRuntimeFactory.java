@@ -46,8 +46,8 @@ final class ManagementRuntimeFactory {
         if (registry.get(SettingService.class).get(PersistenceSetting.class).kind() == Persistence.POSTGRES) {
             POSTGRES_STORES.require("persistence.kind=postgres");
         }
-        // First, after what the host installed itself: the areas beside the agents, which the agents' plugins use.
-        AreaPlugins.of(part).forEach(registry::install);
+        // First, after what the host added itself: the areas beside the agents, which the agents' plugins use.
+        AreaPlugins.of(part).forEach(registry::add);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
             // tools are the registry's alone, switched on by whoever runs the installation.

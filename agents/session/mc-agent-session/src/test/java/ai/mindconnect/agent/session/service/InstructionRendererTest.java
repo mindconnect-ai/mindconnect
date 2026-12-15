@@ -65,7 +65,7 @@ class InstructionRendererTest {
 
     @Test
     void the_core_counts_by_estimate_until_a_plugin_counts_better() {
-        PluginRegistry registry = new DefaultPluginRegistry().install(new SessionPlugin());
+        PluginRegistry registry = new DefaultPluginRegistry().add(new SessionPlugin());
 
         assertThat(registry.get(TokenCounter.class)).isSameAs(TokenCounter.ESTIMATE);
     }

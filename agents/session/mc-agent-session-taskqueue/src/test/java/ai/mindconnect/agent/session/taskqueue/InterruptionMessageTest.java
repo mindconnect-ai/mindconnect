@@ -168,7 +168,7 @@ class InterruptionMessageTest {
 
     /** @param askFirst the tools a call of which asks for approval before it runs */
     private void assemble(Duration approvalTimeLimit, String... askFirst) {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "namespace-fixed";
@@ -180,7 +180,7 @@ class InterruptionMessageTest {
                 into.provide(ModelGateway.class, () -> model);
             }
         });
-        registry.install(new JacksonPlugin());
+        registry.add(new JacksonPlugin());
         registry.provide(SessionRepository.class, () -> sessionRepository);
         registry.provide(SessionMessageRepository.class, () -> messageRepository);
         queue.addAdvisor(new TaskAdvisor() {
@@ -190,15 +190,15 @@ class InterruptionMessageTest {
                         ? submission.withId("lost").after(Duration.ofDays(1)) : submission;
             }
         });
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
+        registry.add(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(
                 tool("bash", () -> "ran bash " + bashRuns.incrementAndGet()), tool("echo", () -> "echoed"), tool("crash", () -> "never"), stubborn(), hold(), twice()))));
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         // A call of "crash" takes its task down with it, as a worker that dies does.
         registry.around(SessionHook.TOOL_CALL, (invocation, next) -> {
             if (invocation.call().toolName().equals("crash")) {

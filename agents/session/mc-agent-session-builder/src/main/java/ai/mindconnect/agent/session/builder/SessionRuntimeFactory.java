@@ -50,7 +50,7 @@ final class SessionRuntimeFactory {
         PluginRegistry registry = registryWithSettings(part);
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
                 : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
-        SessionPluginList.of(part, model, queue).forEach(registry::install);
+        SessionPluginList.of(part, model, queue).forEach(registry::add);
 
         // The default model — defaultModel's, else the first of model(LlmConfig...): the config a new agent is
         // given when its creator names none, and what work without an agent of its own runs on, named in its

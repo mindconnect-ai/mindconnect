@@ -37,8 +37,8 @@ class NamespaceJsonTest {
 
     private static ObjectMapper runtimeMapper() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin());
-        registry.install(new IdJsonPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new IdJsonPlugin());
         registry.start();
         return registry.get(ObjectMapper.class);
     }

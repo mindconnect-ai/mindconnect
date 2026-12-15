@@ -42,7 +42,7 @@ class DateTimePluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(Clock.class, () -> CLOCK);
         registry.provide(UserTimeZone.class, () -> user -> ZoneId.of("Europe/Zurich"));
-        return registry.install(new DateTimePlugin());
+        return registry.add(new DateTimePlugin());
     }
 
     @Test

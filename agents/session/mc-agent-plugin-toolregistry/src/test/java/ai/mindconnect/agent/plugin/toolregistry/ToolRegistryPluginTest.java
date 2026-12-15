@@ -43,7 +43,7 @@ class ToolRegistryPluginTest {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             ToolRegistry[] beneathTheLayer = new ToolRegistry[1];
             registry.provide(ToolRepository.class, InMemorySettings::new);
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolRegistryPlugin.Layer.class, tools -> {
                 beneathTheLayer[0] = tools;
                 return tools;
@@ -66,7 +66,7 @@ class ToolRegistryPluginTest {
     void a_deleted_session_releases_its_tools_and_an_ended_turn_does_not() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             List<SessionId> released = new ArrayList<>();
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
                 @Override
                 public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
@@ -96,7 +96,7 @@ class ToolRegistryPluginTest {
     void closing_the_runtime_closes_the_tools() {
         ClosingTool tool = new ClosingTool();
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolFactory.class, tool);
             registry.start();
             assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");

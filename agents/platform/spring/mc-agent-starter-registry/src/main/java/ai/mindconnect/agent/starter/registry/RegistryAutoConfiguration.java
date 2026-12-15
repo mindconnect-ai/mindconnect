@@ -45,7 +45,7 @@ public class RegistryAutoConfiguration {
 
             @Override
             public void install(PluginRegistry registry) {
-                registry.install(new InitialRegistrySourcesPlugin(
+                registry.add(new InitialRegistrySourcesPlugin(
                         InitialDataPatternResolver.resolve(InitialRegistrySourcesPlugin.LOCATION)));
                 registry.provide(RegistryInstallerSource.class, () -> () -> installers.orderedStream().toList());
             }

@@ -36,7 +36,7 @@ class DirectIngestionTest {
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         registry.provide(LlmEmbeddingGateway.class, () -> counting);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         store = registry.get(VectorStoreService.class)
                 .getOrCreate("kb", VectorStoreSpec.of());
     }

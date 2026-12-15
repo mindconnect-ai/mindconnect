@@ -54,7 +54,7 @@ class CountingTraceRepositoryTest {
         ai.mindconnect.plugin.PluginRegistry registry = new ai.mindconnect.plugin.DefaultPluginRegistry();
         registry.provide(LlmCallTraceRepository.class, () -> store);
 
-        registry.install(new DemoPlugin());
+        registry.add(new DemoPlugin());
         registry.get(LlmCallTraceRepository.class).save(null);
 
         assertThat(registry.get(LlmCallCounter.class).calls()).isEqualTo(1);
