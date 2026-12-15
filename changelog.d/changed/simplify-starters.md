@@ -32,6 +32,7 @@
 - **spring:** the `Tool`, `@ToolMethod`, `PermissionRule`, `SkillDefinition` and `AgentDefinition` beans are read when the runtime first asks for them, not while it is built: such a bean may inject `LocalManagementRuntime`.
 - **admin UI:** an extension's route reached with no namespace bound is refused with a 404 instead of let through (on a server every request is bound; only the error page is not).
 - **spring:** the session starter alone decides the scope supplier: strict where a `StrictScope` bean (the namespace starter's) says so, else `mindconnect.namespace`; the namespace starter's `scopeSupplier` bean is `strictScope`, and an application's own `ScopeSupplier` with a home beside it fails the start.
+- **spring:** `SpringServiceBeanPlugin(name, context, types...)` offers listed application beans to the runtime as services; the unlisted fallback for tools is to go.
 - **plugins:** **the start and the close are hooks of the registry** (`RegistryHook.START`, `CLOSE`): `Plugin.start()`,
   `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
   gone; `build()` is `install()` and `runtime.start()`. In Spring the runtime starts before the web server opens.

@@ -141,6 +141,22 @@ Plugin ownDataSource(DataSource dataSource) {
 An `EnvVarResolver` is provided the same way; a provider of the application's own is contributed,
 `registry.contribute(LlmModelProvider.class, ...)` and `registry.contribute(LlmModelBundle.class, ...)`.
 
+For the application's beans that tools and plugins use, list them in a `SpringServiceBeanPlugin`: each type
+becomes a service of the runtime, `registry.get(MailAccounts.class)`, and a tool's `ToolEnvironment` finds it
+there. The bean is fetched from the context when it is first asked for, so it may inject the runtime itself; a
+type two plugins offer fails the start like any service provided twice, and a `decorate` wraps it.
+
+```java
+@Bean
+Plugin officeServices(ApplicationContext context) {
+    return new SpringServiceBeanPlugin("office-services", context, MailAccounts.class, CalendarAccounts.class);
+}
+```
+
+The two plugins of the starter are a pair: with `SpringServiceBeanPlugin` the application names its service
+beans; `SpringAgentBeanPlugin` finds the beans that are tools, rules, skills or agents. Today a tool may still
+ask for any bean of the context that no plugin lists; that fallback is to be removed, so list what tools use.
+
 ## Models from `application.yaml`
 
 ```yaml
