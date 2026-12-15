@@ -19,6 +19,11 @@ Most tools need **no** configuration. The ones that do are called out in the
 **Needs** column; environment variables are documented on the
 [environment variables](./environment-variables.md) page.
 
+In code, `BuiltInTools.all()` (`mc-agent-loop-tools`) hands a builder every tool on the classpath:
+`new SessionRuntimeBuilder().builtInTools(BuiltInTools.all())`. `BuiltInTools.in(workspace)` is the
+same with the file tools working below one directory, and `.only("bash", "file_read")` narrows
+either to the tools named.
+
 ## Which tools ask first
 
 A tool that changes something outside the conversation says so
@@ -43,11 +48,11 @@ The whole rule is on [Approvals and questions](./approvals.md#which-calls-ask).
 Runs unasked: the reading tools (`file_read`, `file_list`, `glob`, `grep`,
 `process_list`, the document readers, `web_search`, `web_read`,
 `web_read_browser`, `vector_search`, `mail_folders`, `mail_list`, `mail_read`,
-`calendar_calendars`, `calendar_events`, `calendar_read`,
+`mail_attachment_read`, `mail_view_current`, `calendar_calendars`, `calendar_events`, `calendar_read`,
 `get_current_datetime`), and what keeps the agent's own state in the
 installation — `todo_write`/`todo_read`, `memory_write`/`memory_read`/`memory_delete`,
-`mail_list_add`/`mail_list_remove` (the mail views) — as well as `run_agent`,
-`run_agents`, `skill`, `tool_search`, `fetch_tool_result` and `view_attachment`
+`mail_list_add`/`mail_list_remove`/`mail_list_show` (the mail views) — as well as `run_agent`,
+`run_agents`, `list_agents`, `send_to_agent`, `send_to_parent`, `skill`, `tool_search`, `fetch_tool_result` and `view_attachment`
 (a sub-agent's own calls are asked about in its session).
 
 A workflow's tool step calls its tool directly, as the workflow's author configured
@@ -78,6 +83,7 @@ Always available; no API keys required.
 | `run_agents` | Fans several sub-agent calls out in parallel. Added with `run_agent`. | — |
 | `list_agents` | Lists the agents this one may call, with their names and descriptions. Added by the runtime with `run_agent`. | — |
 | `send_to_agent` | Sends a message into a sub-agent's session, which still knows what it did there. Added with `run_agent`. | — |
+| `send_to_parent` | Sends a `message` to the session this one was started from; its agent reads it and reacts, and the sub-agent's own work goes on — see [sub-agents](./sub-agents.md#a-lead-that-plans-and-checks). Added by the runtime in a session that has a parent. | — |
 | `ask_user` | Asks the user a question; the answer is the call's result, and the turn waits for it — see [what a call asks](./approvals.md#tools-that-need-an-approval). Offered to an agent that names it. | — |
 | `tool_search` | Lets the agent find and activate its *deferred* tools on demand. Added by the runtime when a tool is deferred. | — |
 | `skill` | Loads the full instructions of one [skill](./skills.md); the prompt carries only names and descriptions. Injected, not assigned. | The agent's `skills` config |
@@ -192,6 +198,11 @@ Every persisted workflow is exposed as its own tool, `workflow_<id>`, with
 parameters generated from the workflow's input schema — the bridge between the
 agents and the [workflow engine](/workflow/overview).
 
+| Tool | Description | Needs |
+|------|-------------|-------|
+| `workflow_<id>` | Runs one persisted workflow; the parameters are the workflow's inputs. | A workflow in the store |
+| `run_workflow` | Runs a workflow of the session's project by name: `workflow` (required) and `input`, its inputs by name. The description lists the project's workflows with their inputs — see [Project workflows](./project-workflows.md). Offered without the agent naming it where the project has a workflow. | Files in `.mindconnect/workflows/` of the working directory; `mc-agent-starter-workflow` |
+
 **Who may use it.** A namespace's managers restrict a workflow to groups and
 people with the **Access** button on the Workflows screen (or `/api/access`,
 kind `workflows`): the grant hides and refuses its `workflow_<id>` tool in the
@@ -208,6 +219,53 @@ required.
 |------|-------------|
 | `todo_write` | Creates / updates the session todo list. |
 | `todo_read` | Reads the current session todo list. |
+
+## Memory tools (`mc-agent-tools-usermemory`)
+
+What an agent remembers about a user across chats. This is not the working memory of one session,
+which is on the [Memory](./memory.md) page. The saved memories are listed in the agent's
+instructions under "Memory", by name and description. No keys required; all three run unasked.
+
+| Tool | Description |
+|------|-------------|
+| `memory_write` | Saves or updates one memory: `name` (a short kebab-case key; an existing name updates that memory), `type` (`user`, `feedback`, `project` or `reference`), `description` (one line, at most 200 characters) and optionally `content`, the memory in full. |
+| `memory_read` | Reads one memory in full by `name`; without a name it lists all memories. |
+| `memory_delete` | Deletes the memory of that `name`. |
+
+The override `scope` of a binding says which memory the agent works on: `user` (the default) is the
+user's own, shared by every agent with the memory tools; `agent` is what this agent keeps about the
+user, seen by no other agent; `both` gives the tools a `scope` parameter, and the model says with
+each write which one. Give all memory tools of an agent the same `scope`. Memories are kept in
+memory or on files, and on Postgres with `mc-agent-tools-usermemory-pg`.
+
+## Mail tools (`mc-agent-tools-mail`)
+
+One set of tools for every mailbox the user attached under **Connections**, whatever kind it is —
+IMAP or POP3 for reading and SMTP for sending with `mc-mail-imap` on the classpath, and whatever
+else a distribution plugs in through the `MailProvider` SPI. Nothing is configured for the
+installation: a mailbox is a user's [connection](./tools-per-user.md#running-on-the-users-own-account-connectionspec)
+(host, port, protocol, user, password), and a user without one has no mailbox to choose. A call
+names its mailbox as `account`, in the form `provider.key` (`email.work`); it is optional when the
+user has only one, and `all` where a listing spans them.
+
+| Tool | Description | Asks first |
+|------|-------------|------------|
+| `mail_folders` | Lists the folders of a mailbox (`account`, or `all`) with their ids and unread counts. | no |
+| `mail_list` | Lists messages, newest first: headers and the start of the text. Narrowed with `folder`, `from`, `subject`, `text`, `since`, `before` and `unread_only`; paged with `limit` (default 20, at most 200) and `offset`. `everything` searches the whole folder at the provider instead of the newest messages the installation keeps. | no |
+| `mail_read` | Reads one message in full by `id` (and `folder`): sender, recipients, date, attachments and the text, `max_chars` of it (default 8,000, at most 40,000). | no |
+| `mail_attachment_read` | Reads the text of one attachment (`id`, `attachment_id`): text, CSV and HTML as they are, PDF, Word, Excel and other documents converted; `max_chars` (default 20,000, at most 100,000). | no |
+| `mail_attachment_fetch` | Copies one attachment (`id`, `attachment_id`) into the session's working directory, to `path` or `mail/<its name>`, and returns the path for the file and document tools. An existing file there is replaced. | no |
+| `mail_mark_read` | Marks the messages `ids` as read, or unread with `read: false`. | yes |
+| `mail_move` | Moves the messages `ids` to the folder `to` of the same mailbox. | yes |
+| `mail_delete` | Deletes the messages `ids`: they go to the mailbox's deleted-items folder. | yes |
+| `mail_send` | Sends an e-mail from a mailbox: `to`, `subject` and `body` (required), `cc`, and `html` for a formatted version. It leaves at once. | yes |
+| `mail_list_add` | Puts `messages` (each as `mail_list` gave it: `id`, `folder`, `account`) into the list on the user's screen, with a `title`. At most 5,000 are kept. | no |
+| `mail_list_remove` | Takes `messages`, or `ids`, out of that list again. | no |
+| `mail_list_show` | Shows the gathered list on the user's screen under a `title`, or another `list` by its id. | no |
+| `mail_view_current` | Says what the user is looking at: which list, its search, the page and the rows they ticked, with the ids. No parameters. | no |
+
+The last four are there only where the host keeps mail views (a `MailListViews` in the tool
+environment); a bare runtime has the first nine. A POP3 mailbox cannot move or delete.
 
 ## Calendar tools (`mc-agent-tools-calendar`)
 

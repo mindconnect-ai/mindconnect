@@ -123,6 +123,77 @@ same on every level, also for the tools a session brings of its own (`skill`, th
 ([Capabilities: tool bindings](./capabilities.md#tool-bindings)). Permission rules and remembered
 approvals name the tool, never the alias ([who may call a tool](./approvals.md#which-calls-ask)).
 
+## The stored form
+
+A file with a `definition` object is the stored `ManagedAgent`. The stores keep an agent this way,
+the Admin UI saves it this way, an export writes it, and `POST` and `PATCH /api/agents` take and
+answer it ([REST API](./rest-api.md#agents-and-sessions)). The agent above in the stored form:
+
+```json title="research-lead.json"
+{
+  "id": "00000002-0000-0000-0000-000000000025",
+  "definition": {
+    "name": "research-lead",
+    "description": "Research orchestrator. Breaks a question into sub-topics…",
+    "instructions": "You are a research lead. …",
+    "modelSettings": { "model": "agent-default", "temperature": null, "maxOutputTokens": null,
+                       "reasoningEffort": null, "extra": {} },
+    "tools": [
+      { "name": "todo_write", "deferred": false,
+        "metadata": { "toolBindingId": "00000003-0000-0000-0000-000000000250",
+                      "description": "Publishes the plan as a checklist.", "overrides": {} } }
+    ],
+    "maxRounds": 10,
+    "source": "MANAGED",
+    "file": null,
+    "metadata": {
+      "id": "00000002-0000-0000-0000-000000000025",
+      "memory": { "strategy": "compact", "maxConversationRatio": 0.8, "summaryPlacement": "user_message" },
+      "subAgents": ["web-researcher", "verifier"]
+    }
+  },
+  "group": "assistants",
+  "icon": "telescope",
+  "welcomeMessage": "Hi! I'm a research lead. Give me a research question…",
+  "status": "ACTIVE",
+  "createdAt": "2025-01-01T00:00:00Z",
+  "updatedAt": "2025-01-01T00:00:00Z",
+  "version": 0
+}
+```
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | UUID | The agent's id; `null` for an agent not stored yet. |
+| `definition` | object | What a session runs on (the rows below). |
+| `definition.name` | string | Required. Unique agent name. |
+| `definition.description` | string | When to use the agent. Default empty. |
+| `definition.instructions` | string | The flat form's `systemPrompt`. Default empty. |
+| `definition.modelSettings` | object | `model` is required: the name of an [LLM config](./llm-config-json.md), the flat form's `llmConfigName`. `temperature`, `maxOutputTokens`, `reasoningEffort` (`low`, `medium`, `high`) and `extra` (a map only one provider knows) are optional; `null` sets nothing. |
+| `definition.tools` | array | One entry per tool: `name`, `deferred` (default `false`) and `metadata`. `metadata` holds the rest of a flat [`tools[]`](#tools) entry: `toolBindingId` (the flat `id`), `description`, `overrides`, `needsApproval`, `maxResultChars`. An entry with `enabled: false` is not stored. |
+| `definition.maxRounds` | int | The flat form's `maxIterations`. A `POST` without it gets 20; a flat file without `maxIterations` is read as 10. |
+| `definition.source`, `definition.file` | enum, string? | Where the agent came from. Always `MANAGED` and `null` for a stored agent, whatever the file says. |
+| `definition.metadata` | object | What the plugins read (the table below). |
+| `group`, `icon`, `welcomeMessage` | string? | As in the flat form; `null` or absent for none. |
+| `status` | enum | `DRAFT`, `ACTIVE` or `DEPRECATED`. |
+| `createdAt` / `updatedAt` | timestamp? | Set by the store, in ISO-8601. |
+| `version` | long | Raised by every save. A `PATCH` names the version it was made from and is refused with `409` when the stored one is newer ([Concurrent edits](./rest-api.md#concurrent-edits)). |
+
+Each key of `definition.metadata` belongs to the plugin that reads it. An agent without the setting
+has no key.
+
+| Key | Type | Default | Read by |
+|-----|------|---------|---------|
+| `id` | string | set by the store | The agent's id again, for tools that keep something per agent (`memory_*`). |
+| `memory` | object | the `compact` strategy | `MemoryPlugin`: `strategy`, `maxConversationRatio`, `maxMessages`, `toolResultPruning`, `keepRecentToolResults`, `keepRecentToolTokens`, `summaryPlacement` — see [Memory](./memory.md#setting-reference). The flat form's `memoryConfig`. |
+| `maxResultChars` | int | 30,000 | `ToolResultPlugin`: how many characters of one tool result the model is shown at a time — see [Memory](./memory.md#related-how-much-of-a-tool-result-the-model-reads). |
+| `reviewers` | string[] | none | `ResponseReviewPlugin`: the flat form's `responseReviewers` — see [Capabilities](./capabilities.md#sub-agents-and-review). |
+| `subAgents` | string[] | none | The flat form's `callableAgents` — see [Sub-agents](./sub-agents.md). |
+| `skills` | string[] | absent: every skill | The names of the [skills](./skills.md) the agent may load; `[]` is none. The flat form's `{"mode": …}` object is not stored: `ALL` is no key, `NONE` is `[]`, `SPECIFIC` is the names. |
+| `callable` | boolean | `true` | `false` keeps other agents from calling this one; the flat form's `callableByAgents`. |
+| `voice` | object | none | `speechToText`, `textToSpeech` (names of LLM configs), `greeting` and `answerQuestionByVoice` — see [Voice](./voice.md#per-agent). |
+| `uploadIndexing` | string | none | `SEARCH_INDEX` adds files uploaded to the agent's chats to the session's vector store — see [Images and documents](./images-and-documents.md#how-the-agent-learns-about-an-attachment). |
+
 :::tip Editing in the UI
 You don't have to hand-edit JSON — the [Admin UI → Agents](./admin-ui/agents.md)
 section creates, edits, copies and configures all of this. The JSON is the seed
