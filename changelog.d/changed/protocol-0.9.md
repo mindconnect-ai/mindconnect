@@ -9,8 +9,8 @@
   both answer the config as stored, with its version.
 - **agents:** **every REST refusal is `{error, code, expectedVersion, storedVersion}`** with a stable `code`
   — no more `{"error": …}` of a single controller, plain-text or empty error bodies. New codes:
-  `UNAUTHORIZED` (401), `TOO_LARGE` (413), `NOT_CONFIGURED` (503: vector stores, memory, attachments — the
-  memory endpoints answered 404), `FAILED` (500: a failed attach, which answered 200 with `status: "failed"`).
+  `unauthorized` (401), `too_large` (413), `not_configured` (503: vector stores, memory, attachments — the
+  memory endpoints answered 404), `failed` (500: a failed attach, which answered 200 with `status: "failed"`).
   An unknown vector-store template or index, and a file one may not read attached by id, answer 404.
 - **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
   `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
