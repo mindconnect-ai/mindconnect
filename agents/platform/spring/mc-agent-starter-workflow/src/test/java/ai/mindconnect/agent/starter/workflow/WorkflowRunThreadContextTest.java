@@ -28,7 +28,7 @@ class WorkflowRunThreadContextTest {
 
     private final ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
     private final RunThreadContext context =
-            new NamespacedWorkflowStoresAutoConfiguration.AdminRuns().workflowRunThreadContext(scope);
+            new WorkflowAdminRunAutoConfiguration.AdminRuns().workflowRunThreadContext(scope);
 
     @Test
     void aStreamedRunWorksInTheRequestsNamespaceAndActsForItsUser() {
@@ -77,15 +77,15 @@ class WorkflowRunThreadContextTest {
     void anUnboundThreadOfAStrictScopeIsNobody() {
         ThreadBoundScopeSupplier strict = ScopeSupplier.strict();
         RunThreadContext unbound =
-                new NamespacedWorkflowStoresAutoConfiguration.AdminRuns().workflowRunThreadContext(strict);
+                new WorkflowAdminRunAutoConfiguration.AdminRuns().workflowRunThreadContext(strict);
 
         assertThat(unbound.call(() -> new WorkflowCaller(strict).of(null))).isEmpty();
     }
 
     @Test
     void aHomeScopeWithAUserActsForThem() {
-        ScopeSupplier fixedScope = ScopeSupplier.withHome(Scope.of(NS, DAVID));
-        RunThreadContext fixed = new NamespacedWorkflowStoresAutoConfiguration.AdminRuns()
+        ThreadBoundScopeSupplier fixedScope = ScopeSupplier.withHome(Scope.of(NS, DAVID));
+        RunThreadContext fixed = new WorkflowAdminRunAutoConfiguration.AdminRuns()
                 .workflowRunThreadContext(fixedScope);
 
         assertThat(fixed.call(() -> new WorkflowCaller(fixedScope).of(null).flatMap(ToolCallScope::userId)))

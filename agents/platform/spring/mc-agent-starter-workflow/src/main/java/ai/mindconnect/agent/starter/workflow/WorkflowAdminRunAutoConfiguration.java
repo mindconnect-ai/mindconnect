@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Configuration;
         // Its admin service and run context back off for the ones here.
         beforeName = "ai.mindconnect.workflow.admin.WorkflowAdminAutoConfiguration")
 @ConditionalOnBean(ScopeSupplier.class)
-public class NamespacedWorkflowStoresAutoConfiguration {
+public class WorkflowAdminRunAutoConfiguration {
 
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnClass(name = "ai.mindconnect.workflow.admin.run.RunThreadContext")
@@ -58,9 +58,8 @@ public class NamespacedWorkflowStoresAutoConfiguration {
          */
         @Bean
         @ConditionalOnMissingBean
-        ai.mindconnect.workflow.admin.run.RunThreadContext workflowRunThreadContext(ScopeSupplier scope) {
-            return body -> scope instanceof ThreadBoundScopeSupplier threadBound && threadBound.isBound()
-                    ? threadBound.wrap(body) : body;
+        ai.mindconnect.workflow.admin.run.RunThreadContext workflowRunThreadContext(ThreadBoundScopeSupplier scope) {
+            return body -> scope.isBound() ? scope.wrap(body) : body;
         }
     }
 }

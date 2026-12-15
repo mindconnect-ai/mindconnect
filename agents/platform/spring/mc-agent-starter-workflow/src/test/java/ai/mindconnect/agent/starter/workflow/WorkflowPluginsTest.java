@@ -43,7 +43,7 @@ class WorkflowPluginsTest {
     void the_runtime_finds_the_workflow_plugins_and_the_steps_call_it() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class,
-                        NamespacedWorkflowStoresAutoConfiguration.class))
+                        WorkflowAdminRunAutoConfiguration.class))
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.migrations.enabled=false",
                         "mindconnect.workflow.agent-call-timeout=5m")
                 .withBean(Plugin.class, () -> new Plugin() {
@@ -71,7 +71,7 @@ class WorkflowPluginsTest {
     @Test
     void without_the_runtime_the_steps_are_left_alone() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(NamespacedWorkflowStoresAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(WorkflowAdminRunAutoConfiguration.class))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(ToolInvokers.getOrNull()).isNull();

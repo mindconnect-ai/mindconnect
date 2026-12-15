@@ -19,7 +19,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration;
 import ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
-import ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration;
+import ai.mindconnect.agent.starter.workflow.WorkflowAdminRunAutoConfiguration;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.admin.WorkflowAdminAutoConfiguration;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
@@ -46,7 +46,7 @@ class WorkflowStoresAreTheRuntimesTest {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(FilePersistenceAutoConfiguration.class,
                         PostgresPersistenceConfig.class, SessionAutoConfiguration.class,
-                        NamespacedWorkflowStoresAutoConfiguration.class, WorkflowAdminAutoConfiguration.class,
+                        WorkflowAdminRunAutoConfiguration.class, WorkflowAdminAutoConfiguration.class,
                         WorkflowPostgresAutoConfiguration.class))
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.datasource.url=jdbc:postgresql://localhost:1/none", persistence)
@@ -58,7 +58,7 @@ class WorkflowStoresAreTheRuntimesTest {
                     assertThat(context.getBeanNamesForType(WorkflowInstanceRepository.class)).isEmpty();
                     assertThat(context.getBeanNamesForType(WorkflowAdminService.class)).hasSize(1);
                     assertThat(context.getBeanFactory().getBeanDefinition("workflowAdminService")
-                            .getResourceDescription()).contains(NamespacedWorkflowStoresAutoConfiguration.class.getSimpleName());
+                            .getResourceDescription()).contains(WorkflowAdminRunAutoConfiguration.class.getSimpleName());
                     assertThat(context.getBeanNamesForType(DataSource.class)).as("the runtime's pool alone")
                             .containsExactly(persistence.endsWith("postgres") ? new String[] {"mindconnectDataSource"}
                                     : new String[0]);
