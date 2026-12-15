@@ -53,7 +53,7 @@ class RestIdFormatTest {
         ResponseEntity<String> response = http.getForEntity("/api/agents", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
 
-        JsonNode agents = new ObjectMapper().readTree(response.getBody());
+        JsonNode agents = new ObjectMapper().readTree(response.getBody()).path("data");
         assertThat(agents.isArray()).isTrue();
         assertThat(agents).as("the seeded agents").isNotEmpty();
         for (JsonNode agent : agents) {
@@ -79,7 +79,7 @@ class RestIdFormatTest {
 
     @Test
     void one_agent_read_by_its_id_carries_it_as_a_string() throws Exception {
-        String id = new ObjectMapper().readTree(http.getForEntity("/api/agents", String.class).getBody())
+        String id = new ObjectMapper().readTree(http.getForEntity("/api/agents", String.class).getBody()).path("data")
                 .get(0).get("id").asText();
 
         ResponseEntity<String> response = http.getForEntity("/api/agents/" + id, String.class);

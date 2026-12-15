@@ -3,6 +3,7 @@ package ai.mindconnect.agent.api.service.access;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -51,6 +52,20 @@ public final class AccessApiService {
         access().deleteGroup(name);
     }
 
+    /** The namespace's members, its admins first. */
+    public List<Member> getMembers() {
+        return access().getMembers().entrySet().stream().map(member -> new Member(member.getKey().value(), member.getValue()))
+                .toList();
+    }
+
+    /** Invites {@code email} in {@code role}, or changes the role of a member it is. */
+    public Member putMember(String email, Member edit) {
+        if (edit.role() == null) throw DomainException.invalid("A member needs a role");
+        Email address = refusedAsInvalid(() -> Email.of(email));
+        refusedAsInvalid(() -> access().setMember(address, edit.role()));
+        return new Member(address.value(), access().getMembers().get(address));
+    }
+
     public List<AccessGrant> getGrants(String kind, String name) {
         return access().getGrants(resource(kind, name));
     }
@@ -84,8 +99,15 @@ public final class AccessApiService {
     }
 
     private static void refusedAsInvalid(Runnable change) {
-        try {
+        refusedAsInvalid(() -> {
             change.run();
+            return null;
+        });
+    }
+
+    private static <T> T refusedAsInvalid(Supplier<T> asked) {
+        try {
+            return asked.get();
         } catch (IllegalArgumentException e) {
             throw DomainException.invalid(e.getMessage());
         }

@@ -64,11 +64,7 @@ public class SessionApiService {
         throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such user");
     }
 
-    public TurnToRun submit(SessionId sessionId, String message) {
-        return new TurnToRun(open(sessionId), SessionTurnRequest.text(message));
-    }
-
-    public TurnToRun submitWithParts(SessionId sessionId, SubmitTurnRequest request) {
+    public TurnToRun submit(SessionId sessionId, SubmitTurnRequest request) {
         ManagedSessionHandle session = open(sessionId);
         return new TurnToRun(session, request.toTurnRequest(messagePartService::partOf));
     }
@@ -87,6 +83,18 @@ public class SessionApiService {
 
     public void deleteSession(SessionId sessionId) {
         runtime.sessionManagement().delete(existing(sessionId));
+    }
+
+    public SessionSummary rename(SessionId sessionId, String title) {
+        return SessionSummary.of(runtime.sessionManagement().rename(existing(sessionId), title), Optional.empty());
+    }
+
+    public SessionSummary useAgent(SessionId sessionId, AgentId agentId) {
+        return SessionSummary.of(runtime.sessionManagement().useAgent(existing(sessionId), agentId), Optional.empty());
+    }
+
+    public SessionSummary fork(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().fork(existing(sessionId)), Optional.empty());
     }
 
     public SessionSummary forkAsChild(SessionId sessionId) {

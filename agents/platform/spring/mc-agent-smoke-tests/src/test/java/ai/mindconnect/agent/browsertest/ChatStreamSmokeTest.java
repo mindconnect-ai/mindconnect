@@ -41,8 +41,8 @@ class ChatStreamSmokeTest extends RunningApplication {
                     + ",\"background\":true}", "answer Started in the background."));
 
             JsonNode asked = sessionStream.await(SseStream.type("interruption_requested"));
-            assertThat(asked.path("seq").asLong()).as("asked once the lead's turn had ended")
-                    .isGreaterThan(sessionStream.await(SseStream.type("done")).path("seq").asLong());
+            assertThat(asked.path("sequence").asLong()).as("asked once the lead's turn had ended")
+                    .isGreaterThan(sessionStream.await(SseStream.type("done")).path("sequence").asLong());
             String callId = SseStream.eventOf(asked).path("interruption").path("call").path("callId").asText();
 
             chat.await(patch -> patch.toString().contains("interruption-" + callId));

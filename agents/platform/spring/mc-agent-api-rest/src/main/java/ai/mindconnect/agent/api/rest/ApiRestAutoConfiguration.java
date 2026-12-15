@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest;
 
+import java.lang.reflect.Type;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.List;
@@ -12,11 +13,19 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplicat
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.FilterType;
+import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 
@@ -25,6 +34,8 @@ import io.swagger.v3.oas.models.media.StringSchema;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.WireJson;
+import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
@@ -35,7 +46,8 @@ import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
  * Brings the REST API up wherever this jar is on the classpath, so a host needs nothing but the dependency: its
  * controllers and advice, the 401 of a request without a caller ({@link RequestCaller}), cross-origin calls
  * ({@code mindconnect.cors.allowed-origins}, every origin by default, the session cookie only for named origins), and
- * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path.
+ * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path,
+ * an enum value in lower snake case ({@link WireJson}) — in the bodies of its own controllers alone.
  */
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -47,7 +59,8 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         SpringDocUtils.getConfig()
                 .addAnnotationsToIgnore(CurrentUser.class)
                 .replaceWithSchema(TurnMessage.class, new ObjectSchema().description(
-                        "A message as a session file keeps it: id, turnId, type, content, toolCalls, metadata"))
+                        "A message: id, turnId, type (user, assistant, tool_call, tool_dispatched, tool_result, "
+                                + "interruption), content, toolCalls, metadata"))
                 .replaceWithSchema(ContentPart.class, new ObjectSchema().description(
                         "A part of a message, named by its kind: {kind: text, text} or {kind: image, source, detail} …"))
                 .replaceWithSchema(Path.class, new StringSchema());
@@ -68,6 +81,59 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     @Bean
     public static JsonMapperCustomizer apiJsonMapperCustomizer() {
         return mapper -> mapper.addModule(new TurnMessageJsonModule()).addModule(pathsAsText());
+    }
+
+    /**
+     * The REST API's bodies in its wire spelling ({@link WireJson}), and only its: one more Jackson converter, put
+     * before the host's, takes a body while the request is handled by a controller of this starter, and an
+     * {@link ApiError} wherever an advice of this starter answers with one (an upload refused before any controller
+     * is chosen). Every other body of the host — its own controllers, the workflow API, the UIs — is the host's
+     * converter's, as before the starter was added.
+     */
+    @Override
+    public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
+        for (int i = 0; i < converters.size(); i++) {
+            if (converters.get(i) instanceof MappingJackson2HttpMessageConverter host) {
+                converters.add(i, new ApiBodies(WireJson.of(host.getObjectMapper())));
+                return;
+            }
+        }
+    }
+
+    /** The Jackson converter of the REST API's own bodies: see {@link #extendMessageConverters}. */
+    private static final class ApiBodies extends MappingJackson2HttpMessageConverter {
+
+        ApiBodies(ObjectMapper wire) {
+            super(wire);
+        }
+
+        private static boolean ours(Class<?> body) {
+            if (body == ApiError.class) return true;
+            return RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes
+                    && attributes.getRequest().getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE)
+                            instanceof HandlerMethod handler
+                    && handler.getBeanType().getPackageName().equals(WireJson.class.getPackageName());
+        }
+
+        @Override
+        public boolean canRead(Class<?> clazz, MediaType mediaType) {
+            return ours(clazz) && super.canRead(clazz, mediaType);
+        }
+
+        @Override
+        public boolean canRead(Type type, Class<?> contextClass, MediaType mediaType) {
+            return ours(null) && super.canRead(type, contextClass, mediaType);
+        }
+
+        @Override
+        public boolean canWrite(Class<?> clazz, MediaType mediaType) {
+            return ours(clazz) && super.canWrite(clazz, mediaType);
+        }
+
+        @Override
+        public boolean canWrite(Type type, Class<?> clazz, MediaType mediaType) {
+            return ours(clazz) && super.canWrite(type, clazz, mediaType);
+        }
     }
 
     static SimpleModule pathsAsText() {

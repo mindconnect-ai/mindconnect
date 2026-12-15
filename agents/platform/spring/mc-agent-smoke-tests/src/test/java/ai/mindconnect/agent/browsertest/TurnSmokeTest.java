@@ -22,14 +22,14 @@ class TurnSmokeTest extends RunningApplication {
              SseStream turn = api.chat(session, script("stream 4 10 Hello from the script."))) {
             turn.awaitClosed();
 
-            assertThat(turn.types()).startsWith("asking_llm").contains("token").endsWith("done(COMPLETED)");
+            assertThat(turn.types()).startsWith("asking_llm").contains("token").endsWith("done(completed)");
             assertThat(tokens(turn.frames())).isEqualTo("Hello from the script.");
             sessionStream.await(type("done"));
             assertThat(sessionStream.isClosed()).as("the session's stream outlives the turn").isFalse();
         }
         List<JsonNode> history = api.history(session);
         assertThat(history).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "ASSISTANT");
+                .containsExactly("user", "assistant");
         assertThat(text(history.getLast())).isEqualTo("Hello from the script.");
     }
 
@@ -41,13 +41,13 @@ class TurnSmokeTest extends RunningApplication {
                 "answer The tool said {results}."))) {
             turn.awaitClosed();
 
-            assertThat(turn.types()).containsSubsequence("tool_call_started", "tool_call_result", "done(COMPLETED)")
+            assertThat(turn.types()).containsSubsequence("tool_call_started", "tool_call_result", "done(completed)")
                     .doesNotContain("interruption_requested");
             assertThat(turn.await(type("tool_call_result")).path("result").asText()).contains("echo:ping");
             assertThat(tokens(turn.frames())).isEqualTo("The tool said echo:ping.");
         }
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
-                .containsExactly("USER", "TOOL_CALL", "TOOL_DISPATCHED", "TOOL_RESULT", "ASSISTANT");
+                .containsExactly("user", "tool_call", "tool_dispatched", "tool_result", "assistant");
     }
 
     @Test
@@ -59,7 +59,7 @@ class TurnSmokeTest extends RunningApplication {
             turn.awaitClosed();
 
             JsonNode done = eventOf(turn.await(type("done")));
-            assertThat(done.path("verdict").asText()).isEqualTo("COMPLETED");
+            assertThat(done.path("status").asText()).isEqualTo("completed");
             assertThat(done.path("roundCap").asInt()).isEqualTo(3);
             assertThat(tokens(turn.frames())).isEqualTo("Answered without tools.");
         }
@@ -74,7 +74,7 @@ class TurnSmokeTest extends RunningApplication {
 
             assertThat(eventOf(turn.await(type("error"))).path("text").asText())
                     .contains("The scripted provider refused.");
-            assertThat(turn.types()).doesNotContain("done(COMPLETED)");
+            assertThat(turn.types()).doesNotContain("done(completed)");
         }
         assertThat(api.session(session).path("turnId").isNull()).as("no turn is left unfinished").isTrue();
     }

@@ -147,9 +147,12 @@ public sealed interface TurnEventView
      */
     record SubAgentStarted(String taskId, String agentName, SessionId subSessionId) implements TurnEventView {}
 
-    /** A sub-agent is over; {@code text} is its answer, the one its caller receives. */
-    record SubAgentDone(String taskId, String agentName, SessionId subSessionId, String text)
-            implements TurnEventView {}
+    /**
+     * A sub-agent is over: {@code status} how it ended, {@code text} its answer, the one its caller receives,
+     * {@code error} why it broke off when it failed.
+     */
+    record SubAgentDone(String taskId, String agentName, SessionId subSessionId, TurnStatus status, String text,
+                        String error) implements TurnEventView {}
 
     /** What a sub-agent's turn reports, under the task it runs as, however deep it is nested. */
     record SubAgentEvent(String taskId, TurnEventView inner) implements TurnEventView {}

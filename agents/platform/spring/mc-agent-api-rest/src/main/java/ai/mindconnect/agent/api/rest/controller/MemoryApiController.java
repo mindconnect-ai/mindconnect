@@ -1,24 +1,23 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.List;
-import java.util.Map;
+import java.util.NoSuchElementException;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.server.ResponseStatusException;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.ApiList;
+import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
@@ -48,14 +47,14 @@ public class MemoryApiController {
                     + "(`agentId` set) — most recently changed first. `agent` narrows to one agent's own "
                     + "entries; `agent=shared` to the shared memory.")
     @GetMapping
-    public List<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
+    public ApiList<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
                                   @RequestParam(value = "agent", required = false) String agent) {
         List<MemoryEntry> entries = service().getEntries();
-        if (agent == null || agent.isBlank()) return entries;
+        if (agent == null || agent.isBlank()) return ApiList.of(entries);
         AgentId only = agentOf(agent);
-        return entries.stream()
+        return ApiList.of(entries.stream()
                 .filter(e -> only == null ? e.shared() : only.equals(e.agentId()))
-                .toList();
+                .toList());
     }
 
     @Operation(summary = "Get one of your memory entries",
@@ -65,9 +64,7 @@ public class MemoryApiController {
     public ResponseEntity<MemoryEntry> get(@PathVariable("name") String name,
                                            @Parameter(description = "An agent id; leave out for the shared memory")
                                            @RequestParam(value = "agent", required = false) String agent) {
-        return service().findEntry(agentOf(agent), name)
-                .map(ResponseEntity::ok)
-                .orElse(ResponseEntity.notFound().build());
+        return ResponseEntity.ok(service().findEntry(agentOf(agent), name).orElseThrow(() -> notFound(name)));
     }
 
     @Operation(summary = "Delete one of your memory entries",
@@ -77,21 +74,17 @@ public class MemoryApiController {
     public ResponseEntity<Void> delete(@PathVariable("name") String name,
                                        @Parameter(description = "An agent id; leave out for the shared memory")
                                        @RequestParam(value = "agent", required = false) String agent) {
-        return service().delete(agentOf(agent), name)
-                ? ResponseEntity.noContent().build()
-                : ResponseEntity.notFound().build();
+        if (!service().delete(agentOf(agent), name)) throw notFound(name);
+        return ResponseEntity.noContent().build();
     }
 
-    /** A name that normalises to nothing, or an over-long one. */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
-    }
-
-    /** The runtime's memory; on a runtime without it every call answers 404. */
+    /** The runtime's memory; on a runtime without it every call answers 503. */
     private OwnMemoryService service() {
-        return runtime.find(OwnMemoryService.class)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory"));
+        return runtime.find(OwnMemoryService.class).orElseThrow(() -> new NotConfiguredException("Memory"));
+    }
+
+    private static NoSuchElementException notFound(String name) {
+        return new NoSuchElementException("There is no memory entry '" + name + "'");
     }
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */

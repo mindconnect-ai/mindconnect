@@ -37,7 +37,7 @@ public final class VectorStoreApiBodies {
     public record DocumentRequest(List<TextChunk> chunks) {}
 
     /**
-     * A store as the API shows it: the scope as {@code GLOBAL}, {@code AGENT} or {@code SESSION} with the
+     * A store as the API shows it: the scope as {@code global}, {@code agent} or {@code session} with the
      * agent's or session's id as {@code scopeRef}.
      */
     public record StoreView(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
@@ -46,9 +46,9 @@ public final class VectorStoreApiBodies {
 
         public static StoreView of(VectorStoreDefinition definition) {
             String scope = switch (definition.scope()) {
-                case StoreScope.Global global -> "GLOBAL";
-                case StoreScope.Agent agent -> "AGENT";
-                case StoreScope.Session session -> "SESSION";
+                case StoreScope.Global global -> "global";
+                case StoreScope.Agent agent -> "agent";
+                case StoreScope.Session session -> "session";
             };
             String scopeRef = switch (definition.scope()) {
                 case StoreScope.Global global -> null;

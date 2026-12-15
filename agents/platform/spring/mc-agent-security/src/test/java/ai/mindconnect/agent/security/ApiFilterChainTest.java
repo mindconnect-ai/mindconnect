@@ -84,9 +84,10 @@ class ApiFilterChainTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.error").value("Unauthorized"))
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.code").value("unauthorized"))
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED))
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.message").doesNotExist());
     }
 
     @Test
@@ -108,8 +109,8 @@ class ApiFilterChainTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me").header("Authorization", "Bearer mct_forged"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").value("Invalid, expired or revoked API token"));
+                .andExpect(jsonPath("$.code").value("unauthorized"))
+                .andExpect(jsonPath("$.error").value("Invalid, expired or revoked API token"));
     }
 
     @Test
@@ -132,7 +133,7 @@ class ApiFilterChainTest {
     void aWriteWithoutTokenAndSessionAnswers401NotACsrfError() throws Exception {
         mvc.perform(post("/api/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED));
     }
 
     @Test
@@ -147,7 +148,7 @@ class ApiFilterChainTest {
 
         mvc.perform(get("/api/me").session(session))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED));
         mvc.perform(post("/api/me").session(session))
                 .andExpect(status().isUnauthorized());
     }

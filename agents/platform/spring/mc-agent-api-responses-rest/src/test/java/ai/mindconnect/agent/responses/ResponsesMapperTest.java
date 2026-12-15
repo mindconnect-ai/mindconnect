@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
@@ -34,6 +35,15 @@ class ResponsesMapperTest {
 
         assertThat(JSON.valueToTree(dto).toString())
                 .contains("function_call", "run_agent", "explorer");
+    }
+
+    @Test
+    void aTurnStoppedAtItsRoundCapSaysSo_notAsAToolCallLimitOpenAiCountsDifferently() {
+        Response response = new Response("resp_1", "c1", "s1", "default-chat", ResponseStatus.INCOMPLETE,
+                IncompleteReason.MAX_ROUNDS, null, null, List.of(), null, null, Map.of(), Instant.EPOCH, Instant.EPOCH);
+
+        assertThat(JSON.valueToTree(mapper.toDto(response, "default-chat")).path("incomplete_details").toString())
+                .isEqualTo("{\"reason\":\"max_rounds\"}");
     }
 
     @Test

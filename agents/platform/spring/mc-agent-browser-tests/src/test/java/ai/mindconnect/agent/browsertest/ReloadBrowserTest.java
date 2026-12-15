@@ -71,7 +71,7 @@ class ReloadBrowserTest extends ChatInBrowser {
         }
         List<JsonNode> history = api.history(session);
         long resultSeq = history.stream()
-                .filter(entry -> entry.path("message").path("type").asText().equals("TOOL_RESULT"))
+                .filter(entry -> entry.path("message").path("type").asText().equals("tool_result"))
                 .findFirst().orElseThrow().path("sequence").asLong();
         assertThat(api.deleteMessages(session, resultSeq, history.getLast().path("sequence").asLong()))
                 .isEqualTo(200);

@@ -133,7 +133,7 @@ const STATUS = {
     waiting: "Waiting for your answer in the chat…",
 };
 
-const ASKING = ["NEEDS_APPROVAL", "NEEDS_INPUT"];
+const ASKING = ["needs_approval", "needs_input"];
 
 function playBlob(blob) {
     const url = URL.createObjectURL(blob);

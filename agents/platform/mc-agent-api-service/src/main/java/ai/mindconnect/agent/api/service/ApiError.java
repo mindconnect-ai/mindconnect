@@ -19,6 +19,8 @@ public record ApiError(String error, Code code, Long expectedVersion, Long store
     public enum Code {
         /** The request cannot be used as it is: a value of the wrong shape, a field that cannot be cleared. */
         INVALID,
+        /** The request has no caller: sign in first. */
+        UNAUTHORIZED,
         /** The caller may see it, but not do this with it. */
         FORBIDDEN,
         /** There is none, or none the caller may see. */
@@ -37,7 +39,13 @@ public record ApiError(String error, Code code, Long expectedVersion, Long store
          */
         WRONG_KIND,
         /** No turn runs in the session: nothing was said into one. */
-        TURN_NOT_RUNNING
+        TURN_NOT_RUNNING,
+        /** The upload is larger than the server takes. */
+        TOO_LARGE,
+        /** The application has the capability not configured: vector stores, memory, attachments. */
+        NOT_CONFIGURED,
+        /** The server could not do it; the message says why. */
+        FAILED
     }
 
     public static ApiError of(Code code, String error) {
