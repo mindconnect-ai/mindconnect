@@ -161,6 +161,8 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.working-dirs.choice` | `true` | Whether a user may choose a chat's directories. `false`: no folder button in the chat, `workingDirectory`/`additionalDirectories` on `POST /api/sessions`, `PUT /api/sessions/{id}/working-dir` and `GET /api/directories` are refused (`/cd` and `/add-dir` in the CLI too), and every chat works in its own directory under `users.home`. |
 | `mindconnect.agent.instructions.user-dir` | `~/.mindconnect` | Where a user's standing instructions live (`AGENTS.md`, `PROMPT.md` or `CLAUDE.md`), read into every session's system prompt beside the project's own file. The default suits a desktop: one person, one home. A server runs as one service account, so put `{user}` in the value and each user gets a directory of their own — `{user}` is filled as in `mindconnect.users.home`, so the two can name the same directory. `off` drops the user scope. |
 | `mindconnect.agent.skills.user-dir` | `~/.mindconnect/skills` | Where a user's own [skills](./skills.md) live — `SKILL.md` files they can load in every project, beside the ones this installation stores and the ones a project keeps in `.mindconnect/skills/`. Same shape as the line above: the default suits a desktop, a server puts `{user}` in the value, `off` drops the user scope. `MC_SKILLS_USER_DIR` in the `server` profile. |
+| `mindconnect.agent.agents.user-dir` | _(none)_ | The directory of a user's own agents, one `<name>.md` each, offered as sub-agents. A setting of `UserAgentPlugin`, which only a runtime built on a home installs: `home(dir)` sets it to `<home>/agents` (the command-line app, `~/.mindconnect/agents`), `userAgents(dir)` to any directory — see [Coding harness](./coding-harness.md). The Spring starters do not install the plugin, so in the Admin UI and the agent server the property is not read and an operator never sets it. |
+| `mindconnect.agent.settings.user-dir` | _(none)_ | The directory of a user's `settings.json` (permission rules, model). A setting of `SettingsFilePlugin`, set the same way: `home(dir)` sets it to the home itself (`~/.mindconnect`), `settingsFiles(dir)` to any directory. Not read by the Spring starters either. |
 | `mindconnect.user.id` | app-specific | The user id that owns sessions and data (the CLI ships a hard-coded default). |
 | `mindconnect.code-exec.*` | — | Sandbox limits for `code_execute`: `runtime`, `network`, `languages`, `memory`, `cpus`, `timeout-seconds`, `idle-seconds`. `languages` overrides images (`python=python:3.12-slim`); python defaults to `ghcr.io/mindconnect-ai/code-exec-python:latest` with the office libraries. |
 | `mindconnect.vector-store.*` | — | The vector stores: `url`, `user`, `password`, `embedding-config` (default `embeddings`); where they live, `mindconnect.persistence.vector-store.kind` (formerly `mindconnect.vector-store.backend`, no longer read) — see [Choosing where data is stored](./persistence/index.md#areas-with-a-switch-of-their-own) and [Knowledge](./knowledge.md). |
@@ -222,6 +224,32 @@ Each value can be overridden (`MC_TOOLS_DISABLED`, `MC_WORKING_DIR_ROOT`,
 `MC_TOOLS_BASE_DIR`, `MC_TOOLS_NAMESPACE_CONFINED`, `MC_INSTRUCTIONS_USER_DIR`, `MC_SKILLS_USER_DIR`). Uploads need local disk either way:
 on several nodes, `users.home` has to be shared storage for the file tools to find
 a chat's copy.
+
+## Standalone apps
+
+Two apps beside the Admin UI and the agent server read variables of their own.
+
+The LLM gateway app (`llm/mc-llm-gateway-app`, see
+[LLM gateway](./llm-gateway.md#running-it-as-a-separate-server)):
+
+| Variable | Default | Notes |
+|----------|---------|-------|
+| `MC_LLM_GATEWAY_PORT` | `8095` | The port the app listens on (`server.port`). |
+| `MC_LLM_GATEWAY_PERSISTENCE` | `postgres` | Where the LLM configs and prices are kept: `postgres`, `file` (under `mindconnect.data.base-dir`) or `memory`. Bound to `mindconnect.persistence.llm-configs.kind`. |
+| `MC_LLM_GATEWAY_DB_URL` | `jdbc:postgresql://localhost:5435/llm_gateway` | JDBC URL of the app's database (`spring.datasource.url`). |
+| `MC_LLM_GATEWAY_DB_USER` / `MC_LLM_GATEWAY_DB_PASSWORD` | `postgres` / `gateway` | Database credentials. The defaults fit the container from the app's README; set your own anywhere else. |
+
+| Property | Default | Notes |
+|----------|---------|-------|
+| `mindconnect.llm.seed-namespace` | `default` | The namespace that gets the three OpenAI configs (`openai-chat`, `openai-embedding`, `openai-transcription`) on start, unless one of that name is there already. Read by the gateway app only. |
+
+The standalone workflow admin app (`workflow/mc-workflow-admin-app`, port 9093) reads
+`MC_PERSISTENCE` and `MC_POSTGRES_*` like the other apps, and:
+
+| Property | Default | Notes |
+|----------|---------|-------|
+| `mindconnect.workflow-admin.user` | `default-user` | The user name shown in the app's header. The app has no sign-in; the name is a label only. |
+| `mindconnect.workflow-admin.browse-dir` | `mindconnect.tools.base-dir`, else the user home | The base directory the workflow pages browse files under. The Admin UI's workflow pages read it too. |
 
 ## LLM providers
 

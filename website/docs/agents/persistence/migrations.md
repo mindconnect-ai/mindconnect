@@ -43,11 +43,33 @@ it changes anything.
 Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
 
 Ten more, all of 0.9.0, rewrite stored documents to the form this version reads:
-`stored-keys-follow-java-names`, `tool-calls-follow-java-names`, `workflow-steps-by-type-id`,
-`memory-window-the-agent-form-wrote`, `turn-task-state-follows-java-names`,
-`inline-media-follows-java-names`, `turn-task-inline-media-follows-java-names`,
-`steering-text-becomes-content`, `turn-task-outcome-current-form` and
-`namespace-created-by-and-users`.
+
+- `stored-keys-follow-java-names` renames stored keys to the Java names — in a session's metadata
+  (`workingDir` → `workingDirectory`, …), in an agent's metadata (`callableByAgents` → `callable`,
+  …) and in tool bindings (`agentToolId` → `toolBindingId`, …).
+- `tool-calls-follow-java-names`: in each tool call of a stored message, `name` becomes `toolName`.
+- `workflow-steps-by-type-id` rewrites stored workflow definitions so each step names its type by
+  its id in `"type"` instead of by its Java class in `"@class"`.
+- `memory-window-the-agent-form-wrote` removes the memory setting `{"strategy": "window"}` (that
+  key alone) from stored agents and from the agent copies sessions keep; the Admin UI's agent form
+  wrote it for an agent without a setting.
+- `turn-task-state-follows-java-names`: in a finished turn task's state, `turnStatus` becomes
+  `status`, and `inputTokens` and `outputTokens` go into `usage`.
+- `inline-media-follows-java-names`: in an inline media source of stored messages and of messages
+  waiting to steer, `data` becomes `base64Data`.
+- `turn-task-inline-media-follows-java-names`: the same in the messages a turn task carries.
+- `steering-text-becomes-content`: a message waiting to steer that kept its words in `text` gets
+  them as `content`.
+- `turn-task-outcome-current-form`: in a finished turn task's outcome, the status
+  `WAITING_FOR_TOOLS` becomes `WAITING` and an answer kept as `text` becomes `answer`.
+- `namespace-created-by-and-users` rewrites stored namespaces from `owner` and `members` to
+  `createdBy` and `users`.
+
+The three `turn-task-…` migrations work on the task queue, which is the installation's, not a
+namespace's: each runs once, before the queue opens.
+
+The full wording of each is in the table on
+[Migrating from 0.8.4](../migration-from-0.8.4.md#data-migrations).
 
 The Admin UI's **Initial data updates** section is something else: it reconciles the bundled seed data with
 what is stored — see [Admin UI: Initial data updates](../admin-ui/initial-data-updates.md).
