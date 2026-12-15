@@ -1,7 +1,6 @@
 - **spring:** **no runtime service is a bean any more** but `LocalManagementRuntime`, `ThreadBoundScopeSupplier`
   and `PluginRegistry`, beside the technical beans `ObjectMapper`, `JsonMapperFactory` and, under Postgres,
-  `mindconnectDataSource` (the runtime's pool; a `DataSource` bean of the application's own takes its place and
-  then needs no `mindconnect.datasource.url`). Where a bean injected a service of the runtime (`SessionService`,
+  `mindconnectDataSource` (the runtime's data source). Where a bean injected a service of the runtime (`SessionService`,
   `AgentManagement`, `UserService`, `NamespaceService`, `LlmConfigRepository`, `FileStore`, `Sql`, ...), inject the
   runtime and call its getter or `runtime.get(X.class)` / `runtime.find(X.class)`; for the read-checked
   `LlmConfigService` and `WorkflowDataRepository` beans, `ReadCheckedLlmConfigService.of(registry)` and
@@ -29,3 +28,4 @@
   `AdminUi`/`ChatUi` where it asked for one of them to see whether the UI is there. A module adds its own screens
   to the admin UI with an `AdminEndpointContribution` bean, as the registry and MCP gateway screens do.
 - **spring:** `CurrentUserWebConfig` is now the plain class `RequestCaller` (same `requireCaller`, `Resolver`, `SignedIn`); `@Import` it no more, `ApiRestAutoConfiguration` registers it.
+- **spring:** a host hands its own services to the runtime through `Plugin` beans; a `DataSource`/`EnvVarResolver`/model provider bean alone is no longer picked up.

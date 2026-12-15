@@ -27,6 +27,9 @@ import ai.mindconnect.llm.model.domain.ToolCall;
 import ai.mindconnect.llm.model.domain.ToolChoice;
 import ai.mindconnect.llm.model.domain.ToolDefinition;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 
 class ScriptedChatModelTest {
 
@@ -108,11 +111,14 @@ class ScriptedChatModelTest {
         ApplicationContextRunner runner = new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(ScriptedModelAutoConfiguration.class));
 
-        runner.run(context -> assertThat(context).doesNotHaveBean(LlmModelBundle.class));
+        runner.run(context -> assertThat(context).doesNotHaveBean(Plugin.class));
         runner.withPropertyValues("mindconnect.llm.scripted.enabled=true").run(context -> {
-            assertThat(context.getBean(LlmModelProvider.class).id()).isEqualTo("SCRIPTED");
-            assertThat(context.getBean(LlmModelBundle.class).chatModel())
-                    .containsKey(ScriptedModelProvider.SCRIPTED.providerId());
+            PluginRegistry registry = new DefaultPluginRegistry();
+            registry.install(context.getBean(Plugin.class));
+            assertThat(registry.all(LlmModelProvider.class)).singleElement()
+                    .extracting(LlmModelProvider::id).isEqualTo("SCRIPTED");
+            assertThat(registry.all(LlmModelBundle.class)).singleElement()
+                    .satisfies(bundle -> assertThat(bundle.chatModel()).containsKey(ScriptedModelProvider.SCRIPTED.providerId()));
         });
     }
 

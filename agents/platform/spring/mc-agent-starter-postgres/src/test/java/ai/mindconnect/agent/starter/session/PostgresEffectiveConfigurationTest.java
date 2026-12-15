@@ -68,7 +68,8 @@ class PostgresEffectiveConfigurationTest {
                 // The exports are made when asked: each store in Postgres opens its table when made.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, UnreachableDataSource::new)))
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override
                     public String name() {

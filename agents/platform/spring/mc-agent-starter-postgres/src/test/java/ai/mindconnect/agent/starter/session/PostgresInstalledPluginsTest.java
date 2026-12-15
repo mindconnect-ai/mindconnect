@@ -45,7 +45,8 @@ class PostgresInstalledPluginsTest {
                 // Each store in Postgres opens its table when made: nothing here may open a connection.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, UnreachableDataSource::new)))
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override
                     public String name() {

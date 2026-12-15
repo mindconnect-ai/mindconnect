@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.starter.session;
 
-import java.util.List;
 import java.util.Locale;
 
 import javax.sql.DataSource;
@@ -10,7 +9,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
@@ -28,10 +26,8 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.common.crypto.SecretCipher;
-import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
-import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -52,10 +48,10 @@ import ai.mindconnect.plugin.setting.SharedSetting;
  * <p>What the runtime is made of is said once, in {@link #managementRuntime}; the stores follow
  * {@code mindconnect.persistence.kind} ({@code file}, the default, {@code postgres} or {@code memory}; formerly
  * {@code mindconnect.persistence}), each store found on the class path choosing itself, so one may differ
- * ({@code mindconnect.persistence.llm-traces.kind}); every {@link Plugin} bean of the application is installed
- * after the built-in ones. A {@link DataSource} or an {@link EnvVarResolver} of the application's own is the
- * runtime's. A provider of the application's own is an {@link LlmModelProvider} bean, which a config of the
- * properties may name, and an {@link LlmModelBundle} bean that serves its chat model.
+ * ({@code mindconnect.persistence.llm-traces.kind}). The one way in for the application's own services is a
+ * {@link Plugin} bean, installed after the built-in ones: one that provides a {@code DataSource} or an
+ * {@code EnvVarResolver}, or contributes an {@link LlmModelProvider} a config of the properties may name and an
+ * {@link LlmModelBundle} that serves its chat model.
  */
 @AutoConfiguration(
         // Its strict scope supplier is the one: this one's backs off.
@@ -79,24 +75,6 @@ public class SessionAutoConfiguration {
     }
 
     /**
-     * A data source of the application's own — the one, or the primary one — is the runtime's; else the
-     * runtime makes its pool. Declared before {@link #mindconnectDataSource}: a bean condition sees only what
-     * is defined before it, so the runtime's own pool never counts as the application's.
-     */
-    @Bean
-    @ConditionalOnSingleCandidate(DataSource.class)
-    HostBean<DataSource> applicationDataSource(DataSource dataSource) {
-        return new HostBean<>(DataSource.class, dataSource);
-    }
-
-    /** A resolver of the application's own wins; else the sources the plugins contribute. */
-    @Bean
-    @ConditionalOnSingleCandidate(EnvVarResolver.class)
-    HostBean<EnvVarResolver> applicationEnvVarResolver(EnvVarResolver resolver) {
-        return new HostBean<>(EnvVarResolver.class, resolver);
-    }
-
-    /**
      * The management runtime, closed with the context, which closes the registry. Its services act for the
      * scope of the calling thread: in a web request the one the server's filter bound, else the runtime's own.
      * A host may define its own.
@@ -105,17 +83,13 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(LocalManagementRuntime.class)
     LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context,
                                              ThreadBoundScopeSupplier scope, ObjectProvider<Plugin> more,
-                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<HostBean<?>> hostBeans) {
+                                             ObjectProvider<JsonMapperCustomizer> json) {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
         registry.provide(SettingSource.class, () -> PropertySetting.source(environment));
-        // The LLM configs of the properties, read beside the stored ones; read at once, so a wrong one stops the start.
-        List<LlmConfig> configured = LlmConfigPropertyReader.read(environment,
-                context.getBeanProvider(LlmModelProvider.class).orderedStream().toArray(LlmModelProvider[]::new));
         // Before the runtime's own: the application's services, and the namespace the LLM configs and workflows are kept in.
-        registry.install(new ApplicationPlugin(context, configured, json.orderedStream().toList(),
-                hostBeans.orderedStream().toList()));
+        registry.install(new ApplicationPlugin(environment, context, json.orderedStream().toList()));
         registry.install(new NamespaceScopePlugin());
 
         var builder = new ManagementRuntimeBuilder().registry(registry).scope(scope)
@@ -131,7 +105,7 @@ public class SessionAutoConfiguration {
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         new ApplicationPartReader(context).readInto(builder);
-        LlmConfigPropertyReader.defaultConfig(environment, configured).ifPresent(builder::defaultModel);
+        LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
 
         // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
         // unless mindconnect.migrations.enabled says otherwise.
@@ -172,8 +146,9 @@ public class SessionAutoConfiguration {
     }
 
     /**
-     * Under Postgres the runtime's pool, which the application shares; a {@link DataSource} of the
-     * application's own is the runtime's instead. The runtime closes its pool.
+     * Under Postgres the runtime's data source, which the application shares — its pool, or the one a plugin
+     * of the application provides; a {@link DataSource} bean of the application's own stays the application's.
+     * The runtime closes its pool.
      */
     @Bean(destroyMethod = "")
     @ConditionalOnPersistence(Persistence.POSTGRES)

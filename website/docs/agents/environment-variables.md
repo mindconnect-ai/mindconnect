@@ -105,7 +105,7 @@ The lookup is pluggable: the gateways take an `EnvVarResolver`, the servers
 wire the chain above (`UserEnvVarResolver`, `NamespaceEnvVarResolver`, the
 allowed process variables), a library gets the process environment unless it
 provides its own to `LlmConfigPlugin` — a vault, say — and any Spring
-host may define an `EnvVarResolver` bean of its own.
+host may provide one of its own through a `Plugin` bean.
 
 ## Core
 

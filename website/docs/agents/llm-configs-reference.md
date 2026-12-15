@@ -199,8 +199,8 @@ mindconnect:
   REST API shows. The same holds for the name, the model and the base URL; the numbers take plain
   values.
 - **A provider of the application's own.** Besides ours, a config may name a provider the application
-  declares as beans: an `LlmModelProvider` with its id and defaults, and an `LlmModelBundle` that serves
-  its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
+  contributes through a `Plugin` bean: an `LlmModelProvider` with its id and defaults, and an
+  `LlmModelBundle` that serves its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
   testing a running server without a model.
 - **The default config.** Every agent names its config. A new agent created in the admin UI, through
   the REST API or by a workflow step without one gets the config `mindconnect.llm.default-config`

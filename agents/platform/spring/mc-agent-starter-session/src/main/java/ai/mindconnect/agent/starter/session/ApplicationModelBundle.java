@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import ai.mindconnect.common.assembly.CloseableGroup;
@@ -16,16 +17,17 @@ import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 
 /**
- * Our models together with the model bundles the application declares as beans, as the one bundle the
+ * Our models together with the model bundles the application's plugins contribute, as the one bundle the
  * gateway takes: a provider of the application's own is served beside ours, and a later bundle wins for
  * a provider an earlier one also serves, as in {@code LlmGatewayBuilder.modelBundle}. Embeddings,
  * transcription and speech come from the first bundle that has them; a transcription or speech model of a
- * single provider, such as AssemblyAI's, from the last bundle that names the provider. Only ours are closed here:
- * the application's own are beans, and the context closes them.
+ * single provider, such as AssemblyAI's, from the last bundle that names the provider. The contributed ones are
+ * asked each time, so a plugin installed after the gateway still serves its chat model. Only ours are closed here:
+ * the application's own are its plugins' to close.
  *
  * @param ourBundles the standard models first, then the ones of a single provider
  */
-record ApplicationModelBundle(List<LlmModelBundle> ourBundles, List<LlmModelBundle> ownBundles) implements LlmModelBundle {
+record ApplicationModelBundle(List<LlmModelBundle> ourBundles, Supplier<List<LlmModelBundle>> ownBundles) implements LlmModelBundle {
 
     @Override
     public Map<LlmModelProviderId, LlmChatModel> chatModel() {
@@ -69,6 +71,6 @@ record ApplicationModelBundle(List<LlmModelBundle> ourBundles, List<LlmModelBund
     }
 
     private Stream<LlmModelBundle> all() {
-        return Stream.concat(ourBundles.stream(), ownBundles.stream());
+        return Stream.concat(ourBundles.stream(), ownBundles.get().stream());
     }
 }

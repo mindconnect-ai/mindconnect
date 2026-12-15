@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Bean;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.plugin.Plugin;
 
 /**
  * Offers the provider {@code scripted} to the application, as a provider of its own: the session
@@ -25,20 +26,18 @@ public class ScriptedModelAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(ScriptedModelAutoConfiguration.class);
 
-    @Bean
-    LlmModelProvider scriptedModelProvider() {
-        return ScriptedModelProvider.SCRIPTED;
-    }
-
     /**
-     * A mapper of its own, for the arguments a script writes as JSON: the runtime's mapper is made by the
-     * runtime that this bundle is part of, so asking for it here would make the runtime wait for itself.
+     * The provider and its model, handed to the runtime beside ours. A mapper of its own, for the arguments a
+     * script writes as JSON: the runtime's mapper is made by the runtime this model is part of.
      */
-    @Bean(destroyMethod = "")
-    LlmModelBundle scriptedModelBundle() {
+    @Bean
+    Plugin scriptedModel() {
         log.warn("The scripted model is switched on (mindconnect.llm.scripted.enabled): a config with provider "
                 + "'scripted' answers from the script in the user message, and no model is asked");
         ScriptedChatModel model = new ScriptedChatModel(new JsonMapperFactory(List.of()).create());
-        return () -> Map.of(ScriptedModelProvider.SCRIPTED.providerId(), model);
+        return Plugin.of("scripted-model", registry -> {
+            registry.contribute(LlmModelProvider.class, ScriptedModelProvider.SCRIPTED);
+            registry.contribute(LlmModelBundle.class, () -> Map.of(ScriptedModelProvider.SCRIPTED.providerId(), model));
+        });
     }
 }

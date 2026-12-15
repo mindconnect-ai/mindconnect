@@ -34,6 +34,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
         </dependency>
+        <!-- The provider and its model reach the runtime as a Plugin bean. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>

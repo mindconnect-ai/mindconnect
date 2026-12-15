@@ -122,7 +122,23 @@ Each export is the runtime's own service, `registry.get(X.class)` on the registr
   gateways (`DefaultLlmChatGateway`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`,
   `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStoreService`,
   `WorkflowDataRepository`, `WorkflowInstanceRepository`;
-- JSON: `ObjectMapper`, `JsonMapperFactory`, and `EnvVarResolver` unless the application has one.
+- JSON: `ObjectMapper`, `JsonMapperFactory`.
+
+## The application's own services
+
+The one way in is a `Plugin` bean. A bean of the service's type alone — a `DataSource`, an `EnvVarResolver`,
+an `LlmModelProvider` or `LlmModelBundle` — is the application's and not taken up by the runtime. To run the
+runtime on the application's database:
+
+```java
+@Bean
+Plugin ownDataSource(DataSource dataSource) {
+    return Plugin.of("own-data-source", registry -> registry.provide(DataSource.class, () -> dataSource));
+}
+```
+
+An `EnvVarResolver` is provided the same way; a provider of the application's own is contributed,
+`registry.contribute(LlmModelProvider.class, ...)` and `registry.contribute(LlmModelBundle.class, ...)`.
 
 ## Models from `application.yaml`
 

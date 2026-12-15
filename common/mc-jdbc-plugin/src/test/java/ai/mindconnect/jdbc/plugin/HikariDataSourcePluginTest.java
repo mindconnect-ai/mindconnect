@@ -87,6 +87,29 @@ class HikariDataSourcePluginTest {
     }
 
     @Test
+    void in_postgres_a_data_source_a_later_plugin_provides_is_the_default_without_a_url() {
+        DataSource own = new com.zaxxer.hikari.HikariDataSource();
+        PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
+        registry.install(new HikariDataSourcePlugin());
+        registry.install(Plugin.of("host-data-source", into -> into.provide(DataSource.class, () -> own)));
+
+        assertThat(registry.get(DataSource.class)).isSameAs(own);
+        assertThat(registry.get(DataSourceService.class).get()).isSameAs(own);
+        assertThat(registry.provides(Sql.class)).isTrue();
+        registry.close();
+    }
+
+    @Test
+    void in_postgres_without_a_url_nor_a_data_source_the_default_names_the_missing_url() {
+        PluginRegistry registry = registry(Map.of("persistence.kind", "postgres"));
+        registry.install(new HikariDataSourcePlugin());
+
+        assertThat(registry.find(DataSource.class)).isEmpty();
+        assertThatThrownBy(() -> registry.get(DataSourceService.class).get()).hasMessageContaining("datasource.url");
+        registry.close();
+    }
+
+    @Test
     void a_service_of_the_host_wins() {
         DataSource own = new com.zaxxer.hikari.HikariDataSource();
         PluginRegistry registry = registry(Map.of("datasource.url", "jdbc:postgresql://db/app", "persistence.kind", "postgres"));

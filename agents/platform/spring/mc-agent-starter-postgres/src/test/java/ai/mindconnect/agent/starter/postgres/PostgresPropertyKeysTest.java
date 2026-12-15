@@ -153,13 +153,12 @@ class PostgresPropertyKeysTest {
     }
 
     @Test
-    void a_data_source_of_the_application_is_the_runtimes_and_needs_no_url() {
-        PGSimpleDataSource own = new PGSimpleDataSource();
-        own.setUrl(url());
-        own.setUser(USER);
-        own.setPassword(PASSWORD);
+    void a_data_source_a_plugin_of_the_application_hands_in_is_the_runtimes_and_needs_no_url() {
+        PGSimpleDataSource own = ownDataSource();
         runner("mindconnect.persistence=postgres")
                 .withBean("ownDataSource", DataSource.class, () -> own)
+                .withBean("ownDataSourcePlugin", Plugin.class, () -> Plugin.of("own-data-source",
+                        registry -> registry.provide(DataSource.class, () -> own)))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).doesNotHaveBean("mindconnectDataSource");
@@ -167,6 +166,29 @@ class PostgresPropertyKeysTest {
                     assertThat(context.getBean(PluginRegistry.class).get(DataSource.class)).isSameAs(own);
                     assertThat(context.getBean(PluginRegistry.class).get(Sql.class).scalar("SELECT 1", Integer.class)).isEqualTo(1);
                 });
+    }
+
+    @Test
+    void a_data_source_bean_of_the_application_that_no_plugin_hands_in_is_not_the_runtimes() {
+        PGSimpleDataSource own = ownDataSource();
+        runner("mindconnect.persistence=postgres", "mindconnect.datasource.url=" + url(),
+                "mindconnect.datasource.username=" + USER, "mindconnect.datasource.password=" + PASSWORD)
+                .withBean("ownDataSource", DataSource.class, () -> own)
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    // Spring keeps the application's for the application; the runtime works on its own pool.
+                    assertThat(context.getBean(DataSource.class)).isSameAs(own);
+                    assertThat(context.getBean(PluginRegistry.class).get(DataSource.class))
+                            .isInstanceOf(HikariDataSource.class).isNotSameAs(own);
+                });
+    }
+
+    private static PGSimpleDataSource ownDataSource() {
+        PGSimpleDataSource own = new PGSimpleDataSource();
+        own.setUrl(url());
+        own.setUser(USER);
+        own.setPassword(PASSWORD);
+        return own;
     }
 
     private static String url() {

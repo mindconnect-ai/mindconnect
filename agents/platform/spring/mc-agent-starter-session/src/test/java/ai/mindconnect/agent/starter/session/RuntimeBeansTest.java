@@ -66,11 +66,12 @@ class RuntimeBeansTest {
     }
 
     @Test
-    void a_resolver_of_the_applications_own_is_the_runtimes_and_no_second_bean() {
+    void a_resolver_a_plugin_hands_in_is_the_runtimes_and_no_bean() {
         EnvVarResolver own = EnvVarResolver.of(Map.of("A", "own"));
-        runner().withBean(EnvVarResolver.class, () -> own).run(context -> {
+        runner().withBean("ownResolver", Plugin.class, () -> Plugin.of("own-resolver",
+                registry -> registry.provide(EnvVarResolver.class, () -> own))).run(context -> {
             assertThat(context.getBean(PluginRegistry.class).get(EnvVarResolver.class)).isSameAs(own);
-            assertThat(context.getBeansOfType(EnvVarResolver.class)).hasSize(1);
+            assertThat(context.getBeansOfType(EnvVarResolver.class)).isEmpty();
         });
     }
 

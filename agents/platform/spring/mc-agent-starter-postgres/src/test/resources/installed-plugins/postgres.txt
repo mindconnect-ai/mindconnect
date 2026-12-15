@@ -79,6 +79,7 @@ namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
 users ai.mindconnect.user.plugin.UserPlugin
 credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
 credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
+test-data-source (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
 session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetentionSchedule
@@ -189,7 +190,7 @@ ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository <- workflow-
 ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-repository-pg
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
-javax.sql.DataSource <- application
+javax.sql.DataSource <- test-data-source
 == defaults
 ai.mindconnect.agent.access.port.in.AccessFilterSupplier
 ai.mindconnect.agent.access.port.in.AccessGrantFollower

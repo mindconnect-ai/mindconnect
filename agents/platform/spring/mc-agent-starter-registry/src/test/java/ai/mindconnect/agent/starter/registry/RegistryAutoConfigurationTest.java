@@ -100,7 +100,8 @@ class RegistryAutoConfigurationTest {
                         "mindconnect.persistence=postgres",
                         "mindconnect.registry.default-source=mindconnect-ai/mc-registry")
                 // The runtime works on it; its stores in the database are on the class path through mc-agent-starter-postgres.
-                .withBean(DataSource.class, () -> database)
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, () -> database)))
                 .withBean(ScopeSupplier.class, () -> scope)
                 .run(context -> {
                     // The service counted its sources at start: in the start-up namespace, not unbound.
