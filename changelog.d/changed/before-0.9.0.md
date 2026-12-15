@@ -5,3 +5,7 @@
 - **agents:** **`OAuthProviderContribution` is in `mc-credentials-api`**, package
   `ai.mindconnect.credentials.port.out` (was `ai.mindconnect.credentials.oauth` in
   `mc-credentials`), so a module that ships an app registration needs only the API.
+- **spring:** **a bean is a service of the runtime only where a plugin provides
+  it.** The starter's `spring-bean-fallback` plugin, which let a tool find any bean
+  of the context, and `HostServiceSource` are gone; list such beans in a
+  `SpringServiceBeanPlugin`.

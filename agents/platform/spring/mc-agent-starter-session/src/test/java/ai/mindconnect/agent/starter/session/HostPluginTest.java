@@ -18,7 +18,6 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
@@ -102,17 +101,6 @@ class HostPluginTest {
                         "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.jackson.plugin.JsonMapperCustomizer>",
                         "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.starter.session.StrictScope>");
         assertThat(build.getParameterTypes()).contains(ApplicationContext.class);
-    }
-
-    @Test
-    void a_tool_finds_the_applications_beans_and_the_runtimes_once_the_context_is_up() {
-        runner().withBean("greeting", StringBuilder.class, () -> new StringBuilder("hello")).run(context -> {
-            assertThat(context).hasNotFailed();
-            HostServiceSource host = context.getBean(PluginRegistry.class).get(HostServiceSource.class);
-            assertThat(host.find(StringBuilder.class).orElseThrow()).isSameAs(context.getBean(StringBuilder.class));
-            assertThat(host.find(LocalManagementRuntime.class).orElseThrow()).isSameAs(context.getBean(LocalManagementRuntime.class));
-            assertThat(host.find(Thread.class)).isEmpty();
-        });
     }
 
     private ApplicationContextRunner runner() {

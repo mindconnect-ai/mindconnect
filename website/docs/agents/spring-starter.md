@@ -198,9 +198,10 @@ settings are the `mindconnect.*` properties they always were
 `mindconnect.task-queue.*`, …). The starter hands the runtime's services to the
 context — a controller injects `AgentManagement`, `LlmConfigRepository`,
 `ToolRegistry`, … — each of those beans being nothing but
-`registry.get(X.class)` on the registry the starter handed the builder; and every bean of the context is a fallback for the
-runtime's tools — a tool from an optional module finds the host's MCP gateway
-without the runtime naming it.
+`registry.get(X.class)` on the registry the starter handed the builder. The other
+way round, a bean becomes a service of the runtime only where a plugin provides it —
+`SpringServiceBeanPlugin`, as the MCP and virtual environment starters do for the
+gateway and the workspaces.
 
 An application contributes to the runtime with a bean:
 
