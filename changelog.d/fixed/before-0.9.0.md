@@ -23,3 +23,8 @@
   themselves, so a host reading them through the runtime's settings looked for
   `mindconnect.mindconnect.virtual-env.client.*`. The properties and the
   `MC_VIRTUAL_ENV_*` variables are unchanged.
+- **agents, workflow:** the bundled apps set `mindconnect.persistence.kind` and
+  `mindconnect.datasource.*` instead of the former keys, so they start without
+  the warning about them; `MC_PERSISTENCE` and `MC_POSTGRES_*` work as before.
+  The workflow admin's own Postgres pool reads `mindconnect.datasource.*` too,
+  the former `mindconnect.postgres.*` still with a warning.
