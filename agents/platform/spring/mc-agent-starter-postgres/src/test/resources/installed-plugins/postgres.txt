@@ -277,7 +277,6 @@ turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindc
 access.installation-admins=mc_user
 access.open-default-namespace-overseers=true
 data.base-dir=<data>
-task-queue.persistence=memory
 == settings
 access.admin-writes-foreign-sessions
 access.installation-admins

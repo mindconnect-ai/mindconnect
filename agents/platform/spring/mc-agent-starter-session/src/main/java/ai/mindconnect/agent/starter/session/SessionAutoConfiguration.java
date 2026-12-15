@@ -92,10 +92,6 @@ public class SessionAutoConfiguration {
                 .settingSource(PropertySetting.source(environment))
                 .dataDirectory(PropertySetting.read(environment, InstallationSetting.DATA_DIRECTORY))
                 .userHomes()
-                // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
-                // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
-                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE,
-                        PropertySetting.read(environment, InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .plugin(Plugin.of("spring-json-mapper-customizers", registry -> json.orderedStream()
                                 .forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer))),
                         new SpringPropertyLlmConfigPlugin(environment),

@@ -66,8 +66,12 @@ class InstallationSettingTest {
     }
 
     @Test
-    void the_task_queue_of_a_program_that_sets_none_is_where_the_stores_are_on_files_else_in_memory() {
-        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of()))).isEqualTo("file");
+    void the_task_queue_of_a_program_that_sets_none_is_in_memory_whatever_the_persistence() {
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of()))).isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "file"))))
+                .isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("task-queue.persistence", "file"))))
+                .isEqualTo("file");
         assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "memory"))))
                 .isEqualTo("memory");
         assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "postgres"))))

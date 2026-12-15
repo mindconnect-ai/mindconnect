@@ -26,6 +26,7 @@ class FileTaskQueuePluginTest {
     private PluginRegistry registry() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(InstallationSetting.DATA_DIRECTORY, directory);
+        registry.set(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE);
         registry.add(new JacksonPlugin());
         registry.add(new FileTaskQueuePlugin());
         registry.start();

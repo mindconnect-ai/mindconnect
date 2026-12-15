@@ -49,9 +49,9 @@ through, which is right only for **one process per data directory**.
 
 The sessions and their messages are not all a restart has to find: what a call asks and what it is
 answered are messages of the session, but the turn that waits for the answer, or is queued behind
-another, lives in the task queue, and the queue keeps its tasks in memory unless a plugin brings
-another one. `FileTaskQueuePlugin` (module `mc-agent-session-taskqueue-file`) is that plugin for
-files: beside the sessions on files, it provides a queue over `mc-task-queue-file`'s stores under the
+another, lives in the task queue, and the queue keeps its tasks in memory unless `task-queue.persistence` is
+set; `file` or `postgres` make waiting turns outlive the process. `FileTaskQueuePlugin` (module
+`mc-agent-session-taskqueue-file`) is the plugin for `file`: beside the sessions on files, it provides a queue over `mc-task-queue-file`'s stores under the
 same data directory. `RestartDemo` in `agents/demo/mc-agent-session-demo` builds its runtime that way:
 
 ```java
@@ -70,6 +70,7 @@ private static SessionRuntime runtimeOver(Path dataDirectory) {
         .dataDirectory(dataDirectory)
         // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
         .plugin(new FileTaskQueuePlugin())
+        .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
         .build();
 }
 ```
@@ -81,7 +82,7 @@ private static SessionRuntime runtimeOver(Path dataDirectory) {
 <data dir>/task-queue/shared-state/.lock
 ```
 
-`ManagementRuntimeBuilder` installs this plugin where `persistence.kind` is `file`; a Spring
+`ManagementRuntimeBuilder` installs this plugin and uses it where `task-queue.persistence=file`; a Spring
 application where `mindconnect.task-queue.persistence=file`
 ([areas with a switch of their own](./index.md#areas-with-a-switch-of-their-own)).
 

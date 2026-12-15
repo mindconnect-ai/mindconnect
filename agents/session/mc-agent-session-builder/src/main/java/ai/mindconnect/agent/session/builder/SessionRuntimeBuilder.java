@@ -280,8 +280,8 @@ public final class SessionRuntimeBuilder {
      * memory unless a {@code PersistenceSetting} says otherwise; with it each store follows its
      * {@code PersistenceSetting}, on files unless set. The turns' task queue stays in
      * memory — a turn underway or waiting for an answer when the program ends does not outlive it —
-     * unless a plugin provides another, such as {@code FileTaskQueuePlugin} of
-     * {@code mc-agent-session-taskqueue-file}, which keeps it on files under the same directory.
+     * unless {@code task-queue.persistence} says {@code file} and {@code FileTaskQueuePlugin} of
+     * {@code mc-agent-session-taskqueue-file} is added, which keeps it on files under the same directory.
      */
     public SessionRuntimeBuilder dataDirectory(Path directory) {
         part.dataDirectory = directory;

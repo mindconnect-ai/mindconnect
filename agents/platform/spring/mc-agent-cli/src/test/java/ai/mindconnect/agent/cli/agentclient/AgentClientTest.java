@@ -39,6 +39,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -114,6 +115,7 @@ class AgentClientTest {
         }
         registry = new DefaultPluginRegistry();
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
                 .tool(deploy).agent(LEAD).agent(OPERATOR)
                 .without(SessionTitleGeneratorPlugin.class).build();
         return new AgentClient(registry);

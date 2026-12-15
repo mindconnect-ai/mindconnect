@@ -48,8 +48,8 @@ Each level builds on the one before; take the first that does what you need.
   developer's `allow` cannot loosen a company's `deny`.
 - **A waiting turn survives a restart** when both the sessions and the turns'
   queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and
-  `plugin(new FileTaskQueuePlugin())` (`RestartDemo`), `ManagementRuntimeBuilder`
-  on files (it installs both; one process per data directory), or Spring Boot
+  `plugin(new FileTaskQueuePlugin())` and `task-queue.persistence=file` (`RestartDemo`), `ManagementRuntimeBuilder`
+  on files with `task-queue.persistence=file` (one process per data directory), or Spring Boot
   with `mindconnect.task-queue.persistence=file` or `postgres` beside sessions
   on files or in Postgres. A new runtime over the same data finds the turn that
   waits for an approval and finishes it. The queue is in memory unless you

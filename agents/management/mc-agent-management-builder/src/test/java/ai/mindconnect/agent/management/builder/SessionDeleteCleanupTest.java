@@ -292,6 +292,7 @@ class SessionDeleteCleanupTest {
 
     private ManagementRuntimeBuilder builder(Duration retention, PluginRegistry registry) {
         return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
                 .tool(Tool.of("deploy", "Deploys.", Schema.object(), arguments -> "deployed"))
                 .tool(Tool.of("wait", "Waits.", Schema.object(), arguments -> waitForTheStop()))
                 .tool(Tool.of("clean", "Cleans up.", Schema.object(), arguments -> {

@@ -133,9 +133,9 @@ and the [demo index](agents/demo/README.md).
   ([`CompanyPolicyDemo`](agents/demo/mc-agent-directory-demo/src/main/java/ai/mindconnect/demo/directory/CompanyPolicyDemo.java)).
 - **A waiting turn survives a restart** — when both the sessions and the
   turns' queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and
-  `plugin(new FileTaskQueuePlugin())`
+  `plugin(new FileTaskQueuePlugin())` and `task-queue.persistence=file`
   ([`RestartDemo`](agents/demo/mc-agent-session-demo/src/main/java/ai/mindconnect/demo/session/RestartDemo.java)),
-  `ManagementRuntimeBuilder` on files (it installs both), or Spring Boot with
+  `ManagementRuntimeBuilder` on files with `task-queue.persistence=file`, or Spring Boot with
   `mindconnect.task-queue.persistence=file` or `postgres` beside sessions on
   files or in Postgres. A new runtime over the same data finds the turn that
   waits for an approval and finishes it; on files, one process per data

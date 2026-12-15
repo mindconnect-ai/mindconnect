@@ -35,7 +35,7 @@ import ai.mindconnect.user.plugin.UserPlugin;
  * The stores are found on the class path and each follows its {@link PersistenceSetting} — the
  * namespaces, the users and their credentials among them, installation-wide; on files — the default —
  * the tool settings are kept on files too, and sessions in memory are kept a day. The turns' task queue
- * follows {@code InstallationSetting.taskQueuePersistence}: on files, unless set, where the stores are.
+ * follows {@code InstallationSetting.taskQueuePersistence}: in memory unless set.
  */
 final class InstallationPlugins {
 
