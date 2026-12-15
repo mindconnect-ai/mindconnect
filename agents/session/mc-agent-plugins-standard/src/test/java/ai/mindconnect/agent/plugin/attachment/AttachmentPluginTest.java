@@ -213,6 +213,25 @@ class AttachmentPluginTest {
     }
 
     @Test
+    void a_file_not_in_the_search_index_is_opened_by_its_path_and_never_offered_to_vector_search() {
+        Map<String, Object> report = Map.of("id", "f-3", "name", "report.pdf", "mediaType", "application/pdf",
+                "path", "/home/ada/uploads/report.pdf", "indexed", false);
+        Map<String, Object> notesOnDisk = Map.of("id", "f-2", "name", "notes.docx",
+                "path", "/home/ada/uploads/notes.docx");
+
+        String onlyUnindexed = registry.run(SessionHook.INSTRUCTIONS,
+                new AgentContext(session(report), HELPER, TurnId.of("t1")), context -> "You help.");
+        String mixed = registry.run(SessionHook.INSTRUCTIONS,
+                new AgentContext(session(report, notesOnDisk), HELPER, TurnId.of("t1")), context -> "You help.");
+
+        assertThat(onlyUnindexed).contains("report.pdf (PDF) — on disk at `/home/ada/uploads/report.pdf`")
+                .contains("`read_document`").doesNotContain("vector_search");
+        assertThat(mixed).as("an entry that says nothing was indexed, as every document was before the choice")
+                .contains("The content of notes.docx is also indexed for semantic search")
+                .contains("The others are not indexed");
+    }
+
+    @Test
     void a_file_asked_for_again_follows_the_results_of_the_round_in_the_turn_underway() {
         history.add(TurnMessage.toolCalls(List.of(
                 ToolCall.of("c1", "view_attachment", Map.of("name", "owl.png")),

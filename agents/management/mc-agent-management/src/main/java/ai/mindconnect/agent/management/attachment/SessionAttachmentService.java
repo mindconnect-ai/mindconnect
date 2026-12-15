@@ -11,10 +11,11 @@ import ai.mindconnect.filestore.domain.StoredFile;
 
 /**
  * The files attached to a chat session, for every client alike: attaching a stored file copies it into the
- * session's own directory, ingests it into the session's vector store and switches on the tools that reach it;
- * detaching takes that away again. Every call names its session and works for whoever the current work runs for.
- * {@link SessionAttachmentPlugin} offers it where the runtime has a file store; vector stores are optional, without
- * them attaching a document reports a failed {@link AttachResult}.
+ * session's own directory and switches on the tools that reach it, and, where the caller chooses
+ * {@link Indexing#SEARCH_INDEX}, ingests a document into the session's vector store; detaching takes that away again.
+ * Every call names its session and works for whoever the current work runs for. {@link SessionAttachmentPlugin}
+ * offers it where the runtime has a file store; vector stores are optional, without them a document is attached but
+ * not indexed.
  *
  * <p>A file the session refers to, as an attachment or in a message, may be read by whoever may read the session,
  * whoever owns the file; a file it does not refer to is not reached this way. Who may attach to which session is
@@ -27,12 +28,28 @@ public interface SessionAttachmentService {
     record AttachResult(StoredFile file, String store, boolean success, String message) {}
 
     /**
+     * Whether an attached document goes into the session's search index as well. Without it the agent reads the
+     * file with the file and document tools, and no embedding model is asked; an image is never indexed.
+     */
+    enum Indexing {
+        /** Attached only: the agent reads it by its path. */
+        NONE,
+        /**
+         * Ingested into the session's vector store too, so {@code vector_search} finds passages in it: the way into
+         * a large file. Where the ingestion fails the file stays attached as with {@link #NONE}, and the result says
+         * why it is not in the index.
+         */
+        SEARCH_INDEX
+    }
+
+    /**
      * Stores the content as the current user's file and attaches it ({@link #attach}): an upload of the chat and
      * of the REST API alike.
      *
      * @throws IllegalArgumentException if there is no such session
      */
-    AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content) throws IOException;
+    AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content, Indexing indexing)
+            throws IOException;
 
     /**
      * Attaches a stored file the current user may read: attaching puts its content in front of their model. A
@@ -41,7 +58,7 @@ public interface SessionAttachmentService {
      * @return empty for a file that does not exist or the current user may not read
      * @throws IllegalArgumentException if there is no such session
      */
-    Optional<AttachResult> attach(SessionId sessionId, FileId fileId);
+    Optional<AttachResult> attach(SessionId sessionId, FileId fileId, Indexing indexing);
 
     /**
      * Detaches the file of that name. The chunks of a stored file stay in the index for the other chats and stores

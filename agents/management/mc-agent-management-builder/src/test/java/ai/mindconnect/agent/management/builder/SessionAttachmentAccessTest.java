@@ -31,6 +31,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.AttachResult;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -88,7 +89,7 @@ class SessionAttachmentAccessTest {
 
     @Test
     void the_owner_attaches_an_image_and_detaches_it_again() throws Exception {
-        AttachResult result = as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png")));
+        AttachResult result = as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png"), Indexing.NONE));
 
         assertThat(result.success()).as(result.message()).isTrue();
         assertThat(uploaded()).containsExactly("shot.png");
@@ -110,9 +111,9 @@ class SessionAttachmentAccessTest {
         StoredFile annasFile = as(AS_ANNA, () -> files().save("a.png", "image/png", in("a"), ANNA.value()));
         StoredFile bensFile = as(AS_BEN, () -> files().save("b.png", "image/png", in("b"), BEN.value()));
 
-        assertThat(as(AS_ANNA, () -> attachments.attach(annas, annasFile.id()))).get()
+        assertThat(as(AS_ANNA, () -> attachments.attach(annas, annasFile.id(), Indexing.NONE))).get()
                 .satisfies(result -> assertThat(result.success()).as(result.message()).isTrue());
-        assertThat(as(AS_ANNA, () -> attachments.attach(annas, bensFile.id()))).isEmpty();
+        assertThat(as(AS_ANNA, () -> attachments.attach(annas, bensFile.id(), Indexing.NONE))).isEmpty();
         assertThat(uploaded()).containsExactly("a.png");
     }
 
@@ -122,8 +123,8 @@ class SessionAttachmentAccessTest {
 
         for (Scope stranger : List.of(AS_BEN, AS_NOBODY)) {
             for (Callable<?> call : List.<Callable<?>>of(
-                    () -> attachments.upload(annas, "mine.png", "image/png", in("x")),
-                    () -> attachments.attach(annas, bensFile.id()),
+                    () -> attachments.upload(annas, "mine.png", "image/png", in("x"), Indexing.NONE),
+                    () -> attachments.attach(annas, bensFile.id(), Indexing.NONE),
                     () -> {
                         attachments.detach(annas, "shot.png");
                         return null;
@@ -142,13 +143,13 @@ class SessionAttachmentAccessTest {
 
     @Test
     void the_overseer_reads_the_session_but_attaches_and_detaches_nothing() throws Exception {
-        as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png")));
+        as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png"), Indexing.NONE));
         StoredFile carolsFile = as(AS_CAROL, () -> files().save("c.png", "image/png", in("c"), CAROL.value()));
 
         assertThat(as(AS_CAROL, () -> attachments.getIndexedChunks(annas))).isEmpty();
         for (Callable<?> call : List.<Callable<?>>of(
-                () -> attachments.upload(annas, "mine.png", "image/png", in("x")),
-                () -> attachments.attach(annas, carolsFile.id()),
+                () -> attachments.upload(annas, "mine.png", "image/png", in("x"), Indexing.NONE),
+                () -> attachments.attach(annas, carolsFile.id(), Indexing.NONE),
                 () -> {
                     attachments.detach(annas, "shot.png");
                     return null;
@@ -163,7 +164,7 @@ class SessionAttachmentAccessTest {
 
     @Test
     void deleting_the_session_takes_its_copies_and_its_empty_directory_along() throws Exception {
-        as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png")));
+        as(AS_ANNA, () -> attachments.upload(annas, "shot.png", "image/png", in("png"), Indexing.NONE));
         Path own = ownDirectory().orElseThrow();
         assertThat(uploaded()).containsExactly("shot.png");
 

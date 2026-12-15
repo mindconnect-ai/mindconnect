@@ -26,6 +26,9 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 final class SessionFileIngestionService {
 
+    /** Why a document whose ingestion found nothing to index is not in the index. */
+    static final String NO_TEXT = "no text was found in it — a scanned PDF has no text to index.";
+
     private final FileStore fileStore;
     private final PluginRegistry registry;
     /** Where a file is spooled for the workflow when the session has no directory of its own. */
@@ -42,8 +45,8 @@ final class SessionFileIngestionService {
      *
      * @param copy         the file's copy in the session's own directory, where the session has one
      * @param ownDirectory that directory, empty without a copy
-     * @throws IllegalStateException where the workflow engine is missing, the workflow is not stored or its run
-     *                               failed; the message says which
+     * @throws IllegalStateException where the workflow engine is missing, the workflow is not stored, its run
+     *                               failed or found no text to index; the message says which
      */
     void ingest(VectorStore store, ManagedSession session, StoredFile stored, Optional<Path> copy,
                        Optional<Path> ownDirectory) throws IOException {
@@ -55,6 +58,10 @@ final class SessionFileIngestionService {
             store.addMember(ref);
         } else {
             runIngestionWorkflow(ingestionWorkflow.get(), store.name(), session, stored, copy, ownDirectory);
+            // The workflow indexes only the text it finds: a run that indexed nothing found none.
+            if (!store.isIndexed(ref)) {
+                throw new IllegalStateException(NO_TEXT);
+            }
         }
     }
 

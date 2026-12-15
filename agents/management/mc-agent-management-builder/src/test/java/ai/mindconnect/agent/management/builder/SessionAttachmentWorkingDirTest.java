@@ -3,7 +3,6 @@ package ai.mindconnect.agent.management.builder;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -30,6 +29,7 @@ import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.AttachResult;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -41,8 +41,8 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
 /**
  * The copy of an attached file lands in the session's own directory, and the prompt names its path. A chat working
- * in a project must still reach it with the file tools, which go only where the session's directories are. A failed
- * attach leaves no copy; a deleted session takes its copies, its store and its directory, once empty, along.
+ * in a project must still reach it with the file tools, which go only where the session's directories are. A deleted
+ * session takes its copies, its store and its directory, once empty, along.
  */
 @Timeout(60)
 class SessionAttachmentWorkingDirTest {
@@ -85,7 +85,8 @@ class SessionAttachmentWorkingDirTest {
                 .toRealPath());
         SessionId session = sessionWorkingIn(project);
 
-        AttachResult result = as(() -> attachments.upload(session, "report.md", "text/markdown", empty()));
+        AttachResult result = as(() -> attachments.upload(session, "report.md", "text/markdown", empty(),
+                Indexing.NONE));
 
         assertThat(result.success()).as(result.message()).isTrue();
         Path own = as(() -> home().sessionDirOf(ANNA.value(), session.value()).orElseThrow());
@@ -95,7 +96,7 @@ class SessionAttachmentWorkingDirTest {
         assertThat(after.directories().additionalDirectories()).as("the uploads' directory is reachable")
                 .containsExactly(own);
 
-        as(() -> attachments.upload(session, "second.md", "text/markdown", empty()));
+        as(() -> attachments.upload(session, "second.md", "text/markdown", empty(), Indexing.NONE));
         assertThat(as(() -> sessions().getSession(session)).directories().additionalDirectories()).as("added once")
                 .containsExactly(own);
     }
@@ -109,7 +110,8 @@ class SessionAttachmentWorkingDirTest {
 
         for (SessionId session : List.of(inOwn, inHome)) {
             List<Path> before = as(() -> sessions().getSession(session)).directories().additionalDirectories();
-            AttachResult result = as(() -> attachments.upload(session, "notes.md", "text/markdown", empty()));
+            AttachResult result = as(() -> attachments.upload(session, "notes.md", "text/markdown", empty(),
+                    Indexing.NONE));
 
             assertThat(result.success()).as(result.message()).isTrue();
             ManagedSession after = as(() -> sessions().getSession(session));
@@ -119,23 +121,10 @@ class SessionAttachmentWorkingDirTest {
     }
 
     @Test
-    void an_attach_that_fails_leaves_no_copy_in_the_uploads() throws Exception {
-        SessionId session = as(() -> sessions().createSession(SessionSpec.of(ASSISTANT)).id());
-
-        // Text to embed, and no embedding model configured: the ingestion fails.
-        AttachResult result = as(() -> attachments.upload(session, "notes.txt", "text/plain",
-                new ByteArrayInputStream("some text to index".getBytes(StandardCharsets.UTF_8))));
-
-        assertThat(result.success()).as(result.message()).isFalse();
-        Path uploads = as(() -> home().sessionDirOf(ANNA.value(), session.value()).orElseThrow()).resolve("uploads");
-        assertThat(uploads.resolve("notes.txt")).doesNotExist();
-        assertThat(as(() -> sessions().getSession(session)).attachments()).isEmpty();
-    }
-
-    @Test
     void a_deleted_session_takes_its_uploads_its_store_and_its_empty_directory_with_it() throws Exception {
         SessionId session = as(() -> sessions().createSession(SessionSpec.of(ASSISTANT)).id());
-        AttachResult result = as(() -> attachments.upload(session, "report.md", "text/markdown", empty()));
+        AttachResult result = as(() -> attachments.upload(session, "report.md", "text/markdown", empty(),
+                Indexing.SEARCH_INDEX));
         assertThat(result.success()).as(result.message()).isTrue();
         Path own = as(() -> home().sessionDirOf(ANNA.value(), session.value()).orElseThrow());
         assertThat(own.resolve("uploads").resolve("report.md")).exists();
@@ -154,7 +143,7 @@ class SessionAttachmentWorkingDirTest {
     @Test
     void a_deleted_sessions_directory_with_more_than_uploads_stays() throws Exception {
         SessionId session = as(() -> sessions().createSession(SessionSpec.of(ASSISTANT)).id());
-        as(() -> attachments.upload(session, "report.md", "text/markdown", empty()));
+        as(() -> attachments.upload(session, "report.md", "text/markdown", empty(), Indexing.NONE));
         Path own = as(() -> home().sessionDirOf(ANNA.value(), session.value()).orElseThrow());
         Files.writeString(own.resolve("notes.txt"), "mine");
 

@@ -28,16 +28,16 @@ final class AccessCheckedSessionAttachmentService implements SessionAttachmentSe
     }
 
     @Override
-    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content)
-            throws IOException {
+    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content,
+                               Indexing indexing) throws IOException {
         sessionGuard.require(sessionId, AccessAction.WRITE);
-        return attachmentService.upload(sessionId, name, contentType, content);
+        return attachmentService.upload(sessionId, name, contentType, content, indexing);
     }
 
     @Override
-    public Optional<AttachResult> attach(SessionId sessionId, FileId fileId) {
+    public Optional<AttachResult> attach(SessionId sessionId, FileId fileId, Indexing indexing) {
         sessionGuard.require(sessionId, AccessAction.WRITE);
-        return attachmentService.attach(sessionId, fileId);
+        return attachmentService.attach(sessionId, fileId, indexing);
     }
 
     @Override

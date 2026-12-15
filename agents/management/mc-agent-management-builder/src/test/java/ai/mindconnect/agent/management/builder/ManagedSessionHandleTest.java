@@ -130,7 +130,7 @@ class ManagedSessionHandleTest {
             ManagedSession renamed = copy.rename("The copy");
             ManagedSession switched = copy.useAgent("reviewer");
             ManagedSession attached = copy.attachFile(new SessionAttachment(Optional.empty(), "notes.txt",
-                    Optional.of("text/plain"), 5, Optional.empty()));
+                    Optional.of("text/plain"), 5, Optional.empty(), false));
 
             assertThat(copy.getSession().userId()).isEqualTo(handle.getSession().userId());
             assertThat(copy.sessionId()).isNotEqualTo(handle.sessionId());

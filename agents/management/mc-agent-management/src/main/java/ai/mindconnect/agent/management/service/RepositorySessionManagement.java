@@ -225,6 +225,7 @@ public final class RepositorySessionManagement implements SessionManagement {
             entry.put("mediaType", file.mediaType().orElse(null));
             entry.put("sizeBytes", file.sizeBytes());
             entry.put("path", file.path().orElse(null));
+            entry.put("indexed", file.indexed());
             // An entry cannot hold nothing: a file without an id, a media type or a path has no such field.
             entry.values().removeIf(java.util.Objects::isNull);
             attached.add(entry);

@@ -59,7 +59,8 @@ public class ResponsesApiConfiguration {
             return backend;
         }
         return backend.withFiles(store.get(), (sessionId, stored) -> {
-            SessionAttachmentService.AttachResult result = attachmentService.get().attach(sessionId, stored.id())
+            SessionAttachmentService.AttachResult result = attachmentService.get()
+                    .attach(sessionId, stored.id(), SessionAttachmentService.Indexing.NONE)
                     .orElseThrow(() -> new IllegalArgumentException(stored.name() + ": unknown file " + stored.id()));
             if (!result.success()) {
                 throw new IllegalArgumentException(result.message());

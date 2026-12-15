@@ -29,9 +29,9 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 
 /**
  * {@link SessionAttachmentService} on the registry's file store and sessions, for whoever the current work runs for.
- * Attaching a stored file is a copy into the session's own directory ({@link SessionUploadCopyService}), ingestion
- * into the session's vector store ({@link SessionFileIngestionService}), and the tools to reach both switched on
- * ({@link AttachmentToolActivationService}); what the store holds is read with {@link SessionChatStoreService}. A
+ * Attaching a stored file is a copy into the session's own directory ({@link SessionUploadCopyService}), where chosen
+ * ingestion into the session's vector store ({@link SessionFileIngestionService}), and the tools to reach it switched
+ * on ({@link AttachmentToolActivationService}); what the store holds is read with {@link SessionChatStoreService}. A
  * file the session refers to is read as the system, once the reference is found.
  */
 final class DefaultSessionAttachmentService implements SessionAttachmentService {
@@ -57,18 +57,18 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     }
 
     @Override
-    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content)
-            throws IOException {
+    public AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content,
+                               Indexing indexing) throws IOException {
         sessionManagement().getSession(sessionId);
         UserId owner = scope().get().user();
         StoredFile stored = fileStore.save(name, contentType, content, owner == null ? null : owner.value());
-        return attach(sessionId, stored);
+        return attach(sessionId, stored, indexing);
     }
 
     @Override
-    public Optional<AttachResult> attach(SessionId sessionId, FileId fileId) {
+    public Optional<AttachResult> attach(SessionId sessionId, FileId fileId, Indexing indexing) {
         sessionManagement().getSession(sessionId);
-        return fileStore.find(fileId).map(stored -> attach(sessionId, stored));
+        return fileStore.find(fileId).map(stored -> attach(sessionId, stored, indexing));
     }
 
     @Override
@@ -122,17 +122,17 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     }
 
     /** A failure is logged as well: the chat shows it as a toast, which is gone once it fades. */
-    private AttachResult attach(SessionId sessionId, StoredFile stored) {
-        AttachResult result = attachOrSayWhyNot(sessionId, stored);
+    private AttachResult attach(SessionId sessionId, StoredFile stored, Indexing indexing) {
+        AttachResult result = attachOrSayWhyNot(sessionId, stored, indexing);
         if (!result.success()) {
             log.warn("Attaching '{}' to session {} failed: {}", stored.name(), sessionId.value(), result.message());
         }
         return result;
     }
 
-    private AttachResult attachOrSayWhyNot(SessionId sessionId, StoredFile stored) {
+    private AttachResult attachOrSayWhyNot(SessionId sessionId, StoredFile stored, Indexing indexing) {
         SessionAttachment attached = new SessionAttachment(Optional.of(stored.id().value()), stored.name(),
-                Optional.ofNullable(stored.contentType()), stored.size(), Optional.empty());
+                Optional.ofNullable(stored.contentType()), stored.size(), Optional.empty(), false);
         Optional<ManagedSession> session = sessionManagement().findSession(sessionId);
         if (session.isEmpty()) {
             return unknownSession(sessionId, stored);
@@ -140,9 +140,7 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
         if (attached.isImage()) {
             return attachImage(session.get(), stored, attached);
         }
-        return vectorStoreService().map(stores -> attachDocument(session.get(), stored, attached, stores))
-                .orElseGet(() -> new AttachResult(stored, null, false,
-                        stored.name() + ": vector stores are not configured in this application."));
+        return attachDocument(session.get(), stored, attached, indexing);
     }
 
     /**
@@ -167,31 +165,65 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     }
 
     /**
-     * A document is copied and ingested into the session's store, which is the chat's user's: the vector tools reach
-     * it only on that user's behalf. A copy this attach puts down goes again when the attach fails: the chat lists
-     * no file then, so nothing would ever take the copy away.
+     * A document is copied, and with {@link Indexing#SEARCH_INDEX} ingested into the session's store, which is the
+     * chat's user's: the vector tools reach it only on that user's behalf. An ingestion that fails costs the index,
+     * not the attachment: the agent still reads the copy, and the result says why search does not find it. A copy
+     * this attach puts down goes again when the attach itself fails: the chat lists no file then, so nothing would
+     * ever take the copy away.
      */
     private AttachResult attachDocument(ManagedSession session, StoredFile stored, SessionAttachment attached,
-                                        VectorStoreService vectorStoreService) {
-        VectorStore store = vectorStoreService.getOrCreateChatStore(session.id(), Optional.ofNullable(session.userId()));
+                                        Indexing indexing) {
         boolean copiedBefore = uploadCopy.exists(session, stored.name());
         Optional<Path> copy = Optional.empty();
         try {
             copy = uploadCopy.copy(session, stored);
             SessionAttachment document = copy.map(path -> attached.withPath(path.toString())).orElse(attached);
             Optional<Path> ownDirectory = ownDirectoryOf(session.id(), copy);
-            ingestion.ingest(store, session, stored, copy, ownDirectory);
+            String store = null;
+            String notIndexedBecause = null;
+            if (indexing == Indexing.SEARCH_INDEX) {
+                try {
+                    store = index(session, stored, copy, ownDirectory);
+                    document = document.withIndexed(true);
+                } catch (Exception e) {
+                    log.warn("Indexing '{}' for session {} failed, attaching it unindexed: {}", stored.name(),
+                            session.id().value(), e.getMessage());
+                    log.debug("Indexing '{}' threw", stored.name(), e);
+                    notIndexedBecause = e.getMessage();
+                }
+            }
             if (!recorder.record(sessionManagement(), session.id(), document, ownDirectory)) {
                 if (!copiedBefore) uploadCopy.discard(copy);
                 return unknownSession(session.id(), stored);
             }
             toolActivation.switchOn(session.id(), document, copy);
-            return new AttachResult(stored, store.name(), true, stored.name() + " attached — the agent can now search it.");
+            return new AttachResult(stored, store, true, attachedMessage(stored, document, notIndexedBecause));
         } catch (Exception e) {
             log.debug("Attaching '{}' to session {} threw", stored.name(), session.id().value(), e);
             if (!copiedBefore) uploadCopy.discard(copy);
-            return new AttachResult(stored, store.name(), false, stored.name() + ": " + e.getMessage());
+            return new AttachResult(stored, null, false, stored.name() + ": " + e.getMessage());
         }
+    }
+
+    /** Ingests the document into the session's store and names the store. */
+    private String index(ManagedSession session, StoredFile stored, Optional<Path> copy, Optional<Path> ownDirectory)
+            throws IOException {
+        VectorStoreService vectorStoreService = vectorStoreService().orElseThrow(() ->
+                new IllegalStateException("vector stores are not configured in this application."));
+        VectorStore store = vectorStoreService.getOrCreateChatStore(session.id(), Optional.ofNullable(session.userId()));
+        ingestion.ingest(store, session, stored, copy, ownDirectory);
+        return store.name();
+    }
+
+    private static String attachedMessage(StoredFile stored, SessionAttachment document, String notIndexedBecause) {
+        if (document.indexed()) {
+            return stored.name() + " attached — the agent can now search it.";
+        }
+        if (notIndexedBecause != null) {
+            return stored.name() + " attached — the agent can read it, but it is not in the search index: "
+                    + notIndexedBecause;
+        }
+        return stored.name() + " attached — the agent can read it.";
     }
 
     /** The session's own directory, where the copy lies: only a session with a copy needs it. */

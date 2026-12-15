@@ -355,18 +355,19 @@ class RepositorySessionManagementTest {
     @Test
     void a_session_holds_one_file_of_a_name_and_gives_it_up_again() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty());
-        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"));
+        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty(), false);
+        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"), true);
 
         management.attachFile(id, owl);
         assertThat(management.attachFile(id, notes).attachments()).containsExactly(owl, notes);
-        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty());
+        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty(), false);
         assertThat(management.attachFile(id, larger).attachments()).containsExactly(notes, larger);
         // The runtime finds them where it reads a session's attachments.
         assertThat(runtime.findById(id).orElseThrow().metadata().get(ManagedSession.ATTACHMENTS))
                 .isEqualTo(List.of(Map.of("id", "f-2", "name", "notes.docx", "sizeBytes", 9L,
-                                "path", "/srv/ada/notes.docx"),
-                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L)));
+                                "path", "/srv/ada/notes.docx", "indexed", true),
+                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L,
+                                "indexed", false)));
 
         assertThat(management.detachFile(id, "notes.docx").attachments()).containsExactly(larger);
         assertThat(management.detachFile(id, "unknown.txt").attachments()).containsExactly(larger);

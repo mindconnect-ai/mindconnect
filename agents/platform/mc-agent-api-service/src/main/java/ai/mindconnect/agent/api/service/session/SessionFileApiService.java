@@ -14,6 +14,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.AttachResult;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 
 /**
  * The files of a chat session in the REST API, one runtime call per endpoint for whoever is bound on the thread; the
@@ -28,15 +29,15 @@ public class SessionFileApiService {
         this.runtime = runtime;
     }
 
-    public AttachResult uploadAndAttach(SessionId sessionId, String name, String contentType, InputStream content)
-            throws IOException {
+    public AttachResult uploadAndAttach(SessionId sessionId, String name, String contentType, InputStream content,
+                                        Indexing indexing) throws IOException {
         requireSession(sessionId);
-        return attachmentService().upload(sessionId, name, contentType, content);
+        return attachmentService().upload(sessionId, name, contentType, content, indexing);
     }
 
-    public Optional<AttachResult> attachExisting(SessionId sessionId, String fileId) {
+    public Optional<AttachResult> attachExisting(SessionId sessionId, String fileId, Indexing indexing) {
         requireSession(sessionId);
-        return FileApiService.fileIdOf(fileId).flatMap(id -> attachmentService().attach(sessionId, id));
+        return FileApiService.fileIdOf(fileId).flatMap(id -> attachmentService().attach(sessionId, id, indexing));
     }
 
     public List<AttachedFile> listAttachments(SessionId sessionId) {

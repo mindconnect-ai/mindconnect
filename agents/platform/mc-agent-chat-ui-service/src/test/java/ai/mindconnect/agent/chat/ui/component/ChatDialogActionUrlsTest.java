@@ -158,6 +158,6 @@ class ChatDialogActionUrlsTest {
     }
 
     private static final List<SessionAttachment> FILES = List.of(
-            new SessionAttachment(Optional.of("f-1"), "a.pdf", Optional.of("application/pdf"), 10, Optional.empty()),
-            new SessionAttachment(Optional.of("f-2"), "photo.png", Optional.of("image/png"), 20, Optional.empty()));
+            new SessionAttachment(Optional.of("f-1"), "a.pdf", Optional.of("application/pdf"), 10, Optional.empty(), false),
+            new SessionAttachment(Optional.of("f-2"), "photo.png", Optional.of("image/png"), 20, Optional.empty(), false));
 }

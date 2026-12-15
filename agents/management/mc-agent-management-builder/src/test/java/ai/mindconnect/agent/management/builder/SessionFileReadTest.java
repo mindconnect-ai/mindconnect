@@ -28,6 +28,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
@@ -81,7 +82,7 @@ class SessionFileReadTest {
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
         attachmentService = runtime.get(SessionAttachmentService.class);
         annas = as(AS_ANNA, () -> runtime.get(SessionManagement.class).createSession(SessionSpec.of(ASSISTANT)).id());
-        attached = as(AS_ANNA, () -> attachmentService.upload(annas, "shot.png", "image/png", in("png"))).file().id();
+        attached = as(AS_ANNA, () -> attachmentService.upload(annas, "shot.png", "image/png", in("png"), Indexing.NONE)).file().id();
     }
 
     @AfterEach

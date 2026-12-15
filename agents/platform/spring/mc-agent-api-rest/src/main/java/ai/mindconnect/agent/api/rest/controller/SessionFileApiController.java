@@ -24,6 +24,8 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
+import ai.mindconnect.agent.api.service.session.AttachFileRequest;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 /**
@@ -48,38 +50,45 @@ public class SessionFileApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Upload and attach a file to the chat",
-            description = "Stores the file, ingests it into the session's vector store "
-                    + "and activates vector_search for the agent — one call, "
-                    + "Responses-API-style.")
+            description = "Stores the file, copies it into the session's directory and switches on the file and "
+                    + "document tools for the agent — one call, Responses-API-style. The optional field "
+                    + "indexing=SEARCH_INDEX also ingests a document into the session's vector store and "
+                    + "activates vector_search (recommended for large files); the default NONE indexes nothing "
+                    + "and needs no embedding model. Where the ingestion fails the file stays attached and "
+                    + "message says why it is not in the search index; store is then null.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Map<String, Object>> uploadAndAttach(@PathVariable String sessionId,
-                                                               @RequestParam("file") MultipartFile file)
+                                                               @RequestParam("file") MultipartFile file,
+                                                               @RequestParam(value = "indexing", defaultValue = "NONE")
+                                                               Indexing indexing)
             throws IOException {
         try (InputStream content = file.getInputStream()) {
             return ResponseEntity.ok(toResponse(sessionFileApiService.uploadAndAttach(SessionId.of(sessionId),
-                    file.getOriginalFilename(), file.getContentType(), content)));
+                    file.getOriginalFilename(), file.getContentType(), content, indexing)));
         }
     }
 
     @Operation(tags = "Sessions", summary = "Attach an already-uploaded file to the chat",
             description = "Same as the multipart variant, for a file already in the file "
-                    + "store: body {\"fileId\": \"file-…\"}.")
+                    + "store: body {\"fileId\": \"file-…\", \"indexing\": \"SEARCH_INDEX\"}, indexing optional "
+                    + "and NONE by default.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, Object>> attachExisting(@PathVariable String sessionId,
-                                                              @RequestBody Map<String, String> body) {
-        String fileId = body.get("fileId");
+                                                              @RequestBody AttachFileRequest body) {
+        String fileId = body.fileId();
         if (fileId == null) {
             return unknownFile(null);
         }
-        return sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId)
+        return sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId, body.indexing())
                 .map(result -> ResponseEntity.ok(toResponse(result)))
                 .orElseGet(() -> unknownFile(fileId));
     }
 
     @Operation(tags = "Sessions", summary = "List the files attached to a chat",
             description = "One entry per attached file: fileId (file store), name, mediaType, "
-                    + "sizeBytes and chunks (searchable chunks; 0 for an image, which goes to "
-                    + "the model with the next message instead of into the vector store).")
+                    + "sizeBytes, indexed (whether it is in the session's search index; never an image, "
+                    + "which goes to the model with the next message) and chunks (searchable chunks; 0 for a "
+                    + "file that is not indexed).")
     @GetMapping
     public ResponseEntity<List<AttachedFile>> listAttachments(@PathVariable String sessionId) {
         return ResponseEntity.ok(sessionFileApiService.listAttachments(SessionId.of(sessionId)));
@@ -105,6 +114,7 @@ public class SessionFileApiController {
         response.put("file", result.file());
         response.put("store", result.store());
         response.put("status", result.success() ? "completed" : "failed");
+        response.put("message", result.message());
         if (!result.success()) {
             response.put("error", result.message());
         }
