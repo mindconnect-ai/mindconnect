@@ -12,12 +12,11 @@
   mc-agent-starter-file or -postgres keeps the users, no longer on `UserRepository` beans; the workflow area's own
   stores and pool stay away wherever a `PluginRegistry` bean is.
 - **spring:** **the extensions, the agent registry, the workflow plugins and the namespace tool paths are found on
-  the class path** through their starters, no longer `Plugin` beans (`extensionPlugin`, `projectWorkflowPlugin`,
-  `ingestionWorkflowPlugin`, `namespaceToolPaths`; `registryPlugins` is now `registryHost`); the beans
+  the class path** through their starters; the beans
   `workflowAgentInvoker`, `workflowToolInvoker` and `vectorStorePurge` are gone. The registry's sources follow
   `mindconnect.persistence.registries.kind` like every store (under `memory` they are kept in memory). The
   start-up work (tools bound, turns resumed, stored secrets rewritten) is one bean, `runtimeStart`, in place of
-  `toolWarmUp`, `runtimeWork` and `storedSecretRewrite`.
+  `toolWarmUp`.
 - **spring:** **every starter reads `mindconnect.persistence.kind` as the runtime does** (formerly
   `mindconnect.persistence`, default `file`): a value in other case or with blanks around it, which the runtime
   accepted but the starters' conditions did not, now picks the same stores everywhere.
@@ -34,7 +33,6 @@
 - **spring:** the session starter alone decides the scope supplier: strict where a `StrictScope` bean (the namespace starter's) says so, else `mindconnect.namespace`; the namespace starter's `scopeSupplier` bean is `strictScope`, and an application's own `ScopeSupplier` with a home beside it fails the start.
 - **release:** the admin UI's and the CLI's runnable jars (`-exec.jar`, with a `.sha256`) are assets of the GitHub release; Maven Central gets the libraries and the admin UI's plain jar only, no applications, demos or `mc-workflow-test` (gone from `mc-bom`).
 - **runtime:** the turns' task queue is in memory unless `task-queue.persistence` is set, on every way the runtime is built; a program that builds the runtime itself and relied on the implicit file queue under file persistence sets `task-queue.persistence=file` (`mc` does).
-- **spring:** the starter's plugin `application` is now `spring-json-mapper-customizers`, `llm-configs-spring-properties`, `model-bundles` and `spring-bean-fallback`, as the installed plugins list them.
 - **spring:** `SpringServiceBeanPlugin(name, context, types...)` offers listed application beans to the runtime as services; the unlisted fallback for tools is to go.
 - **plugins:** **the start and the close are hooks of the registry** (`RegistryHook.START`, `CLOSE`): `Plugin.start()`,
   `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
@@ -44,5 +42,5 @@
 - **plugins:** **plugins of one name are alternatives** (`Plugin.implementation()`): one is installed — the only one
   or the one `preferPlugin(name, implementation)` names — else the start fails. A service two plugins `provide` fails
   the start, whoever added them; `LlmChatGateway` and `ModelGateway` are now defaults that any `provide` replaces.
-- **hosts without Spring:** a runtime built with `ManagementRuntimeBuilder` gets the extensions from mc-extension-file/-pg on the class path; `AdminUi`/`ChatUi` name all missing services in one start error and mount themselves with `mountOn(UiRouter)` (`AdminScreens`, `ChatScreens`, `UiEndpointRegistrar` and the beans `adminLayout`, `chatRefusalAsToast` are gone); their css/js/img now ship in the service modules (same URLs); `AdminHost` takes no initial-data resolver.
+- **hosts without Spring:** a runtime built with `ManagementRuntimeBuilder` gets the extensions from mc-extension-file/-pg on the class path; `AdminUi`/`ChatUi` name all missing services in one start error and mount themselves with `mountOn(UiRouter)`; their css/js/img now ship in the service modules (same URLs); `AdminHost` takes no initial-data resolver.
 - **moved:** `HostNamespaceResolver` to `ai.mindconnect.namespace.port.in`; `NamespacedWorkflowStoresAutoConfiguration` is `WorkflowAdminRunAutoConfiguration`; the scripted model to mc-llm-model-scripted (`ai.mindconnect.llm.model.scripted`).

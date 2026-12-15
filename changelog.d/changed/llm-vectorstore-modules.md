@@ -5,11 +5,9 @@
   the file and Postgres stores moved to `ai.mindconnect.llm.management.adapter.file|pg`
   with the plugins `llm-configs-file` and `llm-configs-pg`. `LlmGatewayBuilder`,
   the gateway app and the starters install the same plugins and read
-  `mindconnect.persistence.llm-configs.kind`, else `mindconnect.persistence.kind`;
-  the gateway app's `mindconnect.llm.persistence` is gone (`MC_LLM_GATEWAY_PERSISTENCE`
-  sets it there). Renamed: `getPrices`, `findPrice`, `getCost`/`getCosts`,
-  `LlmCallListener.NONE`, `StandardLlmModelBundle`, `RetryPolicy`, `RateLimit`;
-  `LlmScopeSupplier` gave way to `mc-scope`'s `TenantScope`. The embedding and
+  `mindconnect.persistence.llm-configs.kind`, else `mindconnect.persistence.kind`
+  (`MC_LLM_GATEWAY_PERSISTENCE` in the gateway app). Renamed: `getPrices`, `findPrice`, `getCost`/`getCosts`,
+  `LlmCallListener.NONE`, `StandardLlmModelBundle`, `RetryPolicy`, `RateLimit`. The embedding and
   transcription gateways take the config name in their request
   (`LlmEmbeddingGatewayRequest`, `LlmTranscriptionGatewayRequest.configName`), as
   chat does. Every store lists configs by name, then id. Stored data is unchanged.

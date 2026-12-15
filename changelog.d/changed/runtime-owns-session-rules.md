@@ -28,10 +28,9 @@
   (`mc-agent-management`, `SkillEditingPlugin`) lists stored skills and the
   caller's own `SKILL.md` files over the checked skill store; changing a file
   is refused as `READ_ONLY`. REST and the admin UI use it.
-- **agents:** **access editing is the runtime's `AccessManagement`:** the
-  api-service's `AccessEditingService` repeated it and is gone; REST maps
-  groups and grants in `AccessApiService`, the admin UI keeps groups and
-  grants through `accessManagement()` directly.
+- **agents:** **access editing is the runtime's `AccessManagement`:** REST maps
+  groups and grants in `AccessApiService`, the admin UI keeps them through
+  `accessManagement()` directly.
 - **llm:** **testing an LLM config belongs to the gateway:** `LlmConfigTestService`
   (`mc-llm-gateway`, provided by `LlmGatewayPlugin`) runs the chat, embedding,
   transcription and speech tests; the access plugin asks `USE` on the config.
@@ -44,15 +43,13 @@
   gains the installed tools' specs and testers, `test` (renew, test, record)
   and `updateSetupNotices`; `UserToolCatalogue` (`mc-agent-tool`, from the user
   plugin) offers what users may add. The api-service keeps only the OAuth arrival.
-- **access:** **the UIs ask the runtime:** `CallerAccess` and `SessionAccess`
-  are gone; the admin UI's session dialogs, task board and memories, the chat
+- **access:** **the UIs ask the runtime:** `SessionAccess` is gone; the admin UI's session dialogs, task board and memories, the chat
   page and voice ask `runtime.accessGuard()` and open sessions through the
   checked session management.
 - **admin UI:** **the UIs no longer use the api-service:** they read who acts
   from the thread's scope and the vector stores from the runtime;
   `AccessResource.ofKind` names a definition by its REST kind for both.
-- **REST, UI, voice:** the caller is the user of the request's scope; `CurrentCaller` and
-  `CurrentUserResolver` are gone. Status codes and error bodies unchanged.
+- **REST, UI, voice:** the caller is the user of the request's scope; `CurrentUserResolver` is gone. Status codes and error bodies unchanged.
 - **REST, admin UI:** session events have one JSON type, `ManagedSessionEvent`; keys unchanged.
 - **vector stores:** the ingestion workflow runs from `IngestionWorkflowPlugin` (`mc-agent-management-workflow`).
 - **access:** the users' connections are checked (`AccessCheckedConnectionService`); opening a session or
@@ -60,4 +57,3 @@
 - **agents:** `ManagementRuntime.scope()` says who the runtime acts for; clients that only read it use it.
 - **access:** a namespace's tool settings go through `ToolSettingsService`: users read, managers and the system change.
 - **workflow:** new module `mc-agent-management-workflow` holds the workflow plugins and step invokers without Spring.
-- **spring:** `PostgresTaskQueue` is gone: `mc-agent-starter-postgres` contributes the task queue in the database as a `Plugin` bean where `mindconnect.task-queue.persistence=postgres`.
