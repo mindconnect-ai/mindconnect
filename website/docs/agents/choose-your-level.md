@@ -181,6 +181,7 @@ line. The full list is the
 - `ToolAgentLoopDemo` — the shortest loop program: one annotated tool.
 - `ApprovalAgentLoopDemo` — an approval on the loop, the turn resumed with the program's journal.
 - `AskUserAgentLoopDemo` — a question to the user on the loop.
+- `ToolBindingAgentLoopDemo` — one tool under two names, each with a parameter fixed in advance, on the loop.
 - `BuiltInToolsAgentLoopDemo` — the shipped tools on a loop without an agent, picked with `only(...)`.
 
 **Session** — `mc-agent-session-demo`
@@ -202,6 +203,9 @@ line. The full list is the
 - `ToolBindingDemo` — one tool used twice under names of its own, with parameters fixed in advance.
 - `NamespaceDemo` — several namespaces with agents of the same name.
 - `UserToolDemo` — a tool switched on for one user alone.
+- `AccessDemo` — who may read, ask in and delete a user's session: users, the namespace's admin and a group of the program's plugin.
+- `GrantsDemo` — an agent restricted to one group by stored groups and grants.
+- `ToolAccessDemo` — tools offered to one group alone; a call outside it is answered in the tool's place.
 - `SessionStatusDemo` — a user's sessions with what each waits for, answered by session.
 - `UserMcpDemo` — an MCP server registered once and switched on per user.
 - `KnowledgeDemo` — an agent that answers from a document indexed in a vector store.
