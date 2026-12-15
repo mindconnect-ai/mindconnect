@@ -109,7 +109,7 @@ public final class PermissionPlugin implements Plugin {
                                                     BooleanSupplier toolChangesThings) {
         return ToolPermission.decide(registry.all(PermissionRuleSource.class).stream()
                         .flatMap(source -> source.rules(context.session()).stream()).toList(),
-                registry.setting(PERMISSION_MODE), context.agent().binding(name).orElse(ToolBinding.of(name)),
+                registry.getSetting(PERMISSION_MODE), context.agent().binding(name).orElse(ToolBinding.of(name)),
                 toolChangesThings);
     }
 }

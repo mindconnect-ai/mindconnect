@@ -91,7 +91,7 @@ public final class ExtensionPlugin implements Plugin {
         });
         Supplier<ExtensionRepositoryFactory> stores = registry.supplier(ExtensionRepositoryFactory.class);
         registry.provide(ExtensionRegistry.class,
-                () -> checked(registry.setting(STRICT), ClasspathManifests.load(classLoader, registry.get(JsonMapperFactory.class))));
+                () -> checked(registry.getSetting(STRICT), ClasspathManifests.load(classLoader, registry.get(JsonMapperFactory.class))));
         registry.provide(ExtensionActivationRepository.class, () -> stores.get().activations());
         registry.provide(InstalledSeedRepository.class, () -> stores.get().installedSeeds());
         registry.provide(BrandActivationRepository.class, () -> stores.get().brands());
@@ -99,7 +99,7 @@ public final class ExtensionPlugin implements Plugin {
         registry.provide(ExtensionService.class, () -> new DefaultExtensionService(registry.get(ExtensionRegistry.class),
                 registry.get(ExtensionActivationRepository.class), registry.get(BrandActivationRepository.class),
                 () -> currentBrand(registry), () -> registry.get(ScopeSupplier.class).namespace(),
-                disabledByOperator(registry.setting(DISABLED))));
+                disabledByOperator(registry.getSetting(DISABLED))));
         // Over the operator's settings and the classpath's offer, so this is the outermost
         // layer: a namespace's decision is the last word on a tool.
         registry.contribute(ToolRegistryPlugin.Layer.class,
@@ -123,7 +123,7 @@ public final class ExtensionPlugin implements Plugin {
             log.warn("Extension audit: {} brings {} without a {} — declare it, or it stays unmanaged",
                     jar.jar(), jar.providers(), ClasspathManifests.RESOURCE);
         }
-        if (registry.setting(STRICT) && !unmanaged.isEmpty()) {
+        if (registry.getSetting(STRICT) && !unmanaged.isEmpty()) {
             throw new IllegalStateException("Refusing to start with " + unmanaged.size()
                     + " jar(s) that bring providers without a manifest (mindconnect.extensions.strict=true): "
                     + unmanaged.stream().map(ClasspathAudit.UnmanagedJar::jar).toList());

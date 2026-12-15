@@ -44,7 +44,7 @@ public final class FileUserPlugin implements Plugin {
     }
 
     private static UserRepositoryFactory stores(PluginRegistry registry) {
-        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+        Path dataDir = registry.getSetting(SharedSetting.DATA_DIRECTORY);
         JsonMapperFactory json = registry.get(JsonMapperFactory.class);
         return new UserRepositoryFactory() {
             @Override public UserRepository users() { return new FileUserRepository(dataDir, json); }

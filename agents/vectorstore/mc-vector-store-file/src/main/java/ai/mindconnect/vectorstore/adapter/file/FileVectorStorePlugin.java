@@ -39,7 +39,7 @@ public final class FileVectorStorePlugin implements Plugin {
         } else {
                 registry.contribute(VectorStoreImportSource.class, new VectorStoreImportSource(() -> persistence(registry)));
         }
-        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+        Path dataDir = registry.getSetting(SharedSetting.DATA_DIRECTORY);
         registry.contribute(EmbeddingIndexProvider.class,
                 new FileEmbeddingIndexProvider(dataDir, registry.supplier(JsonMapperFactory.class)));
         registry.contribute(LegacyStoreSource.class,
@@ -47,7 +47,7 @@ public final class FileVectorStorePlugin implements Plugin {
     }
 
     private static FileVectorStorePersistence persistence(PluginRegistry registry) {
-        return new FileVectorStorePersistence(registry.setting(SharedSetting.DATA_DIRECTORY),
+        return new FileVectorStorePersistence(registry.getSetting(SharedSetting.DATA_DIRECTORY),
                 registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local), registry.get(JsonMapperFactory.class));
     }
 }

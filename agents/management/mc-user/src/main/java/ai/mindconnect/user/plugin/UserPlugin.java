@@ -95,7 +95,7 @@ public final class UserPlugin implements Plugin {
     }
 
     private static ZoneId zone(PluginRegistry registry) {
-        String installationZone = registry.setting(TIME_ZONE);
+        String installationZone = registry.getSetting(TIME_ZONE);
         return installationZone.isBlank() ? null
                 : UserTimeZone.parse(installationZone).orElseThrow(() -> new IllegalStateException(
                         "mindconnect.time-zone is not a time zone: \"" + installationZone

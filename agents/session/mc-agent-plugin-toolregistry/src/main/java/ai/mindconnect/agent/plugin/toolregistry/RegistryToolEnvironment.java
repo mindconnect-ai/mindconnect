@@ -17,7 +17,7 @@ final class RegistryToolEnvironment {
         registry.provide(ToolEnvironment.class, () -> MapToolEnvironment.builder()
                 .services(registry::find)
                 .strings(key -> registry.get(ToolSettingSource.class).get(key))
-                .settings(registry::setting)
+                .settings(registry::getSetting)
                 .build());
     }
 }

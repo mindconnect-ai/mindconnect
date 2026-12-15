@@ -243,7 +243,7 @@ public List<Setting<?>> settings() {
 - `whenNeeded()` is for a setting only one case needs. It is not checked at the start and is an error
   where it is read and missing; `findSetting` reads it as an `Optional`.
 - `asSecret()` marks a key, password or token: a listing says that it is set, not what it is.
-- `registry.setting(setting)` reads a value: one set in code with `registry.set(setting, value)` (the builder's
+- `registry.getSetting(setting)` reads a value: one set in code with `registry.set(setting, value)` (the builder's
   `setting(…)`), else the `SettingSource` service under the setting's keys, else the default. Without
   a `SettingSource` every setting has its default.
 - A key that is set and that no installed plugin declared is logged as a warning at the start.

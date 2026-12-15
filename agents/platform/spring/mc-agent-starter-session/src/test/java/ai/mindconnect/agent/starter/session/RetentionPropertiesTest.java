@@ -48,7 +48,7 @@ class RetentionPropertiesTest {
     void unset_a_finished_task_is_kept_an_hour_and_an_idle_session_a_day_in_memory_and_for_good_on_files() {
         runner("memory").run(context -> {
             PluginRegistry registry = context.getBean(PluginRegistry.class);
-            assertThat(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION)).isEqualTo(Duration.ofHours(1));
+            assertThat(registry.getSetting(InstallationSetting.TASK_QUEUE_RETENTION)).isEqualTo(Duration.ofHours(1));
             assertThat(SessionRetentionPlugin.retention(registry)).isEqualTo(Duration.ofHours(24));
         });
         runner("file").run(context -> assertThat(SessionRetentionPlugin.retention(context.getBean(PluginRegistry.class)))

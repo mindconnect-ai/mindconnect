@@ -39,7 +39,7 @@ public final class WorkflowRepositoryPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.provideDefault(WorkflowPartition.class, () -> WorkflowPartition.fixed("local"));
         registry.provideDefault(WorkflowRepositoryFactory.class, () -> new InMemoryWorkflowRepositoryFactory(
-                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(WorkflowPartition.class)::partition,
+                registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(WorkflowPartition.class)::partition,
                 registry.get(JsonMapperFactory.class)));
         registry.provide(WorkflowDataRepository.class,
                 () -> registry.get(WorkflowRepositoryFactory.class).workflowDataRepository());

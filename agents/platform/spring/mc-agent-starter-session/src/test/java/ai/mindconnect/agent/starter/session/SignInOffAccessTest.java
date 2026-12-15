@@ -27,26 +27,26 @@ class SignInOffAccessTest {
     @Test
     void without_sign_in_the_dev_user_is_admin_and_the_overseers_are_on() {
         run(registry -> {
-            assertThat(registry.setting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("mc_user");
-            assertThat(registry.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isTrue();
+            assertThat(registry.getSetting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("mc_user");
+            assertThat(registry.getSetting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isTrue();
         });
-        run(registry -> assertThat(registry.setting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("ada"),
+        run(registry -> assertThat(registry.getSetting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("ada"),
                 "mindconnect.auth.dev-user=ada");
     }
 
     @Test
     void with_sign_in_nothing_is_open_by_default() {
         run(registry -> {
-            assertThat(registry.setting(AccessPlugin.INSTALLATION_ADMINS)).isEmpty();
-            assertThat(registry.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isFalse();
+            assertThat(registry.getSetting(AccessPlugin.INSTALLATION_ADMINS)).isEmpty();
+            assertThat(registry.getSetting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isFalse();
         }, "mindconnect.auth.enabled=true", "mindconnect.auth.dev-user=ada");
     }
 
     @Test
     void the_access_properties_win() {
         run(registry -> {
-            assertThat(registry.setting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("bob");
-            assertThat(registry.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isFalse();
+            assertThat(registry.getSetting(AccessPlugin.INSTALLATION_ADMINS)).isEqualTo("bob");
+            assertThat(registry.getSetting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS)).isFalse();
         }, "mindconnect.access.installation-admins=bob", "mindconnect.access.open-default-namespace-overseers=false");
     }
 

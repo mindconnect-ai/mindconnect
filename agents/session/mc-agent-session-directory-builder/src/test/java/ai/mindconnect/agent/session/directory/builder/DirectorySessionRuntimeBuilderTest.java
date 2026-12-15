@@ -327,7 +327,7 @@ class DirectorySessionRuntimeBuilderTest {
 
             @Override
             public void install(PluginRegistry registry) {
-                registry.after(SessionHook.INSTRUCTIONS, (context, text) -> text + "\n" + registry.setting(houseRule));
+                registry.after(SessionHook.INSTRUCTIONS, (context, text) -> text + "\n" + registry.getSetting(houseRule));
                 registry.before(SessionHook.TOOL_CALL, invocation -> {
                     audit.add(invocation.call().toolName());
                     return BeforeOutcome.proceed(invocation);

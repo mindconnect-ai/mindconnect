@@ -84,8 +84,8 @@ class PostgresTaskQueueTest {
                 .withBean(Plugin.class, PostgresTaskQueueTest::testModel)
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
-                    assertThat(registry.setting(JdbcTaskQueuePlugin.NODE_ID)).isEqualTo("node-a");
-                    assertThat(registry.setting(JdbcTaskQueuePlugin.LEASE)).isEqualTo(Duration.ofSeconds(45));
+                    assertThat(registry.getSetting(JdbcTaskQueuePlugin.NODE_ID)).isEqualTo("node-a");
+                    assertThat(registry.getSetting(JdbcTaskQueuePlugin.LEASE)).isEqualTo(Duration.ofSeconds(45));
                 });
     }
 

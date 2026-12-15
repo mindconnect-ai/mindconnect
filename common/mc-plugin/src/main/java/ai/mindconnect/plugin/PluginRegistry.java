@@ -110,10 +110,10 @@ public interface PluginRegistry extends AutoCloseable {
      * @throws IllegalStateException when nothing is set and it has no
      *                               default, or what is set cannot be read
      */
-    <T> T setting(Setting<T> setting);
+    <T> T getSetting(Setting<T> setting);
 
     /**
-     * The value of a setting as {@link #setting} finds it, empty where nothing is set and it has no
+     * The value of a setting as {@link #getSetting} finds it, empty where nothing is set and it has no
      * default: for a {@link Setting#whenNeeded() whenNeeded} setting whose absence has a meaning of
      * its own.
      *

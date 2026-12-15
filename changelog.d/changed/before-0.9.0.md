@@ -13,3 +13,6 @@
   `ManagementRuntimeBuilder.skillFiles(dir)` → `skillDirectory(dir)` and
   `userAgents(dir)` → `agentDirectory(dir)`, as on the loop, session and directory
   builders.
+- **plugin:** `PluginRegistry.setting(Setting)` is now `getSetting(Setting)`,
+  beside `findSetting`: `get` returns the value or throws, `find` an
+  `Optional`.

@@ -84,7 +84,7 @@ public final class InstallationSetting {
      *         works on the runtime's data source, which only Postgres persistence has
      */
     public static String taskQueuePersistence(PluginRegistry registry) {
-        String taskQueue = registry.setting(TASK_QUEUE_PERSISTENCE);
+        String taskQueue = registry.getSetting(TASK_QUEUE_PERSISTENCE);
         if (POSTGRES.equals(taskQueue)
                 && registry.get(SettingService.class).get(PersistenceSetting.class).kind() != Persistence.POSTGRES) {
             throw new IllegalStateException(TASK_QUEUE_PERSISTENCE.key() + "=postgres needs persistence.kind=postgres");
@@ -100,7 +100,7 @@ public final class InstallationSetting {
     public static String fileStorePersistence(PluginRegistry registry) {
         Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         String withPersistence = persistence == Persistence.POSTGRES ? POSTGRES : FILE;
-        return registry.setting(FILE_STORE_PERSISTENCE.defaultsTo(withPersistence));
+        return registry.getSetting(FILE_STORE_PERSISTENCE.defaultsTo(withPersistence));
     }
 
     /** {@code text} in lower case when it is one of {@code values}; else refused, naming those that exist. */

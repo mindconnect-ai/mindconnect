@@ -93,13 +93,13 @@ public final class VirtualEnvPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        if (registry.setting(URL).isBlank()) {
+        if (registry.getSetting(URL).isBlank()) {
             return;
         }
-        if (!registry.setting(ISSUER).isBlank()) {
-            registry.provide(OnBehalfTokens.class, () -> onBehalfTokens(registry::setting).orElseThrow());
+        if (!registry.getSetting(ISSUER).isBlank()) {
+            registry.provide(OnBehalfTokens.class, () -> onBehalfTokens(registry::getSetting).orElseThrow());
         }
-        registry.provide(WorkspaceProvider.class, () -> workspaceProvider(registry::setting,
+        registry.provide(WorkspaceProvider.class, () -> workspaceProvider(registry::getSetting,
                 registry.find(OnBehalfTokens.class).orElse(null), registry.find(ScopeSupplier.class).orElse(null),
                 registry.get(JsonMapperFactory.class)));
         registry.contribute(SessionCleanup.class, session -> {

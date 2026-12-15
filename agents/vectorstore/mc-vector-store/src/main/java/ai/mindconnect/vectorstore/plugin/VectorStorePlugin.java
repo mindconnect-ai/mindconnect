@@ -53,9 +53,9 @@ public final class VectorStorePlugin implements Plugin {
         registry.provideDefault(VectorStorePersistence.class, () -> VectorStorePersistence.inMemory(
                 registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
         registry.provide(VectorStoreService.class, () -> new VectorStoreServiceFactory(registry).create(
-                BuiltInIndexSet.of(persistence, registry.setting(URL), registry.setting(USER),
-                        registry.setting(PASSWORD)),
-                registry.setting(EMBEDDING_CONFIG)));
+                BuiltInIndexSet.of(persistence, registry.getSetting(URL), registry.getSetting(USER),
+                        registry.getSetting(PASSWORD)),
+                registry.getSetting(EMBEDDING_CONFIG)));
     }
 
     /** Where the vector stores keep their records: {@code persistence.vector-store.kind}, else {@code persistence.kind}. */

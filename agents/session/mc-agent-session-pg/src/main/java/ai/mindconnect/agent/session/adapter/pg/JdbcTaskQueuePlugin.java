@@ -63,9 +63,9 @@ public final class JdbcTaskQueuePlugin implements Plugin {
             return;
         }
         registry.provide(TaskQueue.class, () -> {
-            String nodeId = registry.setting(NODE_ID).isBlank() ? defaultNodeId() : registry.setting(NODE_ID);
+            String nodeId = registry.getSetting(NODE_ID).isBlank() ? defaultNodeId() : registry.getSetting(NODE_ID);
             JdbcTaskStore store = new JdbcTaskStore(registry.get(DataSource.class), nodeId,
-                    registry.setting(LEASE), registry.get(JsonMapperFactory.class)).initSchema();
+                    registry.getSetting(LEASE), registry.get(JsonMapperFactory.class)).initSchema();
             queue = TaskQueuePlugin.localQueue(store, registry);
             return queue;
         });

@@ -28,8 +28,8 @@ public final class NamespaceToolPaths implements Plugin {
 
     /** The area of the namespace a call works in, asked per call; empty where tools are not confined. */
     public static Optional<ToolPathConfinement> confinement(PluginRegistry registry) {
-        if (!registry.setting(CONFINED)) return Optional.empty();
-        return Optional.of(new ToolPathConfinement(() -> registry.setting(SharedSetting.DATA_DIRECTORY)
+        if (!registry.getSetting(CONFINED)) return Optional.empty();
+        return Optional.of(new ToolPathConfinement(() -> registry.getSetting(SharedSetting.DATA_DIRECTORY)
                 .resolve(registry.get(ScopeSupplier.class).namespace().value())));
     }
 

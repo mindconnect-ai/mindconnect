@@ -39,7 +39,7 @@ public final class FileCredentialsPlugin implements Plugin {
             return;
         }
         registry.provide(CredentialsRepositoryFactory.class, () -> {
-            Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+            Path dataDir = registry.getSetting(SharedSetting.DATA_DIRECTORY);
             ObjectMapper json = registry.get(ObjectMapper.class);
             return new CredentialsRepositoryFactory() {
                 @Override public ConnectionRepository connections() { return new FileConnectionRepository(dataDir, json); }

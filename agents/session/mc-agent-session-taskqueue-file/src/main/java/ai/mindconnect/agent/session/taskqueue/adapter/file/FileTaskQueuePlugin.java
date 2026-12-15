@@ -62,15 +62,15 @@ public final class FileTaskQueuePlugin implements Plugin {
         // Made on first use, when the data directory and the mapper's modules are known.
         registry.provide(TaskQueue.class, () -> {
             fileTaskStore = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));
-            Duration retention = registry.setting(InstallationSetting.TASK_QUEUE_RETENTION);
+            Duration retention = registry.getSetting(InstallationSetting.TASK_QUEUE_RETENTION);
             if (retention.isPositive()) {
                 // Once here as well: the queue first purges after its first maintenance interval, which a
                 // process started for one command does not live to see.
                 fileTaskStore.purgeTerminal(Instant.now().minus(retention));
             }
             queue = new LocalTaskQueue(fileTaskStore).withRetention(retention)
-                    .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
-                    .withCancelGrace(registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
+                    .withMaintenanceInterval(registry.getSetting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
+                    .withCancelGrace(registry.getSetting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
             return queue;
         });
         registry.provide(SharedStateStore.class, () -> {
@@ -88,6 +88,6 @@ public final class FileTaskQueuePlugin implements Plugin {
     }
 
     private static Path directory(PluginRegistry registry) {
-        return registry.setting(InstallationSetting.DATA_DIRECTORY).resolve("task-queue");
+        return registry.getSetting(InstallationSetting.DATA_DIRECTORY).resolve("task-queue");
     }
 }

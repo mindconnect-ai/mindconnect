@@ -38,15 +38,15 @@ public final class FileMigrationPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(MigrationLog.class, () -> new FileMigrationLog(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(MigrationLog.class, () -> new FileMigrationLog(registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
         registry.provide(EarlierRuntimeData.class, () -> new FileEarlierRuntimeData(
-                registry.setting(InstallationSetting.DATA_DIRECTORY),
+                registry.getSetting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.get(ScopeSupplier.class)));
         registry.provide(NamespaceDocuments.class, () -> new FileNamespaceDocuments(
-                registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class)));
+                registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class)));
         registry.provide(StoredDocuments.class, () -> new FileStoredDocuments(
-                registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+                registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

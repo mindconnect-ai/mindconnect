@@ -61,7 +61,7 @@ public final class SettingsDemo {
             for (Setting<?> setting : registry.settings()) {
                 String value;
                 try {
-                    Object read = registry.setting(setting);
+                    Object read = registry.getSetting(setting);
                     // A secret — a key, a password — is said to be set, never shown.
                     value = setting.secret()
                         ? (read.toString().isBlank() ? "(not set)" : "(set)")

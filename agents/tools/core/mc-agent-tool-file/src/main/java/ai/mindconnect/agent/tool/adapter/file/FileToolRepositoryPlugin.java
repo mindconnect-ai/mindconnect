@@ -26,7 +26,7 @@ public final class FileToolRepositoryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(ToolRepository.class, () -> new FileToolRepository(registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(ToolRepository.class, () -> new FileToolRepository(registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

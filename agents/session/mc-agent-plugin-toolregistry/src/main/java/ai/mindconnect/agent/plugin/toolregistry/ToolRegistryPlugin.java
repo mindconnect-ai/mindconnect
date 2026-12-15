@@ -83,7 +83,7 @@ public final class ToolRegistryPlugin implements Plugin {
             List<ToolFactory> given = new ArrayList<>(registry.all(ToolFactory.class));
             registry.all(ToolFactorySource.class).forEach(source -> given.addAll(source.factories()));
             spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class), given);
-            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
+            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.getSetting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
             }
@@ -124,7 +124,7 @@ public final class ToolRegistryPlugin implements Plugin {
 
     /** Every plugin is installed: the services the providers bind to are there. */
     private void prepare() {
-        if (installedIn.setting(WARM_UP_AT_START)) {
+        if (installedIn.getSetting(WARM_UP_AT_START)) {
             warmUp();
         }
     }

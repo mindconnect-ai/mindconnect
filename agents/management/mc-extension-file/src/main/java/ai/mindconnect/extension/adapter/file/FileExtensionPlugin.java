@@ -48,7 +48,7 @@ public final class FileExtensionPlugin implements Plugin {
     }
 
     private static ExtensionRepositoryFactory stores(PluginRegistry registry) {
-        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+        Path dataDir = registry.getSetting(SharedSetting.DATA_DIRECTORY);
         ObjectMapper json = registry.get(ObjectMapper.class);
         ScopeSupplier scope = registry.get(ScopeSupplier.class);
         return new ExtensionRepositoryFactory() {

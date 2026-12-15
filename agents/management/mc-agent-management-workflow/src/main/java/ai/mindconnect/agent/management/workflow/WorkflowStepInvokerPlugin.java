@@ -52,7 +52,7 @@ public final class WorkflowStepInvokerPlugin implements Plugin {
             return;
         }
         WorkflowCaller workflowCaller = new WorkflowCaller(installedIn.find(ScopeSupplier.class).orElse(null));
-        AgentInvokers.set(new RuntimeAgentInvoker(installedIn, workflowCaller, installedIn.setting(AGENT_CALL_TIMEOUT)));
+        AgentInvokers.set(new RuntimeAgentInvoker(installedIn, workflowCaller, installedIn.getSetting(AGENT_CALL_TIMEOUT)));
         log.info("Agent-call workflow step wired to the in-process agent runtime");
         ToolInvokers.set(new RuntimeToolInvoker(installedIn.supplier(ToolRegistry.class), workflowCaller));
         log.info("Tool-call workflow step wired to the runtime's tool registry");

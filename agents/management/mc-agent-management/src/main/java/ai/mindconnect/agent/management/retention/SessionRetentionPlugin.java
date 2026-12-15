@@ -63,6 +63,6 @@ public final class SessionRetentionPlugin implements Plugin {
      * knows from where it keeps its sessions, without opening that store.
      */
     public static Duration retention(PluginRegistry registry) {
-        return registry.setting(RETENTION.defaultsTo(registry.plugin(SessionRetentionPlugin.class).whenUnset));
+        return registry.getSetting(RETENTION.defaultsTo(registry.plugin(SessionRetentionPlugin.class).whenUnset));
     }
 }

@@ -56,7 +56,7 @@ public final class SettingsFilePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        SettingsFiles files = new SettingsFiles(Path.of(registry.setting(USER_SETTINGS)),
+        SettingsFiles files = new SettingsFiles(Path.of(registry.getSetting(USER_SETTINGS)),
                 registry.supplier(SessionStore.class), registry.supplier(ObjectMapper.class));
         registry.contribute(PermissionRuleSource.class, files);
         registry.contribute(ModelSettingsResolver.class, files);

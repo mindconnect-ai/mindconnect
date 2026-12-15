@@ -41,7 +41,7 @@ public final class DirectoryPromptPlugin implements Plugin {
             @Override
             public synchronized InstructionFileReader get() {
                 if (made == null) {
-                    made = InstructionFileReader.of(registry.setting(USER_INSTRUCTIONS));
+                    made = InstructionFileReader.of(registry.getSetting(USER_INSTRUCTIONS));
                 }
                 return made;
             }

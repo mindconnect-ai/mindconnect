@@ -108,7 +108,7 @@ public final class McpGatewayPlugin implements Plugin {
                     .orElse(stored);
             gateway = LocalMcpGateway.withOwnSessionRegistry(repository, new SdkMcpProxy(),
                     mcpStoreFactory.discoveryStore(scope), scope, "auto",
-                    new McpStartPolicy(registry.setting(ALLOW_PROCESS), registry.setting(ALLOW_DOCKER)));
+                    new McpStartPolicy(registry.getSetting(ALLOW_PROCESS), registry.getSetting(ALLOW_DOCKER)));
         }
         return gateway;
     }

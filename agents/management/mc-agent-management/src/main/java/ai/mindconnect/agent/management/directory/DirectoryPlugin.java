@@ -51,25 +51,25 @@ public final class DirectoryPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         // Under the namespace the current call works in, so every namespace has its own homes.
         registry.provide(UserHome.class, () -> {
-            String usersHome = registry.setting(USERS_HOME);
-            Path dataDir = registry.setting(InstallationSetting.DATA_DIRECTORY);
+            String usersHome = registry.getSetting(USERS_HOME);
+            Path dataDir = registry.getSetting(InstallationSetting.DATA_DIRECTORY);
             return !usersHome.isBlank() ? UserHome.of(usersHome)
                     : UserHome.underCurrent(() -> dataDir.resolve(registry.get(ScopeSupplier.class).namespace().value())
                             .toAbsolutePath());
         });
         registry.provide(WorkingDirPolicy.class, () -> {
-            String workingDirRoot = registry.setting(WORKING_DIR_ROOT);
+            String workingDirRoot = registry.getSetting(WORKING_DIR_ROOT);
             // The home template is asked per call, not now: there is no namespace yet.
             WorkingDirPolicy policy = workingDirRoot.isBlank()
                     ? WorkingDirPolicy.withinCurrent(registry.get(UserHome.class)::template)
                     : WorkingDirPolicy.within(workingDirRoot);
-            return policy.withChoice(registry.setting(CHOICE));
+            return policy.withChoice(registry.getSetting(CHOICE));
         });
         registry.provide(WorkingDirBrowser.class, () -> new WorkingDirBrowser(registry.get(WorkingDirPolicy.class)));
         registry.provide(SessionDirectoryPolicy.class, () -> new RootedSessionDirectoryPolicy(
                 registry.get(WorkingDirPolicy.class), registry.get(UserHome.class)));
         // A deleted session leaves its directory unless the installation says so: deleting a chat must not take files with it.
-        if (registry.setting(DELETE_SESSION_DIRECTORY)) {
+        if (registry.getSetting(DELETE_SESSION_DIRECTORY)) {
             registry.contribute(SessionCleanup.class, session -> new SessionDirectoryCleanup(registry.get(UserHome.class)).deleted(session));
         }
         new DirectoryPromptPlugin().install(registry);
