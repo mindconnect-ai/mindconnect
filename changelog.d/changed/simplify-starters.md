@@ -28,3 +28,4 @@
   (`adminUi.shellAdminUi().adminLayoutFactory()`) and a chat screen from the `ChatUi` bean, and asks for
   `AdminUi`/`ChatUi` where it asked for one of them to see whether the UI is there. A module adds its own screens
   to the admin UI with an `AdminEndpointContribution` bean, as the registry and MCP gateway screens do.
+- **spring:** `CurrentUserWebConfig` is now the plain class `RequestCaller` (same `requireCaller`, `Resolver`, `SignedIn`); `@Import` it no more, `ApiRestAutoConfiguration` registers it.
