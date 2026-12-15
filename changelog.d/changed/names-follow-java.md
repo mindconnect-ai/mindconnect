@@ -4,8 +4,6 @@
   `GET /api/transcriptions/{id}/events` resume with `?lastSeq=` (was `afterSeq`), as the chat UI does.
   `DELETE /api/sessions/{id}/files` detaches by `?name=` only (was `?file=`, id or name): a session holds
   one file per name, and a file only named has no id.
-  Migrations can now also cover data that is no namespace's (the task queue): they run once, in the
-  installation's own namespace, before the queue opens.
 - **agents:** **old stored forms are migrated instead of read.** A steering message kept as `text`
   gets its `content`; a turn outcome `WAITING_FOR_TOOLS` becomes `WAITING`, a text-only answer becomes
-  `answer`. An `approval_requested` event must say `forSession`.
+  `answer`.
