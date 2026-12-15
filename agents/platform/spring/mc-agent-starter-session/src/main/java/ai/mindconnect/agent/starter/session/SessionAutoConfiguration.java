@@ -79,7 +79,8 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(LocalManagementRuntime.class)
     LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context,
                                              ThreadBoundScopeSupplier scope, ObjectProvider<Plugin> more,
-                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<StrictScope> strict) {
+                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<StrictScope> strict,
+                                             ObjectProvider<ManagementRuntimeBuilderCustomizer> customizers) {
         if (strict.getIfAvailable() != null && scope.home().isPresent()) {
             throw new IllegalStateException("A StrictScope bean (the namespace starter's) makes the runtime's scope "
                     + "strict, but the application's ScopeSupplier bean has a home namespace: declare it strict, "
@@ -101,6 +102,7 @@ public class SessionAutoConfiguration {
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
+        customizers.orderedStream().forEach(customizer -> customizer.customize(builder));
 
         // Installed, not started: runtimeStart starts it once every bean is made.
         LocalManagementRuntime runtime = builder.install();

@@ -86,20 +86,21 @@ class HostPluginTest {
     }
 
     /**
-     * The runtime asks Spring for its plugins and the mapper's customizers alone, and whether a {@link StrictScope}
-     * asks for a strict scope, which is no service; the context it gets is for the tools.
+     * The runtime asks Spring for its plugins, the mapper's and the builder's customizers alone, and whether a
+     * {@link StrictScope} asks for a strict scope, which is no service; the context it gets is for the tools.
      */
     @Test
     void the_runtime_is_built_from_plugins_and_customizers_alone() {
         Method build = Arrays.stream(SessionAutoConfiguration.class.getDeclaredMethods())
                 .filter(method -> method.getName().equals("managementRuntime")).findFirst().orElseThrow();
         assertThat(build.getParameterTypes()).doesNotContain(BeanFactory.class)
-                .filteredOn(type -> type == ObjectProvider.class).hasSize(3);
+                .filteredOn(type -> type == ObjectProvider.class).hasSize(4);
         assertThat(Arrays.stream(build.getGenericParameterTypes()).map(Object::toString)
                 .filter(type -> type.contains("ObjectProvider")))
                 .containsExactly("org.springframework.beans.factory.ObjectProvider<ai.mindconnect.plugin.Plugin>",
                         "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.jackson.plugin.JsonMapperCustomizer>",
-                        "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.starter.session.StrictScope>");
+                        "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.starter.session.StrictScope>",
+                        "org.springframework.beans.factory.ObjectProvider<ai.mindconnect.agent.starter.session.ManagementRuntimeBuilderCustomizer>");
         assertThat(build.getParameterTypes()).contains(ApplicationContext.class);
     }
 

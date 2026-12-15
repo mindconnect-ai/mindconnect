@@ -92,7 +92,8 @@ or settings. Which one does not depend on the order they were added in:
 
 1. the only one added;
 2. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
-   the builder;
+   the builder; in a Spring Boot application a `ManagementRuntimeBuilderCustomizer` bean calls it:
+   `builder -> builder.preferPlugin("vector-stores", "acme")`;
 3. else the start fails, naming every such name at once:
    `Plugin vector-stores comes as postgres and as acme. Choose one with preferPlugin("vector-stores", "acme"), or leave one out.`
 
