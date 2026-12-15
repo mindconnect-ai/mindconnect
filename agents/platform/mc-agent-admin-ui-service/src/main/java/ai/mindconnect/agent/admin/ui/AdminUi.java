@@ -5,6 +5,7 @@ import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
+import ai.mindconnect.agent.admin.ui.session.SessionUiService;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -12,21 +13,31 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.ui.shared.RequiredServiceCheck;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.ui.shared.UiEndpointObjectBinder;
+import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.ui.endpoint.UiAppShell;
+import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiRouter;
 import ai.mindconnect.user.port.in.UserService;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 /**
  * Admin UI of one host: builds the shared parts once from what the host hands in and the runtime provides, then
  * the admin screens by topic (shell, agents, LLMs, vector stores, sessions, namespaces, profile, installation) and
- * those modules contribute, hands them to the host's router as its endpoints, and stops the task board and the live
- * stream when closed.
+ * those modules contribute, mounts them on the host's router in the admin layout with the app shell and the answer
+ * to a refusal, and stops the task board and the live stream when closed.
  */
 @Facade
 public final class AdminUi implements AutoCloseable {
+
+    public static final List<String> SCREENS = List.of(AdminUi.class.getPackageName(),
+            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
 
     private final BrandedDocuments brandedDocuments;
     private final NamespaceOnboarding namespaceOnboarding;
@@ -39,6 +50,7 @@ public final class AdminUi implements AutoCloseable {
     private final InstallationAdminUi installationAdminUi;
     private final NamespaceAdminUi namespaceAdminUi;
     private final List<Object> endpoints;
+    private final UiFilter adminLayout;
 
     public AdminUi(AdminUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
@@ -57,7 +69,8 @@ public final class AdminUi implements AutoCloseable {
                 hostNamespaceResolver);
 
         this.shellAdminUi = new ShellAdminUi(input, namespaceOffer, brandedDocuments);
-        this.profileAdminUi = new ProfileAdminUi(input, namespaceOffer);
+        this.adminLayout = layoutAroundPages(shellAdminUi.adminLayoutFactory());
+        this.profileAdminUi = new ProfileAdminUi(input, namespaceOffer, adminLayout);
         this.agentAdminUi = new AgentAdminUi(input, definitionAccess, ownership,
                 profileAdminUi.adminChatConnectionSource());
         this.llmAdminUi = new LlmAdminUi(input, definitionAccess);
@@ -94,6 +107,50 @@ public final class AdminUi implements AutoCloseable {
 
     public List<Object> endpoints() {
         return endpoints;
+    }
+
+    public void mountOn(UiRouter router) {
+        mountOn(router, type -> List.of());
+    }
+
+    public void mountOn(UiRouter router, Function<Class<?>, List<UiFilter>> hostFiltersAroundEndpointsOf) {
+        router.shell(appShell());
+        UiEndpointObjectBinder.bind(router, endpoints, type -> {
+            List<UiFilter> filters = new ArrayList<>(isScreen(type) ? List.of(adminLayout) : List.of());
+            filters.addAll(hostFiltersAroundEndpointsOf.apply(type));
+            return filters;
+        });
+        answerRefusals(router);
+    }
+
+    public static boolean isScreen(Class<?> type) {
+        return SCREENS.stream().anyMatch(screens -> type.getPackageName().equals(screens)
+                || type.getPackageName().startsWith(screens + "."));
+    }
+
+    public UiFilter adminLayout() {
+        return adminLayout;
+    }
+
+    public UiAppShell appShell() {
+        return (request, page) -> UiResponse.html(brandedDocuments.index(request.host()));
+    }
+
+    public static UiRouter answerRefusals(UiRouter router) {
+        return router.onError(DomainException.class, refused -> switch (refused.code()) {
+            case "NOT_FOUND" -> UiResponse.notFound();
+            case "INVALID" -> UiResponse.invalid(null);
+            case SessionUiService.UNAVAILABLE -> UiResponse.unavailable(refused.getMessage());
+            case SessionUiService.FAILED -> UiResponse.failed(refused.getMessage());
+            default -> throw refused;
+        });
+    }
+
+    private static UiFilter layoutAroundPages(AdminLayoutFactory layoutFactory) {
+        return (request, next) -> {
+            UiResponse response = next.handle(request);
+            return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page())) : response;
+        };
     }
 
     public BrandedDocuments brandedDocuments() {

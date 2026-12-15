@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.chat;
 
 import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
+import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
 import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
@@ -15,9 +16,20 @@ import java.util.List;
 
 /**
  * Embedded chat in the admin UI: the links the admin adds to the chat, back to the agent, the
- * session inspection dialogs and the LLM config.
+ * session inspection dialogs and the LLM config, and the admin layout around the chat's screens.
  */
 public class AdminChatHost implements ChatHost {
+
+    private final UiFilter adminLayout;
+
+    public AdminChatHost(UiFilter adminLayout) {
+        this.adminLayout = adminLayout;
+    }
+
+    @Override
+    public List<UiFilter> filtersAroundChatScreens() {
+        return List.of(adminLayout);
+    }
 
     @Override
     public String backHref(AgentId agentId, SessionId sessionId) {

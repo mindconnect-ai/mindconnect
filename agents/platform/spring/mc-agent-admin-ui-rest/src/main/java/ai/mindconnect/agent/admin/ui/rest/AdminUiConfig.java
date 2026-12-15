@@ -21,6 +21,7 @@ import ai.mindconnect.agent.admin.chat.AdminChatHost;
 import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
 import ai.mindconnect.agent.admin.ui.AdminEndpointContribution;
 import ai.mindconnect.agent.admin.ui.AdminUi;
+import ai.mindconnect.agent.chat.UiEndpointFilterSelection;
 import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
 import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
@@ -32,7 +33,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 import ai.mindconnect.ui.endpoint.UiAppShell;
-import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
@@ -40,7 +40,8 @@ import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
 
 /**
  * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows, and
- * hands Spring what Spring calls of it: the router's screens, filters, request values and SPA shell, the seeding
+ * hands Spring what Spring calls of it: {@link AdminUi#mountOn} inside the endpoint filter beans, the request values
+ * and the SPA shell bean the shell advice of the annotated controllers reads, the seeding
  * once every bean is there, and what the chat and the workflow screens, modules that cannot see the {@link AdminUi},
  * take from it. Found by component scanning, so extension auto-configurations can ask for the {@link AdminUi}.
  */
@@ -89,23 +90,18 @@ public class AdminUiConfig {
     }
 
     @Bean
-    UiEndpointFilter adminLayout(AdminUi adminUi) {
-        return AdminScreens.adminLayout(adminUi);
-    }
-
-    @Bean
     UiEndpointFilter forgetSessionNamespaceAfterSwitch() {
         return NamespaceSwitch.forgetSessionNamespaceAfterSwitch();
     }
 
     @Bean
     UiRouterCustomizer adminEndpoints(AdminUi adminUi, ObjectProvider<UiEndpointFilter> endpointFilters) {
-        return AdminScreens.endpointsWithRefusals(adminUi, endpointFilters);
+        return router -> adminUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters));
     }
 
     @Bean
     UiAppShell spaShell(AdminUi adminUi) {
-        return (request, page) -> UiResponse.html(adminUi.brandedDocuments().index(request.host()));
+        return adminUi.appShell();
     }
 
     /** As the runtime prepares, after the migrations: a namespace is seeded once its data is migrated. */

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
@@ -25,9 +26,10 @@ import org.springframework.context.annotation.Bean;
 import java.util.Optional;
 
 /**
- * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime, binds
- * its @UiEndpoint services to the router and gives them the caller of a request (the admin UI's screens on the same
- * router too), the toast for a change the chat refused and the toast for an upload above the limits.
+ * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime, mounts
+ * it on the router through {@link ChatUi#mountOn} — inside the endpoint filter beans that pick a chat class, with the
+ * toast for an upload above Spring's multipart limits — and gives its @UiEndpoint services the caller of a request
+ * (the admin UI's screens on the same router too).
  */
 @AutoConfiguration
 @ConditionalOnWebApplication
@@ -39,14 +41,10 @@ public class ChatUiAutoConfiguration {
     }
 
     @Bean
-    UiEndpointFilter chatRefusalAsToast() {
-        return ChatScreens.chatRefusalAsToast();
-    }
-
-    @Bean
     UiRouterCustomizer chatEndpoints(ChatUi chatUi, ObjectProvider<UiEndpointFilter> endpointFilters,
                                      MultipartProperties multipart) {
-        return ChatScreens.endpointsWithUploadTooLargeAsToast(chatUi, endpointFilters, multipart);
+        return router -> chatUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters),
+                UploadLimitAdvice.message(multipart));
     }
 
     @Bean

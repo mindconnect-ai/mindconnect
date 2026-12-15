@@ -1,10 +1,23 @@
 package ai.mindconnect.agent.chat.ui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
+import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
+import ai.mindconnect.agent.ui.shared.ChatHost;
+import ai.mindconnect.agent.ui.shared.UiEndpointObjectBinder;
+import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiRequest;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiRouter;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
@@ -48,11 +61,17 @@ import ai.mindconnect.llm.management.port.in.LlmConfigService;
 
 /**
  * Chat UI of one host: builds the chat's parts and its eleven UI services once, in order, from what the host hands in
- * and the runtime provides, hands them to the host's router as its endpoints, starts drawing the chats pages listen
- * to and stops the streams when closed.
+ * and the runtime provides, mounts them on the host's router in the host's frame with the toasts for a refused change
+ * and a too large upload, starts drawing the chats pages listen to and stops the streams when closed.
  */
 @Facade
 public final class ChatUi implements AutoCloseable {
+
+    public static final String UPLOAD_TOO_LARGE = "Upload too large. Attach fewer files at once, or smaller ones.";
+
+    public static final Set<Class<?>> REFUSALS_AS_TOAST = Set.of(ChatSessionUiService.class,
+            ChatSettingsUiService.class, ChatDirectoryUiService.class, ChatToolUiService.class, SubAgentUiService.class,
+            TurnUiService.class);
 
     public static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, ToolRegistry.class,
             SessionAttachmentService.class, SessionManagement.class, AgentManagement.class);
@@ -70,6 +89,9 @@ public final class ChatUi implements AutoCloseable {
     private final ChatDirectoryUiService chatDirectoryUiService;
     private final ChatFileUiService chatFileUiService;
     private final DictationUiService dictationUiService;
+    private final ChatHost chatHost;
+    private final UiFilter refusalAsToast = UiFilter.only(route -> !route.equals(ChatSessionRoutes.FORK_AS_CHILD),
+            new NotAppliedToast());
 
     public ChatUi(ChatUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
@@ -84,6 +106,7 @@ public final class ChatUi implements AutoCloseable {
         SessionAttachmentService attachmentService = runtime.get(SessionAttachmentService.class);
         SessionOwnership ownership = new SessionOwnership(runtime);
         ChatConnectionSource connectionSource = input.chatConnectionSource();
+        this.chatHost = input.chatHost();
 
         ChatSetup setup = new ChatSetup(llmConfigService, input.environment(), input.voicePath(), chatRuntime,
                 input.chatHost(), new ConnectionChipComponent(toolRegistry, connectionSource),
@@ -175,6 +198,28 @@ public final class ChatUi implements AutoCloseable {
         return List.of(chatSessionUiService, chatSettingsUiService, turnUiService, runningTurnUiService,
                 chatStreamUiService, chatToolUiService, subAgentUiService, toolConnectionUiService,
                 chatDirectoryUiService, chatFileUiService, dictationUiService);
+    }
+
+    public void mountOn(UiRouter router) {
+        mountOn(router, type -> List.of(), UPLOAD_TOO_LARGE);
+    }
+
+    public void mountOn(UiRouter router, Function<Class<?>, List<UiFilter>> hostFiltersAroundEndpointsOf,
+                        String uploadTooLargeMessage) {
+        UiEndpointObjectBinder.bind(router, endpoints(), type -> {
+            List<UiFilter> filters = new ArrayList<>(chatHost.filtersAroundChatScreens());
+            filters.addAll(hostFiltersAroundEndpointsOf.apply(type));
+            if (REFUSALS_AS_TOAST.contains(type)) {
+                filters.add(refusalAsToast);
+            }
+            return filters;
+        });
+        router.onError(UiRequest.TooLargeException.class, tooLarge -> UiResponse.patch(UiPatch.of()
+                .toast(UiToast.error(uploadTooLargeMessage).title("Upload failed").sticky())));
+    }
+
+    public UiFilter refusalAsToast() {
+        return refusalAsToast;
     }
 
     public ChatStreamBusRegistry streamBusRegistry() {

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
@@ -119,7 +120,7 @@ class AgentUiEndpointTest {
         var tools = new AgentToolUiService(new DefaultAgentEditingService(vanishing), noTools, json,
                 new AgentDetailLoader(vanishingRuntime, List::of, new UserMemoryAdminUiService(vanishingRuntime), mappers,
                         noTools, new SessionOwnership(vanishingRuntime)), mappers);
-        var router = AdminScreens.refusals(new UiRouter()
+        var router = AdminUi.answerRefusals(new UiRouter()
                 .add(AgentBinding.bind(service))
                 .add(AgentToolBinding.bind(tools)));
         UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);

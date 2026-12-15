@@ -2,12 +2,13 @@ package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.ui.endpoint.UiFilter;
 
 import java.util.List;
 
 /**
- * Chat UI: the links a host application contributes to the chat (back, session tools, LLM config);
- * without a host bean NONE applies, so a plain chat renders no dead admin links.
+ * Chat UI: what a host application contributes to the chat — the links (back, session tools, LLM config) and the
+ * frame its screens are shown in; without a host NONE applies, so a plain chat renders no dead admin links.
  */
 public interface ChatHost {
 
@@ -25,5 +26,9 @@ public interface ChatHost {
 
     default String llmConfigHref(String configName) {
         return null;
+    }
+
+    default List<UiFilter> filtersAroundChatScreens() {
+        return List.of();
     }
 }

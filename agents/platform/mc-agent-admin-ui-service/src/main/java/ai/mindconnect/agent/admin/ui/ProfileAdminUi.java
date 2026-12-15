@@ -13,6 +13,7 @@ import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.user.port.in.ApiTokenService;
 
+import ai.mindconnect.ui.endpoint.UiFilter;
 import java.util.List;
 import java.time.Clock;
 
@@ -33,11 +34,11 @@ public final class ProfileAdminUi {
     private final UserMemoryUiService userMemoryUiService;
     private final ProfileUiService profileUiService;
 
-    public ProfileAdminUi(AdminUiInput input, NamespaceOffer namespaceOffer) {
+    public ProfileAdminUi(AdminUiInput input, NamespaceOffer namespaceOffer, UiFilter adminLayout) {
         ManagementRuntime runtime = input.runtime();
 
         this.adminChatConnectionSource = new AdminChatConnectionSource(runtime);
-        this.adminChatHost = new AdminChatHost();
+        this.adminChatHost = new AdminChatHost(adminLayout);
 
         this.apiTokenUiService = new ApiTokenUiService(runtime.get(ApiTokenService.class), Clock.systemUTC(),
                 input.request()::baseUrl, input.host().signInRequired());

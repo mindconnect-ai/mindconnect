@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
+import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -20,6 +22,7 @@ import java.lang.reflect.RecordComponent;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -29,7 +32,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * Every route of the admin app's UI router, with the endpoint filters around it by bean name in the order they
  * run, is the list in {@code ui-router-routes.txt}: no screen got lost or gained a route, and every screen keeps
  * its layout, its toast and its namespace switch. The filters of a route are not part of the router's API, so they
- * are read from its entries.
+ * are read from its entries. The admin layout and the chat's toast are the UIs' own filters, which were the beans
+ * {@code adminLayout} and {@code chatRefusalAsToast}; they keep those names here.
  */
 @SpringBootTest(properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
@@ -63,7 +67,10 @@ class UiRouterRoutesTest {
 
     private List<String> routesWithFilters() throws ReflectiveOperationException {
         UiRouter router = context.getBean(UiRouter.class);
-        Map<String, UiEndpointFilter> filters = context.getBeansOfType(UiEndpointFilter.class);
+        Map<String, UiFilter> filters = new LinkedHashMap<>();
+        context.getBeansOfType(UiEndpointFilter.class).forEach((name, filter) -> filters.put(name, filter.filter()));
+        filters.put("adminLayout", context.getBean(AdminUi.class).adminLayout());
+        filters.put("chatRefusalAsToast", context.getBean(ChatUi.class).refusalAsToast());
         Field handlers = UiRouter.class.getDeclaredField("handlers");
         handlers.setAccessible(true);
         List<String> lines = new ArrayList<>();
@@ -71,7 +78,7 @@ class UiRouterRoutesTest {
             UiRoute route = (UiRoute) component(entry, "route");
             List<String> names = new ArrayList<>();
             for (Object filter : (List<?>) component(entry, "filters")) {
-                names.add(filters.entrySet().stream().filter(named -> named.getValue().filter() == (UiFilter) filter)
+                names.add(filters.entrySet().stream().filter(named -> named.getValue() == filter)
                         .map(Map.Entry::getKey).findFirst().orElse("?"));
             }
             lines.add(route.method() + " " + route.path() + " " + names);
