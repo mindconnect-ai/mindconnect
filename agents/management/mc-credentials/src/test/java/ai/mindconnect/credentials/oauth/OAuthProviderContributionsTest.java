@@ -2,6 +2,7 @@ package ai.mindconnect.credentials.oauth;
 
 import ai.mindconnect.credentials.adapter.memory.InMemoryOAuthProviderRepository;
 import ai.mindconnect.credentials.domain.OAuthProvider;
+import ai.mindconnect.credentials.port.out.OAuthProviderContribution;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import org.junit.jupiter.api.Test;
 

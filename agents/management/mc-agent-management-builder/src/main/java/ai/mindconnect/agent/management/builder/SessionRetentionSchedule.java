@@ -71,7 +71,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         known.add(startup);
         StartupScope.run(scope, startup, () -> registry.find(NamespaceService.class).ifPresent(namespaces ->
                 namespaces.getNamespaces().stream().map(NamespaceDefinition::id).forEach(known::add)));
-        if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {
+        if (registry.getSetting(TaskQueuePlugin.RUN_WORKERS)) {
             registry.get(TaskQueue.class).register(TYPE, this);
         }
         scope.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));

@@ -77,7 +77,7 @@ public final class DemoPlugin implements Plugin {
 
     /** Where the host keeps its files, as it tells its tools; a host that tells none keeps nothing on disk. */
     private static Optional<Path> dataDir(PluginRegistry registry) {
-        return registry.find(ToolEnvironment.class).flatMap(env -> env.getString("dataBaseDir")).map(Path::of);
+        return registry.find(ToolEnvironment.class).flatMap(env -> env.findString("dataBaseDir")).map(Path::of);
     }
 
     private static ObjectMapper json(PluginRegistry registry) {

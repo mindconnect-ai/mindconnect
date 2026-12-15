@@ -48,25 +48,25 @@ public final class CodeExecuteToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.workspaces = env.get(WorkspaceProvider.class);
+        this.workspaces = env.find(WorkspaceProvider.class);
         this.timeout = Duration.ofSeconds(longValue(env, "codeExecTimeoutSeconds", 60));
         if (workspaces.isPresent()) {
             log.info("code_execute runs in the bound workspace provider's environments");
             return;
         }
-        String runtime = env.getString("codeExecRuntime").orElse("auto");
+        String runtime = env.findString("codeExecRuntime").orElse("auto");
         ContainerCli cli = ContainerCli.detect(runtime).orElse(null);
         if (cli == null) {
             log.info("code_execute disabled: no container runtime found (codeExecRuntime={})", runtime);
             return;
         }
-        this.languages = CodeLanguages.parse(env.getString("codeExecLanguages").orElse(null));
-        this.defaultNetwork = networkOrDefault(env.getString("codeExecNetwork").orElse(null), "none");
-        this.defaultMountDir = env.getString("codeExecMountDir").orElse(null);
-        Path scratchRoot = Path.of(env.getString("dataBaseDir").orElse("data")).resolve("code-exec");
+        this.languages = CodeLanguages.parse(env.findString("codeExecLanguages").orElse(null));
+        this.defaultNetwork = networkOrDefault(env.findString("codeExecNetwork").orElse(null), "none");
+        this.defaultMountDir = env.findString("codeExecMountDir").orElse(null);
+        Path scratchRoot = Path.of(env.findString("dataBaseDir").orElse("data")).resolve("code-exec");
         CodeExecutionService.Settings settings = new CodeExecutionService.Settings(
-                env.getString("codeExecMemory").orElse("512m"),
-                env.getString("codeExecCpus").orElse("1"),
+                env.findString("codeExecMemory").orElse("512m"),
+                env.findString("codeExecCpus").orElse("1"),
                 Duration.ofSeconds(longValue(env, "codeExecTimeoutSeconds", 60)),
                 Duration.ofSeconds(longValue(env, "codeExecIdleSeconds", 600)),
                 scratchRoot);
@@ -78,7 +78,7 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     }
 
     private static long longValue(ToolEnvironment env, String key, long fallback) {
-        return env.getString(key).map(Long::parseLong).orElse(fallback);
+        return env.findString(key).map(Long::parseLong).orElse(fallback);
     }
 
     @Override

@@ -61,7 +61,7 @@ final class StartupMigrationPlugin implements Plugin {
     }
 
     private void prepare() {
-        if (!registry.setting(ENABLED)) {
+        if (!registry.getSetting(ENABLED)) {
             return;
         }
         Consumer<Namespace> migrate = namespace -> {

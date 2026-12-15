@@ -1,0 +1,34 @@
+- **agents:** **the REST API answers every list as `{data, hasMore}`** instead of a bare array —
+  sessions, messages, interruptions, waiting messages, a session's files, agents, skills, LLM configs and
+  providers, memories, files, vector-store templates, stores, indexes, entries and search hits, groups and
+  grants. `hasMore` is `false` everywhere until an endpoint pages.
+- **agents:** **REST resources are named like the Java verbs.** `GET /api/sessions/{id}/history` is
+  `GET /api/sessions/{id}/messages`; `POST /api/sessions/{id}/chat` takes only the JSON body
+  `{message, parts?}` (the plain-text body is gone), `POST /api/sessions/{id}/steer` takes `{message}` the same way; `POST /api/llm-configs` creates a config (id and version
+  are the store's) and `PATCH /api/llm-configs/{id}` changes one by merge patch, as for agents and skills —
+  both answer the config as stored, with its version.
+- **agents:** **every REST refusal is `{error, code}`** (plus `expectedVersion`, `storedVersion` for a `stale_version`) with a stable `code`
+  — no more `{"error": …}` of a single controller, plain-text or empty error bodies. New codes:
+  `unauthorized` (401), `too_large` (413), `not_configured` (503: vector stores, memory, attachments — the
+  memory endpoints answered 404), `failed` (500: a failed attach, which answered 200 with `status: "failed"`).
+  An unknown vector-store template or index, and a file one may not read attached by id, answer 404. With sign-in
+  on, the 401/403 of the sign-in itself is `{error, code}` too (was `{status, error, message}`).
+- **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
+  `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
+  `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
+  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
+  `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
+  is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
+  naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
+  `tool_dispatched`, `tool_result`, `interruption`) and an image part's `detail` are lower case on the wire too;
+  the session files keep theirs. A standard LLM provider is `openai` in a config and in the provider list (stored
+  configs keep `OPENAI`). The voice WebSocket speaks the same: lower-case `code` (`nothing_heard`), no null fields. The Responses API reports the round cap as `max_rounds`, not
+  `max_tool_calls`.
+- **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the
+  session, chat, user and transcription streams; a missing field reads as none.
+- **agents:** **`sub_agent_done` comes for every end of a sub-agent**, with `status` (`completed`, `incomplete`,
+  `cancelled`, `failed`) and, for a failed one, `error` — a sub-agent that broke off was told of by nothing but
+  its caller's tool call. 0.8.4's `sub_agent_error` is not coming back.
+- **agents:** **new REST endpoints for what the Java API already does:** `PATCH /api/sessions/{id}`
+  (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
+  `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.

@@ -33,7 +33,7 @@ coupled — neither imports the other, so a later split is a `git mv`):
   (materialized/evicted — ops metrics and leak visibility). There is NO
   publish-side advisor: mutating events in flight would fork the truth
   against the store replay (same seq, two contents) and break the reconnect
-  bridge. Policy belongs at the producer (`TaskAdvisor`/`ToolAdvisor`) or
+  bridge. Policy belongs at the producer (`TaskAdvisor`) or
   the transport edge.
 
   Transports (SSE, WebSocket, the cluster event-bus bridge) are thin

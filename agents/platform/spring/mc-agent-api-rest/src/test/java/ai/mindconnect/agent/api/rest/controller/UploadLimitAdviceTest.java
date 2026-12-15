@@ -7,7 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import java.util.Map;
+import ai.mindconnect.agent.api.service.ApiError;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,13 +25,11 @@ class UploadLimitAdviceTest {
     void theBodyNamesBothLimits() {
         var advice = new UploadLimitAdvice(limits(DataSize.ofMegabytes(25), DataSize.ofMegabytes(100)));
 
-        ResponseEntity<Map<String, Object>> response = advice.tooLarge(new MaxUploadSizeExceededException(-1));
+        ResponseEntity<ApiError> response = advice.tooLarge(new MaxUploadSizeExceededException(-1));
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
-        assertThat(response.getBody())
-                .containsEntry("maxFileSize", "25 MB")
-                .containsEntry("maxRequestSize", "100 MB");
-        assertThat((String) response.getBody().get("error"))
+        assertThat(response.getBody().code()).isEqualTo(ApiError.Code.TOO_LARGE);
+        assertThat(response.getBody().error())
                 .isEqualTo("Upload too large — at most 25 MB per file and 100 MB per upload. "
                         + "Attach fewer files at once, or smaller ones.");
     }

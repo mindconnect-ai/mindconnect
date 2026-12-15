@@ -62,7 +62,7 @@ final class ManagementRuntimeFactory {
                 .forEach(sessionRuntimeBuilder::without);
         // Start-up work — the first look at the stores — runs in the installation's own namespace: the home's,
         // else the setting's, where a strict scope would otherwise refuse the unbound thread.
-        Namespace configured = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        Namespace configured = new Namespace(registry.getSetting(SharedSetting.NAMESPACE));
         Namespace startup = scope.home().map(Scope::namespace).orElse(configured);
         sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
         sessionRuntimeBuilder.plugin(StoredSecretRewrite.plugin(scope, startup));

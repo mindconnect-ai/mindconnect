@@ -50,12 +50,12 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     /** @throws IllegalStateException when the environment carries no {@link WorkflowDataRepository} */
     @Override
     public void bind(ToolEnvironment env) {
-        environment = env.get(EnvVarResolver.class)
+        environment = env.find(EnvVarResolver.class)
                 .<Supplier<Map<String, String>>>map(vars -> vars.shared()::asMap)
                 .orElse(WorkflowExecutorService::processEnvironment);
-        json = env.require(JsonMapperFactory.class);
-        handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
-        repository = env.get(WorkflowDataRepository.class).orElseThrow(() -> new IllegalStateException(
+        json = env.get(JsonMapperFactory.class);
+        handOver = ScopeHandOver.of(env.find(ScopeSupplier.class));
+        repository = env.find(WorkflowDataRepository.class).orElseThrow(() -> new IllegalStateException(
                 "WorkflowToolProvider: the tool environment carries no WorkflowDataRepository"
                         + " — no workflow tools available"));
         log.info("WorkflowToolProvider: offering the host's workflows as tools (currently {})",

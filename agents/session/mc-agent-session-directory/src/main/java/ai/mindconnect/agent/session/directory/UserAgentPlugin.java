@@ -32,6 +32,6 @@ public final class UserAgentPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.contribute(SessionSubAgentSource.class, new UserAgentFiles(Path.of(registry.setting(USER_AGENTS))));
+        registry.contribute(SessionSubAgentSource.class, new UserAgentFiles(Path.of(registry.getSetting(USER_AGENTS))));
     }
 }

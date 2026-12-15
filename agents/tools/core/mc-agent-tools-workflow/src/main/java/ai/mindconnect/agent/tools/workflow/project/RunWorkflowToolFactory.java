@@ -45,8 +45,8 @@ public final class RunWorkflowToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.json = env.require(JsonMapperFactory.class);
-        this.handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
+        this.json = env.get(JsonMapperFactory.class);
+        this.handOver = ScopeHandOver.of(env.find(ScopeSupplier.class));
     }
 
     @Override

@@ -20,7 +20,7 @@ public abstract class ServiceToolFactory<S> implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.service = env.get(serviceType).orElse(null);
+        this.service = env.find(serviceType).orElse(null);
     }
 
     @Override

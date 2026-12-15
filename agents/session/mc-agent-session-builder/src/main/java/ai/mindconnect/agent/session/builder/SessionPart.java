@@ -89,7 +89,7 @@ final class SessionPart {
         builtInTools.add(registry -> {
             // One warning per runtime for a tool an agent names and neither these nor the tool registry can make.
             registry.provideDefault(UnavailableToolWarning.class, UnavailableToolWarning::new);
-            ToolRegistryResolver resolver = tools.resolver(registry::setting, registry.get(UnavailableToolWarning.class));
+            ToolRegistryResolver resolver = tools.resolver(registry::getSetting, registry.get(UnavailableToolWarning.class));
             own(resolver);
             return new BoundSessionToolResolver((agent, session) -> resolver.forCaller(ToolCallScope.ofSession(
                     session.userId(), session.id(), session.directories())));

@@ -48,10 +48,10 @@ public final class PgVectorStorePlugin implements Plugin {
                     registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)).initSchema());
             registry.contribute(LegacyStoreSource.class, new VsTableLegacyStoreSource(database));
         }
-        String url = registry.setting(VectorStorePlugin.URL);
+        String url = registry.getSetting(VectorStorePlugin.URL);
         Optional<IndexDefinition> vectorStoreDatabase = url.isBlank() ? Optional.empty()
                 : Optional.of(IndexDefinition.pgvector(IndexDefinition.DEFAULT).withDatabase(url,
-                        registry.setting(VectorStorePlugin.USER), registry.setting(VectorStorePlugin.PASSWORD)));
+                        registry.getSetting(VectorStorePlugin.USER), registry.getSetting(VectorStorePlugin.PASSWORD)));
         IndexDatabases databases = new IndexDatabases(
                 () -> postgres ? Optional.of(database.get()) : Optional.empty(), vectorStoreDatabase,
                 () -> registry.find(SecretCipher.class),

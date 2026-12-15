@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.service.stream;
 
 import java.time.Duration;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -13,13 +14,14 @@ import ai.mindconnect.agent.session.view.TurnEventView;
  * other fields those that type uses, filled from {@link TurnEventView}.
  *
  * <p>The field names are the contract with clients; a frame that needs
- * something new reuses a field before the record grows.
+ * something new reuses a field before the record grows. A value the runtime keeps as an enum is
+ * written as its name in lower snake case, as every enum of the REST API.
  */
 public record TurnFrame(String type, String text,
                         String callId, String toolName,
                         Map<String, Object> arguments, String result,
-                        Long durationMs,
-                        String verdict, String reason,
+                        Long durationMillis,
+                        String status, String incompleteReason,
                         String taskId, String agentName, Integer depth,
                         String error, String subSessionId,
                         TurnFrame inner,
@@ -41,7 +43,7 @@ public record TurnFrame(String type, String text,
             case TurnEventView.ToolCallFailed failed -> toolCallFailed(failed);
             case TurnEventView.InterruptionRequested asked -> interruptionRequested(asked.interruption());
             case TurnEventView.InterruptionResolved resolved ->
-                    interruptionResolved(resolved.interruptionId(), resolved.resolution().name());
+                    interruptionResolved(resolved.interruptionId(), wire(resolved.resolution()));
             case TurnEventView.TurnUsage usage -> turnUsage(usage.inputTokens(), usage.outputTokens());
             case TurnEventView.Done done -> done(done);
             case TurnEventView.Failed failed -> error(failed.message());
@@ -50,7 +52,7 @@ public record TurnFrame(String type, String text,
             case TurnEventView.SubAgentStarted started ->
                     subAgentStarted(started.taskId(), started.agentName(), 1, started.subSessionId().value());
             case TurnEventView.SubAgentDone ended ->
-                    subAgentDone(ended.taskId(), ended.agentName(), ended.subSessionId().value(), ended.text());
+                    subAgentDone(ended);
             case TurnEventView.SubAgentEvent wrapped -> subAgentEvent(wrapped.taskId(), from(wrapped.inner()));
         };
     }
@@ -96,26 +98,26 @@ public record TurnFrame(String type, String text,
     }
 
     /**
-     * The turn came to its end: {@code verdict} is how — {@code COMPLETED}, {@code INCOMPLETE}; a
-     * cancelled turn's frame is {@link #cancelled()}, with the verdict {@code CANCELLED} —,
-     * {@code reason} why an incomplete one stopped ({@code MAX_OUTPUT_TOKENS}, {@code MAX_ROUNDS}),
+     * The turn came to its end: {@code status} is how — {@code completed}, {@code incomplete}; a
+     * cancelled turn's frame is {@link #cancelled()}, with the status {@code cancelled} —,
+     * {@code incompleteReason} why an incomplete one stopped ({@code max_output_tokens}, {@code max_rounds}),
      * {@code roundCap} the round cap a completed turn answered at, {@code text} its answer, empty
      * for a turn that ended without one. The answer is on every {@code done} frame, whether or not
      * the client heard it being written: what a frame carries does not depend on how the stream was asked for.
      */
     private static TurnFrame done(TurnEventView.Done done) {
-        return new TurnFrame("done", done.text(), null, null, null, null, null, done.status().name(),
-                done.incompleteReason().map(Enum::name).orElse(null), null, null, null, null, null, null, null, null,
+        return new TurnFrame("done", done.text(), null, null, null, null, null, wire(done.status()),
+                done.incompleteReason().map(TurnFrame::wire).orElse(null), null, null, null, null, null, null, null, null,
                 done.roundCap().orElse(null), null, null);
     }
 
     /**
-     * The turn was cancelled: a {@code done} frame whose {@code verdict} is {@code CANCELLED}, as the
-     * verdict of every other end says how the turn ended. It has no {@code reason}: there is nothing to
-     * say beyond the verdict.
+     * The turn was cancelled: a {@code done} frame whose {@code status} is {@code cancelled}, as the
+     * status of every other end says how the turn ended. It has no {@code incompleteReason}: there is
+     * nothing to say beyond the status.
      */
     private static TurnFrame cancelled() {
-        return new TurnFrame("done", null, null, null, null, null, null, TurnStatus.CANCELLED.name(), null, null,
+        return new TurnFrame("done", null, null, null, null, null, null, wire(TurnStatus.CANCELLED), null, null,
                 null, null, null, null, null, null, null, null, null, null);
     }
 
@@ -137,8 +139,8 @@ public record TurnFrame(String type, String text,
 
     /**
      * A question no longer waits, so a client takes its card away: {@code interruptionId} is the
-     * question's id, {@code verdict} how it was settled — {@code APPROVED} or {@code REJECTED} for
-     * an approval, {@code TIMED_OUT} when nobody answered within the time limit, {@code ANSWERED}
+     * question's id, {@code status} how it was settled — {@code approved} or {@code rejected} for
+     * an approval, {@code timed_out} when nobody answered within the time limit, {@code answered}
      * for a reply in words, which the call's result frame carries.
      */
     private static TurnFrame interruptionResolved(String interruptionId, String resolution) {
@@ -166,9 +168,19 @@ public record TurnFrame(String type, String text,
                 null, null, inner, null, null, null, null, null);
     }
 
-    private static TurnFrame subAgentDone(String taskId, String agentName, String subSessionId, String text) {
-        return new TurnFrame("sub_agent_done", text, null, null, null, null, null, null, null, taskId, agentName,
-                null, null, subSessionId, null, null, null, null, null, null);
+    /**
+     * A sub-agent is over, however it ended: {@code status} says how — {@code completed}, {@code incomplete},
+     * {@code cancelled} or {@code failed} —, {@code text} is its answer, {@code error} why a failed one broke off.
+     */
+    private static TurnFrame subAgentDone(TurnEventView.SubAgentDone ended) {
+        return new TurnFrame("sub_agent_done", ended.text(), null, null, null, null, null, wire(ended.status()), null,
+                ended.taskId(), ended.agentName(), null, ended.error(), ended.subSessionId().value(), null, null, null,
+                null, null, null);
+    }
+
+    /** An enum value as the REST API writes every one. */
+    private static String wire(Enum<?> value) {
+        return value.name().toLowerCase(Locale.ROOT);
     }
 
     private static TurnFrame of(String type, String text) {

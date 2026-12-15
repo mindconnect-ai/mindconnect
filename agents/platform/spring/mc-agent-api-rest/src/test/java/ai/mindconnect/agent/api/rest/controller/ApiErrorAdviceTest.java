@@ -25,13 +25,12 @@ class ApiErrorAdviceTest {
     }
 
     @Test
-    void every_other_conflict_has_the_same_fields() throws Exception {
+    void every_other_conflict_has_no_versions() throws Exception {
         ResponseEntity<ApiError> response = advice.conflict(
                 new ConflictException(ApiError.Code.NAME_TAKEN, "A skill named 'release' already exists"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(409);
         assertThat(new ObjectMapper().writeValueAsString(response.getBody())).isEqualTo(
-                "{\"error\":\"A skill named 'release' already exists\",\"code\":\"NAME_TAKEN\","
-                        + "\"expectedVersion\":null,\"storedVersion\":null}");
+                "{\"error\":\"A skill named 'release' already exists\",\"code\":\"NAME_TAKEN\"}");
     }
 }

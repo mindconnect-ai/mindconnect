@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class SpiToolRegistryReleaseTest {
 
     private static final ToolEnvironment EMPTY = new ToolEnvironment() {
-        @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-        @Override public Optional<String> getString(String key) { return Optional.empty(); }
+        @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+        @Override public Optional<String> findString(String key) { return Optional.empty(); }
     };
 
     private SpiToolRegistry registry;

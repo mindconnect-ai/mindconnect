@@ -74,8 +74,8 @@ class McpGatewayPluginTest {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.add(new McpGatewayPlugin());
             registry.start();
-            assertThat(registry.setting(McpGatewayPlugin.ALLOW_PROCESS)).isFalse();
-            assertThat(registry.setting(McpGatewayPlugin.ALLOW_DOCKER)).isFalse();
+            assertThat(registry.getSetting(McpGatewayPlugin.ALLOW_PROCESS)).isFalse();
+            assertThat(registry.getSetting(McpGatewayPlugin.ALLOW_DOCKER)).isFalse();
         }
     }
 

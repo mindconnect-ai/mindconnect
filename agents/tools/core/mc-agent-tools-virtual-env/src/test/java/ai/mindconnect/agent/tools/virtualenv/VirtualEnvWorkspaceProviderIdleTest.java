@@ -2,6 +2,8 @@ package ai.mindconnect.agent.tools.virtualenv;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.Test;
@@ -14,14 +16,15 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Nothing tells the provider when a chat is over, so what it keeps per workspace
- * goes once the workspace was not used for the idle timeout — and not before.
+ * What the provider keeps per workspace goes when its chat is deleted, else once the workspace was not used
+ * for the idle timeout — and not before.
  */
 class VirtualEnvWorkspaceProviderIdleTest {
 
@@ -106,9 +109,25 @@ class VirtualEnvWorkspaceProviderIdleTest {
     }
 
     @Test
+    void a_deleted_chat_is_forgotten_at_once_and_a_deleted_sub_agent_session_frees_nothing() throws Exception {
+        run("chat-a");
+        run("chat-b");
+
+        provider.deleted(session("sub-of-b", "chat-b"));
+        assertThat(provider.remembered()).as("the sub-agent works in chat-b's workspace").isEqualTo(2);
+        provider.deleted(session("chat-a", null));
+        assertThat(provider.remembered()).as("chat-a is forgotten, before any idle timeout").isEqualTo(1);
+    }
+
+    @Test
     void the_idle_timeout_must_be_positive() {
         assertThatThrownBy(() -> new VirtualEnvWorkspaceProvider(client, "python", Duration.ofMinutes(1),
                 Duration.ZERO, clock)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Session session(String id, String parent) {
+        return new Session(SessionId.of(id), UserId.of("u"), Optional.ofNullable(parent).map(SessionId::of),
+                AgentDefinition.of("assistant", "any"), Map.of(), Instant.now());
     }
 
     /** One command in the chat's workspace, which remembers the environment's id. */

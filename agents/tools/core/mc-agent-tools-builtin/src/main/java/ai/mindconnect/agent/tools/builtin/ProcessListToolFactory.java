@@ -18,7 +18,7 @@ public class ProcessListToolFactory implements ToolFactory {
     @Override public String group() { return "files"; }
 
     @Override public void bind(ToolEnvironment env) {
-        this.workspaces = env.get(WorkspaceProvider.class);
+        this.workspaces = env.find(WorkspaceProvider.class);
     }
 
     @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {

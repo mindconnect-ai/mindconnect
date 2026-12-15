@@ -83,7 +83,7 @@ public final class ToolRegistryPlugin implements Plugin {
             List<ToolFactory> given = new ArrayList<>(registry.all(ToolFactory.class));
             registry.all(ToolFactorySource.class).forEach(source -> given.addAll(source.factories()));
             spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class), given);
-            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
+            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.getSetting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
             }
@@ -107,7 +107,7 @@ public final class ToolRegistryPlugin implements Plugin {
         // The user's own tools join the agent a turn runs as, so the offer, the rules and every hook of the
         // turn see one agent. Whoever keeps them: a service of the runtime or of the host, or nobody.
         registry.after(SessionHook.TURN_AGENT, (session, agent) -> withUserTools(agent, session,
-                registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none)));
+                registry.get(ToolEnvironment.class).find(UserToolSource.class).orElseGet(UserToolSource::none)));
     }
 
     /**
@@ -124,7 +124,7 @@ public final class ToolRegistryPlugin implements Plugin {
 
     /** Every plugin is installed: the services the providers bind to are there. */
     private void prepare() {
-        if (installedIn.setting(WARM_UP_AT_START)) {
+        if (installedIn.getSetting(WARM_UP_AT_START)) {
             warmUp();
         }
     }

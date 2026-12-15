@@ -87,15 +87,15 @@ class ReadAccessOverRestTest {
         LlmConfig premium = stored.save(config("premium"));
         // The registry's own service; the controller answers it as the caller may read it.
         registry.provide(LlmConfigService.class, () -> stored);
-        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(RegistryRuntime.over(registry)))
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(RegistryRuntime.over(registry), json))
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(json))).build();
 
         mvc.perform(get("/api/llm-configs")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("open", "premium")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("open", "premium")));
         mvc.perform(get("/api/llm-configs/" + secret.id().value())).andExpect(status().isNotFound());
-        mvc.perform(post("/api/llm-configs").contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(secret.withModel("other"))))
+        mvc.perform(patch("/api/llm-configs/" + secret.id().value()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"model\":\"other\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(delete("/api/llm-configs/" + secret.id().value())).andExpect(status().isNotFound());
         mvc.perform(post("/api/llm-configs/" + secret.id().value() + "/test").contentType(MediaType.APPLICATION_JSON)
@@ -121,7 +121,7 @@ class ReadAccessOverRestTest {
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/skills")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.contains("open")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.contains("open")));
         mvc.perform(get("/api/skills/" + secret.id().value())).andExpect(status().isNotFound());
         mvc.perform(get("/api/skills/" + secret.id().value() + "/markdown")).andExpect(status().isNotFound());
         mvc.perform(patch("/api/skills/" + secret.id().value()).contentType(MediaType.APPLICATION_JSON)

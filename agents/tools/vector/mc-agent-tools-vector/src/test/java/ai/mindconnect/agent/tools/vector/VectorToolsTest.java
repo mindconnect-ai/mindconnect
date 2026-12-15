@@ -132,11 +132,11 @@ class VectorToolsTest {
         VectorStoreService service = stores;
         return new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) service);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) embeddings) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return ToolEnvironment.DEFAULT_BASE_DIR.equals(key) ? Optional.of(dir.toString()) : Optional.empty();
             }
         };
@@ -228,10 +228,10 @@ class VectorToolsTest {
         var factory = new VectorTools.SearchFactory();
         factory.bind(new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
         assertThat(factory.unavailableBecause()).as("said by the registry to whoever names the tool")
@@ -242,8 +242,8 @@ class VectorToolsTest {
     void factoriesAreUnavailableWithoutAnEmbeddingModel() {
         var factory = new VectorTools.SearchFactory();
         factory.bind(new ToolEnvironment() {
-            @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-            @Override public Optional<String> getString(String key) { return Optional.empty(); }
+            @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
         assertThat(factory.unavailableBecause()).contains("LlmEmbeddingGateway");

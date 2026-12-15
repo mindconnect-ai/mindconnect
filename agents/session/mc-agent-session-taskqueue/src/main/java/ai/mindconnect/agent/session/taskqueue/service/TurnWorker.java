@@ -130,7 +130,7 @@ final class TurnWorker implements TaskWorker {
             // A turn that dies under the loop ends too; that it broke off is
             // told once the task has failed.
             if (taskContext.cancelRequested()) {
-                ended(agentContext, turn, TurnStatus.CANCELLED, Optional.empty(), Optional.empty());
+                ended(sessionEventTranslator, agentContext, turn, TurnStatus.CANCELLED, Optional.empty(), Optional.empty());
                 throw e;
             }
             // A failure something under the turn could name (a rejected key, a rate limit) is
@@ -145,7 +145,7 @@ final class TurnWorker implements TaskWorker {
             taskContext.updateState(TurnTaskMapper.failedState(failure.kind()));
             // Before the task fails: the session's next turn waits for the task that closes this one's calls.
             turnTaskMapper.stopCalls(turnId);
-            ended(agentContext, turn, TurnStatus.FAILED, Optional.empty(), Optional.of(failure));
+            ended(sessionEventTranslator, agentContext, turn, TurnStatus.FAILED, Optional.empty(), Optional.of(failure));
             throw e;
         }
 
@@ -157,16 +157,19 @@ final class TurnWorker implements TaskWorker {
         }
         taskContext.updateState(TurnTaskMapper.finishedState(statusOf(outcome), outcome));
         // The turn's own done is told once the queue has completed the task.
-        sessionEventTranslator.ended(outcome);
-        ended(agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
+        ended(sessionEventTranslator, agentContext, turn, statusOf(outcome), Optional.of(outcome), Optional.empty());
         return TaskOutcome.done(outcome.text());
     }
 
-    /** Lets the plugins know the turn is over. The turn has ended by then; nothing here can change that. */
-    private void ended(AgentContext context, Turn turn, TurnStatus status, Optional<TurnOutcome> outcome,
-                       Optional<TurnFailure> failure) {
+    /**
+     * Tells the caller of a sub-agent's turn that it is over, then lets the plugins know. The turn has ended by
+     * then; nothing here can change that.
+     */
+    private void ended(SessionEventTranslator told, AgentContext context, Turn turn, TurnStatus status,
+                       Optional<TurnOutcome> outcome, Optional<TurnFailure> failure) {
         Turn ended = new Turn(turn.id(), turn.parentId(), turn.sessionId(), turn.agent(), status,
                 List.of(), outcome, failure);
+        told.ended(ended);
         hookRunner.run(SessionHook.TURN_END, context, asked -> ended);
     }
 

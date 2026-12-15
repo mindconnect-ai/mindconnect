@@ -21,7 +21,7 @@ public final class StateToolFactory implements ToolFactory {
     @Override
     @SuppressWarnings("unchecked")
     public void bind(ToolEnvironment env) {
-        demoStore = env.get(AdventureStore.class).map(AdventureStore::store).orElse(null);
+        demoStore = env.find(AdventureStore.class).map(AdventureStore::store).orElse(null);
     }
 
     @Override

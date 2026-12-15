@@ -68,7 +68,6 @@ llm-configs-spring-properties ai.mindconnect.agent.starter.session.SpringPropert
 model-bundles ai.mindconnect.agent.starter.session.ModelBundlePlugin
 namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 spring-agent-beans ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin
-spring-bean-fallback (anonymous)
 test-data-source (anonymous)
 test-model (anonymous)
 startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
@@ -96,7 +95,6 @@ ai.mindconnect.agent.migration.MigrationRunner <- migrations
 ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService <- transcription
 ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
 ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
-ai.mindconnect.agent.plugin.toolregistry.HostServiceSource <- spring-bean-fallback
 ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin <- tool-registry
 ai.mindconnect.agent.scope.ScopeSupplier <- the host
 ai.mindconnect.agent.session.directory.UserSkillDirectory <- skill-sources
@@ -176,7 +174,6 @@ ai.mindconnect.agent.management.port.out.AgentRepository
 ai.mindconnect.agent.management.skill.port.out.SkillRepository
 ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository
 ai.mindconnect.agent.plugin.memory.SummaryStore
-ai.mindconnect.agent.plugin.toolregistry.HostServiceSource
 ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource
 ai.mindconnect.agent.scope.ScopeSupplier
 ai.mindconnect.agent.session.port.out.ApprovalMemory

@@ -30,7 +30,9 @@ logging:
 mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
   # "postgres" — every repository in the database, tables created on start.
-  persistence: ${MC_PERSISTENCE:file}
+  persistence:
+    # MC_PERSISTENCE, or the former key mindconnect.persistence, still set it.
+    kind: ${MC_PERSISTENCE:${mindconnect.persistence:file}}
   # The default namespace: start-up work runs in it, and a request that names no
   # other. Each namespace has its file data under data.base-dir/<namespace>, its
   # rows in Postgres under a namespace key column.
@@ -69,10 +71,11 @@ mindconnect:
   # is seen, or from their profile page; this is only what applies before that
   # (and to work on nobody's behalf). Unset: the JVM's zone.
   time-zone: ${MC_TIME_ZONE:}
-  postgres:
-    url: ${MC_POSTGRES_URL:jdbc:postgresql://localhost:5432/mindconnect}
-    username: ${MC_POSTGRES_USER:}
-    password: ${MC_POSTGRES_PASSWORD:}
+  # MC_POSTGRES_*, or the former keys mindconnect.postgres.*, still set it.
+  datasource:
+    url: ${MC_POSTGRES_URL:${mindconnect.postgres.url:jdbc:postgresql://localhost:5432/mindconnect}}
+    username: ${MC_POSTGRES_USER:${mindconnect.postgres.username:}}
+    password: ${MC_POSTGRES_PASSWORD:${mindconnect.postgres.password:}}
   data:
     base-dir: ./data
   # Authentication is OFF by default so the app runs without Keycloak; every

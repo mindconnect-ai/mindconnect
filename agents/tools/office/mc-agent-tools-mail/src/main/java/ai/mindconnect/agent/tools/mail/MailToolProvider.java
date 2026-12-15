@@ -25,8 +25,10 @@ import java.util.Set;
  * The mail tools: one set for every mailbox a user connected, whatever kind
  * it is — {@code mail_folders}, {@code mail_list}, {@code mail_read},
  * {@code mail_mark_read}, {@code mail_move}, {@code mail_delete},
- * {@code mail_send}, and for attachments {@code mail_attachment_read} and
- * {@code mail_attachment_fetch}.
+ * {@code mail_send}, for attachments {@code mail_attachment_read} and
+ * {@code mail_attachment_fetch}, and with a host that keeps views
+ * {@code mail_list_add}, {@code mail_list_remove}, {@code mail_list_show} and
+ * {@code mail_view_current}.
  *
  * <p>A call names its mailbox as {@code provider.key} ({@code email.work}),
  * or asks {@code all} where a listing can span them. Which kinds exist is
@@ -41,13 +43,15 @@ import java.util.Set;
  *
  * <p>Changing has tool names of its own, so {@code mail_send} asks first while
  * {@code mail_list} runs freely: the tools that change a mailbox or send from
- * it say they need approval ({@link #CHANGING}); the list tools keep views
- * of this installation and run.
+ * it, and {@code mail_attachment_fetch}, which writes into the working directory
+ * and replaces a file there, say they need approval ({@link #CHANGING}); the
+ * list tools keep views of this installation and run.
  */
 public class MailToolProvider implements MultiToolProvider {
 
-    /** The tools that change a mailbox or send from it. */
-    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND);
+    /** The tools that change a mailbox, send from it or write a file. */
+    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND,
+            MailAttachmentTools.FETCH);
 
     private MailTools mail;
     /** The attachment tools, beside the mail tools whenever those are there. */
@@ -84,14 +88,14 @@ public class MailToolProvider implements MultiToolProvider {
      */
     @Override
     public void bind(ToolEnvironment env) {
-        link = env.get(MailLink.class).orElse(null);
-        MailAccounts accounts = env.get(MailAccounts.class)
-                .orElseGet(() -> env.get(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
-        bind(accounts, env.get(MailListViews.class).orElse(null),
-                env.get(CurrentView.class).orElseGet(CurrentView.Memory::new),
-                env.get(MailIndex.class).orElse(null), UserTimeZone.of(env));
+        link = env.find(MailLink.class).orElse(null);
+        MailAccounts accounts = env.find(MailAccounts.class)
+                .orElseGet(() -> env.find(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
+        bind(accounts, env.find(MailListViews.class).orElse(null),
+                env.find(CurrentView.class).orElseGet(CurrentView.Memory::new),
+                env.find(MailIndex.class).orElse(null), UserTimeZone.of(env));
         if (accounts != null) {
-            attachments = new MailAttachmentTools(accounts, reader(env.get(DocumentTextReader.class)), Workspace.of(env));
+            attachments = new MailAttachmentTools(accounts, reader(env.find(DocumentTextReader.class)), Workspace.of(env));
         }
     }
 
@@ -153,10 +157,11 @@ public class MailToolProvider implements MultiToolProvider {
     public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
         UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
         if (mail == null || (user == null && caller.isPresent())) return Optional.empty();
-        Optional<Tool> made = lists != null && MailListTools.NAMES.contains(toolName)
+        Optional<Tool> made = (lists != null && MailListTools.NAMES.contains(toolName)
                 ? lists.create(toolName, user, caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
                 : MailAttachmentTools.NAMES.contains(toolName) ? attachments.create(toolName, user, binding, caller)
-                : mail.create(toolName, user).map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
+                : mail.create(toolName, user))
+                .map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
         // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
         return user == null ? made.map(OfficeTool::toLookAt) : made;
     }

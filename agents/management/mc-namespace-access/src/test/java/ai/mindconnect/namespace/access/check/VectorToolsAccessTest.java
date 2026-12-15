@@ -172,11 +172,11 @@ class VectorToolsAccessTest {
         VectorStoreService service = stores;
         return new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) service);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) embeddings) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return ToolEnvironment.DEFAULT_BASE_DIR.equals(key) ? Optional.of(dir.toString()) : Optional.empty();
             }
         };

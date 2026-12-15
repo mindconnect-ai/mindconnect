@@ -50,8 +50,8 @@ class BuilderMethodTest {
     void the_management_builder_offers_every_method_of_the_session_builder_but_the_ones_it_leaves_out() {
         assertEquals(Set.of(), missing(MANAGEMENT, Set.of(
                 "toolResolver(ToolResolver)", "toolResolver(SessionToolResolver[])",
-                "builtInTools(BuiltInTools)", "mcpServer(McpServer[])", "skillDirectory(Path)",
-                "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)",
+                "builtInTools(BuiltInTools)", "mcpServer(McpServer[])",
+                "skillResolver(SkillResolver)", "agentResolver(AgentResolver)",
                 // It builds on the session builder's registry itself.
                 "registryWithSettings()")));
     }
@@ -79,10 +79,8 @@ class BuilderMethodTest {
     @Test
     void the_management_builder_has_no_method_the_session_builder_lacks_but_those_of_management() {
         assertEquals(Set.of(), ownMethods(MANAGEMENT, Set.of(
-                // The files around a session, read by the management's own plugins; the session builder
-                // has skillDirectory and agentDirectory for a directory of its own.
-                "home(Path)", "userHomes()", "instructionFiles(Path)", "skillFiles(Path)", "settingsFiles(Path)",
-                "userAgents(Path)", "projectAgents()",
+                // The files around a session, read by the management's own plugins.
+                "home(Path)", "userHomes()", "instructionFiles(Path)", "settingsFiles(Path)", "projectAgents()",
                 // The namespace a call works in: there are namespaces only with management.
                 "scope(ScopeSupplier)")));
     }

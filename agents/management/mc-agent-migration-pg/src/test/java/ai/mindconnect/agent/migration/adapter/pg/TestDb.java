@@ -16,7 +16,13 @@ class TestDb {
     private TestDb() {}
 
     static DataSource require() {
+        return requireIn(null);
+    }
+
+    /** The same database, with {@code schema} as the connection's current schema; {@code null} for the default. */
+    static DataSource requireIn(String schema) {
         var ds = new PGSimpleDataSource();
+        ds.setCurrentSchema(schema);
         ds.setUrl(System.getenv().getOrDefault("MC_JDBC_TEST_URL", "jdbc:postgresql://localhost:5433/postgres"));
         ds.setUser(System.getenv().getOrDefault("MC_JDBC_TEST_USER", "postgres"));
         ds.setPassword(System.getenv().getOrDefault("MC_JDBC_TEST_PASSWORD", "test"));

@@ -6,6 +6,7 @@ import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -18,7 +19,8 @@ import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
 import ai.mindconnect.agent.tools.usermemory.ScopedOwnMemoryService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
-import org.springframework.web.server.ResponseStatusException;
+
+import java.util.NoSuchElementException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,10 +52,10 @@ class MemoryApiControllerTest {
                 .withAgentId(SECRETARY).withContent("c"));
         memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").withContent("c"));
 
-        assertThat(controller.list(null)).extracting(MemoryEntry::description)
+        assertThat(controller.list(null).data()).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
-        assertThat(controller.list("shared")).extracting(MemoryEntry::description).containsExactly("Buyer");
-        assertThat(controller.list("secretary")).extracting(MemoryEntry::description).containsExactly("Egencia");
+        assertThat(controller.list("shared").data()).extracting(MemoryEntry::description).containsExactly("Buyer");
+        assertThat(controller.list("secretary").data()).extracting(MemoryEntry::description).containsExactly("Egencia");
     }
 
     @Test
@@ -62,22 +64,22 @@ class MemoryApiControllerTest {
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(SECRETARY).withContent("c"));
 
-        assertThat(controller.get("role", null).getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.delete("role", null).getStatusCode().value()).isEqualTo(404);
+        assertThatThrownBy(() -> controller.get("role", null)).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> controller.delete("role", null)).isInstanceOf(NoSuchElementException.class);
         assertThat(memory.read(BOB, "role")).isPresent();
 
-        assertThat(controller.get("travel", null).getStatusCode().value())
-                .as("an agent's entry is found only with its agent").isEqualTo(404);
+        assertThatThrownBy(() -> controller.get("travel", null))
+                .as("an agent's entry is found only with its agent").isInstanceOf(NoSuchElementException.class);
         assertThat(controller.get("travel", "secretary").getBody().description()).isEqualTo("Egencia");
         assertThat(controller.delete("travel", "secretary").getStatusCode().value()).isEqualTo(204);
         assertThat(memory.list(ALICE)).isEmpty();
     }
 
     @Test
-    void aNameOfNothingIsABadRequestAndNoMemoryIsNotFound() {
+    void aNameOfNothingIsABadRequestAndNoMemoryIsNotConfigured() {
         assertThatThrownBy(() -> controller.get("...", null)).isInstanceOf(IllegalArgumentException.class);
-        assertThat(controller.badRequest(new IllegalArgumentException("x")).getStatusCode().value()).isEqualTo(400);
+        assertThat(new ApiErrorAdvice().invalid(new IllegalArgumentException("x")).getStatusCode().value()).isEqualTo(400);
         assertThatThrownBy(() -> new MemoryApiController(runtimeWith(null)).list(null))
-                .isInstanceOf(ResponseStatusException.class).hasMessageContaining("404");
+                .isInstanceOf(NotConfiguredException.class);
     }
 }

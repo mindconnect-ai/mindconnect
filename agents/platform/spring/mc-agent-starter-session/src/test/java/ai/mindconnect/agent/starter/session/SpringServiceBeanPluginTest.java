@@ -66,7 +66,7 @@ class SpringServiceBeanPluginTest {
                 .withUserConfiguration(OfficeServices.class)
                 .run(context -> {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
-                    assertThat(registry.get(ToolEnvironment.class).get(MailAccounts.class))
+                    assertThat(registry.get(ToolEnvironment.class).find(MailAccounts.class))
                             .containsSame(context.getBean(RuntimeMailAccounts.class));
                 });
         runner().withBean(RuntimeMailAccounts.class).run(context ->

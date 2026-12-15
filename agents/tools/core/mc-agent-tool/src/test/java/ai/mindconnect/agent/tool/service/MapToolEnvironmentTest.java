@@ -22,14 +22,14 @@ class MapToolEnvironmentTest {
                 .services(type -> Optional.ofNullable(late.get()))
                 .build();
 
-        assertThat(environment.get(CharSequence.class)).contains("text");
-        assertThat(environment.get(Comparable.class)).contains("text");
-        assertThat(environment.get(Integer.class)).isEmpty();
+        assertThat(environment.find(CharSequence.class)).contains("text");
+        assertThat(environment.find(Comparable.class)).contains("text");
+        assertThat(environment.find(Integer.class)).isEmpty();
 
         late.set(42);
-        assertThat(environment.get(Integer.class)).as("asked at call time").contains(42);
+        assertThat(environment.find(Integer.class)).as("asked at call time").contains(42);
         late.set("not a number");
-        assertThat(environment.get(Integer.class)).as("an answer of another type is none").isEmpty();
+        assertThat(environment.find(Integer.class)).as("an answer of another type is none").isEmpty();
     }
 
     @Test
@@ -42,19 +42,19 @@ class MapToolEnvironmentTest {
                 .strings(key -> Optional.ofNullable(more.get(key)))
                 .build();
 
-        assertThat(environment.getString("blank")).isEmpty();
-        assertThat(environment.getString("missing")).isEmpty();
-        assertThat(environment.getString("set")).contains("x");
-        assertThat(environment.getString("late")).isEmpty();
-        assertThat(environment.getString("other")).contains("value");
+        assertThat(environment.findString("blank")).isEmpty();
+        assertThat(environment.findString("missing")).isEmpty();
+        assertThat(environment.findString("set")).contains("x");
+        assertThat(environment.findString("late")).isEmpty();
+        assertThat(environment.findString("other")).contains("value");
         more.put("other", "changed");
-        assertThat(environment.getString("other")).contains("changed");
+        assertThat(environment.findString("other")).contains("changed");
     }
 
     @Test
     void a_setting_is_read_from_its_string_without_a_source() {
-        assertThat(MapToolEnvironment.builder().string("tools.key", "set").build().setting(KEY)).isEqualTo("set");
-        assertThat(MapToolEnvironment.builder().string("tools.key", " ").build().setting(KEY)).isEqualTo("fallback");
+        assertThat(MapToolEnvironment.builder().string("tools.key", "set").build().getSetting(KEY)).isEqualTo("set");
+        assertThat(MapToolEnvironment.builder().string("tools.key", " ").build().getSetting(KEY)).isEqualTo("fallback");
     }
 
     @Test
@@ -65,10 +65,10 @@ class MapToolEnvironmentTest {
                 .settings(setting -> values.get(setting.key()))
                 .build();
 
-        assertThat(environment.setting(KEY)).isEqualTo("fallback");
+        assertThat(environment.getSetting(KEY)).isEqualTo("fallback");
         values.put("tools.key", "");
-        assertThat(environment.setting(KEY)).isEqualTo("fallback");
+        assertThat(environment.getSetting(KEY)).isEqualTo("fallback");
         values.put("tools.key", "from source");
-        assertThat(environment.setting(KEY)).isEqualTo("from source");
+        assertThat(environment.getSetting(KEY)).isEqualTo("from source");
     }
 }

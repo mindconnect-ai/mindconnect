@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.service.access.AccessApiService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -110,7 +111,7 @@ class AccessApiControllerTest {
             getClass().getClassLoader(), new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) ->
                     method.getName().equals("accessManagement") ? access : null);
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new AccessApiController(runtime))
-            .setControllerAdvice(new ApiErrorAdvice()).build();
+            .setControllerAdvice(new ApiErrorAdvice()).setMessageConverters(HostJson.converters()).build();
 
     @Test
     void a_manager_sets_a_group_and_restricts_an_agent_to_it_and_opens_it_again() throws Exception {
@@ -120,16 +121,16 @@ class AccessApiControllerTest {
                 .andExpect(jsonPath("$.members[0]").value("anna@acme.example"));
         mvc.perform(put("/api/access/grants/agents/helpdesk").contentType(MediaType.APPLICATION_JSON)
                 .content("{\"grantees\":[\"group:support\"]}")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].grantees[0]").value("group:support"));
+                .andExpect(jsonPath("$.data[0].grantees[0]").value("group:support"));
 
         mvc.perform(get("/api/access/groups")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("support"))
-                .andExpect(jsonPath("$[0].members[0]").value("anna@acme.example"));
+                .andExpect(jsonPath("$.data[0].name").value("support"))
+                .andExpect(jsonPath("$.data[0].members[0]").value("anna@acme.example"));
         mvc.perform(get("/api/access/groups/support")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.members[0]").value("anna@acme.example"));
         mvc.perform(get("/api/access/grants/agents/helpdesk")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].grantees[0]").value("group:support"))
-                .andExpect(jsonPath("$[0].action").value("USE"));
+                .andExpect(jsonPath("$.data[0].grantees[0]").value("group:support"))
+                .andExpect(jsonPath("$.data[0].action").value("use"));
         mvc.perform(delete("/api/access/grants/agents/helpdesk")).andExpect(status().isNoContent());
         mvc.perform(delete("/api/access/groups/support")).andExpect(status().isNoContent());
         mvc.perform(get("/api/access/groups/support")).andExpect(status().isNotFound());
@@ -148,11 +149,11 @@ class AccessApiControllerTest {
                 .content("{\"grantees\":[\"group:hr\"]}")).andExpect(status().isOk());
 
         mvc.perform(get("/api/access/grants/llm-configs/opus")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].kind").value("LLM_CONFIG"))
-                .andExpect(jsonPath("$[0].name").value("opus"));
+                .andExpect(jsonPath("$.data[0].kind").value("llm_config"))
+                .andExpect(jsonPath("$.data[0].name").value("opus"));
         mvc.perform(get("/api/access/grants/workflows/payroll")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].kind").value("WORKFLOW"))
-                .andExpect(jsonPath("$[0].grantees[0]").value("group:hr"));
+                .andExpect(jsonPath("$.data[0].kind").value("workflow"))
+                .andExpect(jsonPath("$.data[0].grantees[0]").value("group:hr"));
         mvc.perform(get("/api/access/grants/sessions/x")).andExpect(status().isBadRequest())
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("llm-configs or workflows")));
     }

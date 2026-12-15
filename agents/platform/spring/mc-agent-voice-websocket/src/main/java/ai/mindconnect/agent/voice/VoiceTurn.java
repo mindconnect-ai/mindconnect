@@ -258,7 +258,7 @@ final class VoiceTurn implements Runnable {
             output.send(new VoiceEvent.Incomplete(submitted.turnId().value(), open, byVoice));
             if (byVoice) ask(open.getFirst(), setting);
         } else if (done != null) {
-            output.send(new VoiceEvent.Done(done.text(), done.verdict(), done.reason(), done.roundCap()));
+            output.send(new VoiceEvent.Done(done.text(), done.status(), done.incompleteReason(), done.roundCap()));
         }
         output.send(new VoiceEvent.TurnDone());
     }

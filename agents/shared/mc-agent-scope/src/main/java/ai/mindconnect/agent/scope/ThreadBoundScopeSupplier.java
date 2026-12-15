@@ -15,14 +15,12 @@ import java.util.function.Supplier;
  * and {@link ScopeSupplier#strict()}, one instance per runtime.
  *
  * <p>Whoever calls the runtime binds first with {@link #runIn}: a servlet filter around the request,
- * the task advisor around a queued execution, the runtime around a listener it calls back, start-up
+ * the task queue's worker around a task it runs, the runtime around a listener it calls back, start-up
  * work as the system. Everything underneath merely asks {@link #get()}.
  *
- * <p>A thread started <em>while bound</em> inherits the binding, so the virtual threads a turn fans
- * out to work where their parent did. A thread created elsewhere does not: a pooled platform thread
- * from start-up, the queue's task threads. A pool that grows <em>during</em> a bound request would keep
- * that request's scope on the new thread — create pools at start-up, or hand work to them through
- * {@link #wrap}.
+ * <p>A thread does not inherit the binding, not even one started while bound: a pool thread made during
+ * a request would otherwise keep that request's scope for good. Work moved to another thread is handed
+ * the scope — {@link #wrap}, or {@link #runIn} with the scope read before the hop.
  *
  * <p>Whoever has to know when work enters a namespace — to prepare it once, the first time it is used
  * after start (see {@link NamespaceFirstUse}) — registers with {@link #onBind}. The home namespace is
@@ -45,7 +43,7 @@ public final class ThreadBoundScopeSupplier implements ScopeSupplier {
         if (scope != null) return scope;
         if (home != null) return home;
         throw new IllegalStateException("No scope is bound to thread '" + Thread.currentThread().getName()
-                + "' — the entry point (request filter, task advisor, start-up routine) did not bind one");
+                + "' — the entry point (request filter, task queue worker, start-up routine) did not bind one");
     }
 
     /** The scope of a thread nobody bound; empty for a strict supplier. */
@@ -78,7 +76,7 @@ public final class ThreadBoundScopeSupplier implements ScopeSupplier {
         });
     }
 
-    /** {@link #runIn(Scope, Supplier)} for a body that throws — the task advisor's shape. */
+    /** {@link #runIn(Scope, Supplier)} for a body that throws — the task queue worker's shape. */
     @Override
     public <T> T callIn(Scope scope, Callable<T> body) throws Exception {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");

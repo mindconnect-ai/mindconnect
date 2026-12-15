@@ -31,7 +31,7 @@ public final class SkillFilePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(registry.setting(USER_SKILLS)));
+        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(registry.getSetting(USER_SKILLS)));
         // Made on first use: the user's directory is a setting, read once the host has set it.
         Supplier<SessionSkillResolver> files = new Supplier<>() {
             private SessionSkillResolver made;

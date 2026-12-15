@@ -43,13 +43,13 @@ public final class FileNamespacePlugin implements Plugin {
         registry.provide(NamespaceRepositoryFactory.class, () -> new NamespaceRepositoryFactory() {
             @Override
             public NamespaceRepository namespaces() {
-                return new FileNamespaceRepository(registry.setting(SharedSetting.DATA_DIRECTORY),
+                return new FileNamespaceRepository(registry.getSetting(SharedSetting.DATA_DIRECTORY),
                         registry.get(ObjectMapper.class));
             }
 
             @Override
             public void purge(Namespace namespace) {
-                new FileNamespacePurge(registry.setting(SharedSetting.DATA_DIRECTORY)).purge(namespace);
+                new FileNamespacePurge(registry.getSetting(SharedSetting.DATA_DIRECTORY)).purge(namespace);
             }
         });
     }

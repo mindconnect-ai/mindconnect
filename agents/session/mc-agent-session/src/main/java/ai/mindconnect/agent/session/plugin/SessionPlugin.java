@@ -52,7 +52,7 @@ public final class SessionPlugin implements Plugin {
                 () -> new InMemorySessionMessageRepository(registry.get(ScopeSupplier.class), Clock.systemUTC()));
         registry.provideDefault(SessionStore.class, () -> new DefaultSessionStore(
                 registry.get(SessionRepository.class), registry.get(SessionMessageRepository.class)));
-        String background = registry.setting(BACKGROUND_MODEL);
+        String background = registry.getSetting(BACKGROUND_MODEL);
         if (!background.isBlank()) {
             registry.provideDefault(BackgroundModel.class, () -> BackgroundModel.named(background));
         }

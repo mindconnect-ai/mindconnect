@@ -45,16 +45,16 @@ public sealed interface VoiceEvent {
     }
 
     /** One spoken sentence; its audio follows in the next binary frame. */
-    record Speech(int seq, String text, String contentType) implements VoiceEvent {
+    record Speech(int sequence, String text, String contentType) implements VoiceEvent {
         public String type() { return "speech"; }
     }
 
     /**
      * The agent's turn came to its end, as the REST chat stream's {@code done} frame says it: {@code text}
-     * is the whole answer — the authority over the tokens —, {@code verdict} how it ended, {@code reason}
+     * is the whole answer — the authority over the tokens —, {@code status} how it ended, {@code incompleteReason}
      * why an incomplete one stopped, {@code roundCap} the round cap a completed one answered at.
      */
-    record Done(String text, String verdict, String reason, Integer roundCap) implements VoiceEvent {
+    record Done(String text, String status, String incompleteReason, Integer roundCap) implements VoiceEvent {
         public String type() { return "done"; }
     }
 

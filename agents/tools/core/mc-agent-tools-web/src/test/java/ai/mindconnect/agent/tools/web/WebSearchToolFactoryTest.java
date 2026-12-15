@@ -32,17 +32,17 @@ class WebSearchToolFactoryTest {
         assertThat(factory.isAvailable()).isTrue();
     }
 
-    /** Text by key, as the default of {@link ToolEnvironment#setting} reads it. */
+    /** Text by key, as the default of {@link ToolEnvironment#getSetting} reads it. */
     private static ToolEnvironment environment(Map<String, String> text) {
         JsonMapperFactory json = new JsonMapperFactory(List.of());
         return new ToolEnvironment() {
             @Override
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 return type.isInstance(json) ? Optional.of(type.cast(json)) : Optional.empty();
             }
 
             @Override
-            public Optional<String> getString(String key) {
+            public Optional<String> findString(String key) {
                 return Optional.ofNullable(text.get(key));
             }
         };

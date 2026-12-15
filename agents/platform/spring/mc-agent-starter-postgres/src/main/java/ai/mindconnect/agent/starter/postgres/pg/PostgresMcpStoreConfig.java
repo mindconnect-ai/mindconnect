@@ -30,7 +30,7 @@ public class PostgresMcpStoreConfig {
     @Bean
     @ConditionalOnMissingBean(McpStoreFactory.class)
     McpStoreFactory mcpStoreFactory(PluginRegistry registry, JsonMapperFactory json) {
-        Path dataDir = registry.setting(SharedSetting.DATA_DIRECTORY);
+        Path dataDir = registry.getSetting(SharedSetting.DATA_DIRECTORY);
         return new PgMcpStoreFactory(registry.get(Sql.class), dataDir, new FileMcpStoreFactory(dataDir, json), json);
     }
 }

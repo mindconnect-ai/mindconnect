@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.starter.session;
 
 import java.util.Locale;
-import java.util.Optional;
 
 import javax.sql.DataSource;
 
@@ -19,7 +18,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -81,7 +79,8 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(LocalManagementRuntime.class)
     LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context,
                                              ThreadBoundScopeSupplier scope, ObjectProvider<Plugin> more,
-                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<StrictScope> strict) {
+                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<StrictScope> strict,
+                                             ObjectProvider<ManagementRuntimeBuilderCustomizer> customizers) {
         if (strict.getIfAvailable() != null && scope.home().isPresent()) {
             throw new IllegalStateException("A StrictScope bean (the namespace starter's) makes the runtime's scope "
                     + "strict, but the application's ScopeSupplier bean has a home namespace: declare it strict, "
@@ -99,14 +98,11 @@ public class SessionAutoConfiguration {
                         // The namespace the LLM configs and workflows are kept in.
                         new NamespaceScopePlugin(),
                         // The tools, rules, skills and agents the application declares as beans.
-                        new SpringAgentBeanPlugin(context),
-                        // Any bean of the context for a tool that asks for a type the runtime has none of; to be
-                        // removed: the application lists such beans in a SpringServiceBeanPlugin.
-                        Plugin.of("spring-bean-fallback", registry -> registry.provide(HostServiceSource.class,
-                                () -> type -> Optional.ofNullable(context.getBeanProvider(type).getIfUnique()))));
+                        new SpringAgentBeanPlugin(context));
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
+        customizers.orderedStream().forEach(customizer -> customizer.customize(builder));
 
         // Installed, not started: runtimeStart starts it once every bean is made.
         LocalManagementRuntime runtime = builder.install();

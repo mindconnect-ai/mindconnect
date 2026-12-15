@@ -14,6 +14,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
@@ -52,7 +53,9 @@ class TurnFrameWireFormatTest {
     private static final TurnMessage QUESTION = TurnMessage.interruption("c7", "ask_user", Interruption.USER_INPUT,
             Map.of(Interruption.QUESTION, "Why?")).inTurn(TURN);
 
-    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create();
+    /** As the REST API's streams write a frame: without the fields its type does not use. */
+    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create()
+            .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
 
     @Test
     void every_runtime_event_becomes_the_frame_the_golden_file_holds() throws IOException {
@@ -113,8 +116,9 @@ class TurnFrameWireFormatTest {
                 sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),
                 sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Found it.", Optional.empty(), Optional.empty())),
                 sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "broken"))),
-                own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
-                sub(new SessionStreamEvent.SubAgentDone("explorer", "Main.java holds it.")),
+                own(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "ignored", null)),
+                sub(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "Main.java holds it.", null)),
+                sub(new SessionStreamEvent.SubAgentDone("critic", TurnStatus.FAILED, null, "The model is unreachable.")),
                 Told.of(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(),
                         Map.of("reviewer", "critic"))),
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),

@@ -95,7 +95,7 @@ public final class SubAgentPlugin implements Plugin {
                 // A caller's children are found whoever the turn runs for.
                 SystemSessionRepository.of(registry),
                 // Not a default of its own: one this plugin offered would win over the management level's.
-                registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.setting(MAX_DEPTH)));
+                registry.find(SubAgentInheritance.class).orElse(key -> true)::inherits, registry.getSetting(MAX_DEPTH)));
 
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> {
             List<ToolDefinition> added = new ArrayList<>();

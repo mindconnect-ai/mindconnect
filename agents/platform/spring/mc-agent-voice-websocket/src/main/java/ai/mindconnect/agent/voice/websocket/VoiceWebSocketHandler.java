@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.voice.websocket;
 
+import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
@@ -11,6 +12,7 @@ import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -53,9 +55,13 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     private final ObjectMapper json;
     private final Map<String, Connection> connections = new ConcurrentHashMap<>();
 
+    /**
+     * @param json the host's mapper; the socket speaks it in the REST API's wire spelling ({@link WireJson}) and
+     *             leaves out what an event does not carry, as the API's streams do
+     */
     public VoiceWebSocketHandler(VoiceContext context, ObjectMapper json) {
         this.context = context;
-        this.json = json;
+        this.json = WireJson.of(json).copy().setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
     }
 
     @Override

@@ -11,8 +11,9 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 /**
- * Every refusal of the installation's access policy that reaches a controller — the REST API's, the chat's,
- * the admin screens' — is a {@code 403}: the management services the registry hands out ask the policy
+ * Every refusal of the installation's access policy that reaches a controller — the chat's, the admin screens',
+ * the workflow API's — is a {@code 403}, in plain text; the REST API's own controllers answer it as an
+ * {@link ai.mindconnect.agent.api.service.ApiError} first ({@link ApiErrorAdvice}): the management services the registry hands out ask the policy
  * themselves, in the request's scope, and refuse with {@link AccessDeniedException} what the caller may see
  * but not do. What the caller may not see they answer as missing — empty, or {@link NoSuchElementException}
  * where a write names it — which is a {@code 404}, as for what does not exist. A controller that answers the refusal itself goes first; so does every other advice.

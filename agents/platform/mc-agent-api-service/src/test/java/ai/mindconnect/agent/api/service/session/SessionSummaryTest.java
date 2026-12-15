@@ -29,7 +29,7 @@ class SessionSummaryTest {
         SessionSummary answered = SessionSummary.of(session, Optional.of(asking));
 
         assertThat(answered.turnId()).isEqualTo("t1");
-        assertThat(answered.turnStatus()).isEqualTo("INTERRUPTED");
+        assertThat(answered.turnStatus()).isEqualTo(TurnStatus.INTERRUPTED);
     }
 
     @Test
@@ -45,7 +45,7 @@ class SessionSummaryTest {
                 session.metadata());
         SessionSummary answered = SessionSummary.of(outdated, Optional.empty());
 
-        assertThat(answered.agentOutdated()).isEqualTo("AGENT_CHANGED");
+        assertThat(answered.agentOutdated()).isEqualTo(SessionAgent.Outdated.AGENT_CHANGED);
         assertThat(answered.agentChangedInSession()).isTrue();
     }
 

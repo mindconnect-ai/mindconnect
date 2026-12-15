@@ -223,7 +223,8 @@ final class TurnPatchPublisher implements TurnListener {
             case TurnStreamEvent.MessageWritten written -> drawToolMessage(written.message(), taskId);
             case SessionStreamEvent.SubAgentDone ended -> {
                 log.info("sub-agent done: {}", card.name);
-                finishSubAgentCard(taskId, ended.text() == null ? "" : ended.text());
+                finishSubAgentCard(taskId, ended.error() != null ? "Error: " + ended.error()
+                        : ended.text() == null ? "" : ended.text());
             }
             default -> { }
         }

@@ -87,12 +87,12 @@ class TurnFrameStreamTest {
     }
 
     @Test
-    void a_cancelled_turn_closes_the_stream_with_one_done_frame_whose_verdict_is_cancelled() {
+    void a_cancelled_turn_closes_the_stream_with_one_done_frame_whose_status_is_cancelled() {
         streamFollowingTheTurn();
         stops(new SessionStreamEvent.Cancelled("The turn was cancelled"), TurnStatus.CANCELLED, Optional.empty());
 
-        assertThat(frames).extracting(TurnFrame::type, TurnFrame::verdict, TurnFrame::reason).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("done", "CANCELLED", null));
+        assertThat(frames).extracting(TurnFrame::type, TurnFrame::status, TurnFrame::incompleteReason).containsExactly(
+                org.assertj.core.groups.Tuple.tuple("done", "cancelled", null));
         assertThat(ends).containsExactly("ended");
     }
 

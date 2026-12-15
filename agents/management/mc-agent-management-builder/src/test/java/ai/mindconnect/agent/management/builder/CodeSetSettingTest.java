@@ -44,7 +44,7 @@ class CodeSetSettingTest {
             runtime.scopeSupplier().callIn(Scope.system(new Namespace("acme")), () -> files.save("a.txt", "text/plain",
                     new ByteArrayInputStream("text".getBytes(StandardCharsets.UTF_8)), null));
 
-            assertThat(runtime.get(ai.mindconnect.plugin.PluginRegistry.class).setting(SharedSetting.NAMESPACE))
+            assertThat(runtime.get(ai.mindconnect.plugin.PluginRegistry.class).getSetting(SharedSetting.NAMESPACE))
                     .isEqualTo("acme");
             // The upload below the data directory; the start-up migration in acme, not in the default namespace.
             List<String> written;

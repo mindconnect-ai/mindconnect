@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.starter.virtualenv;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.starter.session.SpringServiceBeanPlugin;
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvPlugin;
@@ -59,15 +61,18 @@ public class VirtualEnvToolsAutoConfiguration {
     }
 
     /**
-     * The plugin's settings read from the environment under their keys, converted as Spring converts
-     * properties ({@code 5m}, {@code PT5M}); each has a default, whose type is the value's.
+     * A deleted chat's workspace forgotten at once, where the workspaces are the virtual environment's; the
+     * provider is looked up on deletion, as it is made from the runtime's own services.
      */
-    @SuppressWarnings("unchecked")
+    @Bean
+    Plugin virtualEnvSessionCleanup(ObjectProvider<VirtualEnvWorkspaceProvider> provider) {
+        return Plugin.of("virtual-env-session-cleanup", registry -> registry.contribute(SessionCleanup.class,
+                session -> provider.ifAvailable(workspaces -> workspaces.deleted(session))));
+    }
+
+    /** The plugin's settings as the runtime reads them: the property {@code mindconnect.<key>}, else the default. */
     private static Function<Setting<?>, Object> settings(Environment env) {
-        return setting -> {
-            Object fallback = setting.defaultValue();
-            return env.getProperty(setting.key(), (Class<Object>) fallback.getClass(), fallback);
-        };
+        return setting -> PropertySetting.read(env, setting);
     }
 
     /** The public key of the on-behalf tokens, where the server fetches it. */

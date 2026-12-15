@@ -2,6 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import org.slf4j.Logger;
@@ -47,7 +48,7 @@ public class TranscriptionApiController {
 
     public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
         this.transcriptionApiService = new TranscriptionApiService(runtime);
-        this.objectMapper = objectMapper;
+        this.objectMapper = SessionSse.frames(objectMapper);
     }
 
     @Operation(tags = "Transcriptions", summary = "Queue a recording for transcription",
@@ -62,7 +63,7 @@ public class TranscriptionApiController {
             @RequestParam(value = "language", required = false) String language,
             @RequestParam(value = "prompt", required = false) String prompt) throws IOException {
         if (file.isEmpty()) {
-            return ResponseEntity.badRequest().build();
+            throw new IllegalArgumentException("The recording is empty");
         }
         TranscriptionJob job = transcriptionApiService.submit(
                 TranscriptionSubmission.of(file.getBytes(), file.getOriginalFilename())
@@ -83,27 +84,27 @@ public class TranscriptionApiController {
     public ResponseEntity<TranscriptionJob> result(
             @PathVariable String taskId,
             @RequestParam(value = "wait", required = false) Integer wait) {
-        return ResponseEntity.of(transcriptionApiService.result(taskId,
-                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))));
+        return ResponseEntity.ok(transcriptionApiService.result(taskId,
+                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))).orElseThrow(() -> notFound(taskId)));
     }
 
     @Operation(tags = "Transcriptions", summary = "Stream a transcription job's events (SSE)",
             description = "Server-Sent Events from the job's channel: queued, running, and the "
                     + "transcript on completion. The stream starts with the job's state as it is "
                     + "now, so a client that attaches late is not left waiting, and closes when "
-                    + "the job ends. 'lastSeq' resumes a dropped connection without a gap.")
+                    + "the job ends. 'lastSequence' resumes a dropped connection without a gap.")
     @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(
             @PathVariable String taskId,
-            @RequestParam(value = "lastSeq", required = false) Long lastSeq) {
+            @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq,
+        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSequence == null ? 0 : lastSequence,
                 event -> {
                     send(emitter, event);
                     if (event.ended()) emitter.complete();
                 });
         if (watching.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw notFound(taskId);
         }
         emitter.onCompletion(() -> close(watching.get()));
         emitter.onTimeout(() -> close(watching.get()));
@@ -121,6 +122,10 @@ public class TranscriptionApiController {
             // salvage here: the job carries on and its result stays fetchable.
             emitter.completeWithError(e);
         }
+    }
+
+    private static NoSuchElementException notFound(String taskId) {
+        return new NoSuchElementException("There is no transcription job " + taskId);
     }
 
     private static void close(Subscription subscription) {

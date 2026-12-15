@@ -5,6 +5,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
+import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,9 +32,10 @@ import java.util.stream.Stream;
  * a tool works on it. What the provider remembers per workspace is dropped after
  * the idle timeout, since nothing says when a chat is over; the timeout must stay
  * below the server's retention, or uploads would count as copied into a deleted
- * workspace.
+ * workspace. Deleting a chat forgets its workspace at once; deleting a sub-agent's
+ * session does not, as it works in the chat's.
  */
-public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
+public class VirtualEnvWorkspaceProvider implements WorkspaceProvider, SessionCleanup {
 
     private static final Logger log = LoggerFactory.getLogger(VirtualEnvWorkspaceProvider.class);
 
@@ -178,8 +181,15 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider {
         return ids.size();
     }
 
-    /** Forgets what this provider knows about the workspaces of a session. */
-    public void forget(String rootSessionId) {
+    /** A chat deleted: its workspaces are forgotten. A sub-agent's session works in its chat's and frees none. */
+    @Override
+    public void deleted(Session session) {
+        if (session.parentId().isEmpty()) {
+            forget(session.id().value());
+        }
+    }
+
+    private void forget(String rootSessionId) {
         Set.copyOf(environmentIds.keySet()).stream().filter(id -> id.endsWith("/" + rootSessionId))
                 .forEach(environmentIds::remove);
         Set.copyOf(mirrored.keySet()).stream().filter(id -> id.endsWith("/" + rootSessionId))

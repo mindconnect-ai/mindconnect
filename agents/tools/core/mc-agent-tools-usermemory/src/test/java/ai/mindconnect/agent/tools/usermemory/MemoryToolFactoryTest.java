@@ -18,12 +18,12 @@ class MemoryToolFactoryTest {
 
     private static final ToolEnvironment WITHOUT_SERVICES = new ToolEnvironment() {
         @Override
-        public <T> Optional<T> get(Class<T> type) {
+        public <T> Optional<T> find(Class<T> type) {
             return Optional.empty();
         }
 
         @Override
-        public Optional<String> getString(String key) {
+        public Optional<String> findString(String key) {
             return Optional.empty();
         }
     };

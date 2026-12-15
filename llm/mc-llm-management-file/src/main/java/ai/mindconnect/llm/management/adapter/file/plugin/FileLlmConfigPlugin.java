@@ -40,7 +40,7 @@ public final class FileLlmConfigPlugin implements Plugin {
             return;
         }
         registry.provide(LlmRepositoryFactory.class, () -> new FileLlmRepositoryFactory(
-                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+                registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.find(TenantScope.class).orElseGet(TenantScope::local)));
     }
 }

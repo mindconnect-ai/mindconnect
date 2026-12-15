@@ -1,8 +1,8 @@
 package ai.mindconnect.taskqueue;
 
 /**
- * Policy hook: intervenes in queue behavior, synchronously and in-band —
- * the queue's sibling of the runtime's {@code ToolAdvisor}. Two seams:
+ * Policy hook: intervenes in queue behavior, synchronously and in-band.
+ * Two seams:
  *
  * <ul>
  *   <li>{@link #beforeSubmit} — validate, enrich or reject a submission

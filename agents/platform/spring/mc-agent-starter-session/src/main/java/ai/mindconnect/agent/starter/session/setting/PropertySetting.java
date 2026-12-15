@@ -36,7 +36,7 @@ public final class PropertySetting {
 
     /** What the properties say for {@code setting}, else its default. */
     public static <T> T read(Environment environment, Setting<T> setting) {
-        return registry(environment).setting(setting);
+        return registry(environment).getSetting(setting);
     }
 
     /**

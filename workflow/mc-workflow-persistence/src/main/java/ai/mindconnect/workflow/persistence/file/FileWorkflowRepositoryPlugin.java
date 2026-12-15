@@ -44,7 +44,7 @@ public final class FileWorkflowRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(WorkflowRepositoryFactory.class, () -> new FileWorkflowRepositoryFactory(
-                registry.setting(SharedSetting.DATA_DIRECTORY),
+                registry.getSetting(SharedSetting.DATA_DIRECTORY),
                 registry.get(WorkflowPartition.class)::partition, registry.get(JsonMapperFactory.class)));
     }
 }

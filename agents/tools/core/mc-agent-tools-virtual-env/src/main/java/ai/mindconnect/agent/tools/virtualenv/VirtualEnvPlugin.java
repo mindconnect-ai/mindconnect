@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
@@ -31,43 +32,43 @@ public final class VirtualEnvPlugin implements Plugin {
     private static final Logger log = LoggerFactory.getLogger(VirtualEnvPlugin.class);
 
     /** The server, e.g. {@code http://10.0.0.5:9120}; blank for none. */
-    public static final Setting<String> URL = Setting.text("mindconnect.virtual-env.client.url",
+    public static final Setting<String> URL = Setting.text("virtual-env.client.url",
             "the virtual environment server the tools work on, e.g. http://10.0.0.5:9120; blank for this machine")
             .defaultsTo("");
 
     /** The template of a binding without an {@code environment} override. */
     public static final Setting<String> DEFAULT_TEMPLATE = Setting.text(
-            "mindconnect.virtual-env.client.default-template",
+            "virtual-env.client.default-template",
             "the template of a tool binding without an environment override").defaultsTo("python");
 
     /**
      * Signs a short-lived token per call for the calling user ({@link OnBehalfTokens}) under this
      * issuer name; the server trusts that issuer and tells users apart by it. Blank for none.
      */
-    public static final Setting<String> ISSUER = Setting.text("mindconnect.virtual-env.client.issuer",
+    public static final Setting<String> ISSUER = Setting.text("virtual-env.client.issuer",
             "the issuer of the on-behalf tokens signed per call; blank to sign none").defaultsTo("");
 
     /** The {@code aud} of the on-behalf tokens. */
-    public static final Setting<String> AUDIENCE = Setting.text("mindconnect.virtual-env.client.audience",
+    public static final Setting<String> AUDIENCE = Setting.text("virtual-env.client.audience",
             "the audience of the on-behalf tokens").defaultsTo("mc-virtual-env");
 
     /** How long an on-behalf token is valid. */
     public static final Setting<Duration> TOKEN_LIFETIME = Setting.duration(
-            "mindconnect.virtual-env.client.token-lifetime", "how long an on-behalf token is valid, e.g. 5m")
+            "virtual-env.client.token-lifetime", "how long an on-behalf token is valid, e.g. 5m")
             .defaultsTo(Duration.ofMinutes(5));
 
     /** Instead of on-behalf tokens: one fixed bearer token for every call; blank for a server without authentication. */
-    public static final Setting<String> TOKEN = Setting.text("mindconnect.virtual-env.client.token",
+    public static final Setting<String> TOKEN = Setting.text("virtual-env.client.token",
             "one fixed bearer token for every call, where no issuer is set; blank for none").defaultsTo("").asSecret();
 
     /** How long a command waits for a queued environment. */
     public static final Setting<Duration> QUEUE_TIMEOUT = Setting.duration(
-            "mindconnect.virtual-env.client.queue-timeout", "how long a command waits for a queued environment")
+            "virtual-env.client.queue-timeout", "how long a command waits for a queued environment")
             .defaultsTo(Duration.ofMinutes(10));
 
     /** How long a file call may take. */
     public static final Setting<Duration> REQUEST_TIMEOUT = Setting.duration(
-            "mindconnect.virtual-env.client.request-timeout", "how long a file call may take")
+            "virtual-env.client.request-timeout", "how long a file call may take")
             .defaultsTo(Duration.ofSeconds(60));
 
     /**
@@ -75,7 +76,7 @@ public final class VirtualEnvPlugin implements Plugin {
      * environments by itself. Keep it below the server's retention.
      */
     public static final Setting<Duration> IDLE_TIMEOUT = Setting.duration(
-            "mindconnect.virtual-env.client.idle-timeout",
+            "virtual-env.client.idle-timeout",
             "how long the client keeps what it knows about a workspace nobody uses")
             .defaultsTo(VirtualEnvWorkspaceProvider.DEFAULT_IDLE_TIMEOUT);
 
@@ -92,15 +93,20 @@ public final class VirtualEnvPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        if (registry.setting(URL).isBlank()) {
+        if (registry.getSetting(URL).isBlank()) {
             return;
         }
-        if (!registry.setting(ISSUER).isBlank()) {
-            registry.provide(OnBehalfTokens.class, () -> onBehalfTokens(registry::setting).orElseThrow());
+        if (!registry.getSetting(ISSUER).isBlank()) {
+            registry.provide(OnBehalfTokens.class, () -> onBehalfTokens(registry::getSetting).orElseThrow());
         }
-        registry.provide(WorkspaceProvider.class, () -> workspaceProvider(registry::setting,
+        registry.provide(WorkspaceProvider.class, () -> workspaceProvider(registry::getSetting,
                 registry.find(OnBehalfTokens.class).orElse(null), registry.find(ScopeSupplier.class).orElse(null),
                 registry.get(JsonMapperFactory.class)));
+        registry.contribute(SessionCleanup.class, session -> {
+            if (registry.get(WorkspaceProvider.class) instanceof VirtualEnvWorkspaceProvider provider) {
+                provider.deleted(session);
+            }
+        });
     }
 
     /**

@@ -20,7 +20,7 @@ public final class WebReadBrowserToolFactory implements ToolFactory {
     @Override
     public void bind(ToolEnvironment env) {
         // The Playwright singleton starts on first use; only the setting web_read shares is read here.
-        internalAddresses = env.setting(WebReadToolFactory.INTERNAL_ADDRESSES);
+        internalAddresses = env.getSetting(WebReadToolFactory.INTERNAL_ADDRESSES);
     }
 
     @Override

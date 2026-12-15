@@ -35,8 +35,8 @@ public final class Workspace {
 
     /** The host's provider and default directory, as the file tools take them. */
     public static Workspace of(ToolEnvironment env) {
-        return new Workspace(env.get(WorkspaceProvider.class),
-                env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null));
+        return new Workspace(env.find(WorkspaceProvider.class),
+                env.findString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null));
     }
 
     /** No provider, no default: only a session's own directory. */

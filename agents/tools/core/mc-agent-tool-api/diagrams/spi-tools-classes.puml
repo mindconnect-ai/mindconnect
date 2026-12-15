@@ -10,10 +10,10 @@ package tool {
     +toString(): String
   }
   interface ToolEnvironment {
-    +get(type: Class<T>): Optional<T>
-    +getString(key: String): Optional<String>
-    +require(type: Class<T>): T
-    +requireString(key: String): String
+    +find(type: Class<T>): Optional<T>
+    +findString(key: String): Optional<String>
+    +get(type: Class<T>): T
+    +getString(key: String): String
   }
   class ToolRegistryRef {
     -registry: ToolRegistry
@@ -34,29 +34,6 @@ package tool {
     {static} +ok(message: String, account: String): ConnectionTest
     {static} +failed(message: String): ConnectionTest
     +namedAccount(): Optional<String>
-  }
-  interface ToolAdvisor {
-    +around(inv: Invocation, chain: Chain): Result
-    +order(): int
-    +applies(inv: Invocation): boolean
-  }
-  class Invocation {
-    -toolName: String
-    -arguments: Map<String, Object>
-    -scope: ToolCallScope
-    -toolCallId: String
-    +withArguments(next: Map<String, Object>): Invocation
-  }
-  class Result {
-    -text: String
-    -failed: boolean
-    {static} +ok(text: String): Result
-    {static} +error(text: String): Result
-    +withText(next: String): Result
-    +append(extra: String): Result
-  }
-  interface Chain {
-    +proceed(inv: Invocation): Result
   }
   class PinnedParamsTool {
     {static} +OVERRIDE_KEY: String
@@ -485,10 +462,6 @@ Tool <|.. DescribedTool
 ConnectionTester ..> ConnectionTest
 ToolRegistryRef --> ToolRegistry : registry
 ConnectionResolver ..> ToolConnection
-ToolAdvisor ..> Result2
-Invocation --> ToolCallScope : scope
-Result ..> Result2
-Chain ..> Result2
 PinnedParamsTool --> Tool : delegate
 AliasTool --> Tool : delegate
 RequiredParamsTool --> Tool : delegate
@@ -553,10 +526,6 @@ ToolBundles --> "*" Bundle : bundles
 ' ToolRegistryRef mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolRegistryRef.java#ToolRegistryRef
 ' ConnectionResolver mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectionResolver.java#ConnectionResolver
 ' ConnectionTest mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionTest.java#ConnectionTest
-' ToolAdvisor mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#ToolAdvisor
-' Invocation mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Invocation
-' Result mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Result
-' Chain mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Chain
 ' PinnedParamsTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/PinnedParamsTool.java#PinnedParamsTool
 ' AliasTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/AliasTool.java#AliasTool
 ' Acquisition mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/Acquisition.java#Acquisition

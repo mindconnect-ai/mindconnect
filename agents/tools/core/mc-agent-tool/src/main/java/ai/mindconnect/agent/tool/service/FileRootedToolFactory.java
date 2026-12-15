@@ -26,8 +26,8 @@ public abstract class FileRootedToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.defaultBaseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null);
-        this.workspaces = env.get(WorkspaceProvider.class);
+        this.defaultBaseDir = env.findString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null);
+        this.workspaces = env.find(WorkspaceProvider.class);
     }
 
     /** The files this call works on: the provider's workspace when one is bound, the session's roots here otherwise. */

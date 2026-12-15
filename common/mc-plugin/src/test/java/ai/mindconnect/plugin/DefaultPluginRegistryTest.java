@@ -212,7 +212,7 @@ class DefaultPluginRegistryTest {
         eager.add(plugin("eager", r -> r.get(Greeter.class)));
         assertThatThrownBy(eager::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("eager looks up Greeter");
         registry.add(plugin("lazy", r -> {
-            r.setting(PERSISTENCE);
+            r.getSetting(PERSISTENCE);
             r.provide(Clock.class, () -> () -> r.get(Greeter.class).greet("noon").length());
         }));
         assertThat(registry.get(Clock.class).now()).isEqualTo("Hi noon".length());
@@ -567,44 +567,44 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_setting_nobody_set_has_its_default_also_when_the_host_brought_no_settings() {
-        assertThat(registry.setting(PERSISTENCE)).isEqualTo("memory");
+        assertThat(registry.getSetting(PERSISTENCE)).isEqualTo("memory");
     }
 
     @Test
     void a_setting_is_read_as_what_it_is() {
         set(Map.of("timeout", " 30 ", "strict", "TRUE", "data", "/var/data"));
 
-        assertThat(registry.setting(Setting.number("timeout", ""))).isEqualTo(30);
-        assertThat(registry.setting(Setting.flag("strict", ""))).isTrue();
-        assertThat(registry.setting(Setting.path("data", ""))).isEqualTo(Path.of("/var/data"));
+        assertThat(registry.getSetting(Setting.number("timeout", ""))).isEqualTo(30);
+        assertThat(registry.getSetting(Setting.flag("strict", ""))).isTrue();
+        assertThat(registry.getSetting(Setting.path("data", ""))).isEqualTo(Path.of("/var/data"));
     }
 
     @Test
     void a_duration_is_read_as_written_in_properties_or_in_iso_form() {
         set(Map.of("limit", "10m", "wait", "PT0S"));
 
-        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMinutes(10));
-        assertThat(registry.setting(Setting.duration("wait", ""))).isEqualTo(Duration.ZERO);
+        assertThat(registry.getSetting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMinutes(10));
+        assertThat(registry.getSetting(Setting.duration("wait", ""))).isEqualTo(Duration.ZERO);
     }
 
     @Test
     void a_duration_without_a_unit_is_milliseconds_as_spring_reads_it() {
         set(Map.of("retention", "0", "limit", "-1", "keep", "-1h"));
 
-        assertThat(registry.setting(Setting.duration("retention", ""))).isEqualTo(Duration.ZERO);
-        assertThat(registry.setting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMillis(-1));
-        assertThat(registry.setting(Setting.duration("keep", ""))).isEqualTo(Duration.ofHours(-1));
+        assertThat(registry.getSetting(Setting.duration("retention", ""))).isEqualTo(Duration.ZERO);
+        assertThat(registry.getSetting(Setting.duration("limit", ""))).isEqualTo(Duration.ofMillis(-1));
+        assertThat(registry.getSetting(Setting.duration("keep", ""))).isEqualTo(Duration.ofHours(-1));
     }
 
     @Test
     void a_setting_shared_with_another_takes_its_own_value_then_the_shared_one_then_its_default() {
-        assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("memory");
+        assertThat(registry.getSetting(SKILL_PERSISTENCE)).isEqualTo("memory");
 
         set(Map.of("persistence", "postgres"));
-        assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("postgres");
+        assertThat(registry.getSetting(SKILL_PERSISTENCE)).isEqualTo("postgres");
 
         set(Map.of("persistence", "postgres", "skills.persistence", "file"));
-        assertThat(registry.setting(SKILL_PERSISTENCE)).isEqualTo("file");
+        assertThat(registry.getSetting(SKILL_PERSISTENCE)).isEqualTo("file");
     }
 
     @Test
@@ -626,7 +626,7 @@ class DefaultPluginRegistryTest {
 
         registry.start();
 
-        assertThatThrownBy(() -> registry.setting(dataDir)).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> registry.getSetting(dataDir)).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("Setting data.dir is not set (where files are kept)");
     }
 
@@ -634,7 +634,7 @@ class DefaultPluginRegistryTest {
     void a_switch_set_to_neither_true_nor_false_is_refused_rather_than_read_as_off() {
         set(Map.of("strict", "yes"));
 
-        assertThatThrownBy(() -> registry.setting(Setting.flag("strict", "")))
+        assertThatThrownBy(() -> registry.getSetting(Setting.flag("strict", "")))
                 .hasMessageContaining("Setting strict is 'yes': neither true nor false");
     }
 
@@ -645,13 +645,13 @@ class DefaultPluginRegistryTest {
 
         registry.start();
 
-        assertThat(registry.setting(PERSISTENCE)).isEqualTo("memory");
+        assertThat(registry.getSetting(PERSISTENCE)).isEqualTo("memory");
     }
 
     @Test
     void the_registry_knows_every_setting_a_plugin_declared_or_read() {
         registry.add(declaring("store", PERSISTENCE));
-        registry.setting(SKILL_PERSISTENCE);
+        registry.getSetting(SKILL_PERSISTENCE);
 
         assertThat(registry.settings()).extracting(Setting::key)
                 .containsExactly("persistence", "skills.persistence");
@@ -908,7 +908,7 @@ class DefaultPluginRegistryTest {
 
         registry.set(PERSISTENCE, "postgres");
 
-        assertThat(registry.setting(PERSISTENCE)).isEqualTo("postgres");
+        assertThat(registry.getSetting(PERSISTENCE)).isEqualTo("postgres");
     }
 
     @Test

@@ -85,13 +85,13 @@ class LlmAndWorkflowWritesOverRestTest {
         // The system writes the workflow, as seeding does; the controllers get the registry's services.
         storedWorkflows.save("payroll", new WorkflowData());
 
-        LlmConfigApiController configs = new LlmConfigApiController(runtime);
+        LlmConfigApiController configs = new LlmConfigApiController(runtime, json);
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
                 registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
                 new JsonMapperFactory(List.of()));
         mvc = MockMvcBuilders.standaloneSetup(configs, workflows)
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(json))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(json)))
                 .addFilters(scopeOfTheCaller()).build();
     }
 
@@ -148,7 +148,7 @@ class LlmAndWorkflowWritesOverRestTest {
     }
 
     private String config(String name) throws Exception {
-        return json.writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
+        return WireJson.of(json).writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
                 .withApiKey("key"));
     }
 

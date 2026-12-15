@@ -45,7 +45,7 @@ public final class PgStoredDocuments implements StoredDocuments {
     }
 
     private boolean exists(String table) {
-        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table));
+        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, table));
     }
 
     private static Table table(Kind kind) {

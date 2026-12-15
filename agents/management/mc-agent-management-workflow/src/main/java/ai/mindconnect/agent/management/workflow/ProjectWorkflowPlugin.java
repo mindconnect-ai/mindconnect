@@ -89,7 +89,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
         Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         List<PermissionRule> rules = registry.all(PermissionRuleSource.class).stream()
                 .flatMap(source -> source.rules(session).stream()).toList();
-        PermissionMode mode = registry.setting(PermissionPlugin.PERMISSION_MODE);
+        PermissionMode mode = registry.getSetting(PermissionPlugin.PERMISSION_MODE);
         // A step reaches its tools through the tool registry: a tool a plugin brings of its own, run_workflow,
         // tool_search or ask_user say, is none it can call, under whatever name the agent binds it.
         Set<String> pluginTools = PluginTool.names(registry);

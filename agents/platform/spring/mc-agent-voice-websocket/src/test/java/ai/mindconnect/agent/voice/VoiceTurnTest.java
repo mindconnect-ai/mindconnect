@@ -100,7 +100,7 @@ class VoiceTurnTest {
                 "audio: Guten Morgen!",
                 "speech: 2 Wie war dein Tag?",
                 "audio: Wie war dein Tag?",
-                "done: Guten Morgen! Wie war dein Tag? COMPLETED",
+                "done: Guten Morgen! Wie war dein Tag? completed",
                 "turn_done: ");
     }
 
@@ -157,7 +157,7 @@ class VoiceTurnTest {
                 "audio: Erstens dauert das.",
                 "speech: 2 Zweitens geht es schnell.",
                 "audio: Zweitens geht es schnell.",
-                "done: Erstens dauert das. Zweitens geht es schnell. COMPLETED",
+                "done: Erstens dauert das. Zweitens geht es schnell. completed",
                 "turn_done: ");
     }
 
@@ -273,7 +273,7 @@ class VoiceTurnTest {
         });
         assertThat(submitted.getFirst().input()).containsExactly(new ContentPart.Text("Ich war im Park."));
         assertThat(spoken).as("no speech config, no speech").isEmpty();
-        assertThat(events).containsExactly("transcript: Ich war im Park.", "done: Schön. COMPLETED", "turn_done: ");
+        assertThat(events).containsExactly("transcript: Ich war im Park.", "done: Schön. completed", "turn_done: ");
     }
 
     @Test
@@ -359,7 +359,7 @@ class VoiceTurnTest {
                 "token: Guten Morgen! Wie war dein Tag?",
                 "speech: 1 Wie war dein Tag?",
                 "audio: Wie war dein Tag?",
-                "done: Guten Morgen! Wie war dein Tag? COMPLETED",
+                "done: Guten Morgen! Wie war dein Tag? completed",
                 "turn_done: ");
     }
 
@@ -493,8 +493,8 @@ class VoiceTurnTest {
     private static String describe(VoiceEvent event) {
         return switch (event) {
             case VoiceEvent.Token token -> token.text();
-            case VoiceEvent.Speech speech -> speech.seq() + " " + speech.text();
-            case VoiceEvent.Done done -> done.text() + " " + done.verdict();
+            case VoiceEvent.Speech speech -> speech.sequence() + " " + speech.text();
+            case VoiceEvent.Done done -> done.text() + " " + done.status();
             case VoiceEvent.Incomplete incomplete -> incomplete.turnId() + " " + incomplete.interruptions().size();
             case VoiceEvent.Queued queued -> queued.turnId();
             case VoiceEvent.Transcript transcript -> transcript.text();

@@ -2,7 +2,6 @@ package ai.mindconnect.demo.session;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -57,25 +56,34 @@ public final class SteeringDemo {
         }
     }
 
-    public static void main(String[] args) throws InterruptedException {
-        AgentDefinition buyer = AgentDefinition.of("buyer", "gpt-6-luna")
-            .withDescription("Compares vendors.")
-            .withInstructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
-                + "answer, never several at once. What the user says while you work changes the task. "
-                + "Then name the cheapest vendor in one sentence.")
-            .withTools("price_of");
+    static final AgentDefinition BUYER = AgentDefinition.of("buyer", "gpt-6-luna")
+        .withDescription("Compares vendors.")
+        .withInstructions("You compare vendors of office chairs. Look the vendors up one at a time, one tool call per "
+            + "answer, never several at once. What the user says while you work changes the task. "
+            + "Then name the cheapest vendor in one sentence.")
+        .withTools("price_of");
 
+    public static void main(String[] args) {
         try (SessionRuntime runtime = new SessionRuntimeBuilder()
             .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                 .withApiKey(System.getenv("OPENAI_API_KEY")))
             .tool(MethodTool.of(new PriceList()::priceOf))
-            .build();
-             SessionHandle session = runtime.openSession(SessionSpec.of(buyer))) {
+            .build()) {
+            run(runtime);
+        }
+    }
+
+    /**
+     * The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted
+     * model. A turn that ends before its first lookup — failed, say — ends the demo with its failure.
+     */
+    static Turn run(SessionRuntime runtime) {
+        try (SessionHandle session = runtime.openSession(SessionSpec.of(BUYER))) {
             String task = "Look up vendors A, B and C and tell me which is the cheapest.";
             String correction = "Leave vendor C out, they went out of business.";
 
             System.out.println("> " + task);
-            CountDownLatch firstLookup = new CountDownLatch(1);
+            CompletableFuture<Void> firstLookup = new CompletableFuture<>();
             CompletableFuture<Turn> over = new CompletableFuture<>();
             session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
@@ -83,7 +91,7 @@ public final class SteeringDemo {
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call -> {
                             System.out.println("  " + call.toolName() + " " + call.arguments());
-                            firstLookup.countDown();
+                            firstLookup.complete(null);
                         }
                         case TurnStreamEvent.ToolCallResult result -> System.out.println("  -> " + result.result());
                         // The moment the turn takes the message up, between two model calls.
@@ -107,10 +115,14 @@ public final class SteeringDemo {
                 }
             });
             // The message goes into the turn of the session that has not ended, while the first lookup is underway.
-            firstLookup.await();
+            CompletableFuture.anyOf(firstLookup, over).join();
+            if (!firstLookup.isDone()) {
+                return over.join().answered();
+            }
             session.steer(correction);
-            over.join();
+            Turn turn = over.join();
             System.out.println();
+            return turn.answered();
         }
     }
 }

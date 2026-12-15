@@ -52,7 +52,7 @@ public final class PgRegistrySourcePlugin implements Plugin {
         // Before the other seeds: what the files kept comes first.
         registry.contribute(RegistrySourceSeed.class, sources -> {
             if (sources instanceof PgRegistrySourceRepository pgRegistrySourceRepository) {
-                pgRegistrySourceRepository.importFiles(registry.setting(SharedSetting.DATA_DIRECTORY)
+                pgRegistrySourceRepository.importFiles(registry.getSetting(SharedSetting.DATA_DIRECTORY)
                         .resolve(registry.get(ScopeSupplier.class).namespace().value()).resolve(FILES));
             }
         });

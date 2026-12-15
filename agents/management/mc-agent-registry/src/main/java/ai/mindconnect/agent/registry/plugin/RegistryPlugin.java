@@ -69,7 +69,7 @@ public final class RegistryPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        if (!registry.setting(ENABLED)) {
+        if (!registry.getSetting(ENABLED)) {
             return;
         }
         installedIn = registry;
@@ -79,7 +79,7 @@ public final class RegistryPlugin implements Plugin {
         registry.provideDefault(RegistryInstallerSource.class, () -> List::of);
         // Built in the start-up scope: the service counts the sources as it starts, in a namespace.
         registry.provide(RegistryService.class, () -> StartupScope.call(registry.get(ScopeSupplier.class),
-                new Namespace(registry.setting(SharedSetting.NAMESPACE)),
+                new Namespace(registry.getSetting(SharedSetting.NAMESPACE)),
                 () -> new DefaultRegistryService(registry.get(RegistrySourceRepository.class),
                         registry.get(RegistryClient.class), installers(registry))));
     }
@@ -90,7 +90,7 @@ public final class RegistryPlugin implements Plugin {
             return;
         }
         ScopeSupplier scope = installedIn.get(ScopeSupplier.class);
-        Consumer<Namespace> prepare = namespace -> RegistrySeeding.seed(installedIn, installedIn.setting(DEFAULT_SOURCE));
+        Consumer<Namespace> prepare = namespace -> RegistrySeeding.seed(installedIn, installedIn.getSetting(DEFAULT_SOURCE));
         if (scope instanceof ThreadBoundScopeSupplier bound) {
             NamespaceFirstUse firstUse = new NamespaceFirstUse("Registry sources", prepare);
             bound.onBind(firstUse);
@@ -100,7 +100,7 @@ public final class RegistryPlugin implements Plugin {
             }
         } else {
             // A supplier that binds nothing works in its one namespace.
-            prepare.accept(new Namespace(installedIn.setting(SharedSetting.NAMESPACE)));
+            prepare.accept(new Namespace(installedIn.getSetting(SharedSetting.NAMESPACE)));
         }
     }
 

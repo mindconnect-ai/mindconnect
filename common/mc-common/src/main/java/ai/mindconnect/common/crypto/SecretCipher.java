@@ -1,6 +1,5 @@
 package ai.mindconnect.common.crypto;
 
-import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.LinkedHashMap;
@@ -25,7 +24,6 @@ import java.util.Base64;
  * in a colon, which Base64 never contains, so the untagged {@code enc:} values of the
  * earlier AES/ECB scheme are still told apart, read, and rewritten when next saved.
  */
-@RequiredArgsConstructor
 public class SecretCipher {
     private static final Logger log = LoggerFactory.getLogger(SecretCipher.class);
     public static final String PLAIN = "plain:";
@@ -42,6 +40,20 @@ public class SecretCipher {
     private static final int AUTH_TAG_BITS = 128;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final Set<String> UNREADABLE_TOLD = ConcurrentHashMap.newKeySet();
+
+    /**
+     * The key is the AES key itself, its UTF-8 bytes, without derivation, so only 16, 24 or 32 bytes
+     * work; any other length is refused here, at start, rather than at the first secret stored.
+     * {@code null} is {@link #noEncryption}.
+     */
+    public SecretCipher(String secretKey) {
+        if (secretKey != null && !Set.of(16, 24, 32).contains(secretKey.getBytes(StandardCharsets.UTF_8).length)) {
+            throw new IllegalArgumentException("The encryption key (mindconnect.encryption.secret-key, "
+                    + "MINDCONNECT_ENCRYPTION_SECRET_KEY) has " + secretKey.getBytes(StandardCharsets.UTF_8).length
+                    + " bytes; it must be 16, 24 or 32 characters (ASCII), as it is used directly as an AES key");
+        }
+        this.secretKey = secretKey;
+    }
 
     /** Returns an instance that resolves {@code plain:} prefixes but cannot decrypt {@code enc:} values. */
     public static SecretCipher noEncryption() {

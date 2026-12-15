@@ -1,4 +1,4 @@
-package ai.mindconnect.credentials.oauth;
+package ai.mindconnect.credentials.port.out;
 
 import ai.mindconnect.credentials.domain.OAuthProvider;
 

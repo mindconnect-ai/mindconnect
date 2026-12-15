@@ -43,10 +43,10 @@ public final class GitHubRegistryClientPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.provide(RegistryClient.class, () -> new GitHubRegistryClient(registry.setting(CACHE_TTL),
-                registry.setting(TIMEOUT), System::getenv,
-                new RegistryAccess(new LinkedHashSet<>(registry.setting(ALLOWED_HOSTS)),
-                        new LinkedHashSet<>(registry.setting(TOKEN_ENV_VARS))),
+        registry.provide(RegistryClient.class, () -> new GitHubRegistryClient(registry.getSetting(CACHE_TTL),
+                registry.getSetting(TIMEOUT), System::getenv,
+                new RegistryAccess(new LinkedHashSet<>(registry.getSetting(ALLOWED_HOSTS)),
+                        new LinkedHashSet<>(registry.getSetting(TOKEN_ENV_VARS))),
                 registry.get(JsonMapperFactory.class)));
     }
 }

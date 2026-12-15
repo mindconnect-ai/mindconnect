@@ -1,6 +1,7 @@
 package ai.mindconnect.credentials.oauth;
 
 import ai.mindconnect.credentials.domain.OAuthProvider;
+import ai.mindconnect.credentials.port.out.OAuthProviderContribution;
 import ai.mindconnect.credentials.port.out.OAuthProviderRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

@@ -217,7 +217,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     @Override
-    public <T> T setting(Setting<T> setting) {
+    public <T> T getSetting(Setting<T> setting) {
         requireNotInstalling(SettingService.class);
         return settingReader.setting(setting);
     }

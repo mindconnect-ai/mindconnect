@@ -39,6 +39,6 @@ public final class FileRegistrySourcePlugin implements Plugin {
             return;
         }
         registry.provide(RegistrySourceRepository.class, () -> new FileRegistrySourceRepository(
-                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
+                registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
     }
 }

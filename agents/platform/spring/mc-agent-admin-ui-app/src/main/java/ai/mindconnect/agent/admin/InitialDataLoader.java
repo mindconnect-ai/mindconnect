@@ -37,7 +37,7 @@ public class InitialDataLoader implements ApplicationRunner {
         this.seeding = adminUi.installationAdminUi().namespaceSeeding();
         this.initialDataUpdateService = adminUi.installationAdminUi().initialDataUpdateService();
         this.scope = scope;
-        this.startupNamespace = new Namespace(registry.setting(SharedSetting.NAMESPACE));
+        this.startupNamespace = new Namespace(registry.getSetting(SharedSetting.NAMESPACE));
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */

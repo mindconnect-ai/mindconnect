@@ -106,7 +106,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     private MockMvc mvc(VectorStoreApiController controller) {
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
+                .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
     }
 
     private void asSystem(Runnable body) {
@@ -140,7 +140,7 @@ class VectorStoreApiControllerOwnershipTest {
         actAs(BOB);
 
         mvc.perform(get("/api/vector-stores/stores")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.contains("handbook")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.contains("handbook")));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isNotFound());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isNotFound());
         mvc.perform(json(post("/api/vector-stores/stores/{name}/search", "payroll"), "{\"query\":\"salary\"}"))
@@ -148,7 +148,7 @@ class VectorStoreApiControllerOwnershipTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/vector-stores/stores")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("handbook", "payroll", alicesStore)));
+                .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("handbook", "payroll", alicesStore)));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isOk());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isOk());
     }
