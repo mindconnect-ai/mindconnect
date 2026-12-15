@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.starter.virtualenv;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.starter.session.SpringServiceBeanPlugin;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
@@ -57,6 +58,16 @@ public class VirtualEnvToolsAutoConfiguration {
     @Bean
     Plugin virtualEnvWorkspace(ApplicationContext context) {
         return new SpringServiceBeanPlugin("virtual-env-workspace", context, WorkspaceProvider.class);
+    }
+
+    /**
+     * A deleted chat's workspace forgotten at once, where the workspaces are the virtual environment's; the
+     * provider is looked up on deletion, as it is made from the runtime's own services.
+     */
+    @Bean
+    Plugin virtualEnvSessionCleanup(ObjectProvider<VirtualEnvWorkspaceProvider> provider) {
+        return Plugin.of("virtual-env-session-cleanup", registry -> registry.contribute(SessionCleanup.class,
+                session -> provider.ifAvailable(workspaces -> workspaces.deleted(session))));
     }
 
     /** The plugin's settings as the runtime reads them: the property {@code mindconnect.<key>}, else the default. */

@@ -28,3 +28,7 @@
   the warning about them; `MC_PERSISTENCE` and `MC_POSTGRES_*` work as before.
   The workflow admin's own Postgres pool reads `mindconnect.datasource.*` too,
   the former `mindconnect.postgres.*` still with a warning.
+- **agents:** deleting a chat frees its virtual environment workspace at once,
+  not only after `virtual-env.client.idle-timeout`; deleting a sub-agent's
+  session frees nothing, as it works in its chat's. `VirtualEnvWorkspaceProvider`
+  is a `SessionCleanup`; its `forget(String)`, which nothing called, is gone.

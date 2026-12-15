@@ -7,6 +7,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -53,6 +54,7 @@ class VirtualEnvPluginTest {
         registry.add(new VirtualEnvPlugin());
 
         assertThat(registry.find(WorkspaceProvider.class)).containsInstanceOf(VirtualEnvWorkspaceProvider.class);
+        assertThat(registry.all(SessionCleanup.class)).as("a deleted chat frees its workspace").hasSize(1);
         assertThat(registry.find(OnBehalfTokens.class)).hasValueSatisfying(tokens ->
                 assertThat(tokens.issuer()).isEqualTo("mindconnect-test"));
     }

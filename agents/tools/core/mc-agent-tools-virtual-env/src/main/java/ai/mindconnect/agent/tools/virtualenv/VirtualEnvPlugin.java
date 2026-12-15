@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
@@ -101,6 +102,11 @@ public final class VirtualEnvPlugin implements Plugin {
         registry.provide(WorkspaceProvider.class, () -> workspaceProvider(registry::setting,
                 registry.find(OnBehalfTokens.class).orElse(null), registry.find(ScopeSupplier.class).orElse(null),
                 registry.get(JsonMapperFactory.class)));
+        registry.contribute(SessionCleanup.class, session -> {
+            if (registry.get(WorkspaceProvider.class) instanceof VirtualEnvWorkspaceProvider provider) {
+                provider.deleted(session);
+            }
+        });
     }
 
     /**
