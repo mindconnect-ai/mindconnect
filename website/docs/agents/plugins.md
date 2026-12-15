@@ -86,15 +86,19 @@ registers, which run once every plugin is installed; the registry refuses a look
 ## Alternatives: one name, several implementations
 
 Plugins of one `name()` are alternatives of each other, each with its own `implementation()` — a short
-stable text such as `file`, `postgres` or `acme`; a plugin that is no alternative keeps the default,
+stable text such as `in-memory` or `spring`; a plugin that is no alternative keeps the default,
 `default`. Of one name exactly one is installed, the others not at all: none of their services, hooks
 or settings. Which one does not depend on the order they were added in:
 
 1. the only one added;
-2. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
-   the builder;
+2. else the one the host names: `registry.preferPlugin("session-repository-file", "in-memory")`, or the
+   same verb on the builder;
 3. else the start fails, naming every such name at once:
-   `Plugin vector-stores comes as postgres and as acme. Choose one with preferPlugin("vector-stores", "acme"), or leave one out.`
+   `Plugin session-repository-file comes as default and as in-memory. Choose one with preferPlugin("session-repository-file", "in-memory"), or leave one out.`
+
+In this example `session-repository-file` is the name of the built-in session store on files, which keeps
+`default`; `in-memory` is a plugin the host wrote under the same name. No two plugins the library ships
+share a name.
 
 Whose plugin it is — the program's, the runtime's own, one found on the class path — decides nothing.
 A plugin added twice, the same object or one `equals` to it, is installed once; two different plugins of
@@ -154,10 +158,11 @@ constants of `SessionHook`; the table and how hooks of several plugins compose a
 The builder adds the plugins in one list, each name once ([alternatives](#alternatives-one-name-several-implementations) aside). For
 `SessionRuntimeBuilder` the order is (from `SessionPluginList`):
 
-1. the host's task queue default, the JSON mappers, `SessionPlugin`, the data directory;
+1. the host's task queue default, the JSON mappers (`JacksonPlugin`, `IdJsonPlugin`, `LlmJsonPlugin`),
+   `SessionPlugin`;
 2. the plugins found on the class path (below);
-3. the model, the task queue, what was handed over in code (agents, skills, tools, guards), the
-   prompt renderer;
+3. the model, `TaskQueuePlugin`, the approval memory if one was handed over, what was handed over in
+   code (agents, skills, tools, guards), the prompt renderer;
 4. the defaults, in the order they add to a prompt: `DateTimePlugin`, `SkillPlugin`,
    `ToolSearchPlugin`, `SubAgentPlugin`, `PermissionPlugin`, `MemoryPlugin`, `InputGuardPlugin`,
    `OutputGuardPlugin`, `ResponseReviewPlugin`, `SessionTitleGeneratorPlugin`;

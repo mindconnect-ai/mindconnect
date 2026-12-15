@@ -278,10 +278,16 @@ Responses, conversations and files belong to the authenticated caller, as on
 `conversation` that is not the caller's is treated like an unknown one.
 
 Not supported: client-side function tools — this runtime executes tools
-inside the turn instead of handing them back to the caller —, `instructions`
-(the agent's own hold), skills, and messages with a role other than `user` in
+inside the turn instead of handing them back to the caller. `tools` in the
+request is accepted and ignored. The `output` lists the agent's own tool
+calls as `function_call` items, each followed by its `function_call_output`,
+and a sub-agent call as a `function_call` named `run_agent`: they are done,
+none waits for the client. A `function_call_output` in `input` is refused
+with a 400. Also not supported: `instructions` (accepted and ignored; the
+agent's own hold), skills, and messages with a role other than `user` in
 `input` (the session keeps the earlier turns; continue with
-`previous_response_id`).
+`previous_response_id`). `input` is one item: one user message, or one answer
+to a question (below); more is a 400.
 
 A turn that waits for an answer ends its response `incomplete` with the reason
 `waiting_for_answer`. What it asks is the last of its `output`, one item per
@@ -336,7 +342,9 @@ read images gets a placeholder line instead (see
 [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
 An unknown `fileId` or `kind` is a 400.
 
-Each event is one JSON frame with a `type`:
+Each event is one JSON frame with a `type`. A frame carries every field of
+every type; those its type does not use are `null`. The samples on this page
+leave them out:
 
 | type | carries |
 |---|---|
@@ -353,7 +361,7 @@ Each event is one JSON frame with a `type`:
 | `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `call` — whose `callId` is the question's id —, `kind` and `details` and the session and turn that wait — see below |
 | `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `verdict` how it was settled — `APPROVED` or `REJECTED` for an approval, `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected), `ANSWERED` for a reply in words, which the call's `tool_call_result` carries; take the card away |
 | `incomplete` | `turnId`, `interruptions` — the turn waits for an answer and nothing of it works any more; the questions open in the session and the sessions beneath it are listed, of every kind (see [Interruptions](#interruptions)) |
-| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
+| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and `null` on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
 | `error` | the turn failed; `text` is the message |
 
 A message sent while another turn of the session runs or waits for an answer

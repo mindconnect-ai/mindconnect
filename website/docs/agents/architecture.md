@@ -184,10 +184,14 @@ registry.get(AgentManagement.class).create(ManagedAgent.of(definition));
 The plugins, in the one order the server installs them too — the Spring starter builds its runtime
 with `ManagementRuntimeBuilder` ([Many users and namespaces](./many-users.md)): `MigrationPlugin`,
 `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory plugins switched on, `ManagementPlugin`,
-`AttachmentPlugin`, `ToolResultPlugin`, `TodoPlugin`, `UserMemoryPlugin`, the stores on files
-(sessions, the turns' task queue `FileTaskQueuePlugin`, agents, skills, traces, todo lists, user
-memories, tool settings, the migration log), `NamespacePlugin` with `FileNamespacePlugin`,
-`UserPlugin` with `FileUserPlugin`, then the program's own `plugin(…)`. Deleting a namespace removes
+the editing plugins (`AgentEditingPlugin`, `SkillEditingPlugin`, `VectorStoreEditingPlugin`),
+`AccessPlugin`, `SessionRetentionPlugin`, `AttachmentPlugin`, `ToolResultPlugin`, `TodoPlugin`,
+`UserMemoryPlugin`, the turns' task queue `FileTaskQueuePlugin`, the tool settings on files
+(`FileToolRepositoryPlugin`, where the persistence is on files), `NamespacePlugin`, `UserPlugin`,
+`CredentialsPlugin` with `CredentialsJsonPlugin`, then the program's own `plugin(…)`. The stores of
+each area (sessions, agents, skills, traces, todo lists, user memories, the migration log,
+namespaces, users, credentials) are found on the class path and installed earlier, with the session
+runtime's plugins ([install order](./plugins.md#install-order)). Deleting a namespace removes
 its folder below the data directory, as on a server. The data of each namespace is migrated to the
 library's version the first time the namespace is bound after the build (`migrations.enabled`).
 

@@ -70,5 +70,4 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
 
 All changes are in the
 [changelog on GitHub](https://github.com/mindconnect-ai/mindconnect/blob/main/CHANGELOG.md).
-Entries not yet released sit as fragments in
-[`changelog.d/`](https://github.com/mindconnect-ai/mindconnect/tree/next/changelog.d).
+Each release adds its entries there.

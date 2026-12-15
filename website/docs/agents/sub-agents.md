@@ -33,8 +33,9 @@ list `callableAgents`, which the REST API still reads.
 The sub-agent runs in its **own session** — own prompt, tools and model — does
 its work, and returns the result. Sub-agents can call sub-agents recursively,
 up to a depth of **5** (`mindconnect.agent.sub-agents.max-depth`); a call
-beyond it fails with an error the calling agent reads. Each sub-agent call
-times out after 2 hours.
+beyond it fails with an error the calling agent reads. A sub-agent call has
+no time limit: the calling turn waits until the sub-agent's turn has ended,
+or until it is cancelled.
 
 ## Sub-agents in code and from a file
 
