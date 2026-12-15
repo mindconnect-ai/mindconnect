@@ -186,8 +186,7 @@ Beside these it takes the session builder's `model(…)`, `chatGateway(…)`, `d
 `approvalMemory(…)`, `inputGuard(…)`, `outputGuard(…)`, `promptRenderer(…)`, `promptVariable(…)` and
 `setting(…)`, with the same meaning. It leaves out what an installation does another way: the tools are
 the registry's (`tool(…)`, below), so there is no `toolResolver(…)`, `tools(…)` or
-`mcpServer(…)`; directories of skills and agents are `skillFiles(…)` and `userAgents(…)`, so there is
-no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from elsewhere come from a
+`mcpServer(…)`; and skills or agents from elsewhere than `skillDirectory(…)` and `agentDirectory(…)` come from a
 `plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
 `skillResolver(…)` or `agentResolver(…)`.
 
@@ -197,8 +196,8 @@ A tool a user switches on must be in the tool registry: a `ToolFactory` or `Mult
 the class path (`META-INF/services`), or an MCP server's. `UserToolDemo` and `NamespaceDemo` in
 `agents/demo/mc-agent-management-demo` show both halves. The files around a
 session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),
-`skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
-(`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent
+`skillDirectory(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
+(`.mindconnect/agents`), `agentDirectory(directory)` (the user's agents, same format; a project's agent
 of the same name wins), `settingsFiles(userDirectory)` (permission rules and model settings, below).
 `home(Path)` does all five and `dataDirectory(home/data)` at once, laid out as
 `DirectorySessionRuntimeBuilder` lays out its home (`SettingsFilePlugin.DEFAULT_HOME`, `~/.mindconnect`).

@@ -64,8 +64,8 @@ import ai.mindconnect.plugin.setting.SettingSource;
  * directories its users work in unless it was told to.
  *
  * <p>Some {@link SessionRuntimeBuilder} methods are absent: tools come from the tool registry (no
- * {@code toolResolver}, {@code builtInTools}, {@code mcpServer}); skill and agent directories are
- * {@link #skillFiles}/{@link #userAgents}; other skills and agents come from a {@link #plugin}.
+ * {@code toolResolver}, {@code builtInTools}, {@code mcpServer}); other skills and agents than those of
+ * {@link #skillDirectory} and {@link #agentDirectory} come from a {@link #plugin}.
  */
 @Facade
 public final class ManagementRuntimeBuilder {
@@ -124,7 +124,7 @@ public final class ManagementRuntimeBuilder {
      * Skills from {@code SKILL.md} files beside the stored ones: the user's below {@code userDirectory},
      * the project's below {@code .mindconnect/skills} of each session's working directory.
      */
-    public ManagementRuntimeBuilder skillFiles(Path userDirectory) {
+    public ManagementRuntimeBuilder skillDirectory(Path userDirectory) {
         part.skillDirectory = userDirectory;
         sessionRuntimeBuilder.setting(SkillFilePlugin.USER_SKILLS, userDirectory.toString());
         return this;
@@ -157,7 +157,7 @@ public final class ManagementRuntimeBuilder {
      * project's, as sub-agents every agent may hand a task to; their tools are cut from the caller's.
      * A project's agent of the same name stands in for one of these.
      */
-    public ManagementRuntimeBuilder userAgents(Path directory) {
+    public ManagementRuntimeBuilder agentDirectory(Path directory) {
         part.userAgentDirectory = directory;
         sessionRuntimeBuilder.setting(UserAgentPlugin.USER_AGENTS, directory.toString());
         return this;
@@ -170,10 +170,10 @@ public final class ManagementRuntimeBuilder {
     public ManagementRuntimeBuilder home(Path home) {
         return dataDirectory(home.resolve("data"))
                 .instructionFiles(home)
-                .skillFiles(home.resolve("skills"))
+                .skillDirectory(home.resolve("skills"))
                 .settingsFiles(home)
                 .projectAgents()
-                .userAgents(home.resolve("agents"));
+                .agentDirectory(home.resolve("agents"));
     }
 
     /**

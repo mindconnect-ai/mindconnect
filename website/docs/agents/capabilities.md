@@ -76,7 +76,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Sub-agents (`withSubAgents(...)` of the agent, tool `run_agent`) | `agent(...)`, `agentDirectory(...)`, `agentResolver(...)`; each runs as a loop of its own, its conversation in memory | same, each in a session of its own under the caller's; `send_to_agent` continues it | same, plus `<home>/agents` and the project's `.mindconnect/agents` | `agent(...)`, stored agents, `userAgents(dir)`, `projectAgents()` | stored agents, `AgentDefinition` beans |
+| Sub-agents (`withSubAgents(...)` of the agent, tool `run_agent`) | `agent(...)`, `agentDirectory(...)`, `agentResolver(...)`; each runs as a loop of its own, its conversation in memory | same, each in a session of its own under the caller's; `send_to_agent` continues it | same, plus `<home>/agents` and the project's `.mindconnect/agents` | `agent(...)`, stored agents, `agentDirectory(dir)`, `projectAgents()` | stored agents, `AgentDefinition` beans |
 | Sub-agents in the background (`"background": true`) | — | yes | yes | yes | yes |
 | Reviewer of the final answer | — (the program may pass an `AgentRoundAdvisor` in `TurnContext`) | agents named in the metadata `reviewers` (`ResponseReviewPlugin`, default) | same | same | same; the Admin UI's agent form |
 
@@ -85,7 +85,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
 | Skills in code | `skill(...)` | same | same | same | `SkillDefinition` beans |
-| Skills from directories (`SKILL.md`) | `skillDirectory(path)`, `skillResolver(...)` | same | `<home>/skills`, the project's `.mindconnect/skills`, `skillDirectory(...)` | `skillFiles(dir)` or `home(dir)` | the user's directory (`agent.skills.user-dir`) and the project's (`userHomes()`) |
+| Skills from directories (`SKILL.md`) | `skillDirectory(path)`, `skillResolver(...)` | same | `<home>/skills`, the project's `.mindconnect/skills`, `skillDirectory(...)` | `skillDirectory(dir)` or `home(dir)` | the user's directory (`agent.skills.user-dir`) and the project's (`userHomes()`) |
 | Stored skills | — | — | — | on files; no method on `ManagementRuntime` | `SkillRepository` bean; the Admin UI |
 
 ## Running a turn
@@ -185,7 +185,7 @@ with an `IllegalArgumentException` that names the part.
 |---|---|---|---|---|---|
 | `AGENTS.md` | — | — | the home's and the project's | `instructionFiles(dir)` or `home(dir)` | the user's directory (`agent.instructions.user-dir`) and the project's (`userHomes()`) |
 | Skills | see [Skills](#skills) | | | | |
-| Agent files | `agentDirectory(...)` | same | the home's `agents/`, the project's `.mindconnect/agents`, `agentDirectory(...)` | `userAgents(dir)`, `projectAgents()`, or `home(dir)` | the project's (`userHomes()`) |
+| Agent files | `agentDirectory(...)` | same | the home's `agents/`, the project's `.mindconnect/agents`, `agentDirectory(...)` | `agentDirectory(dir)`, `projectAgents()`, or `home(dir)` | the project's (`userHomes()`) |
 | `settings.json` | — | — | the home's and the project's | `settingsFiles(dir)` or `home(dir)` | not installed by the starter |
 
 ## Installation

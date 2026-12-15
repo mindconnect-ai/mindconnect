@@ -9,3 +9,7 @@
   it.** The starter's `spring-bean-fallback` plugin, which let a tool find any bean
   of the context, and `HostServiceSource` are gone; list such beans in a
   `SpringServiceBeanPlugin`.
+- **agents:** **one name per builder method on every level:**
+  `ManagementRuntimeBuilder.skillFiles(dir)` → `skillDirectory(dir)` and
+  `userAgents(dir)` → `agentDirectory(dir)`, as on the loop, session and directory
+  builders.
