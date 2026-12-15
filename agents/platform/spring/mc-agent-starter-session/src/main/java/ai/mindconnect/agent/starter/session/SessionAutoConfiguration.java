@@ -85,14 +85,13 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
- * Builds the one {@link ApplicationRuntime} of the application from its
- * settings — the session runtime and the registry it was installed in — and
- * hands the application its three beans: the {@link LocalManagementRuntime}, the
+ * Builds the one {@link LocalManagementRuntime} of the application from its
+ * settings and hands the application its three beans: the {@link LocalManagementRuntime}, the
  * {@link PluginRegistry} and the scope supplier. Every service of the runtime is
  * asked of them, {@code runtime.get(X.class)}; beside them only Spring's mapper
  * and, under Postgres, the pool are the runtime's own, because Spring itself wants them.
  *
- * <p>What the runtime is made of is said once, in {@link #applicationRuntime};
+ * <p>What the runtime is made of is said once, in {@link #managementRuntime};
  * the stores follow {@code mindconnect.persistence.kind} ({@code file}, the default,
  * {@code postgres} or {@code memory}; formerly {@code mindconnect.persistence}), each store found on the
  * class path choosing itself, so one may differ ({@code mindconnect.persistence.llm-traces.kind}); every
@@ -121,9 +120,14 @@ public class SessionAutoConfiguration {
         return ScopeSupplier.withHome(new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)));
     }
 
-    @Bean(destroyMethod = "close")
-    @ConditionalOnMissingBean(ApplicationRuntime.class)
-    ApplicationRuntime applicationRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
+    /**
+     * The management runtime, closed with the context, which closes the registry. Its services act for the
+     * scope of the calling thread: in a web request the one the server's filter bound, else the runtime's own.
+     * A host may define its own.
+     */
+    @Bean
+    @ConditionalOnMissingBean(LocalManagementRuntime.class)
+    LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
                               ObjectProvider<Plugin> more,
                               ObjectProvider<JsonMapperCustomizer> json) {
         PluginRegistry registry = new DefaultPluginRegistry();
@@ -183,7 +187,7 @@ public class SessionAutoConfiguration {
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
                 scope.home().isEmpty() ? "per call"
                         : PropertySetting.read(environment, SharedSetting.NAMESPACE));
-        return new ApplicationRuntime(runtime, registry);
+        return runtime;
     }
 
     /**
@@ -256,18 +260,9 @@ public class SessionAutoConfiguration {
                         .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
     }
 
-    /**
-     * The management runtime; the application runtime closes it. Its services act for the scope of the
-     * calling thread: in a web request the one the server's filter bound, else the runtime's own.
-     */
+    /** The registry the runtime's plugins were installed in, started; the runtime closes it. */
     @Bean(destroyMethod = "")
-    LocalManagementRuntime managementRuntime(ApplicationRuntime runtime) {
-        return runtime.managementRuntime();
-    }
-
-    /** The registry the runtime's plugins were installed in, started; the application runtime closes it. */
-    @Bean(destroyMethod = "")
-    PluginRegistry pluginRegistry(ApplicationRuntime runtime) {
-        return runtime.registry();
+    PluginRegistry pluginRegistry(LocalManagementRuntime runtime) {
+        return runtime.get(PluginRegistry.class);
     }
 }

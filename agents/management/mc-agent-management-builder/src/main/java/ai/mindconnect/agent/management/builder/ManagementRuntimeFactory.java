@@ -40,6 +40,8 @@ final class ManagementRuntimeFactory {
         // The runtime's one supplier: the scope is the calling thread's, the home scope where none is bound.
         ThreadBoundScopeSupplier scope = part.scope != null ? part.scope : ScopeSupplier.withHome(Scope.local());
         registry.provide(ScopeSupplier.class, () -> scope);
+        // The registry itself, for a host that asks the runtime for it: runtime.get(PluginRegistry.class).
+        registry.provide(PluginRegistry.class, () -> registry);
         // Before the plugins are chosen: which stores are on files decides which of them are installed.
         SettingService settingService = registry.get(SettingService.class);
         part.typedSettings.forEach(typed -> settingService.set(typed.name(), typed.value()));

@@ -157,6 +157,7 @@ ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
 ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory <- namespaces-file
 ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
 ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
+ai.mindconnect.plugin.PluginRegistry <- the host
 ai.mindconnect.plugin.setting.SettingSource <- the host
 ai.mindconnect.scope.TenantScope <- namespace-scope
 ai.mindconnect.user.plugin.UserRepositoryFactory <- users-file

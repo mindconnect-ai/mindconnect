@@ -253,7 +253,8 @@ public final class ManagementRuntimeBuilder {
      * The registry the installation is installed in, for a host that asks it for more than the
      * management API. Whatever the host installed into it before comes before the installation's
      * plugins; where it provides an {@code LlmModelBundle} and no model is named here, the models are
-     * those of the stored LLM configs. The runtime starts it and closes it with itself.
+     * those of the stored LLM configs. The runtime starts it, hands it out as {@code get(PluginRegistry.class)}
+     * and closes it with itself.
      */
     public ManagementRuntimeBuilder registry(PluginRegistry registry) {
         part.registry = registry;

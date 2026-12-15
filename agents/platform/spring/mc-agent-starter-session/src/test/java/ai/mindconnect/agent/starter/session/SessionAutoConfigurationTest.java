@@ -172,7 +172,8 @@ class SessionAutoConfigurationTest {
                 .run(context -> {
                     started[0] = context.getSourceApplicationContext();
                     ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
-                    assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
+                    assertThat(runtime).isSameAs(context.getBean(LocalManagementRuntime.class));
+                    assertThat(context.getBean(PluginRegistry.class)).isSameAs(runtime.get(PluginRegistry.class));
                     assertThat(context.getBean(LocalManagementRuntime.class).scopeSupplier().get()).isEqualTo(SCOPE.get());
                     assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
                     assertThat(closed).hasValue(0);
