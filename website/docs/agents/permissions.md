@@ -238,7 +238,7 @@ like an invitation. The agent, skill and LLM config forms have an **Access** fie
 namespace* or *Selected groups and people*; tools, MCP servers, vector stores, workflows and the LLM configs
 of the application's configuration have an **Access** button that opens the same in a dialog — an MCP
 server's grants go by its display name, which its tools are checked against, a workflow's by its id. The
-REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`, and `GET`,
+REST API has the same under `/api/access`: `GET /groups`, `GET`, `PUT` and `DELETE /groups/{group}`, and `GET`,
 `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
 `vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else. Its
 errors answer with the API's JSON error body, as the rest of the REST API does. The REST API and the

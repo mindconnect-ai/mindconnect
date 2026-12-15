@@ -235,6 +235,25 @@ A refused change to an agent or a skill answers with one body, whatever it is ab
 | 409 | `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
 | 409 | `WRONG_KIND` | the answer is of another kind than the question, which stays open |
 
+## Errors
+
+An error body has one of several shapes; which one depends on where the request was refused:
+
+| where | body | status |
+|---|---|---|
+| agents, skills, `/api/access`, every `409`; a `403` of the access policy and a `404` for what is not there, on most of `/api` | the [refusal](#refusals): `{error, code, expectedVersion, storedVersion}` | 400, 403, 404, 409 |
+| sessions (chat, messages, answers, attached files), directories, `/api/memories`, `/api/llm-configs` — a request that does not check out | `{"error": "…"}` | 400 |
+| `/api/vector-stores` | the message as plain text | 400, 404, 503 (vector stores are not configured) |
+| a session or user stream that is not the caller's, or that does not exist | Spring Boot's error body (`timestamp`, `status`, `error`, `path`) | 404 |
+| an upload over the size limit | `{error, maxFileSize, maxRequestSize}` | 413 |
+| sign-in, with authentication on | `{status, error, message}` | 401, 403; 400 for a malformed `Authorization` header |
+| `/v1` | OpenAI's: `{"error": {"type": …, "message": …}}`, with `param` where one field is at fault | 400 `invalid_request_error`, 401 `authentication_error`, 404 `not_found`, 5xx `server_error` |
+
+Some refusals have no body: an LLM config, memory entry, file, transcription job or vector-store entry
+that is not there (404),
+and a body without a field it needs — `message` of an LLM config test, `name` of a new store,
+`fileId` of an ingest, `query` of a search (400).
+
 ## OpenAI Responses API
 
 The admin UI app also serves OpenAI's Responses API, in OpenAI's own wire
@@ -261,7 +280,10 @@ are refused with a 400, and so is a redirect to one. An operator lets a host
 through with `mindconnect.responses.fetch.allowed-hosts`. An image or PDF goes to the model with the
 message when its config declares the capability; any other document is
 ingested into the session's store and reached through `vector_search`. A part
-of another type is refused with a 400 rather than dropped.
+of another type is refused with a 400 rather than dropped. `image_url` is
+also taken in the chat-completions spelling, `{"image_url": {"url": …}}`. A
+fetch follows at most 5 redirects, each checked like the first address; one
+more is a 400.
 
 Two words mean something else here than at OpenAI. The client's **model**
 is an agent or an LLM config: `model: "web-researcher"` has that agent
@@ -288,6 +310,10 @@ agent's own hold), skills, and messages with a role other than `user` in
 `input` (the session keeps the earlier turns; continue with
 `previous_response_id`). `input` is one item: one user message, or one answer
 to a question (below); more is a 400.
+
+An `incomplete` response says why in `incomplete_details.reason`:
+`max_output_tokens`, `max_tool_calls` — the agent's round cap, `MAX_ROUNDS` in a
+`done` frame of `/api` — or a reason of the runtime's own, in lower case.
 
 A turn that waits for an answer ends its response `incomplete` with the reason
 `waiting_for_answer`. What it asks is the last of its `output`, one item per
@@ -425,6 +451,11 @@ coordinates:
 ```json
 {"seq":129,"turnId":"6f1c…","run":1,"event":{"type":"token","text":"…"}}
 ```
+
+A frame is a bare SSE `data:` line, without an `id:` or `event:` line — here and
+on the turn stream. So the stream resumes by `?lastSeq=` only; a `Last-Event-ID`
+header is not read. The [transcription](#transcription) events and the `/v1`
+stream do name their `event:`.
 
 A client that shows whole steps only attaches with `deltas=false` (the default
 is `true`): the stream then leaves out the `token` and `thinking` frames, a
@@ -628,8 +659,8 @@ waits. Answer the question, or cancel the turn.
 | | |
 |---|---|
 | `GET /api/sessions/{id}/memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
-| `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context |
-| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
+| `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context; answers `{sessionId, compressedMessages}` — how many messages the summary now stands for |
+| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop the messages whose `sequence` is in the range, both ends included; answers `{sessionId, deletedMessages}`; `400` when `fromSeq` is greater than `toSeq`; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
 
 See [working memory](./memory.md) for what the strategies do.
 
@@ -732,7 +763,27 @@ CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
 session's search index — and `chunks` — the searchable chunks an
 ingested file produced, 0 for a file that is not indexed and for an image,
 which goes to the model with the next message instead. `DELETE …/files?name=` detaches the file of that
-`name`.
+`name` and answers 204; the file stays in the file store.
+
+`POST /api/sessions/{id}/files` attaches a file to the session, in one of two ways:
+
+| request | |
+|---|---|
+| `multipart/form-data` | `file` — the upload, stored and attached in one call; `indexing`, optional |
+| `application/json` | `{"fileId": "file-…", "indexing": …}` — a file already in the store (`POST /api/files`); an unknown or missing `fileId` is a 400 with `{"error": …}` |
+
+`indexing` says whether a document also goes into the session's search index: `SEARCH_INDEX`,
+`NONE`, or `AS_AGENT` (the default) — as the session's agent says for its uploads. The answer is
+200 either way:
+
+```json
+{"file": {"id": "file-…", "filename": "report.pdf", "mediaType": "application/pdf", "sizeBytes": 48213},
+ "store": "session-…", "status": "completed", "message": "…"}
+```
+
+`store` is the vector store the file was ingested into, `null` for a file that is not indexed.
+`status` is `completed` or `failed`; a failed one repeats `message` as `error`. Where only the
+ingestion fails the file stays attached, and `message` says why it is not in the index.
 
 Groups and grants are under `/api/access`
 ([Permissions](./permissions.md#groups-and-grants)). An extension serves an API
@@ -757,3 +808,26 @@ uploaders were recorded have no `creator`: they stay readable by id — chats
 and transcripts still point at them — but are not listed and cannot be
 deleted through the API. Attaching a file by id, to a chat message or a
 session, works only for a file the caller may read.
+
+### More endpoints
+
+Endpoints this page does not describe further. The OpenAPI description of all of them is served
+at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without sign-in on
+`mc-agent-api-app`.
+
+| | |
+|---|---|
+| `GET /api/llm-configs`, `GET /api/llm-configs/{id}` | the LLM configs, one config |
+| `POST /api/llm-configs` | create or replace a config under its id; 200 without a body |
+| `DELETE /api/llm-configs/{id}` | delete it, its prices too; 204, or 404 |
+| `GET /api/llm-configs/providers` | the providers a config can name, each with its additional parameters |
+| `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers the reply with its token counts |
+| `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one |
+| `GET /api/skills/{id}/markdown` | the skill as `SKILL.md`, `text/markdown` |
+| `GET /api/memories?agent=` | the caller's memory entries; `agent` an agent id or `shared`, all without it |
+| `GET`, `DELETE /api/memories/{name}?agent=` | one entry, of the shared memory without `agent`; 404 when there is none |
+| `GET`, `POST /api/vector-stores/templates`; `DELETE …/templates/{name}` | the templates a store is created from |
+| `GET`, `POST /api/vector-stores/stores`; `GET`, `DELETE …/stores/{name}` | the stores; create one with `{name, template}` |
+| `GET`, `POST /api/vector-stores/indexes`; `DELETE …/indexes/{name}` | the indexes the chunks are kept in |
+| `POST /api/vector-stores/stores/{name}/ingest` | ingest a stored file, `{"fileId": …}`; answers `{fileId, summary}` |
+| `GET`, `PUT`, `DELETE /api/access/…` | groups and grants — see [Permissions](./permissions.md#groups-and-grants) |
