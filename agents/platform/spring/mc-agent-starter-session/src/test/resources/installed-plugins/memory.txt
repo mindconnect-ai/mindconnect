@@ -1,5 +1,5 @@
 == plugins
-application (anonymous)
+application ai.mindconnect.agent.starter.session.ApplicationPlugin
 namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
 files ai.mindconnect.agent.plugin.filestore.FileStorePlugin
 session-attachments ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin

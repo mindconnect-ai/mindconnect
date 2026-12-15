@@ -1,21 +1,16 @@
 package ai.mindconnect.agent.starter.session;
 
-import ai.mindconnect.agent.plugin.toolregistry.HostServiceSource;
-import ai.mindconnect.llm.model.port.out.LlmModelBundle;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 import javax.sql.DataSource;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.AnnotatedBeanDefinition;
-import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnSingleCandidate;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
@@ -24,52 +19,21 @@ import org.springframework.util.ClassUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.directory.SessionDirectoryCleanup;
-import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.session.directory.UserSkillDirectory;
-import ai.mindconnect.agent.session.domain.BackgroundModel;
-import ai.mindconnect.agent.session.port.in.SessionService;
-import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.session.port.out.SessionCleanup;
-import ai.mindconnect.agent.session.port.out.ToolActivation;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
-import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
-import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.port.out.ToolRepository;
-import ai.mindconnect.agent.tools.todo.TodoListService;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
-import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
-import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
-import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
-import ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
-import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
-import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
-import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
-import ai.mindconnect.llm.management.port.in.LlmCostService;
-import ai.mindconnect.llm.management.port.in.LlmPriceService;
-import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
-import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
-import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -78,26 +42,20 @@ import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
 import ai.mindconnect.plugin.setting.SharedSetting;
-import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
-import ai.mindconnect.agent.starter.session.setting.PropertySetting;
-import ai.mindconnect.namespace.access.plugin.AccessPlugin;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
-import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
- * Builds the one {@link LocalManagementRuntime} of the application from its
- * settings and hands the application its three beans: the {@link LocalManagementRuntime}, the
- * {@link PluginRegistry} and the scope supplier. Every service of the runtime is
- * asked of them, {@code runtime.get(X.class)}; beside them only Spring's mapper
- * and, under Postgres, the pool are the runtime's own, because Spring itself wants them.
+ * Builds the one {@link LocalManagementRuntime} of the application from its settings and hands the application
+ * its three beans: the {@link LocalManagementRuntime}, the {@link PluginRegistry} and the scope supplier. Every
+ * service of the runtime is asked of them, {@code runtime.get(X.class)}; beside them only Spring's mapper and,
+ * under Postgres, the pool are the runtime's own, because Spring itself wants them.
  *
- * <p>What the runtime is made of is said once, in {@link #managementRuntime};
- * the stores follow {@code mindconnect.persistence.kind} ({@code file}, the default,
- * {@code postgres} or {@code memory}; formerly {@code mindconnect.persistence}), each store found on the
- * class path choosing itself, so one may differ ({@code mindconnect.persistence.llm-traces.kind}); every
- * {@link Plugin} bean of the application is installed after the built-in ones. A provider of the application's own is an
- * {@link LlmModelProvider} bean, which a config of the properties may name, and an
- * {@link LlmModelBundle} bean that serves its chat model.
+ * <p>What the runtime is made of is said once, in {@link #managementRuntime}; the stores follow
+ * {@code mindconnect.persistence.kind} ({@code file}, the default, {@code postgres} or {@code memory}; formerly
+ * {@code mindconnect.persistence}), each store found on the class path choosing itself, so one may differ
+ * ({@code mindconnect.persistence.llm-traces.kind}); every {@link Plugin} bean of the application is installed
+ * after the built-in ones. A {@link DataSource} or an {@link EnvVarResolver} of the application's own is the
+ * runtime's. A provider of the application's own is an {@link LlmModelProvider} bean, which a config of the
+ * properties may name, and an {@link LlmModelBundle} bean that serves its chat model.
  */
 @AutoConfiguration(
         // Its strict scope supplier is the one: this one's backs off.
@@ -121,15 +79,33 @@ public class SessionAutoConfiguration {
     }
 
     /**
+     * A data source of the application's own — the one, or the primary one — is the runtime's; else the
+     * runtime makes its pool. Declared before {@link #mindconnectDataSource}: a bean condition sees only what
+     * is defined before it, so the runtime's own pool never counts as the application's.
+     */
+    @Bean
+    @ConditionalOnSingleCandidate(DataSource.class)
+    HostBean<DataSource> applicationDataSource(DataSource dataSource) {
+        return new HostBean<>(DataSource.class, dataSource);
+    }
+
+    /** A resolver of the application's own wins; else the sources the plugins contribute. */
+    @Bean
+    @ConditionalOnSingleCandidate(EnvVarResolver.class)
+    HostBean<EnvVarResolver> applicationEnvVarResolver(EnvVarResolver resolver) {
+        return new HostBean<>(EnvVarResolver.class, resolver);
+    }
+
+    /**
      * The management runtime, closed with the context, which closes the registry. Its services act for the
      * scope of the calling thread: in a web request the one the server's filter bound, else the runtime's own.
      * A host may define its own.
      */
     @Bean
     @ConditionalOnMissingBean(LocalManagementRuntime.class)
-    LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context, ThreadBoundScopeSupplier scope,
-                              ObjectProvider<Plugin> more,
-                              ObjectProvider<JsonMapperCustomizer> json) {
+    LocalManagementRuntime managementRuntime(Environment environment, ApplicationContext context,
+                                             ThreadBoundScopeSupplier scope, ObjectProvider<Plugin> more,
+                                             ObjectProvider<JsonMapperCustomizer> json, ObjectProvider<HostBean<?>> hostBeans) {
         PluginRegistry registry = new DefaultPluginRegistry();
         // A plugin's setting is the application's property of that name under mindconnect — there before
         // any plugin is installed, so one may read its settings while it installs.
@@ -137,37 +113,13 @@ public class SessionAutoConfiguration {
         // The LLM configs of the properties, read beside the stored ones; read at once, so a wrong one stops the start.
         List<LlmConfig> configured = LlmConfigPropertyReader.read(environment,
                 context.getBeanProvider(LlmModelProvider.class).orderedStream().toArray(LlmModelProvider[]::new));
-        if (!configured.isEmpty()) {
-            registry.provide(ReadOnlyLlmConfigRepository.class, () -> new ReadOnlyLlmConfigRepository(configured));
-        }
-        // Each store found on the class path chooses itself by its PersistenceSetting: persistence.kind, formerly persistence.
-        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
-        String taskQueue = registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE);
-
         // Before the runtime's own: the application's services, and the namespace the LLM configs and workflows are kept in.
-        List.of(Plugin.of("application", into -> {
-                    // A data source of the application's own is the runtime's; else the runtime makes its pool.
-                    hostBean(context, DataSource.class)
-                            .ifPresent(own -> into.provide(DataSource.class, () -> (DataSource) own));
-                    // Spring's ObjectMapper is the runtime's, so the application's customizers go into it.
-                    json.orderedStream().forEach(customizer -> into.contribute(JsonMapperCustomizer.class, customizer));
-                    // A resolver of the application's own wins; else the sources the plugins contribute.
-                    hostBean(context, EnvVarResolver.class)
-                            .ifPresent(resolver -> into.provide(EnvVarResolver.class, () -> (EnvVarResolver) resolver));
-                    // Ours, and the chat models of a provider of the application's own beside them.
-                    into.provide(LlmModelBundle.class, () -> new ApplicationModelBundle(
-                            List.of(StandardLlmModelBundle.create(), AssemblyAiModelBundle.create()),
-                            context.getBeanProvider(LlmModelBundle.class).orderedStream().toList()));
-                    into.provide(HostServiceSource.class, () -> type -> hostBean(context, type));
-                }), new NamespaceScopePlugin())
-                .forEach(registry::install);
+        registry.install(new ApplicationPlugin(context, configured, json.orderedStream().toList(),
+                hostBeans.orderedStream().toList()));
+        registry.install(new NamespaceScopePlugin());
 
-        var builder = new ManagementRuntimeBuilder()
-                .registry(registry)
-                .scope(scope)
+        var builder = new ManagementRuntimeBuilder().registry(registry).scope(scope)
                 .dataDirectory(registry.setting(InstallationSetting.DATA_DIRECTORY))
-                // What holds for a tool no rule decides is mindconnect.agent.tools.permission-mode, read like
-                // every setting: DEFAULT, a tool that changes things asks and every other runs.
                 // The tools bind once the context is up — see RuntimeStart — not while the runtime is built inside it.
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 // Nor do turns an earlier process left run before.
@@ -175,7 +127,7 @@ public class SessionAutoConfiguration {
                 .userHomes()
                 // The task queue is where mindconnect.task-queue.persistence says, in memory unless set,
                 // whatever the persistence; the queue of that kind chooses itself and is closed with the runtime.
-                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, taskQueue);
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE));
         SignInOffAccess.addTo(builder, environment);
         more.orderedStream().forEach(builder::plugin);
         new ApplicationPartReader(context).readInto(builder);
@@ -184,10 +136,16 @@ public class SessionAutoConfiguration {
         // Built in mindconnect.namespace; each namespace's data migrated when it is first used,
         // unless mindconnect.migrations.enabled says otherwise.
         LocalManagementRuntime runtime = builder.build();
+        Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         log.info("Agent runtime built: persistence {}, namespace {}", persistence.name().toLowerCase(Locale.ROOT),
-                scope.home().isEmpty() ? "per call"
-                        : PropertySetting.read(environment, SharedSetting.NAMESPACE));
+                scope.home().isEmpty() ? "per call" : PropertySetting.read(environment, SharedSetting.NAMESPACE));
         return runtime;
+    }
+
+    /** The registry the runtime's plugins were installed in, started; the runtime closes it. */
+    @Bean(destroyMethod = "")
+    PluginRegistry pluginRegistry(LocalManagementRuntime runtime) {
+        return runtime.get(PluginRegistry.class);
     }
 
     /**
@@ -222,47 +180,5 @@ public class SessionAutoConfiguration {
     @ConditionalOnMissingBean(DataSource.class)
     DataSource mindconnectDataSource(PluginRegistry registry) {
         return registry.get(DataSource.class);
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value;
-    }
-
-    /**
-     * A bean of the host for a type the runtime has no service of — never one
-     * of this configuration's. Those hand the runtime's own services to the
-     * application, so resolving one while the runtime is still being built
-     * asks Spring for the runtime again: a cycle that stops the application
-     * from starting.
-     */
-    static Optional<?> hostBean(ApplicationContext context, Class<?> type) {
-        if (!(context.getAutowireCapableBeanFactory() instanceof ConfigurableListableBeanFactory factory)) {
-            return Optional.ofNullable(context.getBeanProvider(type).getIfUnique());
-        }
-        List<String> hosts = Arrays.stream(factory.getBeanNamesForType(type, true, false))
-                .filter(name -> !madeHere(factory, name))
-                .toList();
-        if (hosts.size() > 1) {
-            // Several: the primary one, as getIfUnique would pick.
-            hosts = hosts.stream()
-                    .filter(name -> factory.containsBeanDefinition(name) && factory.getBeanDefinition(name).isPrimary())
-                    .toList();
-        }
-        return hosts.size() == 1 ? Optional.of(factory.getBean(hosts.get(0), type)) : Optional.empty();
-    }
-
-    /** Whether {@code name} is a bean of this configuration, made from the runtime. */
-    private static boolean madeHere(ConfigurableListableBeanFactory factory, String name) {
-        return factory.containsBeanDefinition(name)
-                && factory.getBeanDefinition(name) instanceof AnnotatedBeanDefinition annotated
-                && annotated.getFactoryMethodMetadata() != null
-                && SessionAutoConfiguration.class.getName()
-                        .equals(annotated.getFactoryMethodMetadata().getDeclaringClassName());
-    }
-
-    /** The registry the runtime's plugins were installed in, started; the runtime closes it. */
-    @Bean(destroyMethod = "")
-    PluginRegistry pluginRegistry(LocalManagementRuntime runtime) {
-        return runtime.get(PluginRegistry.class);
     }
 }
