@@ -2,17 +2,7 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.AdminUi;
-import ai.mindconnect.agent.admin.ui.agent.AgentUiService;
-import ai.mindconnect.agent.admin.ui.extension.ExtensionUiService;
-import ai.mindconnect.agent.admin.ui.initialdata.InitialDataUpdateUiService;
-import ai.mindconnect.agent.admin.ui.llm.LlmConfigUiService;
-import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
-import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
-import ai.mindconnect.agent.admin.ui.shell.AboutUiService;
-import ai.mindconnect.agent.admin.ui.skill.SkillUiService;
-import ai.mindconnect.agent.admin.ui.tool.ToolCatalogUiService;
-import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
 import ai.mindconnect.agent.chat.UiEndpointRegistrar;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -25,16 +15,12 @@ import java.util.List;
 
 /**
  * Admin UI screens on the router: the @UiEndpoint services of the {@link AdminUi} with the answer to a refusal, and
- * the admin shell around every screen, its own and those of the chat, MCP gateway and registry modules.
+ * the admin shell around every screen: all of the admin UI's own and those of the chat, MCP gateway and registry
+ * modules.
  */
 public final class AdminScreens {
 
-    public static final List<String> SCREENS = List.of(AboutUiService.class.getPackageName(),
-            AgentUiService.class.getPackageName(), SkillUiService.class.getPackageName(),
-            LlmConfigUiService.class.getPackageName(), ToolCatalogUiService.class.getPackageName(),
-            VectorStoreUiService.class.getPackageName(), SessionUiService.class.getPackageName(),
-            AccessUiService.class.getPackageName(), ProfileUiService.class.getPackageName(),
-            ExtensionUiService.class.getPackageName(), InitialDataUpdateUiService.class.getPackageName(),
+    public static final List<String> SCREENS = List.of(AdminUi.class.getPackageName(),
             "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
 
     private AdminScreens() {

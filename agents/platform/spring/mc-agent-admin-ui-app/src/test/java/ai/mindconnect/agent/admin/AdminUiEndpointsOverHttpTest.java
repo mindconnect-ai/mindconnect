@@ -297,6 +297,15 @@ class AdminUiEndpointsOverHttpTest {
     }
 
     @Test
+    void theMemoriesScreenComesBackInTheAdminShell_withTheMenu() throws Exception {
+        mvc.perform(inAcme(get("/admin/memories")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("page"))
+                .andExpect(jsonPath("$.node.id").value("admin-layout"))
+                .andExpect(jsonPath("$.node.menu").exists());
+    }
+
+    @Test
     void aScreenIsAnsweredAtItsOwnAddress_withoutAForward() throws Exception {
         mvc.perform(inAcme(get("/admin/agents")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
