@@ -42,7 +42,7 @@ bound to the calling thread. What happens on a thread with no scope bound depend
 | `ScopeSupplier.strict()` | fails |
 
 A strict supplier throws `IllegalStateException`: ``No scope is bound to thread '<name>' — the entry
-point (request filter, task advisor, start-up routine) did not bind one``. A server is strict: a
+point (request filter, task queue worker, start-up routine) did not bind one``. A server is strict: a
 forgotten binding fails and does not work in the wrong namespace.
 
 `ManagementRuntimeBuilder` uses `ScopeSupplier.withHome(Scope.local())` and works in every namespace
@@ -84,15 +84,16 @@ int sessions = scope.callIn(Scope.system(acme), () -> runtime.sessionManagement(
 
 What crosses threads:
 
-- A thread started while a scope is bound inherits it — the virtual threads a turn starts, a library's too.
 - A turn carries its scope in its queued task: namespace, user, the system mark, attributes and the
   token's groups. The worker binds them again, in another process too. A tool call and a
   sub-agent's turn act as the turn that started them.
 - On a server the async dispatch that ends a stream is bound to the scope the request was answered in.
 
-What does not: a thread made elsewhere — a pool created at start-up, a scheduler. Hand it work
-with `ThreadBoundScopeSupplier.wrap(runnable)` or `wrap(callable)`, which capture the current scope,
-or use `in(scope)`. Create pools at start-up: a thread a pool adds during a bound call keeps that scope.
+What does not: any other thread. A binding belongs to its thread alone — a thread started while a
+scope is bound does not inherit it, neither a pool's nor a virtual thread. Hand it work with
+`ThreadBoundScopeSupplier.wrap(runnable)` or `wrap(callable)`, which capture the current scope, read
+the scope before the hop and bind it there with `runIn(scope, …)`, or use `in(scope)`. Unbound, the
+work runs in the home scope; with a strict supplier it fails.
 
 ## Namespaces
 

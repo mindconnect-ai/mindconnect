@@ -242,7 +242,8 @@ of the application's configuration have an **Access** button that opens the same
 server's grants go by its display name, which its tools are checked against, a workflow's by its id. The
 REST API has the same under `/api/access`: `GET /groups`, `GET`, `PUT` and `DELETE /groups/{group}`, and `GET`,
 `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
-`vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else. Its
+`vector-stores`, `skills`, `llm-configs`, `workflows`, and `GET /members` and `PUT /members/{email}` for the
+namespace's members and their role — for the managers alone, 403 for anybody else. Its
 errors answer with the API's JSON error body, as the rest of the REST API does. The REST API and the
 Admin UI both go through `AccessApiService` (`mc-agent-api-service`).
 

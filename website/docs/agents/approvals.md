@@ -223,7 +223,8 @@ as a `message` with its answer says it, for every kind. A client that draws ques
 there: `TurnEventViewMapper` (`mc-agent-session-view`) makes `InterruptionRequested` of a question
 told as it is asked and `InterruptionResolved` — `APPROVED`, `REJECTED`, `TIMED_OUT`, or `ANSWERED`
 for a reply in words — of one told with its answer, which the REST API sends as
-`interruption_requested` and `interruption_resolved` and answers under
+`interruption_requested` and `interruption_resolved` (its `status` in lower case there: `approved`,
+`rejected`, `timed_out`, `answered`) and answers under
 [`…/interruptions`](./rest-api.md#interruptions). A listener that wants these views of a turn extends
 `TurnViewListener` from the same module and is handed each of them.
 

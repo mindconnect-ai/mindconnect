@@ -145,15 +145,9 @@ injects them, and the runtime's tools and plugins ask the registry, `registry.ge
   takes its place: it makes the `McpServerRepository` and the `McpDiscoveryStore`. With
   `mc-agent-starter-postgres` and `mindconnect.persistence.kind=postgres` that starter has one.
 - **The gateway** is replaced with a `McpGateway` bean of the application; the starter's backs off.
-- **Encryption.** The values of `env` and `headers` are stored encrypted where the application has a
-  `SecretCipher` bean. `mindconnect.encryption.secret-key` alone does not do it in a host on the starter:
-
-```java
-@Bean
-SecretCipher secretCipher(@Value("${mindconnect.encryption.secret-key}") String key) {
-    return new SecretCipher(key);
-}
-```
+- **Encryption.** With `mindconnect.encryption.secret-key` set, the values of `env` and `headers` are
+  stored encrypted, the names in plain. The starter takes the runtime's key; the application declares
+  no bean for it. Values stored in plain before the key was set are encrypted at the next start.
 
 Every setting: [Environment variables](./environment-variables.md#runtime-configuration-spring-properties).
 

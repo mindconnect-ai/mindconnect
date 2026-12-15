@@ -127,7 +127,9 @@ approvals name the tool, never the alias ([who may call a tool](./approvals.md#w
 
 A file with a `definition` object is the stored `ManagedAgent`. The stores keep an agent this way,
 the Admin UI saves it this way, an export writes it, and `POST` and `PATCH /api/agents` take and
-answer it ([REST API](./rest-api.md#agents-and-sessions)). The agent above in the stored form:
+answer it ([REST API](./rest-api.md#agents-and-sessions)). A file and the stores spell an enum value
+as Java does (`"status": "ACTIVE"`, `"source": "MANAGED"`); over REST it is in lower snake case
+(`"active"`, `"managed"`) and read in that spelling alone. The agent above in the stored form:
 
 ```json title="research-lead.json"
 {

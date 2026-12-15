@@ -63,7 +63,7 @@ agent form's **Add uploaded files to the search index**, kept in the agent's
 metadata as `uploadIndexing: SEARCH_INDEX` — or where the attach chooses it:
 the `SessionAttachmentService` call with `Indexing.SEARCH_INDEX` or `NONE`
 instead of `AS_AGENT`, the REST endpoint `POST /api/sessions/{id}/files`
-with `indexing`. Indexing is the way into a large file and needs an
+with `indexing` (`search_index`, `none` or `as_agent`: over REST in lower case). Indexing is the way into a large file and needs an
 embedding model; without it no embedding model is asked. An
 ingestion that fails leaves the file attached and unindexed, and the answer
 says why — for a scanned PDF, that no text was found in it. Files indexed

@@ -139,6 +139,8 @@ The types most programs name:
 | `LlmGateway` | `ai.mindconnect.llm.port.out` | `LlmChatModel` in `ai.mindconnect.llm.model.port.out` (a provider connection); the gateway a caller holds is `LlmChatGateway` |
 | `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
+| `ToolEnvironment` | `ai.mindconnect.agent.tool`; `get`, `getString` (`Optional`), `require`, `requireString` (throw) | `ai.mindconnect.agent.tool.port.out`; `find`, `findString` (`Optional`), `get`, `getString` (throw) |
+| `ToolAdvisor` | `ai.mindconnect.agent.tool` | gone: a `before`, `after` or `around` hook on `SessionHook.TOOL_CALL` ([hooks](./guards-and-hooks.md)) |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
 | `VectorStores`, `VectorStore` | `ai.mindconnect.vectorstore.tools` | `VectorStoreService` (`get`, `getOrCreate(name, VectorStoreSpec)`) and the handle `VectorStore` in `ai.mindconnect.vectorstore.port.in` (`mc-vector-store-api`), from `runtime.get(VectorStoreService.class)` |
@@ -147,6 +149,7 @@ The types most programs name:
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
 | `FileStore`, `FileStoreBackend` | `ai.mindconnect.filestore` | `ai.mindconnect.filestore.port.out` |
 | `McpGateway` | `ai.mindconnect.mcp.gateway` | `ai.mindconnect.mcp.gateway.port.in` |
+| `OAuthProviderContribution` | `ai.mindconnect.credentials.oauth` (`mc-credentials`) | `ai.mindconnect.credentials.port.out` (`mc-credentials-api`) |
 | `MailProvider` | `ai.mindconnect.mail` | `ai.mindconnect.mail.port.out` |
 | `CalendarProvider` | `ai.mindconnect.calendar` | `ai.mindconnect.calendar.port.out` |
 | `MessageRepository` | `ai.mindconnect.message.port.out` | gone: the conversation area, `ai.mindconnect.conversation` |
@@ -169,6 +172,13 @@ is `Tool create(ToolBinding binding, Optional<ToolCallScope> caller)`, and
 of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
 `Optional`, `needsApproval()`, `maxResultChars()` as `OptionalInt`). An
 extension jar with tools is rebuilt against `mc-agent-tool-api`.
+
+The lookups of `ToolEnvironment` follow the verb rule, and two names changed
+their meaning: `get(Class)` and `getString(key)` now throw where the value is
+missing, and the `Optional` ones are `find(Class)` and `findString(key)`.
+Rename `get` → `find` and `getString` → `findString` first, then `require` →
+`get` and `requireString` → `getString`. An own `ToolEnvironment` implements
+`find` and `findString`.
 
 `LlmConfig` is written with `LlmConfig.of(name, provider, model)` and its
 `with…` methods; the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
@@ -195,6 +205,7 @@ Rename a service file of your own:
 | `ai.mindconnect.filestore.FileStoreBackend` | `ai.mindconnect.filestore.port.out.FileStoreBackend` |
 | `ai.mindconnect.mail.MailProvider` | `ai.mindconnect.mail.port.out.MailProvider` |
 | `ai.mindconnect.calendar.CalendarProvider` | `ai.mindconnect.calendar.port.out.CalendarProvider` |
+| `ai.mindconnect.credentials.oauth.OAuthProviderContribution` | `ai.mindconnect.credentials.port.out.OAuthProviderContribution` |
 | `ai.mindconnect.vectorstore.VectorStoreBackend` | gone: a vector store keeps its chunks in an index (Admin UI, *Indexes* tab) |
 | `com.fasterxml.jackson.databind.Module` (read by the runtime) | no longer read: a plugin calls `registry.contribute(Module.class, …)` |
 
@@ -217,7 +228,8 @@ Inject the runtime and call its getter or `runtime.get(X.class)` /
 `runtime.find(X.class)`. The other way round, a service of your own reaches the
 runtime through a `Plugin` bean that provides it, or through a
 `SpringServiceBeanPlugin(name, context, types...)` bean that lists the bean
-types; a bean of the service's type alone is not picked up
+types; a bean of the service's type alone is not picked up, and a tool's
+`ToolEnvironment` does not find it
 (see [Spring Boot](./spring-starter.md) and [Plugins](./plugins.md)).
 
 ## Tools that change things ask first
@@ -226,7 +238,7 @@ A tool that changes something outside the conversation says so
 (`Tool.needsApproval()`), and where no permission rule covers it, the turn
 stops for an approval. Asking by default: `bash`, `file_write`, `file_edit`,
 `document_write`, `process_kill`, `code_execute` (local and remote), the mail
-tools that send, move, delete or mark read, the calendar tools that create,
+tools that send, move, delete or mark read, `mail_attachment_fetch`, the calendar tools that create,
 update or delete, `vector_upsert`, `vector_ingest_file`, `vector_delete_file`,
 every workflow tool and every MCP tool. In 0.8.4 they ran unasked.
 
@@ -274,6 +286,10 @@ UI; its Java services checked nothing. The rules, groups and settings:
   for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)`,
   `callAsSystem(…)` or `runIn(Scope.system(namespace), …)`.
   `ScopeSupplier.fixed(…)` is gone: `withHome(…)`, `local()` or `strict()`.
+  A thread no longer inherits the scope bound on the thread that started it:
+  hand work for another thread its scope with
+  `ThreadBoundScopeSupplier.wrap(…)`, or bind there with `runIn(scope, …)`
+  ([what crosses threads](./scope.md)).
   The checks are an optional plugin: `.without(AccessPlugin.class)` checks
   nothing, as in 0.8.4, and `SessionRuntimeBuilder` and `AgentLoopBuilder` never
   install it.
@@ -359,14 +375,46 @@ config you stored yourself is not changed.
 
 ## REST and SSE
 
+Four rules changed for every endpoint under `/api` of the [REST API](./rest-api.md#conventions)
+(not for `/api/workflows` and not for `/v1`):
+
+| | 0.8.4 | @mc.version@ |
+|---|---|---|
+| A list | a bare array `[…]` | `{"data": […], "hasMore": false}` |
+| An enum value, written and read | upper case (`ACTIVE`, `SPEECH_TO_TEXT`) | lower case with underscores (`active`, `speech_to_text`), read in that spelling alone: any other is a 400 `invalid` that names the values there are |
+| A refused request | `{"error": …}`, plain text, an empty body, Spring Boot's error body, `{error, maxFileSize, maxRequestSize}` for a 413, `{status, error, message}` for a 401 or 403 of the sign-in | one body, `{error, code}`, with the codes `invalid`, `unauthorized`, `forbidden`, `not_found`, `turn_not_running`, `stale_version`, `name_taken`, `read_only`, `unfinished_turn`, `wrong_kind`, `too_large`, `not_configured`, `failed` ([REST API](./rest-api.md#refusals)) |
+| A field of a stream frame that is not set | sent as `null` | left out |
+
+Stored data keeps its form and needs no migration: session files and stores still hold the enum
+names in upper case, only HTTP bodies and stream frames are spelled anew.
+
+What was renamed or removed:
+
+| 0.8.4 | @mc.version@ |
+|---|---|
+| `GET /api/sessions/{id}/history` | `GET /api/sessions/{id}/messages` |
+| `POST /api/sessions/{id}/chat` with a text body of any content type | JSON alone, `{message, parts?}`; another content type is a 415 `invalid` |
+| `POST /api/llm-configs` creates, or replaces the config of the `id` in the body | `POST /api/llm-configs` always creates and answers the stored config; `PATCH /api/llm-configs/{id}` changes one by merge patch |
+| `GET /api/sessions/{id}/stream?afterSeq=`, `GET /api/transcriptions/{id}/events?afterSeq=` | `?lastSequence=` |
+| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | `?fromSequence=&toSequence=` |
+| session stream frame `seq`; `attached` frame `firstBufferedSeq`, `latestSeq` | `sequence`; `firstBufferedSequence`, `latestSequence` |
+| `tool_call_result`, `tool_call_failed`: `durationMs` | `durationMillis`, left out where nobody measured it |
+| `sub_agent_done` with `finalText`; `sub_agent_error` for a failed sub-agent | `sub_agent_done` for every sub-agent that is over, with `status` (`completed`, `incomplete`, `cancelled`, `failed`), its answer in `text` and, when it failed, `error` |
+| `POST /api/sessions/{id}/files`: 200 with `status: "failed"` and `error` when attaching failed; 400 for an unknown `fileId` | 500 `failed`; 404 `not_found` |
+| `/v1/responses`: `incomplete_details.reason` `max_tool_calls` for the agent's round cap | `max_rounds` |
+
+New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}/fork` and
+`…/fork-as-child`, `POST /api/sessions/{id}/steer`, `GET /api/sessions/{id}/waiting-messages`,
+`GET /api/access/members` and `PUT /api/access/members/{email}`
+([REST API](./rest-api.md)). In detail:
+
 - `/api/agents` and `/api/skills` speak the runtime's shapes, `ManagedAgent` (`{id, version,
   status, createdAt, updatedAt, group, icon, welcomeMessage, definition: {name, description,
   instructions, modelSettings, tools, maxRounds, metadata}}`) and `Skill`: `POST` takes them
   whole, `PATCH` takes a JSON Merge Patch of them (see
   [REST API](./rest-api.md#changing-by-merge-patch)); `PUT /api/agents/{id}`,
   `PUT /api/agents/{id}/tools` and `PUT /api/skills/{id}` are gone. Read `agentId` for
-  `agentDefinitionId`. A refused change answers `{error, code}` with 400, 403, 404 or 409
-  (see [REST API](./rest-api.md#refusals)).
+  `agentDefinitionId`.
 - `GET /api/version` is new and answered without sign-in: `{"version": "…", "api": 2}`.
   `api` rises only when the REST or SSE API breaks; a server without the endpoint
   (0.8.4 and earlier) speaks `1`. A client asks it first, and a client written for
@@ -376,29 +424,30 @@ config you stored yourself is not changed.
 - `GET /api/sessions` answers with `{id, userId, parentId, agentId, title,
   type, status, workingDirectory, additionalDirectories, createdAt, turnId,
   turnStatus, agentOutdated, agentChangedInSession}`;
-  `status` is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT`.
+  `status` is `idle`, `busy`, `needs_approval` or `needs_input`.
 - `PUT /api/sessions/{id}/working-dir` is `PUT /api/sessions/{id}/directories`, with
   `workingDirectory` and `additionalDirectories` in the body (they were `workingDir`
   and `additionalDirs`).
-- `GET /api/sessions/{id}/stream` resumes with `?lastSeq=` (was `afterSeq`).
 - `DELETE /api/sessions/{id}/files` detaches by `?name=` (was `?file=`, an id or a name).
 - `POST /api/vector-stores/stores/{name}/chunks` is gone: write a text with
   `PUT /api/vector-stores/stores/{name}/documents/{id}`.
-- `GET /api/sessions/{id}/history` answers with the session's messages:
-  `sequence`, `sentAt` and `message` (`type` `USER`, `ASSISTANT`, `TOOL_CALL`,
-  `TOOL_DISPATCHED`, `TOOL_RESULT`, `INTERRUPTION` — what a call asked, with its
+- `GET /api/sessions/{id}/messages` (was `…/history`) answers with the session's messages:
+  `sequence`, `sentAt` and `message` (`type` `user`, `assistant`, `tool_call`,
+  `tool_dispatched`, `tool_result`, `interruption` — what a call asked, with its
   answer; content parts with `kind`). It was
   `sequenceNum`, `senderType` and `content` as text.
 - `GET /api/users/{id}/stream` sends `session_started`, `session_titled`,
   `session_status` and `session_deleted`; `turn_started`, `turn_finished`,
   `approval_requested`, `approval_answered`, `seq` and `afterSeq` are gone. A
   client that was away reads the session list anew.
-- The chat stream ends a cancelled turn with `done`, whose `verdict`
-  is `CANCELLED`, instead of `error`; every `done` frame carries the turn's answer as `text`. `GET /api/sessions/{id}/stream` closes a cancelled turn
+- The chat stream ends a cancelled turn with `done`, whose `status`
+  is `cancelled`, instead of `error`; every `done` frame carries how the turn ended as `status`
+  (`completed`, `incomplete`, `cancelled`), for an incomplete one why as `incompleteReason`
+  (`max_output_tokens`, `max_rounds`), and the turn's answer as `text`. `GET /api/sessions/{id}/stream` closes a cancelled turn
   with that `done` frame and a failed one with an `error` frame, so a second
   client attached to the session learns that the turn is over. New frames: `steered`, and for what a tool call asks — an approval, a
-  question of `ask_user` — `interruption_requested` and `interruption_resolved` (`verdict` `APPROVED`,
-  `REJECTED`, `TIMED_OUT`, `ANSWERED`) in place of the approval frames. `GET /api/sessions/{id}/interruptions`
+  question of `ask_user` — `interruption_requested` and `interruption_resolved` (`status` `approved`,
+  `rejected`, `timed_out`, `answered`) in place of the approval frames. `GET /api/sessions/{id}/interruptions`
   lists the open questions of the whole session tree and `POST …/interruptions/{interruptionId}/answer`
   answers one, in place of `…/approvals` ([REST API](./rest-api.md#interruptions)).
 - An approval is answered with a JSON body, no longer with `?approved=&scope=`:
@@ -409,16 +458,13 @@ config you stored yourself is not changed.
   and the answer has no stream: the turn goes on on `GET /api/sessions/{id}/stream`.
   The `incomplete` frame lists `interruptions` (was `pendingApprovals`).
 - `tool_call_started`, `tool_call_result` and `tool_call_failed` carry the call's
-  `callId`; `durationMs` is `null` where nobody measured it. The frames
+  `callId`. The frames
   `reviewing`, `reviewer_decision`, `response_revised` and `sub_agent_error` are no
-  longer sent, and the fields `reviewerName`, `finalText` and `blocked` are gone:
-  `sub_agent_done` carries the sub-agent's answer in `text`
+  longer sent, and the fields `reviewerName`, `verdict`, `reason`, `finalText` and `blocked` are gone
   ([the frames](./rest-api.md#chat)).
-- Every `409 Conflict` has the body `{error, code, expectedVersion, storedVersion}`,
-  with the code `STALE_VERSION`, `NAME_TAKEN`, `READ_ONLY`, `UNFINISHED_TURN` or
-  `WRONG_KIND` ([REST API](./rest-api.md#refusals)). In 0.8.4 only a stale version
-  had it; a taken skill name answered plain text.
-- `DELETE /api/sessions/{id}/messages` answers 409 (`UNFINISHED_TURN`) for messages
+- A stale version answers 409 with `{error, code: "stale_version", expectedVersion,
+  storedVersion}`; `expectedVersion` and `storedVersion` are `null` for every other code.
+- `DELETE /api/sessions/{id}/messages` answers 409 (`unfinished_turn`) for messages
   of a turn that has not ended: cancel the turn first.
 - In Java, a cancelled turn is the event kind `cancelled`
   (`EventType.CANCELLED`, `SessionStreamEvent.Cancelled`) and `error`

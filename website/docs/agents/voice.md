@@ -220,6 +220,8 @@ Text frames are JSON objects with a `type`; binary frames are audio. What a
 turn says carries the type and fields of the
 [REST chat stream](./rest-api.md)'s frame for the same thing (`token`,
 `done`, `incomplete`); the start takes `agentId` as `POST /api/sessions` does.
+Unlike a frame of the REST streams, a frame here carries every field of its
+type: one without a value is sent as `null`.
 
 ### What the client sends
 
@@ -243,12 +245,12 @@ turn says carries the type and fields of the
 | `steered` | | The last utterance went into the running turn, as a message typed into it would: no new turn, the answer goes on. |
 | `queued` | `turnId` | The turn stands in line behind another turn of the session — a typed one still running, or one that waits for an answer — and starts once that one has ended. |
 | `token` | `text` | A fragment of the answer as it forms. |
-| `speech` | `seq`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `seq` counts from 1 within a turn. |
-| `done` | `text`, `verdict`, `reason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it. `text` is the whole answer, the authority over the tokens. |
+| `speech` | `sequence`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `sequence` counts from 1 within a turn. |
+| `done` | `text`, `status`, `incompleteReason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it: `status` is `completed`, `incomplete` or `cancelled`, `incompleteReason` `max_output_tokens` or `max_rounds`. `text` is the whole answer, the authority over the tokens. |
 | `incomplete` | `turnId`, `interruptions`, `answerByVoice` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. With `answerByVoice` the agent asks the first of them aloud and the next utterance answers it ([answering by voice](#answering-by-voice)); keep listening. |
 | `answered` | | The last utterance answered what the turn waited for: the turn goes on, and what it says now is spoken. |
 | `turn_done` | | The turn is over; the client may listen again. |
-| `error` | `code`, `message` | Something went wrong. `code` is stable: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
+| `error` | `code`, `message` | Something went wrong. `code` is stable and, unlike the codes of the REST API, in upper case: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
 
 A turn runs `transcript` (for audio), then tokens and sentences interleaved,
 then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
@@ -273,11 +275,12 @@ finds it in `done`.
    "message":"Begin the interview with a short greeting and the first question."}
 ← {"type":"ready","sessionId":"6e43ad53-…","speech":true}
 ← {"type":"token","text":"Hallo"} …
-← {"type":"speech","seq":1,"text":"Hallo, schön, dass du da bist.","contentType":"audio/mpeg"}
+← {"type":"speech","sequence":1,"text":"Hallo, schön, dass du da bist.","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"speech","seq":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
+← {"type":"speech","sequence":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","verdict":"COMPLETED"}
+← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","status":"completed",
+   "incompleteReason":null,"roundCap":null}
 ← {"type":"turn_done"}
 → (binary) (binary) (binary)
 → {"type":"audio_end"}
@@ -334,8 +337,8 @@ is the working example:
    recording's first piece carries the header). When the user stops, by a
    button or a pause that silence detection finds, send the recording as
    binary frames, then `audio_end`.
-4. On a `speech` frame, remember `seq` and `contentType`. Make the next binary
-   frame a `Blob` of that type, and play the blobs one after another in `seq`
+4. On a `speech` frame, remember `sequence` and `contentType`. Make the next binary
+   frame a `Blob` of that type, and play the blobs one after another in `sequence`
    order.
 5. When the user starts talking while it plays, stop playback, drop the
    queue and send `hush`; what the user says then goes into the running turn.

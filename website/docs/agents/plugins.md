@@ -92,7 +92,9 @@ or settings. Which one does not depend on the order they were added in:
 
 1. the only one added;
 2. else the one the host names: `registry.preferPlugin("session-repository-file", "in-memory")`, or the
-   same verb on the builder;
+   same verb on the builder; in a Spring Boot application a
+   [`ManagementRuntimeBuilderCustomizer`](./spring-starter.md#choosing-among-plugins-managementruntimebuildercustomizer)
+   bean calls it: `builder -> builder.preferPlugin("session-repository-file", "in-memory")`;
 3. else the start fails, naming every such name at once:
    `Plugin session-repository-file comes as default and as in-memory. Choose one with preferPlugin("session-repository-file", "in-memory"), or leave one out.`
 
@@ -247,11 +249,11 @@ public List<Setting<?>> settings() {
 - `whenNeeded()` is for a setting only one case needs. It is not checked at the start and is an error
   where it is read and missing; `findSetting` reads it as an `Optional`.
 - `asSecret()` marks a key, password or token: a listing says that it is set, not what it is.
-- `registry.setting(setting)` reads a value: one set in code with `registry.set(setting, value)` (the builder's
+- `registry.getSetting(setting)` reads a value: one set in code with `registry.set(setting, value)` (the builder's
   `setting(…)`), else the `SettingSource` service under the setting's keys, else the default. Without
   a `SettingSource` every setting has its default.
 - A key that is set and that no installed plugin declared is logged as a warning at the start.
-- A tool reads settings through `ToolEnvironment.setting(…)`, such as `WebSearchToolFactory.API_KEY`;
+- A tool reads settings through `ToolEnvironment.getSetting(…)`, such as `WebSearchToolFactory.API_KEY`;
   `registry.settings()` lists every setting a plugin declared or a tool read.
 - Settings are text, numbers, switches, paths and durations, fixed when the host starts. An object —
   a data source, a clock — is a service, not a setting.

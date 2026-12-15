@@ -48,7 +48,7 @@ Without a token, or with one that is not accepted, the answer is `401` with
 `WWW-Authenticate: Bearer` and a JSON body saying why:
 
 ```json
-{"status":401,"error":"Unauthorized","message":"Invalid, expired or revoked API token"}
+{"error":"Invalid, expired or revoked API token","code":"unauthorized"}
 ```
 
 Swagger UI in the Admin UI's API section calls the API the same way: enter a

@@ -152,8 +152,9 @@ mindconnect:
   [Models from `application.yaml`](#models-from-applicationyaml).
 - `mindconnect.encryption.secret-key` is the key stored secrets are encrypted with. A host on the starter
   starts without it, stores them unencrypted and warns in the log (`No SecretCipher — …`). Written as
-  above, Spring resolves the variable, and the start fails when it is not set.
-  MCP registrations need a `SecretCipher` bean besides ([MCP servers](./mcp.md#in-spring)).
+  above, Spring resolves the variable, and the start fails when it is not set. A key of another length
+  than 16, 24 or 32 characters stops the start. MCP registrations are encrypted with the same key
+  ([MCP servers](./mcp.md#in-spring)).
 - `memory` keeps nothing after the run. `postgres` needs `mc-agent-starter-postgres` and
   `mindconnect.datasource.*` ([Choosing where data is stored](./persistence/index.md)).
 
@@ -351,8 +352,23 @@ Plugin officeServices(ApplicationContext context) {
 ```
 
 The two plugins of the starter are a pair: with `SpringServiceBeanPlugin` the application names its service
-beans; `SpringAgentBeanPlugin` finds the beans that are tools, rules, skills or agents. Today a tool may still
-ask for any bean of the context that no plugin lists; that fallback is to be removed, so list what tools use.
+beans; `SpringAgentBeanPlugin` finds the beans that are tools, rules, skills or agents. A bean no plugin lists
+is not a service of the runtime: a tool that asks its `ToolEnvironment` for it finds nothing.
+
+## Choosing among plugins: `ManagementRuntimeBuilderCustomizer`
+
+What a `Plugin` bean cannot decide is said on the starter's builder: which of two plugins of one name is
+installed (`preferPlugin`, see [alternatives](./plugins.md#alternatives-one-name-several-implementations)),
+which of the installation's own is left out (`without`). A `ManagementRuntimeBuilderCustomizer` bean
+(`ai.mindconnect.agent.starter.session`) gets the `ManagementRuntimeBuilder`; the starter applies every such
+bean, in Spring's bean order, after it added the `Plugin` beans and right before it installs the runtime.
+
+```java
+@Bean
+ManagementRuntimeBuilderCustomizer ownSessionStore() {
+    return builder -> builder.preferPlugin("session-repository-file", "in-memory");
+}
+```
 
 ## Models from `application.yaml`
 
@@ -396,9 +412,9 @@ settings are the `mindconnect.*` properties they always were
 `mindconnect.task-queue.*`, …). The starter hands the context the runtime and its
 registry — a controller injects `ManagementRuntime` or `PluginRegistry` and asks
 it: `runtime.agentManagement()`, `registry.get(LlmConfigRepository.class)`, … —
-and, for now, every bean of the context is a fallback for the
-runtime's tools; a starter lists what its tools use, as the MCP starter lists
-its gateway (`SpringServiceBeanPlugin`).
+The other way round, a bean becomes a service of the runtime only where a plugin
+provides it — `SpringServiceBeanPlugin`, as the MCP and virtual environment
+starters do for the gateway and the workspaces.
 
 An application contributes to the runtime with a bean:
 
@@ -459,7 +475,7 @@ com.example.audit.AuditAutoConfiguration
   and the workflow starter, whose condition is the `ScopeSupplier` bean, names
   `afterName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"`.
 - **Settings** are declared by the plugin ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares))
-  and read with `registry.setting(…)`; in a Spring host the key `audit.keep-days` is the property
+  and read with `registry.getSetting(…)`; in a Spring host the key `audit.keep-days` is the property
   `mindconnect.audit.keep-days`. A bean method that needs a value before the runtime exists reads it the
   same way with `PropertySetting.read(environment, setting)`.
 - **Objects Spring makes** are listed with `SpringServiceBeanPlugin(name, context, types…)`

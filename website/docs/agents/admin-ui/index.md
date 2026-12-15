@@ -21,7 +21,7 @@ mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run
 ```
 
 The key must be **16, 24 or 32 characters** long (it is used directly as an AES
-key) — any other length fails at the first encrypt/decrypt.
+key) — any other length stops the start.
 
 Open **http://localhost:9090** — you're in.
 

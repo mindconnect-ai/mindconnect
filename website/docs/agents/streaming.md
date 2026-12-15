@@ -177,13 +177,18 @@ question one of its calls asks) and what the runtime adds about the turn as a wh
 | `steered` | a steering message entered the turn |
 | `turn_usage` | what the turn has cost |
 | `done`, `error`, `cancelled` | the turn came to its end, failed (with its `TurnFailure`), or was cancelled; an event kept as `error` with the status `CANCELLED` (before `cancelled` existed) still reads as `Cancelled` |
-| `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends, with its answer under `text`; `parentTurnId` is the calling turn |
+| `sub_agent_started`, `sub_agent_done` | a turn another turn started — or a sub-agent another turn started in the background — begins (with the agent's `origin` — `this project`, `the user's home` — where it has one) and ends — told for every sub-agent that is over, however it ended: `status` says how (`COMPLETED`, `INCOMPLETE`, `CANCELLED`, `FAILED`), `text` is its answer, `error` why a failed one broke off; `parentTurnId` is the calling turn |
 | `message` | a whole message is in the conversation |
 
 A `TurnDelta` is a piece of a message while the model writes it: its `kind()` is `TEXT` (the
 answer) or `THINKING` (the model's readable reasoning), `text()` the piece. A listener that does
 not show a message as it grows leaves `delta` alone and misses nothing: the whole message comes as
 the `message` event, a turn's answer with `ended(turn)`.
+
+Over REST the same steps are the frames of the chat and session streams
+([REST API](./rest-api.md#chat)). The wire has its own spelling: an enum value is lower case there
+(`completed`, `needs_approval`) and a frame leaves out the fields that are not set, while the Java
+events and the stored data keep the enum names.
 
 A plugin tells of something of its own with an event of its own kind, through
 `SessionEventPublisher` — `review.started`, `skill.loaded` (a skill and where it was found). It

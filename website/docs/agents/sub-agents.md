@@ -109,11 +109,11 @@ with, or returns `NEEDS_APPROVAL` once it asks and nothing in the tree works any
 rejected after the approval time limit (`agent.approval.time-limit`, 10
 minutes by default), and the sub-agent goes on with that result.
 Its start and end are told to the lead's listeners as a waiting sub-agent's
-are: `sub_agent_started` when its turn begins and `sub_agent_done` with its
-answer when the turn comes to an outcome, both from the sub-agent's session
-and turn, with the lead turn that called it as `parentTurnId`. A turn that
-failed or was cancelled ends with its own `error` or `cancelled` instead,
-also as with a waiting sub-agent. A listener of the lead's session and the
+are: `sub_agent_started` when its turn begins and `sub_agent_done` when the
+turn ends, however it ends — with its status (`COMPLETED`, `INCOMPLETE`,
+`CANCELLED`, `FAILED`; in lower case over REST), its answer and, for one that
+failed, the error — both from the sub-agent's session
+and turn, with the lead turn that called it as `parentTurnId`. A listener of the lead's session and the
 session's stream over SSE hear them; a turn that
 outlives a restart where the task queue survives one tells its end in the
 next process (its start was told in the one before).

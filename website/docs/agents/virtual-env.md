@@ -88,7 +88,8 @@ finds its environment gone (`409` or `404`), the client acquires it again once a
 A command that waits longer than `queue-timeout` fails with a message that says so.
 
 The client forgets the environment id and the list of copied uploads of a workspace nobody used for
-`idle-timeout`. The next call acquires the environment again and copies the uploads once more. Keep
+`idle-timeout`, and of a deleted chat's workspace at once (a sub-agent's session works in its chat's
+workspace; deleting it forgets nothing). The next call acquires the environment again and copies the uploads once more. Keep
 `idle-timeout` below the time the server keeps a workspace.
 
 ## Authentication between server and virtual environment
