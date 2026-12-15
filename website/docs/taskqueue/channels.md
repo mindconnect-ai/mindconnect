@@ -36,7 +36,7 @@ Both are registered on `LocalTaskQueue` (`addAdvisor`, `addListener`).
 
 There is deliberately **no publish-side advisor** on channels: mutating events
 in flight would fork the truth against the store replay. Policy belongs at the
-producer (`TaskAdvisor` / `ToolAdvisor`) or the transport edge. Transports
+producer (`TaskAdvisor`) or the transport edge. Transports
 (SSE, WebSocket, the cluster relay) are thin adapters on `subscribe`; commands
 never travel over channels.
 
