@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.namespace;
 
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.admin.branding.Branding;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;

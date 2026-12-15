@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
 import ai.mindconnect.namespace.domain.Email;

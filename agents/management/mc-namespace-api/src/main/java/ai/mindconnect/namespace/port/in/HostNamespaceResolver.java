@@ -1,7 +1,6 @@
-package ai.mindconnect.agent.starter.namespace;
+package ai.mindconnect.namespace.port.in;
 
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.namespace.port.in.NamespaceService;
 
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 

@@ -2,7 +2,7 @@ package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.initialdata.InitialData;
 import okhttp3.OkHttpClient;
 

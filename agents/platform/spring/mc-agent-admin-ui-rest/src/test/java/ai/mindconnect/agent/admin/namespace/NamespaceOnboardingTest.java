@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.namespace;
 
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.admin.branding.BrandingNamespace;
@@ -49,7 +50,7 @@ class NamespaceOnboardingTest {
             "erni.example", List.of(Email.of("chief@erni.example")));
 
     /** What the Admin UI answers on this installation: the brand erni owns the namespace erni. */
-    private final ai.mindconnect.agent.starter.namespace.HostNamespaceResolver hosts =
+    private final HostNamespaceResolver hosts =
             new BrandHostNamespaceResolver(branding());
 
     private final NamespaceOnboarding onboarding = new NamespaceOnboarding(namespaces, users, branding(), hosts);
