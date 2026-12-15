@@ -67,13 +67,33 @@ class ThreadBoundScopeSupplierTest {
     }
 
     @Test
-    void aThreadStartedWhileBoundInheritsTheBinding() {
+    void aThreadStartedWhileBoundDoesNotInheritTheBinding() {
         ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
-        AtomicReference<Scope> seenOnChild = new AtomicReference<>();
+        AtomicReference<Boolean> boundOnChild = new AtomicReference<>();
 
-        scope.runIn(ACME, () -> join(Thread.ofVirtual().start(() -> seenOnChild.set(scope.get()))));
+        scope.runIn(ACME, () -> join(Thread.ofVirtual().start(() -> boundOnChild.set(scope.isBound()))));
 
-        assertThat(seenOnChild.get()).isEqualTo(ACME);
+        assertThat(boundOnChild.get()).isFalse();
+    }
+
+    @Test
+    void aPoolThreadCreatedWhileBoundRunsALaterUnboundTaskUnbound() throws Exception {
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newSingleThreadExecutor();
+        AtomicReference<Boolean> boundLater = new AtomicReference<>();
+
+        // The pool makes its thread here, inside ACME's binding.
+        scope.runIn(ACME, () -> {
+            try {
+                pool.submit(() -> { }).get();
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        pool.submit(() -> boundLater.set(scope.isBound())).get();
+        pool.shutdown();
+
+        assertThat(boundLater.get()).as("the pool thread keeps no request's scope").isFalse();
     }
 
     @Test
@@ -96,19 +116,22 @@ class ThreadBoundScopeSupplierTest {
     }
 
     @Test
-    void aPerTaskExecutorInheritsFromTheSubmittingThread() throws Exception {
+    void aPerTaskExecutorRunsInTheSubmittersScopeOnlyWhenHandedIt() throws Exception {
         ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         java.util.concurrent.ExecutorService perTask = java.util.concurrent.Executors.newVirtualThreadPerTaskExecutor();
         AtomicReference<Scope> seen = new AtomicReference<>();
+        AtomicReference<Boolean> boundUnhanded = new AtomicReference<>();
 
         scope.runIn(ACME, () -> {
             try {
-                perTask.submit(() -> seen.set(scope.get())).get();
+                perTask.submit(() -> boundUnhanded.set(scope.isBound())).get();
+                perTask.submit(scope.wrap(() -> seen.set(scope.get()))).get();
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
         });
 
+        assertThat(boundUnhanded.get()).isFalse();
         assertThat(seen.get()).isEqualTo(ACME);
     }
 

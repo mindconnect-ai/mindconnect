@@ -18,11 +18,9 @@ import java.util.function.Supplier;
  * the task queue's worker around a task it runs, the runtime around a listener it calls back, start-up
  * work as the system. Everything underneath merely asks {@link #get()}.
  *
- * <p>A thread started <em>while bound</em> inherits the binding, so the virtual threads a turn fans
- * out to work where their parent did. A thread created elsewhere does not: a pooled platform thread
- * from start-up, the queue's task threads. A pool that grows <em>during</em> a bound request would keep
- * that request's scope on the new thread — create pools at start-up, or hand work to them through
- * {@link #wrap}.
+ * <p>A thread does not inherit the binding, not even one started while bound: a pool thread made during
+ * a request would otherwise keep that request's scope for good. Work moved to another thread is handed
+ * the scope — {@link #wrap}, or {@link #runIn} with the scope read before the hop.
  *
  * <p>Whoever has to know when work enters a namespace — to prepare it once, the first time it is used
  * after start (see {@link NamespaceFirstUse}) — registers with {@link #onBind}. The home namespace is

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.chat;
 
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
@@ -72,13 +74,17 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
         Instant now = clock.instant();
         ConnectionService service = connectionService().orElse(null);
         if (service == null) return List.of();
+        ScopeSupplier scope = runtime.get(ScopeSupplier.class);
+        Scope caller = scope.get();
         List<CompletableFuture<?>> running = new ArrayList<>();
         for (Connection connection : stored(user, providers)) {
             Instant last = tested.get(connection.id());
             if (last != null && last.plus(RECHECK_AFTER).isAfter(now)) continue;
             if (service.findConnectionTester(connection.provider()).isEmpty()) continue;
             tested.put(connection.id(), now);
-            running.add(CompletableFuture.runAsync(() -> service.test(user, connection.id()), testRunner));
+            // A thread does not inherit the request's scope: the test is handed it.
+            running.add(CompletableFuture.runAsync(
+                    () -> scope.runIn(caller, () -> service.test(user, connection.id())), testRunner));
         }
         await(running);
         return of(user, providers);
