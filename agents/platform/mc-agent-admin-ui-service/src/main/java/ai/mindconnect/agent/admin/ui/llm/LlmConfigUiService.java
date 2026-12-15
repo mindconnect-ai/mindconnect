@@ -1,8 +1,14 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
@@ -24,12 +30,6 @@ import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Supplier;
-import java.util.stream.Collectors;
-
 /**
  * LLM config screens: the endpoints of the config list, detail page and form and what they save or
  * delete.
@@ -44,17 +44,17 @@ public class LlmConfigUiService {
     private final LmStudioModelCatalog lmStudioCatalog;
     private final ModelListingProbe providerListing;
     private final DefinitionAccess access;
-    private final Supplier<Optional<ReadOnlyLlmConfigRepository>> configured;
+    private final ManagementRuntime runtime;
 
     public LlmConfigUiService(LlmConfigService llmConfigService, LlmPriceUiService pricing,
                               LmStudioModelCatalog lmStudioCatalog, ModelListingProbe providerListing,
-                              DefinitionAccess access, Supplier<Optional<ReadOnlyLlmConfigRepository>> configured) {
+                              DefinitionAccess access, ManagementRuntime runtime) {
         this.llmConfigService = llmConfigService;
         this.pricing = pricing;
         this.lmStudioCatalog = lmStudioCatalog;
         this.providerListing = providerListing;
         this.access = access;
-        this.configured = configured;
+        this.runtime = runtime;
     }
 
     @UiGet
@@ -145,7 +145,7 @@ public class LlmConfigUiService {
     }
 
     private Set<LlmConfigId> fromConfiguration() {
-        return configured.get()
+        return configured()
                 .map(given -> given.findAll().stream().map(LlmConfig::id).collect(Collectors.toSet()))
                 .orElse(Set.of());
     }
@@ -153,5 +153,9 @@ public class LlmConfigUiService {
     private UiPage detailPage(LlmConfig config) {
         return new LlmConfigDetailPage(config, pricing.pricing(config), fromConfiguration().contains(config.id()))
                 .render();
+    }
+
+    private Optional<ReadOnlyLlmConfigRepository> configured() {
+        return runtime.find(ReadOnlyLlmConfigRepository.class);
     }
 }

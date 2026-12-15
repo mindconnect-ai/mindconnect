@@ -23,7 +23,7 @@ class FileInstalledSeedRepositoryTest {
 
     @Test
     void the_installed_seeds_are_one_document_in_the_namespace_s_system_directory() throws Exception {
-        var repo = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme")));
+        var repo = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.withHome(new Namespace("acme")));
 
         repo.record(List.of(InstalledSeed.of("agent", "My agent", "acme-crm"),
                 InstalledSeed.of("llm-config", "claude-default", null)));
@@ -36,7 +36,7 @@ class FileInstalledSeedRepositoryTest {
 
     @Test
     void a_key_recorded_before_keeps_its_first_entry() {
-        var repo = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme")));
+        var repo = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.withHome(new Namespace("acme")));
 
         repo.record(List.of(InstalledSeed.of("agent", "email-assistant", "office")));
         repo.record(List.of(InstalledSeed.of("agent", "email-assistant", "other"),
@@ -49,13 +49,13 @@ class FileInstalledSeedRepositoryTest {
 
     @Test
     void namespaces_do_not_see_each_other_s_seeds() {
-        var acme = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme")));
-        var other = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("other")));
+        var acme = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.withHome(new Namespace("acme")));
+        var other = new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.withHome(new Namespace("other")));
 
         acme.record(List.of(InstalledSeed.of("agent", "email-assistant", "office")));
 
         assertThat(other.findAll()).isEmpty();
-        assertThat(new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.fixed(new Namespace("acme"))).findKeys())
+        assertThat(new FileInstalledSeedRepository(dir, mapper, ScopeSupplier.withHome(new Namespace("acme"))).findKeys())
                 .as("read back by a fresh adapter — after a restart")
                 .containsExactly("agent:email-assistant");
     }

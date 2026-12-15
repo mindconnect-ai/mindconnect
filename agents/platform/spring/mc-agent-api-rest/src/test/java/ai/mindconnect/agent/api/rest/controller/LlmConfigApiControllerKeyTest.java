@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,7 +13,10 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.api.service.LlmConfigTestService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository;
@@ -32,7 +34,7 @@ class LlmConfigApiControllerKeyTest {
             new InMemoryLlmPriceRepository(TenantScope.local()));
     private final ObjectMapper json = new ObjectMapper().registerModule(new LlmJsonModule());
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(new LlmConfigApiController(
-                    mock(LlmConfigTestService.class), service))
+                    serving(service)))
             .setControllerAdvice(new ApiErrorAdvice())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(json)).build();
 
@@ -49,5 +51,12 @@ class LlmConfigApiControllerKeyTest {
 
         assertThat(configs.findById(saved.id())).get().extracting(LlmConfig::baseUrl)
                 .isEqualTo("https://api.openai.com/v1");
+    }
+
+    /** A runtime that has the LLM configs of {@code service} and no access guard. */
+    static ManagementRuntime serving(LlmConfigService service) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(LlmConfigService.class, () -> service);
+        return RegistryRuntime.over(registry);
     }
 }

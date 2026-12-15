@@ -2,7 +2,6 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.admin.setup.PendingAuthorization;
 import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
@@ -11,6 +10,8 @@ import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
 import ai.mindconnect.credentials.domain.OAuth2UserCreds;
+import ai.mindconnect.credentials.port.in.ConnectionService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.credentials.oauth.OAuthCallback;
 import ai.mindconnect.credentials.oauth.OAuthConnections;
 import ai.mindconnect.credentials.oauth.OAuthException;
@@ -18,7 +19,6 @@ import ai.mindconnect.credentials.oauth.OAuthFlow;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,20 +48,22 @@ public class OAuthCallbackController {
     private static final String GONE = "That connection is not there any more.";
 
     private final ToolConnectionService toolConnectionService;
-    private final ObjectProvider<OAuthConnections> oauth;
+    private final ManagementRuntime runtime;
+    private final Optional<OAuthConnections> oauth;
     private final Clock clock = Clock.systemUTC();
 
-    public OAuthCallbackController(ToolConnectionService toolConnectionService, ObjectProvider<OAuthConnections> oauth) {
-        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
-        this.oauth = Objects.requireNonNull(oauth, "oauth");
+    public OAuthCallbackController(ManagementRuntime runtime) {
+        this.runtime = Objects.requireNonNull(runtime, "runtime");
+        this.toolConnectionService = new ToolConnectionService(runtime);
+        this.oauth = runtime.find(OAuthConnections.class);
     }
 
     @GetMapping("/admin/oauth/authorize/{provider}")
     public ResponseEntity<Void> authorize(@CurrentUser UserId user, @PathVariable("provider") String provider,
                                           @RequestParam(value = "connection", required = false) String connection,
                                           HttpServletRequest request) {
-        OAuthConnections service = oauth.getIfAvailable();
-        ConnectionSpec spec = toolConnectionService.spec(provider).orElse(null);
+        OAuthConnections service = oauth.orElse(null);
+        ConnectionSpec spec = connectionSpecOf(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
@@ -97,7 +99,7 @@ public class OAuthCallbackController {
         if (code == null || code.isBlank()) {
             return back("The provider sent no code back. Try connecting again.");
         }
-        OAuthConnections service = oauth.getIfAvailable();
+        OAuthConnections service = oauth.orElse(null);
         if (service == null) {
             return back("This installation cannot store that connection.");
         }
@@ -110,7 +112,7 @@ public class OAuthCallbackController {
                             .withLabel(label(pending))
                             .withCodeVerifier(pending.codeVerifier())
                             .withRedirectUri(pending.redirectUri()));
-            ToolConnectionService.Arrival arrival = toolConnectionService.arrived(created);
+            ToolConnectionService.AcceptedConnection arrival = toolConnectionService.acceptNewConnection(created);
             return back("\"" + arrival.connection().label() + "\" is connected."
                     + arrival.test().map(test -> " " + test.message()).orElse(""));
         } catch (OAuthException e) {
@@ -160,15 +162,19 @@ public class OAuthCallbackController {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
-        return toolConnectionService.service().flatMap(store -> store.find(user, connectionId))
+        return runtime.find(ConnectionService.class).flatMap(service -> service.find(user, connectionId))
                 .filter(connection -> connection.provider().equals(provider))
                 .filter(connection -> connection.credentials() instanceof OAuth2UserCreds);
     }
 
     private String label(PendingAuthorization pending) {
-        return toolConnectionService.spec(pending.connectionProvider())
+        return connectionSpecOf(pending.connectionProvider())
                 .map(ConnectionSpec::title)
                 .orElse(pending.connectionProvider());
+    }
+
+    private Optional<ConnectionSpec> connectionSpecOf(String provider) {
+        return runtime.find(ConnectionService.class).flatMap(service -> service.findConnectionSpec(provider));
     }
 
     private static Optional<Acquisition.OAuth> oauthAcquisition(ConnectionSpec spec) {

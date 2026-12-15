@@ -15,7 +15,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.tool.annotation.MethodTool;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 
 /**
  * What {@link ToolBindingDemo} claims, with a model the test speaks for: the model is offered the one tool
@@ -38,7 +38,7 @@ class ToolBindingDemoTest {
                 .answer("The lease ends on 31 March 2027; Nordlicht was paid EUR 1,920 in 2025.");
         ScriptedModel model = new ScriptedModel().forAgent(ToolBindingDemo.CLERK.instructions(), clerk);
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .tool(MethodTool.of(ToolBindingDemo::searchArchive)).plugin(ToolBindingDemo.offeredTools()).build()) {
             assertThat(ToolBindingDemo.run(runtime)).contains("31 March 2027");
         }

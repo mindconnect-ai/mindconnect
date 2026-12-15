@@ -101,7 +101,9 @@ public record ManagedSession(
                         String.valueOf(entry.get("name")),
                         entry.get("mediaType") instanceof String mediaType ? Optional.of(mediaType) : Optional.empty(),
                         entry.get("sizeBytes") instanceof Number size ? size.longValue() : 0,
-                        entry.get("path") instanceof String path ? Optional.of(path) : Optional.empty()))
+                        entry.get("path") instanceof String path ? Optional.of(path) : Optional.empty(),
+                        // An entry from before the choice was offered says nothing: every document was indexed then.
+                        !(entry.get("indexed") instanceof Boolean indexed) || indexed))
                 .toList();
     }
 

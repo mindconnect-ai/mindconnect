@@ -20,7 +20,7 @@ on every call: one instance serves every namespace.
 
 ## Consequences
 A new adapter takes a `ScopeSupplier`, never a `Namespace`; code that needs one
-namespace passes `ScopeSupplier.fixed(namespace)`.
+namespace passes `ScopeSupplier.withHome(namespace)`.
 ```
 
 Rules:

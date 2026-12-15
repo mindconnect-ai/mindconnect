@@ -4,7 +4,6 @@ import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 
 import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import okhttp3.OkHttpClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
@@ -34,16 +33,19 @@ public class AgentApplication {
                 .build();
     }
 
-    /** How this application writes JSON; the runtime builds the mapper, Spring's ObjectMapper is that one. */
+    /**
+     * This server writes its JSON indented; the runtime builds the mapper, dates as ISO text, and Spring's
+     * ObjectMapper is that one.
+     */
     @Bean
     JsonMapperCustomizer jsonMapperCustomizer() {
-        return mapper -> mapper
-                .addModule(new JavaTimeModule())
-                .enable(SerializationFeature.INDENT_OUTPUT)
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        return mapper -> mapper.enable(SerializationFeature.INDENT_OUTPUT);
     }
 
-    /** The key the runtime encrypts stored LLM credentials with — required on a server. */
+    /**
+     * The encryption key as a bean, for the Spring beans that ask for one (the MCP starter's). The runtime
+     * reads the same property itself; this bean makes a server start without it fail at once.
+     */
     @Bean
     SecretCipher secretCipher(
             @Value("${mindconnect.encryption.secret-key:}") String secretKey) {

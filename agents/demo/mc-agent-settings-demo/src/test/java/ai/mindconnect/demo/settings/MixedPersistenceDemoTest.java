@@ -15,8 +15,9 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
@@ -25,8 +26,6 @@ import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 
@@ -54,17 +53,14 @@ class MixedPersistenceDemoTest {
     @Test
     void the_traces_go_to_postgres_and_the_sessions_stay_in_memory() throws Exception {
         DataSourceSetting traces = DemoDatabase.freshSchema();
-        PluginRegistry registry = new DefaultPluginRegistry();
-
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .chatGateway(ANSWERING).defaultModel("fast")
                 .dataDirectory(data)
-                .registry(registry)
                 .setting(PersistenceSetting.of(Persistence.MEMORY))
                 .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
                 .setting("traces", traces)
                 .build()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {
@@ -72,10 +68,10 @@ class MixedPersistenceDemoTest {
                 session = handle.sessionId();
             }
 
-            assertThat(registry.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
-            assertThat(registry.get(LlmCallTraceRepository.class).getClass().getSimpleName())
+            assertThat(runtime.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
+            assertThat(runtime.get(LlmCallTraceRepository.class).getClass().getSimpleName())
                     .isEqualTo("PgLlmCallTraceRepository");
-            assertThat(registry.get(SessionRepository.class).getClass().getSimpleName())
+            assertThat(runtime.get(SessionRepository.class).getClass().getSimpleName())
                     .isEqualTo("InMemorySessionRepository");
         }
         assertThat(DemoDatabase.rows(traces, "mc_llm_call_trace")).isPositive();
@@ -84,16 +80,13 @@ class MixedPersistenceDemoTest {
     /** The same without a database: the traces alone on files, so they outlive the sessions in memory. */
     @Test
     void the_traces_alone_go_to_files() {
-        PluginRegistry registry = new DefaultPluginRegistry();
-
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .chatGateway(ANSWERING).defaultModel("fast")
                 .dataDirectory(data)
-                .registry(registry)
                 .setting(PersistenceSetting.of(Persistence.MEMORY))
                 .setting("llm-traces", PersistenceSetting.of(Persistence.FILE))
                 .build()) {
-            ScopedManagement ada = runtime.in(Scope.local().withUser(ADA));
+            ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
             ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
             try (ManagedSessionHandle handle = ada.openSession("assistant")) {
@@ -101,10 +94,10 @@ class MixedPersistenceDemoTest {
                 session = handle.sessionId();
             }
 
-            assertThat(registry.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
-            assertThat(registry.get(LlmCallTraceRepository.class).getClass().getSimpleName())
+            assertThat(runtime.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
+            assertThat(runtime.get(LlmCallTraceRepository.class).getClass().getSimpleName())
                     .isEqualTo("FileLlmCallTraceRepository");
-            assertThat(registry.get(SessionRepository.class).getClass().getSimpleName())
+            assertThat(runtime.get(SessionRepository.class).getClass().getSimpleName())
                     .isEqualTo("InMemorySessionRepository");
         }
     }

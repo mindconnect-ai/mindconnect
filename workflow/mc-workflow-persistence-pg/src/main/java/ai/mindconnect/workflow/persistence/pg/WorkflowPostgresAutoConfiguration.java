@@ -2,6 +2,7 @@ package ai.mindconnect.workflow.persistence.pg;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 import com.zaxxer.hikari.HikariConfig;
@@ -22,15 +23,17 @@ import java.nio.file.Path;
  * {@code mindconnect.persistence=postgres} — the same switch the agent
  * runtime uses, so one setting moves an application as a whole.
  *
- * <p>Uses the application's {@link DataSource} when there is one (the agent
- * apps define it) and opens its own pool from {@code mindconnect.postgres.*}
+ * <p>Uses the application's {@link DataSource} when there is one and opens its own pool from {@code mindconnect.postgres.*}
  * otherwise, so the standalone workflow admin app needs nothing more than
  * the properties.
+ *
+ * <p>A host with a {@link PluginRegistry}, such as the agent apps, keeps its workflows there, in
+ * Postgres through {@link PgWorkflowRepositoryPlugin}: nothing here then.
  */
-// After the agent runtime's Postgres config when both are present, so its
-// pool is found and not a second one opened; harmless when it is absent.
-@AutoConfiguration(afterName = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig")
+// After the agent runtime, whose registry it looks for; harmless when it is absent.
+@AutoConfiguration(afterName = "ai.mindconnect.agent.starter.session.SessionAutoConfiguration")
 @ConditionalOnExpression("'${mindconnect.persistence.kind:${mindconnect.persistence:file}}' == 'postgres'")
+@ConditionalOnMissingBean(PluginRegistry.class)
 public class WorkflowPostgresAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(WorkflowPostgresAutoConfiguration.class);
@@ -52,8 +55,8 @@ public class WorkflowPostgresAutoConfiguration {
     }
 
     /**
-     * Backs off when the host brings its own — the agents area hands out stores that work in the namespace of the call.
-     * What the file store kept under {@code mindconnect.data.base-dir} is imported once.
+     * Backs off when the host brings its own. What the file store kept under {@code mindconnect.data.base-dir}
+     * is imported once.
      */
     @Bean
     @ConditionalOnMissingBean(WorkflowDataRepository.class)

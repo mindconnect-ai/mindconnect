@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.management.builder;
 
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -302,6 +303,7 @@ class TurnAfterRestartTest {
     private ManagementRuntime installation(Path dataDirectory, Duration approvalTimeLimit) {
         registry = new DefaultPluginRegistry();
         return new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(dataDirectory)
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
                 .tool(deploy).agent(OPERATOR).permissionRule(PermissionRule.ask("deploy"))
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit).build();
     }

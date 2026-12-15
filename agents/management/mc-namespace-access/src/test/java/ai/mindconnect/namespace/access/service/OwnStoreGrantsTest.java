@@ -49,7 +49,7 @@ class OwnStoreGrantsTest {
         namespaces.create(ACME.value(), "Acme", CAROL);
         namespaces.changeAccess(ACME, ns -> ns
                 .withGrant(AccessGrant.of(AccessGrant.Kind.VECTOR_STORE, DAVES_STORE, Set.of("group:support"))));
-        ScopeSupplier scope = ScopeSupplier.fixed(ACME);
+        ScopeSupplier scope = ScopeSupplier.withHome(ACME);
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(NamespaceService.class, () -> namespaces);
@@ -60,7 +60,7 @@ class OwnStoreGrantsTest {
         registry.provide(LlmConfigRepository.class, () -> new NoConfigs());
         ScopedAccessGuard.hookInto(registry);
         AccessCheck.install(registry);
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
         stores.saveDefinition(VectorStoreDefinition.fromTemplate(DAVES_STORE, VectorStoreTemplate.of("default",
                 "embeddings"), StoreScope.session(SessionId.of("daves-chat")), Optional.of(DAVE)));

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -16,6 +17,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -151,6 +153,12 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         }
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         UserId user = SecurityCurrentUserResolver.userIdOf(authentication).orElse(null);
+        if (user == null && isSignedIn(authentication)) {
+            // A sign-in is somebody: without a user name the request would work as nobody, unnoticed.
+            log.warn("Refused a sign-in that carries no user name ({})", authentication.getClass().getSimpleName());
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "Your sign-in carries no user name");
+            return;
+        }
         Optional<Namespace> named;
         try {
             named = named(request);
@@ -196,6 +204,12 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
         }
         request.setAttribute(SCOPE_ATTRIBUTE, answered);
         bindAndProceed(bound, answered, request, response, chain);
+    }
+
+    /** Somebody signed in, as opposed to nobody: anonymous requests have no user and need none. */
+    private static boolean isSignedIn(Authentication authentication) {
+        return authentication != null && authentication.isAuthenticated()
+                && !(authentication instanceof AnonymousAuthenticationToken);
     }
 
     private static void bindAndProceed(ThreadBoundScopeSupplier bound, Scope answered, HttpServletRequest request,

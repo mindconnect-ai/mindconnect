@@ -31,7 +31,7 @@ class NamespaceGroupUiServiceTest {
             Namespace.DEFAULT);
     /** The request works in the default namespace, the screen changes acme. */
     private final NamespaceGroupUiService service = new NamespaceGroupUiService(
-                TestAccess.accessService(namespaces, () -> Scope.of(Namespace.DEFAULT)), namespaces);
+                TestAccess.runtime(namespaces), namespaces);
 
     @BeforeEach
     void setUp() {

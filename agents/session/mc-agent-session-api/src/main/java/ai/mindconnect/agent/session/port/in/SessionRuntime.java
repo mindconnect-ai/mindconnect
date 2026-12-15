@@ -28,6 +28,15 @@ public interface SessionRuntime extends AutoCloseable {
     TurnService turnService();
 
     /**
+     * Starts a runtime that was installed and not started: its plugins prepare — the data migrated, the
+     * tools bound — then the turns an earlier process left run and new ones are taken. Once; again does
+     * nothing. A runtime that cannot start is closed.
+     *
+     * @throws IllegalStateException when something it needs is missing, or a plugin cannot prepare
+     */
+    void start();
+
+    /**
      * Stops what runs the turns and lets go of what the runtime holds, every listener of a session
      * or a turn included; turns that are running are not waited for.
      */

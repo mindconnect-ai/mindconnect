@@ -30,7 +30,7 @@ class FileLlmCallTraceRepositoryTest {
                 return super.readerFor(type);
             }
         };
-        var traces = new FileLlmCallTraceRepository(directory, counting, 0, ScopeSupplier.fixed(new Namespace("test")));
+        var traces = new FileLlmCallTraceRepository(directory, counting, 0, ScopeSupplier.withHome(new Namespace("test")));
         Path conversations = directory.resolve("test").resolve("conversations");
         Path own = Files.createDirectories(conversations.resolve("s1").resolve("traces").resolve("turn-1"));
         Files.writeString(own.resolve("0000000000001-a.json"), "{}");

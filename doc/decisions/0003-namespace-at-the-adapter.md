@@ -7,7 +7,7 @@ Ids, domain objects, ports and services carry no namespace. A persistence
 adapter (file, Postgres, file store, vector store) is bound to one namespace
 in its constructor or configuration. Above the adapters, `NamespaceRouted`
 picks the adapter for the namespace the `ScopeSupplier` names right now.
-A library embeds with `ScopeSupplier.fixed`; a server binds a
+A library embeds with `ScopeSupplier.withHome`; a server binds a
 `ThreadBoundScope` per request and per queued task (`ScopeTaskAdvisor`).
 Work a namespace needs once per process is a `NamespaceFirstUse` registered
 with `ThreadBoundScope.onBind`.

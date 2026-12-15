@@ -12,7 +12,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
 
 /**
@@ -31,11 +31,11 @@ class AccessDemoTest {
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         PrintStream out = System.out;
         System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .plugin(AccessDemo.supportTeam()).build()) {
             var annas = AccessDemo.run(runtime);
 
-            assertThat(runtime.in(Scope.of(AccessDemo.ACME)).openExistingSession(annas)).as("deleted").isEmpty();
+            assertThat(runtime.in(Scope.system(AccessDemo.ACME)).openExistingSession(annas)).as("deleted").isEmpty();
         } finally {
             System.setOut(out);
         }

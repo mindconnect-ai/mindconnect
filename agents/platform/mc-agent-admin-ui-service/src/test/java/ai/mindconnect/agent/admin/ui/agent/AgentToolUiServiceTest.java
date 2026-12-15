@@ -1,6 +1,10 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -45,9 +49,10 @@ class AgentToolUiServiceTest {
         registry.start();
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        service = new AgentToolUiService(new AgentService(registry), noTools, json, new AgentDetailLoader(registry,
-                Optional::empty,
-                mappers, noTools), mappers);
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        service = new AgentToolUiService(new DefaultAgentEditingService(registry), noTools, json,
+                new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime), mappers, noTools,
+                        new SessionOwnership(runtime)), mappers);
     }
 
     private UiResponse add(String name, String overrides) {

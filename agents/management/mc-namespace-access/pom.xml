@@ -69,6 +69,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-skill</artifactId>
         </dependency>
         <dependency>
@@ -85,6 +89,18 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-file-store-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-vector-store</artifactId>
         </dependency>
         <dependency>
@@ -94,7 +110,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -120,6 +135,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

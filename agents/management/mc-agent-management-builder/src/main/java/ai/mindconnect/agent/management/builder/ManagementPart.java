@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -25,17 +25,11 @@ final class ManagementPart {
     /** {@code null} while the user's agents are off. */
     Path userAgentDirectory;
     boolean userHomes;
-    /** {@code null} for a registry of the runtime's own. */
-    PluginRegistry registry;
-    /** {@code null} for the calling thread's scope, the namespace {@code local} where none is bound. */
-    ScopeSupplier scope;
-    /** Typed settings given in code, set on the registry before the installation's plugins are chosen. */
-    final List<TypedSetting> typedSettings = new ArrayList<>();
+    /** Whether the program named the model: configs, a chat gateway or a model gateway. */
+    boolean modelGiven;
+    /** {@code null} for one the runtime makes: the calling thread's scope, {@code Scope.local()} where none is bound. */
+    ThreadBoundScopeSupplier scope;
     final Set<Class<? extends Plugin>> left = new LinkedHashSet<>();
     final List<Tool> registryTools = new ArrayList<>();
     final List<Plugin> plugins = new ArrayList<>();
-
-    /** A record marked with {@code @SettingPrefix}, for {@code name} or unnamed ({@code null}). */
-    record TypedSetting(String name, Object value) {
-    }
 }

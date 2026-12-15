@@ -16,8 +16,8 @@
     <packaging>jar</packaging>
     <description>
         The bundled agents, skills and LLM configs (initial-data/agent-definitions,
-        skills, llm-configs) read from the entries a host hands over (a Spring
-        host resolves them on the classpath with mc-initial-data-spring), and
+        skills, llm-configs) read from the entries a host hands over (the admin
+        UI finds them with InitialData.onClasspath, on the class loader alone), and
         the field-by-field difference between a stored record and its seed,
         secrets masked. Shared by every program that seeds them, each with its
         own policy of when to install and overwrite. With the workflows, the

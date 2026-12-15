@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.namespace.PersonalNamespace;
@@ -9,7 +9,7 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -50,10 +50,9 @@ class ProfileNamespaceUiServiceTest {
     private final ProfileNamespaceUiService service = service(namespaces, Namespace.DEFAULT);
 
     private ProfileNamespaceUiService service(NamespaceService namespaceService, Namespace current) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaceService, users, TestAccess.runtime(namespaceService),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaceService, users);
         NamespaceOffer offer = new NamespaceOffer(namespaceService, HostNamespaceResolver.none(),
-                ScopeSupplier.fixed(current), () -> null);
+                ScopeSupplier.withHome(current), () -> null);
         return new ProfileNamespaceUiService(namespaceService, offer, new NamespaceUiService(namespaceService, userStore,
                 users, members, new PersonalNamespace(namespaceService, users, user -> true), offer));
     }

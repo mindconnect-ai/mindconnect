@@ -1,17 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.service.dto.TranscriptionJob;
-import ai.mindconnect.agent.api.service.TranscriptionChannelRegistry;
-import ai.mindconnect.agent.api.service.TranscriptionEvent;
-import ai.mindconnect.agent.api.service.TranscriptionJobService;
-import ai.mindconnect.channel.Subscription;
-import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
-import ai.mindconnect.taskqueue.TaskRecord;
-import ai.mindconnect.taskqueue.TaskStatus;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import io.swagger.v3.oas.annotations.Operation;
+import java.io.IOException;
+import java.time.Duration;
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -24,10 +16,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.time.Duration;
-import java.util.Optional;
+import io.swagger.v3.oas.annotations.Operation;
+
+import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
+import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
+import ai.mindconnect.channel.Subscription;
 
 /**
  * Turning a recording into text, as a job.
@@ -44,17 +42,11 @@ public class TranscriptionApiController {
     /** How long an events connection stays open before the client reattaches. */
     private static final long STREAM_TIMEOUT_MS = 300_000L;
 
-    /** Upper bound for the polling endpoint's optional wait. */
-    private static final int MAX_WAIT_SECONDS = 60;
-
-    private final TranscriptionJobService transcriptionJobService;
-    private final TranscriptionChannelRegistry channelRegistry;
+    private final TranscriptionApiService transcriptionApiService;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionJobService transcriptionJobService, TranscriptionChannelRegistry channelRegistry,
-                                      ObjectMapper objectMapper) {
-        this.transcriptionJobService = transcriptionJobService;
-        this.channelRegistry = channelRegistry;
+    public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
+        this.transcriptionApiService = new TranscriptionApiService(runtime);
         this.objectMapper = objectMapper;
     }
 
@@ -68,22 +60,19 @@ public class TranscriptionApiController {
             @RequestParam("file") MultipartFile file,
             @RequestParam(value = "model", required = false) String model,
             @RequestParam(value = "language", required = false) String language,
-            @RequestParam(value = "prompt", required = false) String prompt,
-            @CurrentUser UserId caller) throws IOException {
+            @RequestParam(value = "prompt", required = false) String prompt) throws IOException {
         if (file.isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        String filename = file.getOriginalFilename() == null ? "recording.webm" : file.getOriginalFilename();
-        TranscriptionJobService.Job job = transcriptionJobService.submit(TranscriptionJobService.Submission.of(file.getBytes(), filename)
-                .withContentType(file.getContentType())
-                .withConfigName(model)
-                .withLanguage(language)
-                .withPrompt(prompt)
-                .withRequester(caller));
-
+        TranscriptionJob job = transcriptionApiService.submit(
+                TranscriptionSubmission.of(file.getBytes(), file.getOriginalFilename())
+                        .withContentType(file.getContentType())
+                        .withConfigName(model)
+                        .withLanguage(language)
+                        .withPrompt(prompt));
         log.info("POST /api/transcriptions file=\"{}\" ({} bytes) → job {}, recording {}",
-                filename, file.getSize(), job.taskId(), job.fileId());
-        return ResponseEntity.accepted().body(TranscriptionJob.queued(job.taskId(), job.fileId()));
+                file.getOriginalFilename(), file.getSize(), job.id(), job.fileId());
+        return ResponseEntity.accepted().body(job);
     }
 
     @Operation(tags = "Transcriptions", summary = "Fetch a transcription job",
@@ -93,16 +82,9 @@ public class TranscriptionApiController {
     @GetMapping("/{taskId}")
     public ResponseEntity<TranscriptionJob> result(
             @PathVariable String taskId,
-            @RequestParam(value = "wait", required = false) Integer wait,
-            @CurrentUser UserId caller) {
-        Optional<TaskRecord> found = wait == null || wait <= 0
-                ? transcriptionJobService.find(taskId)
-                : transcriptionJobService.await(taskId, Duration.ofSeconds(Math.min(wait, MAX_WAIT_SECONDS)));
-        if (found.isEmpty()) return ResponseEntity.notFound().build();
-
-        TaskRecord task = found.get();
-        if (!mayRead(task, caller)) return ResponseEntity.notFound().build();
-        return ResponseEntity.ok(describe(task));
+            @RequestParam(value = "wait", required = false) Integer wait) {
+        return ResponseEntity.of(transcriptionApiService.result(taskId,
+                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))));
     }
 
     @Operation(tags = "Transcriptions", summary = "Stream a transcription job's events (SSE)",
@@ -113,89 +95,20 @@ public class TranscriptionApiController {
     @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> events(
             @PathVariable String taskId,
-            @RequestParam(value = "lastSeq", required = false) Long lastSeq,
-            @CurrentUser UserId caller) {
-        Optional<TaskRecord> found = transcriptionJobService.find(taskId);
-        if (found.isEmpty() || !mayRead(found.get(), caller)) {
+            @RequestParam(value = "lastSeq", required = false) Long lastSeq) {
+        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
+        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq,
+                event -> {
+                    send(emitter, event);
+                    if (event.ended()) emitter.complete();
+                });
+        if (watching.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
-
-        SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        // The task is the truth, the channel is the delivery: a job that ended
-        // before anyone attached is answered from the record, and the stream
-        // closes right away instead of waiting for events that will not come.
-        TaskRecord task = found.get();
-        if (terminal(task.status())) {
-            send(emitter, fromRecord(task));
-            emitter.complete();
-            return ResponseEntity.ok(emitter);
-        }
-
-        Subscription subscription = channelRegistry.subscribe(taskId,
-                lastSeq == null ? 0 : lastSeq,
-                event -> {
-                    send(emitter, event.value());
-                    if (terminal(event.value().status())) emitter.complete();
-                });
-        emitter.onCompletion(() -> close(subscription));
-        emitter.onTimeout(() -> close(subscription));
-        emitter.onError(e -> close(subscription));
+        emitter.onCompletion(() -> close(watching.get()));
+        emitter.onTimeout(() -> close(watching.get()));
+        emitter.onError(e -> close(watching.get()));
         return ResponseEntity.ok(emitter);
-    }
-
-    // ── Helpers ────────────────────────────────────────────────────────────
-
-    /**
-     * Only the requester reads a job — an id is a name, not a permission. A
-     * job without a recorded requester, submitted on nobody's behalf, stays
-     * readable by whoever can reach the endpoint.
-     */
-    private static boolean mayRead(TaskRecord task, UserId caller) {
-        return TranscriptionJobService.requesterOf(task).map(caller::equals).orElse(true);
-    }
-
-    private TranscriptionJob describe(TaskRecord task) {
-        LlmTranscriptionResult result = transcriptionJobService.resultOf(task).orElse(null);
-        return new TranscriptionJob(
-                task.id(),
-                task.status().name().toLowerCase(java.util.Locale.ROOT),
-                TranscriptionJob.resultUrl(task.id()),
-                TranscriptionJob.eventsUrl(task.id()),
-                TranscriptionChannelRegistry.channelId(task.id()),
-                result == null ? null : result.text(),
-                result == null ? null : result.language(),
-                result == null ? null : result.durationSeconds(),
-                result == null ? 0 : result.inputTokens(),
-                result == null ? 0 : result.outputTokens(),
-                task.failure() == null ? null : task.failure().message(),
-                TranscriptionJobService.recordingOf(task).orElse(null),
-                TranscriptionJobService.recordingOf(task).map(TranscriptionJob::fileUrl).orElse(null),
-                task.submittedAt(),
-                task.endedAt());
-    }
-
-    /** The job's current state as one event, for a client that attached late. */
-    private TranscriptionEvent fromRecord(TaskRecord task) {
-        String status = task.status().name().toLowerCase(java.util.Locale.ROOT);
-        if (task.status() == TaskStatus.COMPLETED) {
-            LlmTranscriptionResult result = transcriptionJobService.resultOf(task).orElse(null);
-            return result == null ? TranscriptionEvent.status(status)
-                    : TranscriptionEvent.completed(result.text(), result.language());
-        }
-        if (task.status() == TaskStatus.FAILED) {
-            return TranscriptionEvent.failed(
-                    task.failure() == null ? "The job failed" : task.failure().message());
-        }
-        return TranscriptionEvent.status(status);
-    }
-
-    private static boolean terminal(TaskStatus status) {
-        return status == TaskStatus.COMPLETED || status == TaskStatus.FAILED
-                || status == TaskStatus.CANCELLED;
-    }
-
-    private static boolean terminal(String status) {
-        return "completed".equals(status) || "failed".equals(status) || "cancelled".equals(status);
     }
 
     private void send(SseEmitter emitter, TranscriptionEvent event) {

@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.admin.ui.route.TaskMonitorRoutes;
-import ai.mindconnect.agent.api.service.TaskMonitor;
-import ai.mindconnect.agent.api.service.TaskMonitor.Snapshot;
-import ai.mindconnect.agent.api.service.TaskMonitor.TaskEntry;
+import ai.mindconnect.agent.admin.task.TaskMonitor;
+import ai.mindconnect.agent.admin.task.TaskMonitor.Snapshot;
+import ai.mindconnect.agent.admin.task.TaskMonitor.TaskEntry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskRecord;

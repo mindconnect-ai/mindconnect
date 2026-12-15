@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.agent.admin.ui.route.StoredFileRoutes;
-import ai.mindconnect.agent.api.service.FileUsageService.FileUsage;
+import ai.mindconnect.agent.admin.vectorstore.FileUsageService.FileUsage;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;

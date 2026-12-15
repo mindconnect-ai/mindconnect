@@ -11,8 +11,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.io.IOException;
 
 /**
- * A request refused before it does anything ({@link RequestRefusedException}: nobody signed in, a session the caller
- * may not see or change) answers as Spring answers a {@code ResponseStatusException}: the status, and the message as
+ * A request refused before it does anything ({@link RequestRefusedException}: a session the caller may not see or
+ * change) answers as Spring answers a {@code ResponseStatusException}: the status, and the message as
  * the reason of the error page. A controller that answers the refusal itself goes first; so does every other advice.
  */
 @RestControllerAdvice
@@ -32,7 +32,6 @@ public class RequestRefusedAdvice {
     /** The status a refusal answers with. */
     public static HttpStatus statusOf(RequestRefusedException.Reason reason) {
         return switch (reason) {
-            case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;
             case NOT_FOUND -> HttpStatus.NOT_FOUND;
             case FORBIDDEN -> HttpStatus.FORBIDDEN;
         };

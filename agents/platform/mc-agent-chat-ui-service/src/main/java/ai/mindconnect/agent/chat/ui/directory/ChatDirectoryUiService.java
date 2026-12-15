@@ -28,12 +28,12 @@ public class ChatDirectoryUiService {
 
     @UiGet("/directories-dialog")
     public UiResponse dialog(String sessionId, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, directoryDialog::dialog);
+        return OwnedChat.patchOpened(ownership, sessionId, user, directoryDialog::dialog);
     }
 
     @UiGet("/directories")
     public UiResponse browseDirectories(String sessionId, @UiQuery String path, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> directoryDialog.browse(session, path));
+        return OwnedChat.patchOpened(ownership, sessionId, user, session -> directoryDialog.browse(session, path));
     }
 
     @UiPost("/directories/go")
@@ -43,21 +43,21 @@ public class ChatDirectoryUiService {
 
     @UiPost("/directories/use")
     public UiResponse useDirectory(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> directoryDialog.use(session, raw));
+        return OwnedChat.patchOpened(ownership, sessionId, user, session -> directoryDialog.use(session, raw));
     }
 
     @UiPost("/directories/create")
     public UiResponse createDirectory(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> directoryDialog.create(session, raw));
+        return OwnedChat.patchOpened(ownership, sessionId, user, session -> directoryDialog.create(session, raw));
     }
 
     @UiPost("/directories/add")
     public UiResponse addDirectory(String sessionId, Map<String, Object> raw, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> directoryDialog.add(session, raw));
+        return OwnedChat.patchOpened(ownership, sessionId, user, session -> directoryDialog.add(session, raw));
     }
 
     @UiPost("/directories/remove")
     public UiResponse removeDirectory(String sessionId, @UiQuery(required = true) String path, @UiValue UserId user) {
-        return OwnedChat.patch(ownership, sessionId, user, session -> directoryDialog.remove(session, path));
+        return OwnedChat.patchOpened(ownership, sessionId, user, session -> directoryDialog.remove(session, path));
     }
 }

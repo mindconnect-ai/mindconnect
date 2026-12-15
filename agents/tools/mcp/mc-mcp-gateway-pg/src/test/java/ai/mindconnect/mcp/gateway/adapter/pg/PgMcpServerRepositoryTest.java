@@ -29,8 +29,8 @@ class PgMcpServerRepositoryTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.freshMcpTables();
-        acme = new PgMcpServerRepository(sql, ScopeSupplier.fixed(ACME)).initSchema();
-        other = new PgMcpServerRepository(sql, ScopeSupplier.fixed(OTHER)).initSchema();
+        acme = new PgMcpServerRepository(sql, ScopeSupplier.withHome(ACME)).initSchema();
+        other = new PgMcpServerRepository(sql, ScopeSupplier.withHome(OTHER)).initSchema();
     }
 
     @Test

@@ -1,5 +1,9 @@
 package ai.mindconnect.credentials.service;
 
+import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.agent.UserId;
@@ -9,6 +13,9 @@ import ai.mindconnect.credentials.domain.ConnectionState;
 import ai.mindconnect.credentials.domain.FormCreds;
 import ai.mindconnect.credentials.domain.UserCredentials;
 import ai.mindconnect.credentials.port.out.ConnectionRepository;
+import ai.mindconnect.user.port.in.NotificationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -21,20 +28,28 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Keeps the rules of {@link ConnectionService} over a repository, changing a user's connections under a lock per user. */
+/**
+ * Keeps the rules of {@link ConnectionService} over a repository, changing a user's connections under a lock per
+ * user; what the installed tools ask for and how they test comes from its {@link ConnectionTools}.
+ */
 public class DefaultConnectionService implements ConnectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(DefaultConnectionService.class);
 
     private final ConnectionRepository connectionRepository;
     private final Clock clock;
+    private final ConnectionTools tools;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
+    /** Without tools: nothing is asked for, nothing can be tested. */
     public DefaultConnectionService(ConnectionRepository connectionRepository) {
-        this(connectionRepository, Clock.systemUTC());
+        this(connectionRepository, Clock.systemUTC(), ConnectionTools.NONE);
     }
 
-    public DefaultConnectionService(ConnectionRepository connectionRepository, Clock clock) {
+    public DefaultConnectionService(ConnectionRepository connectionRepository, Clock clock, ConnectionTools tools) {
         this.connectionRepository = Objects.requireNonNull(connectionRepository, "connectionRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.tools = Objects.requireNonNull(tools, "tools");
     }
 
     @Override
@@ -198,6 +213,56 @@ public class DefaultConnectionService implements ConnectionService {
                                 stored.withState(ConnectionState.CONNECTED, null).withUpdatedAt(clock.instant())));
             }
         });
+    }
+
+    @Override
+    public List<ConnectionSpec> getConnectionSpecs() {
+        return tools.toolRegistry().get().map(ToolRegistry::connectionSpecs).orElse(List.of());
+    }
+
+    @Override
+    public Optional<ConnectionSpec> findConnectionSpec(String provider) {
+        return getConnectionSpecs().stream().filter(spec -> spec.provider().equals(provider)).findFirst();
+    }
+
+    @Override
+    public Optional<ConnectionTester> findConnectionTester(String provider) {
+        return tools.toolRegistry().get().flatMap(registry -> registry.connectionTesterOf(provider));
+    }
+
+    @Override
+    public Optional<ConnectionTest> test(UserId userId, ConnectionId id) {
+        Connection connection = find(userId, id).orElse(null);
+        ConnectionTester tester = connection == null ? null : findConnectionTester(connection.provider()).orElse(null);
+        if (tester == null) return Optional.empty();
+        ConnectionTest verdict = run(tester, tools.renew().apply(connection));
+        if (verdict.ok()) markUsable(id);
+        else markUnusable(id, ConnectionState.ERROR, verdict.message());
+        return Optional.of(verdict);
+    }
+
+    @Override
+    public int updateSetupNotices(UserId userId, String connectHref) {
+        Objects.requireNonNull(userId, "userId");
+        NotificationService notificationService = tools.notificationService().get().orElse(null);
+        if (notificationService == null) return 0;
+        try {
+            List<ConnectionSpec> missing = getConnectionSpecs().stream()
+                    .filter(spec -> getConnections(userId, spec.provider()).isEmpty()).toList();
+            return SetupNotices.update(notificationService, userId, missing, connectHref);
+        } catch (RuntimeException e) {
+            log.warn("Connection setup check failed for {} — skipped", userId.value(), e);
+            return 0;
+        }
+    }
+
+    private static ConnectionTest run(ConnectionTester tester, Connection subject) {
+        try {
+            return tester.test(subject);
+        } catch (RuntimeException e) {
+            log.warn("The connection test for provider '{}' threw", subject.provider(), e);
+            return ConnectionTest.failed("The test itself failed: " + e.getMessage());
+        }
     }
 
     /** The split of one form into the readable half and the secret half. */

@@ -19,6 +19,7 @@ import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -79,7 +80,7 @@ public final class RestartDemo {
 
         try (SessionRuntime runtime = runtimeOver(dataDirectory);
              SessionHandle session = runtime.openExistingSession(sessionId).orElseThrow()) {
-            Turn open = session.findTurn(waitingTurn).orElseThrow();
+            Turn open = session.findTurn(waitingTurn).orElseThrow().getTurn();
             System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
             Turn ended = session.resume(List.of(InterruptionAnswer.approve(open.interruptions().getFirst().id())));
             System.out.println(ended.text() + "\n[" + ended.status() + "]");
@@ -101,6 +102,7 @@ public final class RestartDemo {
             .dataDirectory(dataDirectory)
             // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
             .plugin(new FileTaskQueuePlugin())
+            .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
             .build();
     }
 }

@@ -30,7 +30,7 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class InlineMediaKeysMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
     private static final SessionId SESSION = SessionId.of("s1");
 
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
@@ -70,7 +70,7 @@ class InlineMediaKeysMigrationTest {
                             {"kind":"image","source":{"kind":"url","url":"https://example.org/data.png"},"detail":"AUTO"}],
                  "createdAt":"2026-11-02T10:00:00Z"}],"closedTurn":null}""");
 
-        assertThat(new InlineMediaKeysMigration(documents(ScopeSupplier.fixed(new Namespace("other")))).migrate())
+        assertThat(new InlineMediaKeysMigration(documents(ScopeSupplier.withHome(new Namespace("other")))).migrate())
                 .as("another namespace's run finds nothing of its own").endsWith("in 0 message(s) and the steering of 0 session(s)");
         assertThat(new InlineMediaKeysMigration(documents(SCOPE)).migrate()).isEqualTo(
                 "Renamed the data of inline media to base64Data in 1 message(s) and the steering of 1 session(s)");
@@ -99,7 +99,7 @@ class InlineMediaKeysMigrationTest {
                  "state": {"outcome": {"answer": {"id": "m-2", "type": "ASSISTANT", "toolCalls": [], "metadata": {},
                            "content": [{"kind": "audio", "source": {"kind": "inline", "data": "UklG", "mediaType": "audio/wav"}}]}}}}""");
 
-        assertThat(new TurnTaskInlineMediaMigration(documents(ScopeSupplier.fixed(new Namespace("other")))).migrate())
+        assertThat(new TurnTaskInlineMediaMigration(documents(ScopeSupplier.withHome(new Namespace("other")))).migrate())
                 .isEqualTo("Renamed the data of inline media to base64Data in 1 turn task(s)");
 
         assertThat(json.readTree(Files.readString(tasks.resolve("t1.json")))).isEqualTo(json.readTree("""

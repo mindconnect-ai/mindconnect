@@ -4,8 +4,9 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.llm.gateway.domain.LlmTranscriptionGatewayRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
 import org.slf4j.Logger;
@@ -13,6 +14,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 /**
  * What the caller said to a voice turn: recorded audio, typed text, or {@code text} as the answer to what
@@ -37,13 +39,13 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
     }
 
     /**
-     * What was said: the typed text, or the recording transcribed with the speech-to-text config. A
+     * What was said: the typed text, or the recording transcribed with {@code speechToTextConfig}. A
      * transcript the model is less sure of than {@link VoiceConfig#minConfidence()} — words it made up out
      * of noise — is nothing heard: empty.
      */
-    String transcribed(VoiceContext context, SessionId sessionId, String language) {
+    String transcribed(VoiceContext context, SessionId sessionId, String language, String speechToTextConfig) {
         if (text != null) return text;
-        var request = new LlmTranscriptionGatewayRequest(context.config().speechToTextConfig(), audio, filename,
+        var request = new LlmTranscriptionGatewayRequest(speechToTextConfig, audio, filename,
                 contentType, language, null);
         LlmTranscriptionResult result = context.transcription().transcribe(request);
         Double confidence = result.confidence();
@@ -63,11 +65,16 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
 
     /**
      * Hands the answer to what waits in the session, {@code listener} hearing the waiting turn from before
-     * it goes on; whether the answer reached a question that still waited.
+     * it goes on.
+     *
+     * @return the waiting turn, where the answer reached a question that still waited in it; empty where it
+     *         reached nothing, and where the session no longer knows the turn, which is then not answered
      */
-    boolean deliver(TurnService turnService, SessionId sessionId, TurnListener listener) {
-        turnService.listen(waitingTurn, listener);
-        AnswerDelivery delivery = turnService.submitResume(sessionId, List.of(answer));
-        return delivery.notDelivered().isEmpty() && !delivery.turns().isEmpty();
+    Optional<TurnHandle> deliver(SessionHandle session, TurnListener listener) {
+        Optional<TurnHandle> waiting = session.findTurn(waitingTurn);
+        if (waiting.isEmpty()) return Optional.empty();
+        waiting.get().listen(listener);
+        AnswerDelivery delivery = session.submitResume(List.of(answer));
+        return delivery.notDelivered().isEmpty() && !delivery.turns().isEmpty() ? waiting : Optional.empty();
     }
 }

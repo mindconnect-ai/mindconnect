@@ -62,14 +62,14 @@ class UserMcpToolsTest {
     void a_server_registered_after_the_runtime_is_built_is_a_tool_of_the_registry_and_answers() {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(registry)) {
-            register(registry.get(McpRegistryAdmin.class));
+            register(runtime.get(McpRegistryAdmin.class));
 
-            assertThat(registry.get(ToolRegistry.class).toolNamesByGroup().get("mcp"))
+            assertThat(runtime.get(ToolRegistry.class).toolNamesByGroup().get("mcp"))
                     .containsExactly("orders_order_status");
             McpCaller caller = new McpCaller(null, "test");
-            assertThat(registry.get(McpGateway.class).call(caller, McpServerId.of("orders"), "order_status",
+            assertThat(runtime.get(McpGateway.class).call(caller, McpServerId.of("orders"), "order_status",
                     Map.of("order", "A-1002")).asString()).contains("packed");
-            registry.get(McpGateway.class).release(caller);
+            runtime.get(McpGateway.class).release(caller);
         }
     }
 
@@ -77,8 +77,8 @@ class UserMcpToolsTest {
     void a_user_row_brings_the_server_s_tools_into_that_user_s_sessions_only_while_it_is_on() {
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(registry)) {
-            register(registry.get(McpRegistryAdmin.class));
-            UserToolService userTools = registry.get(UserToolService.class);
+            register(runtime.get(McpRegistryAdmin.class));
+            UserToolService userTools = runtime.get(UserToolService.class);
 
             UserTool row = userTools.create(ADA, NewUserTool.of("group:mcp/orders"));
             assertThat(offered(registry, runtime.sessionService().createSession(SessionSpec.of(ADA, ASSISTANT))))
@@ -96,15 +96,15 @@ class UserMcpToolsTest {
     void the_registration_and_the_user_row_survive_a_new_runtime_on_the_same_directory() {
         PluginRegistry first = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(first)) {
-            register(first.get(McpRegistryAdmin.class));
-            first.get(UserToolService.class).create(ADA, NewUserTool.of("group:mcp/orders"));
+            register(runtime.get(McpRegistryAdmin.class));
+            runtime.get(UserToolService.class).create(ADA, NewUserTool.of("group:mcp/orders"));
         }
 
         PluginRegistry second = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(second)) {
-            assertThat(second.get(McpRegistryAdmin.class).all()).extracting(server -> server.id().value())
+            assertThat(runtime.get(McpRegistryAdmin.class).all()).extracting(server -> server.id().value())
                     .containsExactly("orders");
-            assertThat(second.get(UserToolService.class).getUserTools(ADA)).extracting(UserTool::toolName)
+            assertThat(runtime.get(UserToolService.class).getUserTools(ADA)).extracting(UserTool::toolName)
                     .containsExactly("group:mcp/orders");
             assertThat(offered(second, runtime.sessionService().createSession(SessionSpec.of(ADA, ASSISTANT))))
                     .contains("orders_order_status");

@@ -85,7 +85,7 @@ class ToolAccessHookTest {
             case AccessResource.McpServer server when server.name().equals("Secret wiki") -> AccessVote.DENY;
             default -> AccessVote.ABSTAIN;
         });
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
         return registry;
     }

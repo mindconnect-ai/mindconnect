@@ -26,14 +26,14 @@ class DefaultVectorStoreServiceEmbedScopeTest {
 
     @Test
     void the_config_is_looked_up_in_the_namespace_of_the_call() {
-        ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
         AtomicReference<Namespace> lookedUpIn = new AtomicReference<>();
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ScopeSupplier.class, () -> bound);
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class,
                 () -> FakeEmbeddings.configs(() -> lookedUpIn.set(bound.get().namespace())));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
 
         long chunks = bound.runIn(Scope.of(new Namespace("acme")), () -> {

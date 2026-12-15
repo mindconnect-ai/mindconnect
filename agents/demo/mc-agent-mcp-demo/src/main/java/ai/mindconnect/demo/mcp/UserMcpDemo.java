@@ -73,8 +73,8 @@ public final class UserMcpDemo {
 
         PluginRegistry registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
-            McpRegistryAdmin mcpRegistryAdmin = registry.get(McpRegistryAdmin.class);
-            UserToolService userToolService = registry.get(UserToolService.class);
+            McpRegistryAdmin mcpRegistryAdmin = runtime.get(McpRegistryAdmin.class);
+            UserToolService userToolService = runtime.get(UserToolService.class);
 
             String[] orderServer = {ProcessHandle.current().info().command().orElse("java"),
                     "-cp", System.getProperty("java.class.path"), OrderMcpServer.class.getName()};
@@ -102,9 +102,9 @@ public final class UserMcpDemo {
 
         registry = new DefaultPluginRegistry();
         try (SessionRuntime runtime = runtimeOver(dataDirectory, encryptionKey, registry)) {
-            System.out.println("5. Registered: " + registry.get(McpRegistryAdmin.class).all().stream()
+            System.out.println("5. Registered: " + runtime.get(McpRegistryAdmin.class).all().stream()
                     .map(server -> server.id().value()).toList());
-            registry.get(UserToolService.class).getUserTools(ada).forEach(row ->
+            runtime.get(UserToolService.class).getUserTools(ada).forEach(row ->
                     System.out.println("   ada's row " + row.toolName() + ", switched on: " + row.offered()));
         }
     }
@@ -124,7 +124,7 @@ public final class UserMcpDemo {
         return new SessionRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
-                // Kept to hand: the demo asks it for the gateway's admin and the users' tools.
+                // Kept to hand: the demo asks its hooks what a turn would offer the model.
                 .registry(registry)
                 // The tools of the installation, the MCP servers' among them, and what each user adds to them.
                 .plugin(new ToolRegistryPlugin())

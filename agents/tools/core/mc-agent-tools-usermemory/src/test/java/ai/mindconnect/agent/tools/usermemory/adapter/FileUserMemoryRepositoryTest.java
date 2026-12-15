@@ -28,7 +28,7 @@ class FileUserMemoryRepositoryTest {
 
     @Test
     void anEntryIsAMarkdownFileWithFrontMatterUnderTheNamespaceAndUser() throws Exception {
-        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS));
+        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS));
         Instant created = Instant.parse("2026-09-01T08:00:00Z");
         MemoryEntry entry = new MemoryEntry(ALICE, "preferred-language", MemoryType.FEEDBACK,
                 "Answers in German", "Always answer in German.\n\nWhy: she asked to.",
@@ -46,15 +46,15 @@ class FileUserMemoryRepositoryTest {
 
     @Test
     void usersAndNamespacesAreKeptApart() {
-        new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).save(entry(ALICE, "role"));
+        new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS)).save(entry(ALICE, "role"));
 
-        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).findByUserId(UserId.of("bob"))).isEmpty();
-        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(new Namespace("other"))).findByUserId(ALICE)).isEmpty();
+        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS)).findByUserId(UserId.of("bob"))).isEmpty();
+        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.withHome(new Namespace("other"))).findByUserId(ALICE)).isEmpty();
     }
 
     @Test
     void oneRepositoryWorksInTheNamespaceBoundToTheCall() {
-        ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
         FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, scope);
         Namespace other = new Namespace("other");
 
@@ -69,7 +69,7 @@ class FileUserMemoryRepositoryTest {
 
     @Test
     void deletingRemovesTheFile() {
-        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS));
+        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS));
         repo.save(entry(ALICE, "role"));
 
         assertThat(repo.delete(ALICE, null, "role")).isTrue();
@@ -92,7 +92,7 @@ class FileUserMemoryRepositoryTest {
                 app.mindconnect.ai, via deploy-admin-ui.sh.
                 """);
 
-        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).find(ALICE, null, "deploy-target")).get().satisfies(e -> {
+        assertThat(new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS)).find(ALICE, null, "deploy-target")).get().satisfies(e -> {
             assertThat(e.type()).isEqualTo(MemoryType.REFERENCE);
             assertThat(e.description()).isEqualTo("Deploys go to the Hetzner box");
             assertThat(e.content()).isEqualTo("app.mindconnect.ai, via deploy-admin-ui.sh.");
@@ -101,14 +101,14 @@ class FileUserMemoryRepositoryTest {
 
     @Test
     void aUserIdOfDotsDoesNotLeaveTheMemoryDirectory() {
-        new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS)).save(entry(UserId.of(".."), "role"));
+        new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS)).save(entry(UserId.of(".."), "role"));
 
         assertThat(dir.resolve("acme/memory/%2E%2E/role.md")).exists();
     }
 
     @Test
     void anAgentsEntriesLieInADirectoryOfTheirOwnAndComeBackWithTheirAgent() {
-        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS));
+        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS));
         AgentId secretary = AgentId.of("00000002-0000-0000-0000-000000000099");
         repo.save(entry(ALICE, "role"));
         repo.save(new MemoryEntry(ALICE, secretary, "role", MemoryType.PROJECT, "Travel desk", "c", null, null, null));
@@ -124,7 +124,7 @@ class FileUserMemoryRepositoryTest {
 
     @Test
     void findAllReadsEveryUsersDirectoryBackToTheirId() {
-        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.fixed(NS));
+        FileUserMemoryRepository repo = new FileUserMemoryRepository(dir, ScopeSupplier.withHome(NS));
         repo.save(entry(ALICE, "a"));
         repo.save(entry(UserId.of("bob"), "b"));
         repo.save(entry(UserId.of(".."), "c"));

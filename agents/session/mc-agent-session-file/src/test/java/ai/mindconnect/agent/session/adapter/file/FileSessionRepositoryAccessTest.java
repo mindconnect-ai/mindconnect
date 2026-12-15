@@ -37,7 +37,7 @@ class FileSessionRepositoryAccessTest {
                 .registerModule(new JavaTimeModule());
         AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.ownedBy(UserId.of("ada")));
         FileSessionRepository sessions = new FileSessionRepository(directory, json,
-                ScopeSupplier.fixed(new Namespace("test")), (action, type) -> readable.get());
+                ScopeSupplier.withHome(new Namespace("test")), (action, type) -> readable.get());
         List.of(owned("s1", "ada", null), owned("s2", "bob", null), owned("s3", "bob", "s1"), owned("s4", null, null))
                 .forEach(sessions::insert);
 

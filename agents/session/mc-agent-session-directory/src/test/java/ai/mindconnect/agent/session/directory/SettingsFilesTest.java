@@ -45,7 +45,7 @@ class SettingsFilesTest {
     @TempDir
     Path project;
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("default"));
+    private final ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("default"));
     private final SessionStore sessions = new DefaultSessionStore(new InMemorySessionRepository(scope),
             new InMemorySessionMessageRepository(scope, Clock.systemUTC()));
     private final JsonMapperFactory mappers = new JsonMapperFactory(java.util.List.of());

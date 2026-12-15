@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.tool;
 
-import ai.mindconnect.agent.api.service.ToolTestService;
+import ai.mindconnect.agent.admin.tool.ToolTestService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.DialogPatch;

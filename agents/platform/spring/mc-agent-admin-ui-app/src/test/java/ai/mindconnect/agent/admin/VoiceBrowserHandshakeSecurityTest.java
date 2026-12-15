@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -71,7 +72,12 @@ class VoiceBrowserHandshakeSecurityTest {
     }
 
     @Autowired MockMvc mvc;
-    @Autowired NamespaceService namespaces;
+    NamespaceService namespaces;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        namespaces = runtime.namespaceService();
+    }
 
     @Test
     void the_login_session_opens_the_browser_path() throws Exception {

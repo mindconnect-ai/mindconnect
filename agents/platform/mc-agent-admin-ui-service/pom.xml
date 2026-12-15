@@ -55,6 +55,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-task-queue</artifactId>
         </dependency>
+        <!-- SessionTask: which session and user a queued task works for. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-taskqueue</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-api</artifactId>
@@ -70,6 +75,10 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-session</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -95,6 +104,10 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-initialdata</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -177,11 +190,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-step-form</artifactId>
         </dependency>
-        <!-- What the screens do behind their endpoints, shared with the REST API. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-api-service</artifactId>
-        </dependency>
         <!-- What the admin UI shares with the chat UI. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -235,6 +243,16 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-builder</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-scripted-model</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

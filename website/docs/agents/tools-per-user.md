@@ -18,14 +18,14 @@ In an installation ([Many users and namespaces](./many-users.md)) a tool from th
 switched on for one user alone, without any agent naming it. From `UserToolDemo`:
 
 ```java
-try (ManagementRuntime mgmtRt = mgmtRuntime(data)) {
+try (LocalManagementRuntime runtime = runtime(data)) {
     // Users add only the tools their namespace lets them add; order_status is none of the readers allowed by default.
-    mgmtRt.runIn(anna, () -> mgmtRt.get(ToolRepository.class)
-            .save("order_status", ToolSettings.none().withUsersMayAdd(true)));
-    orderStatus = mgmtRt.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
+    runtime.in(Scope.system(acme)).get(ToolSettingsService.class)
+            .updateToolSettings("order_status", ToolSettings.none().withUsersMayAdd(true));
+    orderStatus = runtime.in(anna).ownToolService().create(NewUserTool.of("order_status")).id();
     System.out.println("1. order_status switched on for anna, not for bob");
-    System.out.println("   anna: " + ask(mgmtRt, anna, assistant, question));
-    System.out.println("   bob:  " + ask(mgmtRt, bob, assistant, question));
+    System.out.println("   anna: " + ask(runtime, anna, assistant, question));
+    System.out.println("   bob:  " + ask(runtime, bob, assistant, question));
 }
 ```
 
@@ -33,7 +33,8 @@ The choice is stored with the user; `setEnabled(id, false)` switches it off agai
 a user does the same on the [My tools](./admin-ui/index.md#my-tools) tab.
 
 A user adds only tools the namespace lets users add (`UserToolPolicy`): what the tool settings say
-(`ToolSettings.usersMayAdd`, **Users may add** in the Admin UI), else the read-only
+(`ToolSettings.usersMayAdd`, **Users may add** in the Admin UI, `ToolSettingsService` in a program; every user of
+the namespace reads them, its managers change them), else the read-only
 `UserToolPolicy.DEFAULT`. A row for any other tool stays stored but is left out of the chats; laid
 over a tool the agent already lists, a user's row still renames, pins or tightens it. A program that
 decides otherwise provides its own `UserToolPolicy` service.
@@ -176,8 +177,8 @@ the same lifecycle as a factory. What differs:
 - `toolNames()` and `isAvailable()` are asked on every lookup, so read the source there and keep
   them cheap (no network). `isAvailable() == false`, or an exception from it, hides the whole bundle.
 - `bind` runs on its own virtual thread after startup and is retried for about a minute when it
-  fails, so it may run alongside the first lookups and more than once. A host that starts in phases
-  sets `tools.warm-up-at-start` to `false` and calls `ToolRegistryPlugin.warmUp()` itself, as the
-  Spring runtime does.
+  fails, so it may run alongside the first lookups and more than once. It begins when the runtime
+  starts (`tools.warm-up-at-start`, on unless set); a host whose own services the tools use installs
+  the runtime first and starts it once they are up, as the Spring starter does.
 - Tool names are `group() + "_" + localName` by convention (`gmail_search_messages`); `create`
   returns `Optional.empty()` for a name it does not serve.

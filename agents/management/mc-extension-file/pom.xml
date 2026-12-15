@@ -18,6 +18,8 @@
         The stores of mc-extension-api on files, through mc-file-repo: a
         namespace's activation decisions, a brand's and the seeds installed, and
         FileExtensionPlugin, the extensions' plugin with its stores there.
+        On the class path it offers both plugins through ServiceLoader: a host that
+        has this module has the extensions, with or without Spring.
     </description>
 
     <dependencies>
@@ -60,6 +62,17 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- A runtime built by hand finds the extensions on the class path, as a host without a starter does. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-management-builder</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-loop-scripted-model</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

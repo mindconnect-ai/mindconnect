@@ -26,7 +26,7 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -45,13 +45,13 @@ class ManagementRuntimeBuilderTest {
     @TempDir
     Path data;
 
-    private ManagementRuntime runtime() {
+    private LocalManagementRuntime runtime() {
         return new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER)).dataDirectory(data).build();
     }
 
     @Test
     void a_built_runtime_answers_in_a_session() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ASSISTANT));
 
             assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
@@ -62,12 +62,12 @@ class ManagementRuntimeBuilderTest {
     @Test
     void an_agent_created_through_the_management_is_found_after_a_rebuild_on_the_same_data_directory() {
         ManagedAgent created;
-        try (ManagementRuntime before = runtime()) {
+        try (LocalManagementRuntime before = runtime()) {
             created = before.in(Scope.local()).agentManagement().create(ManagedAgent.of(ASSISTANT));
             assertThat(before.in(Scope.local()).agentManagement().findAgentByName("assistant")).map(ManagedAgent::id).contains(created.id());
         }
 
-        try (ManagementRuntime after = runtime()) {
+        try (LocalManagementRuntime after = runtime()) {
             assertThat(after.in(Scope.local()).agentManagement().findAgentById(created.id())).map(agent -> agent.definition().name()).contains("assistant");
         }
     }
@@ -92,7 +92,7 @@ class ManagementRuntimeBuilderTest {
                 "---\ndescription: Checks the build\n---\nYou verify.");
         ScriptedModel model = new ScriptedModel().alwaysAnswer(ANSWER);
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).home(home).build()) {
             Session session = SessionRuntimeUnderneath.of(runtime)
                     .sessionService().createSession(SessionSpec.of(ASSISTANT).inDirectory(project));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?");
@@ -131,7 +131,7 @@ class ManagementRuntimeBuilderTest {
             public void cancel(TurnId requestId) {
             }
         };
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class).build()) {
             Session session = SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ASSISTANT));
             assertThat(SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hello?")).isEqualTo(ANSWER);
@@ -145,7 +145,7 @@ class ManagementRuntimeBuilderTest {
     /** As a host does with its own users or namespaces: the kind is left out of the installation's, the host's own one stays. */
     @Test
     void a_plugin_of_a_kind_left_out_that_the_program_hands_over_is_installed() {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER))
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer(ANSWER))
                 .dataDirectory(data).without(NamespacePlugin.class).plugin(new NamespacePlugin()).build()) {
             assertThat(runtime.namespaceService().getNamespaces()).isNotNull();
         }

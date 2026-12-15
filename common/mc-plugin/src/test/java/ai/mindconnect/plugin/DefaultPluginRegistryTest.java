@@ -119,35 +119,103 @@ class DefaultPluginRegistryTest {
                 .hasMessageContaining("Clock -> Greeter -> Clock");
     }
 
-    @Test
-    void work_starts_once_and_only_when_the_host_says_so_after_every_plugin_has_started() {
-        List<String> said = new ArrayList<>();
-        for (String name : List.of("a", "b")) {
-            registry.install(new Plugin() {
-                @Override public String name() {
-                    return name;
-                }
-
-                @Override public void install(PluginRegistry into) {
-                }
-
-                @Override public void start() {
-                    said.add("start " + name);
-                }
-
-                @Override public void startWork() {
-                    said.add("work " + name);
-                }
+    /** A plugin whose start prepares {@code name} and then takes up its work, as hooks of {@link RegistryHook#START}. */
+    private static Plugin starting(String name, List<String> said) {
+        return plugin(name, into -> {
+            into.before(RegistryHook.START, started -> {
+                said.add("prepare " + name);
+                return BeforeOutcome.proceed(started);
             });
-        }
+            into.after(RegistryHook.START, (started, none) -> {
+                said.add("work " + name);
+                return none;
+            });
+            into.after(RegistryHook.CLOSE, (closing, none) -> {
+                said.add("close " + name);
+                return none;
+            });
+        });
+    }
 
-        assertThatThrownBy(registry::startWork).isInstanceOf(IllegalStateException.class);
+    @Test
+    void every_plugin_prepares_before_any_takes_up_its_work_and_the_start_happens_once() {
+        List<String> said = new ArrayList<>();
+        registry.add(starting("a", said)).add(starting("b", said));
+
         registry.start();
-        assertThat(said).containsExactly("start a", "start b");
-        registry.startWork();
-        registry.startWork();
+        registry.start();
 
-        assertThat(said).containsExactly("start a", "start b", "work a", "work b");
+        // The after-hooks in reverse, as nested calls: who prepared first takes up its work last.
+        assertThat(said).containsExactly("prepare a", "prepare b", "work b", "work a");
+    }
+
+    @Test
+    void a_failing_start_closes_what_started_and_the_registry_does_not_start_again() {
+        List<String> said = new ArrayList<>();
+        registry.add(starting("a", said));
+        registry.add(plugin("broken", into -> into.before(RegistryHook.START, started -> {
+            throw new IllegalStateException("cannot prepare");
+        })));
+        registry.add(starting("c", said));
+
+        assertThatThrownBy(registry::start).hasMessage("cannot prepare");
+
+        assertThat(said).containsExactly("prepare a", "close c", "close a");
+        assertThatThrownBy(registry::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("closed");
+        registry.close();
+        assertThat(said).containsExactly("prepare a", "close c", "close a");
+    }
+
+    @Test
+    void a_start_that_fails_its_checks_closes_the_registry_too() {
+        List<String> said = new ArrayList<>();
+        registry.add(starting("a", said));
+        registry.add(new Plugin() {
+            @Override public String name() {
+                return "needs-a-greeter";
+            }
+
+            @Override public Set<Class<?>> requires() {
+                return Set.of(Greeter.class);
+            }
+
+            @Override public void install(PluginRegistry registry) {
+            }
+        });
+
+        assertThatThrownBy(registry::start).hasMessageContaining("needs-a-greeter needs Greeter");
+
+        assertThat(said).containsExactly("close a");
+    }
+
+    @Test
+    void the_install_is_observed_and_only_observed() {
+        List<String> installed = new ArrayList<>();
+        registry.listen(RegistryHook.INSTALL, (plugin, none) -> installed.add(plugin.name()));
+        registry.listen(RegistryHook.INSTALL, (plugin, none) -> registry.provide(Clock.class, () -> () -> 12L));
+
+        registry.add(plugin("one", r -> { })).add(plugin("two", r -> { }));
+        assertThat(installed).as("added, installed once something is asked").isEmpty();
+
+        assertThat(registry.find(Clock.class)).isEmpty();
+        assertThat(installed).containsExactly("one", "two");
+        assertThat(registry.find(Clock.class)).isEmpty();
+        assertThatThrownBy(() -> registry.before(RegistryHook.INSTALL, plugin -> BeforeOutcome.proceed(plugin)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void a_plugin_looks_up_nothing_while_it_installs_but_its_settings() {
+        registry.add(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
+
+        DefaultPluginRegistry eager = new DefaultPluginRegistry();
+        eager.add(plugin("eager", r -> r.get(Greeter.class)));
+        assertThatThrownBy(eager::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("eager looks up Greeter");
+        registry.add(plugin("lazy", r -> {
+            r.setting(PERSISTENCE);
+            r.provide(Clock.class, () -> () -> r.get(Greeter.class).greet("noon").length());
+        }));
+        assertThat(registry.get(Clock.class).now()).isEqualTo("Hi noon".length());
     }
 
     @Test
@@ -191,8 +259,8 @@ class DefaultPluginRegistryTest {
 
     @Test
     void every_plugins_contribution_is_kept_in_the_order_contributed() {
-        registry.install(plugin("first", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
-        registry.install(plugin("second", r -> r.contribute(Greeter.class, name -> "Moin " + name)));
+        registry.add(plugin("first", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
+        registry.add(plugin("second", r -> r.contribute(Greeter.class, name -> "Moin " + name)));
 
         assertThat(registry.all(Greeter.class)).extracting(greeter -> greeter.greet("Ada"))
                 .containsExactly("Hi Ada", "Moin Ada");
@@ -379,7 +447,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void installing_a_plugin_lets_it_provide_and_hook() {
-        registry.install(plugin("polite", r -> {
+        registry.add(plugin("polite", r -> {
             r.provide(Greeter.class, () -> name -> "Good day, " + name);
             r.after(GREET, (name, greeting) -> greeting + ", pleased to meet you");
         }));
@@ -389,38 +457,8 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
-    void a_plugin_whose_dependency_is_not_installed_first_is_refused() {
-        class Base implements Plugin {
-            @Override public String name() {
-                return "base";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        }
-        Plugin needsBase = new Plugin() {
-            @Override public String name() {
-                return "extension";
-            }
-
-            @Override public Set<Class<? extends Plugin>> dependsOn() {
-                return Set.of(Base.class);
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        };
-
-        assertThatThrownBy(() -> registry.install(needsBase))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("extension needs Base");
-
-        registry.install(new Base()).install(needsBase);
-        assertThat(registry.plugin(Base.class).name()).isEqualTo("base");
-    }
-
-    @Test
     void starting_fails_and_names_every_service_a_plugin_requires_and_nobody_provides() {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override public String name() {
                 return "greeting";
             }
@@ -440,7 +478,7 @@ class DefaultPluginRegistryTest {
     @Test
     void a_required_service_may_be_provided_by_a_plugin_installed_later() {
         List<String> started = new ArrayList<>();
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override public String name() {
                 return "greeting";
             }
@@ -450,13 +488,13 @@ class DefaultPluginRegistryTest {
             }
 
             @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void start() {
-                started.add("greeting");
+                registry.before(RegistryHook.START, start -> {
+                    started.add("greeting");
+                    return BeforeOutcome.proceed(start);
+                });
             }
         });
-        registry.install(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
+        registry.add(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
 
         registry.start();
 
@@ -464,75 +502,27 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
-    void starting_fails_when_a_plugin_the_host_requires_is_missing() {
-        class Needed implements Plugin {
-            @Override public String name() {
-                return "needed";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-        }
-        registry.require(Needed.class);
-
-        assertThatThrownBy(registry::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("Needed");
-    }
-
-    @Test
-    void plugins_start_in_the_order_installed_and_close_in_reverse() {
-        List<String> lifecycle = new ArrayList<>();
-        for (String name : List.of("one", "two")) {
-            registry.install(new Plugin() {
-                @Override public String name() {
-                    return name;
-                }
-
-                @Override public void install(PluginRegistry registry) {
-                }
-
-                @Override public void start() {
-                    lifecycle.add("start " + name);
-                }
-
-                @Override public void close() {
-                    lifecycle.add("close " + name);
-                }
-            });
-        }
+    void plugins_close_in_reverse_of_the_order_installed_once() {
+        List<String> said = new ArrayList<>();
+        registry.add(starting("one", said)).add(starting("two", said));
 
         registry.start();
         registry.close();
+        registry.close();
 
-        assertThat(lifecycle).containsExactly("start one", "start two", "close two", "close one");
+        assertThat(said).containsExactly("prepare one", "prepare two", "work two", "work one", "close two", "close one");
     }
 
     @Test
     void a_plugin_that_fails_to_close_does_not_keep_the_others_open() {
         List<String> closed = new ArrayList<>();
-        registry.install(new Plugin() {
-            @Override public String name() {
-                return "tidy";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void close() {
-                closed.add("tidy");
-            }
-        });
-        registry.install(new Plugin() {
-            @Override public String name() {
-                return "stuck";
-            }
-
-            @Override public void install(PluginRegistry registry) {
-            }
-
-            @Override public void close() {
-                throw new IllegalStateException("cannot close");
-            }
-        });
+        registry.add(plugin("tidy", into -> into.after(RegistryHook.CLOSE, (closing, none) -> {
+            closed.add("tidy");
+            return none;
+        })));
+        registry.add(plugin("stuck", into -> into.after(RegistryHook.CLOSE, (closing, none) -> {
+            throw new IllegalStateException("cannot close");
+        })));
 
         registry.close();
 
@@ -543,7 +533,7 @@ class DefaultPluginRegistryTest {
     void a_plugin_cannot_be_installed_once_the_registry_has_started() {
         registry.start();
 
-        assertThatThrownBy(() -> registry.install(plugin("late", r -> { })))
+        assertThatThrownBy(() -> registry.add(plugin("late", r -> { })))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("late");
     }
 
@@ -620,8 +610,8 @@ class DefaultPluginRegistryTest {
     @Test
     void starting_fails_and_names_every_setting_that_is_required_and_not_set_or_cannot_be_read() {
         set(Map.of("timeout", "soon"));
-        registry.install(declaring("mail", Setting.text("mail.host", "the server mail is sent through")));
-        registry.install(declaring("steps", Setting.number("timeout", "seconds a step may take").defaultsTo(60),
+        registry.add(declaring("mail", Setting.text("mail.host", "the server mail is sent through")));
+        registry.add(declaring("steps", Setting.number("timeout", "seconds a step may take").defaultsTo(60),
                 PERSISTENCE));
 
         assertThatThrownBy(registry::start).isInstanceOf(IllegalStateException.class)
@@ -632,7 +622,7 @@ class DefaultPluginRegistryTest {
     @Test
     void a_setting_only_one_case_needs_is_not_asked_for_at_the_start_and_is_an_error_where_it_is_read() {
         Setting<Path> dataDir = Setting.path("data.dir", "where files are kept").whenNeeded();
-        registry.install(declaring("files", dataDir));
+        registry.add(declaring("files", dataDir));
 
         registry.start();
 
@@ -651,7 +641,7 @@ class DefaultPluginRegistryTest {
     @Test
     void a_key_no_plugin_declared_does_not_keep_the_host_from_starting() {
         set(Map.of("persistance", "postgres"));
-        registry.install(declaring("store", PERSISTENCE));
+        registry.add(declaring("store", PERSISTENCE));
 
         registry.start();
 
@@ -660,7 +650,7 @@ class DefaultPluginRegistryTest {
 
     @Test
     void the_registry_knows_every_setting_a_plugin_declared_or_read() {
-        registry.install(declaring("store", PERSISTENCE));
+        registry.add(declaring("store", PERSISTENCE));
         registry.setting(SKILL_PERSISTENCE);
 
         assertThat(registry.settings()).extracting(Setting::key)
@@ -669,33 +659,228 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_default_gives_way_to_a_service_provided_after_it() {
-        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
-        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+        registry.add(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.add(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
 
         assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
     }
 
     @Test
     void a_default_gives_way_to_a_service_provided_before_it() {
-        registry.install(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
-        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.add(plugin("store", r -> r.provide(Greeter.class, () -> name -> "Moin " + name)));
+        registry.add(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
 
         assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
     }
 
     @Test
-    void of_two_defaults_the_first_stays_and_alone_it_is_the_service() {
-        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
-        registry.install(plugin("other", r -> r.provideDefault(Greeter.class, () -> name -> "Moin " + name)));
+    void two_defaults_nobody_provides_over_fail_the_start_and_alone_one_is_the_service() {
+        registry.add(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+        registry.add(plugin("other", r -> r.provideDefault(Greeter.class, () -> name -> "Moin " + name)));
 
-        assertThat(registry.provides(Greeter.class)).isTrue();
+        assertThatThrownBy(registry::start).hasMessage("Greeter is provided twice: by core and by other. "
+                + "Give them one name, as alternatives of each other, or leave one out.");
+    }
+
+    // ── who wins where two plugins provide one service ──────────────────────
+
+    /** A plugin of a class of its own, as {@code prefer} names it. */
+    private static class Hello implements Plugin {
+        private final String greeting;
+
+        Hello(String greeting) {
+            this.greeting = greeting;
+        }
+
+        @Override public String name() {
+            return getClass().getSimpleName().toLowerCase();
+        }
+
+        @Override public void install(PluginRegistry registry) {
+            registry.provide(Greeter.class, () -> name -> greeting + " " + name);
+        }
+    }
+
+    private static final class Moin extends Hello {
+        Moin() {
+            super("Moin");
+        }
+    }
+
+    private static final class Hi extends Hello {
+        Hi() {
+            super("Hi");
+        }
+    }
+
+    @Test
+    void a_service_two_plugins_provide_fails_the_start_whatever_the_order() {
+        registry.add(new Hi());
+        registry.add(new Moin());
+        DefaultPluginRegistry moinFirst = new DefaultPluginRegistry();
+        moinFirst.add(new Moin());
+        moinFirst.add(new Hi());
+
+        assertThatThrownBy(registry::start).hasMessage("Greeter is provided twice: by hi and by moin. "
+                + "Give them one name, as alternatives of each other, or leave one out.");
+        assertThatThrownBy(moinFirst::start).hasMessageContaining("Greeter is provided twice: by moin and by hi.");
+    }
+
+    @Test
+    void a_plugin_another_installs_inside_its_own_install_is_installed_at_once() {
+        registry.add(plugin("outer", r -> r.add(new Hi())));
+
+        registry.start();
+
         assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
     }
 
     @Test
+    void every_double_is_named_at_once() {
+        registry.add(new Hi());
+        registry.add(new Moin());
+        registry.add(plugin("clock-a", r -> r.provide(Clock.class, () -> () -> 1)));
+        registry.add(plugin("clock-b", r -> r.provide(Clock.class, () -> () -> 2)));
+
+        assertThatThrownBy(registry::start).hasMessageContaining("Greeter is provided twice")
+                .hasMessageContaining("Clock is provided twice: by clock-a and by clock-b.");
+    }
+
+    // ── alternatives: one name, several implementations ─────────────────────
+
+    /** A plugin of the name "greeter" in one implementation, which provides, hooks and declares a setting. */
+    private static Plugin greeter(String implementation, List<String> installed) {
+        return new Plugin() {
+            @Override public String name() {
+                return "greeter";
+            }
+
+            @Override public String implementation() {
+                return implementation;
+            }
+
+            @Override public List<Setting<?>> settings() {
+                return List.of(Setting.text("greeter." + implementation + ".style", "how it greets").defaultsTo("plain"));
+            }
+
+            @Override public void install(PluginRegistry registry) {
+                installed.add(implementation);
+                registry.provide(Greeter.class, () -> name -> implementation + " " + name);
+                registry.before(GREET, input -> BeforeOutcome.proceed(input + "@" + implementation));
+            }
+        };
+    }
+
+    @Test
+    void of_one_name_added_once_that_one_is_installed() {
+        List<String> installed = new ArrayList<>();
+        registry.add(greeter("file", installed));
+
+        registry.start();
+
+        assertThat(installed).containsExactly("file");
+    }
+
+    @Test
+    void the_preferred_alternative_is_installed_whatever_the_order() {
+        List<String> installed = new ArrayList<>();
+        registry.add(greeter("file", installed));
+        registry.add(greeter("acme", installed));
+        registry.preferPlugin("greeter", "acme");
+        DefaultPluginRegistry acmeFirst = new DefaultPluginRegistry();
+        acmeFirst.preferPlugin("greeter", "acme");
+        acmeFirst.add(greeter("acme", installed));
+        acmeFirst.add(greeter("file", installed));
+
+        registry.start();
+        acmeFirst.start();
+
+        assertThat(installed).containsExactly("acme", "acme");
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("acme Ada");
+    }
+
+    @Test
+    void the_alternative_left_out_brings_no_service_hook_or_setting() {
+        List<String> installed = new ArrayList<>();
+        registry.add(greeter("file", installed));
+        registry.add(greeter("postgres", installed));
+        registry.preferPlugin("greeter", "postgres");
+
+        registry.start();
+
+        assertThat(installed).containsExactly("postgres");
+        assertThat(greet("Ada")).isEqualTo("Hello Ada@postgres");
+        assertThat(registry.settings()).extracting(Setting::key).contains("greeter.postgres.style")
+                .doesNotContain("greeter.file.style");
+    }
+
+    @Test
+    void alternatives_nothing_decides_fail_the_start_naming_both() {
+        registry.add(greeter("file", new ArrayList<>()));
+        registry.add(greeter("postgres", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessage("Plugin greeter comes as file and as postgres. "
+                + "Choose one with preferPlugin(\"greeter\", \"postgres\"), or leave one out.");
+    }
+
+    @Test
+    void preferring_an_alternative_nobody_added_fails_the_start() {
+        registry.preferPlugin("greeter", "acme");
+        registry.add(greeter("file", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessage("preferPlugin(\"greeter\", \"acme\") names no plugin added");
+    }
+
+    @Test
+    void a_plugin_added_twice_is_installed_once() {
+        List<String> installed = new ArrayList<>();
+        Plugin file = greeter("file", installed);
+        registry.add(file);
+        registry.add(file);
+
+        registry.start();
+
+        assertThat(installed).containsExactly("file");
+    }
+
+    @Test
+    void two_plugins_of_one_name_and_implementation_fail_the_start() {
+        registry.add(greeter("file", new ArrayList<>()));
+        registry.add(greeter("file", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessage("Plugin greeter is added 2 times as file and as file: two plugins "
+                + "of one name and implementation. Give each its own implementation(), or leave one out.");
+    }
+
+    @Test
+    void the_chosen_alternative_that_misses_a_service_fails_as_any_plugin_does() {
+        registry.add(new Plugin() {
+            @Override public String name() {
+                return "greeter";
+            }
+
+            @Override public String implementation() {
+                return "needy";
+            }
+
+            @Override public Set<Class<?>> requires() {
+                return Set.of(Clock.class);
+            }
+
+            @Override public void install(PluginRegistry r) {
+            }
+        });
+        registry.add(greeter("file", new ArrayList<>()));
+        registry.preferPlugin("greeter", "needy");
+
+        assertThatThrownBy(registry::start).hasMessageContaining("greeter needs Clock");
+    }
+
+    @Test
     void a_service_a_plugin_requires_is_there_when_a_default_offers_it() {
-        registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
-        registry.install(new Plugin() {
+        registry.add(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "needy";
@@ -719,7 +904,7 @@ class DefaultPluginRegistryTest {
     @Test
     void a_value_set_in_code_comes_before_what_a_source_holds() {
         set(Map.of("persistence", "file"));
-        registry.install(declaring("store", PERSISTENCE));
+        registry.add(declaring("store", PERSISTENCE));
 
         registry.set(PERSISTENCE, "postgres");
 
@@ -728,10 +913,10 @@ class DefaultPluginRegistryTest {
 
     @Test
     void hook_plugins_at_one_point_are_each_installed_and_each_runs() {
-        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name.trim())));
-        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]"));
-        registry.install(Plugin.around(GREET, (name, next) -> next.apply(name) + "?"));
-        registry.install(Plugin.after(GREET, (name, result) -> result + "!"));
+        registry.add(Plugin.before(GREET, name -> BeforeOutcome.proceed(name.trim())));
+        registry.add(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]"));
+        registry.add(Plugin.around(GREET, (name, next) -> next.apply(name) + "?"));
+        registry.add(Plugin.after(GREET, (name, result) -> result + "!"));
 
         assertThat(greet(" Ada ")).isEqualTo("[Hello Ada?]!");
     }
@@ -780,8 +965,8 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_plugin_installed_later_comes_first_with_a_lower_order() {
-        registry.install(plugin("settings-file", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
-        registry.install(plugin("company", r -> r.contribute(Greeter.class, name -> "Company " + name, Ordered.FIRST)));
+        registry.add(plugin("settings-file", r -> r.contribute(Greeter.class, name -> "Hi " + name)));
+        registry.add(plugin("company", r -> r.contribute(Greeter.class, name -> "Company " + name, Ordered.FIRST)));
 
         assertThat(greetings()).containsExactly("Company Ada", "Hi Ada");
     }
@@ -843,12 +1028,12 @@ class DefaultPluginRegistryTest {
 
     @Test
     void a_hook_plugin_installed_later_runs_first_with_a_lower_order() {
-        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-early")));
-        registry.install(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-company"), Ordered.FIRST));
-        registry.install(Plugin.after(GREET, (name, result) -> result + " [early]"));
-        registry.install(Plugin.after(GREET, (name, result) -> result + " [company]", Ordered.FIRST));
-        registry.install(Plugin.around(GREET, (name, next) -> "(" + next.apply(name) + ")"));
-        registry.install(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST));
+        registry.add(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-early")));
+        registry.add(Plugin.before(GREET, name -> BeforeOutcome.proceed(name + "-company"), Ordered.FIRST));
+        registry.add(Plugin.after(GREET, (name, result) -> result + " [early]"));
+        registry.add(Plugin.after(GREET, (name, result) -> result + " [company]", Ordered.FIRST));
+        registry.add(Plugin.around(GREET, (name, next) -> "(" + next.apply(name) + ")"));
+        registry.add(Plugin.around(GREET, (name, next) -> "[" + next.apply(name) + "]", Ordered.FIRST));
 
         assertThat(greet("Ada")).isEqualTo("[(Hello Ada-company-early)] [early] [company]");
     }

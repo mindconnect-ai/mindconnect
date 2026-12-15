@@ -11,10 +11,11 @@ import ai.mindconnect.agent.migration.MigrationRunner;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -33,11 +34,11 @@ final class StartupMigrationPlugin implements Plugin {
 
     private static final Logger log = LoggerFactory.getLogger(StartupMigrationPlugin.class);
 
-    private final ScopeSupplier scope;
+    private final ThreadBoundScopeSupplier scope;
     private final Namespace startup;
     private PluginRegistry registry;
 
-    StartupMigrationPlugin(ScopeSupplier scope, Namespace startup) {
+    StartupMigrationPlugin(ThreadBoundScopeSupplier scope, Namespace startup) {
         this.scope = scope;
         this.startup = startup;
     }
@@ -55,17 +56,18 @@ final class StartupMigrationPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        // The last to prepare: after every plugin's own first look at the stores.
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare), Ordered.LAST);
     }
 
-    @Override
-    public void start() {
+    private void prepare() {
         if (!registry.setting(ENABLED)) {
             return;
         }
         Consumer<Namespace> migrate = namespace -> {
             MigrationRunner migrationRunner = registry.get(MigrationRunner.class);
-            // The installation's own namespace, or the one a runtime fixed to it has: the first to be migrated.
-            boolean own = namespace.equals(startup) || !(scope instanceof ThreadBoundScopeSupplier);
+            // The installation's own namespace: the first to be migrated.
+            boolean own = namespace.equals(startup);
             List<AppliedMigration> ran = own ? migrationRunner.runWithInstallation() : migrationRunner.run();
             for (AppliedMigration applied : ran) {
                 log.info("Migration {} ({}) in namespace {}: {}", applied.id(), applied.version(),
@@ -74,17 +76,17 @@ final class StartupMigrationPlugin implements Plugin {
             log.info("Data of namespace {} at version {}", namespace.value(),
                     migrationRunner.dataVersion().orElse("(none migrated)"));
         };
-        if (scope instanceof ThreadBoundScopeSupplier bound) {
-            // As the system: the user whose request entered the namespace first must not narrow what is migrated.
-            NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data",
-                    namespace -> bound.runIn(Scope.of(namespace), () -> migrate.accept(namespace)));
-            bound.onBind(firstUse);
-            bound.runIn(Scope.of(startup), () -> {
-                firstUse.ensure(startup);
-            });
-        } else {
-            // A runtime fixed to one namespace migrates that one, as the system: the scope it was given may name a user.
-            scope.runAsSystem(() -> migrate.accept(scope.namespace()));
-        }
+        // As the system: the user whose request entered the namespace first must not narrow what is migrated.
+        NamespaceFirstUse firstUse = new NamespaceFirstUse("Migrating data",
+                namespace -> scope.runIn(systemIn(namespace), () -> migrate.accept(namespace)));
+        scope.onBind(firstUse);
+        scope.runIn(systemIn(startup), () -> firstUse.ensure(startup));
+    }
+
+    /** The system of {@code namespace}, with the attributes of the home scope where it is the home's. */
+    private Scope systemIn(Namespace namespace) {
+        return scope.home().filter(home -> home.namespace().equals(namespace))
+                .map(home -> Scope.system(namespace).withAttributes(home.attributes()))
+                .orElseGet(() -> Scope.system(namespace));
     }
 }

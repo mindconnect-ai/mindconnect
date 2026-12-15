@@ -106,7 +106,7 @@ class StoredSubAgentTest {
 
     /** A session runtime with the management plugin and nothing of the installation's assembly. */
     private static SessionRuntime plainRuntime(PluginRegistry registry, ModelGateway model, SubAgentInheritance own) {
-        ScopeSupplier scope = ScopeSupplier.fixed(Scope.of(new Namespace("test")));
+        ScopeSupplier scope = ScopeSupplier.withHome(Scope.of(new Namespace("test")));
         return new SessionRuntimeBuilder()
                 .registry(registry)
                 .modelGateway(model)

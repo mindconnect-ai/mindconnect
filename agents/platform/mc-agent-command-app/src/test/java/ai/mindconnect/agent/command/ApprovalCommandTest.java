@@ -24,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -229,7 +230,8 @@ class ApprovalCommandTest {
         assertThat(mc().run("cancel", session).exitCode()).isZero();
 
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
-                .dataDirectory(home.resolve("data")).setting(TaskQueuePlugin.RUN_WORKERS, false).build()) {
+                .dataDirectory(home.resolve("data")).setting(TaskQueuePlugin.RUN_WORKERS, false)
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE).build()) {
             assertThat(runtime.get(TurnService.class).findTurn(TurnId.of(turnId)).orElseThrow().status()).isEqualTo(TurnStatus.CANCELLED);
         }
         assertThat(project.resolve("notes.txt")).doesNotExist();

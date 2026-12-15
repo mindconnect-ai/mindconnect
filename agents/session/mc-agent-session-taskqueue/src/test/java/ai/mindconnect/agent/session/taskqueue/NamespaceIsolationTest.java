@@ -80,6 +80,8 @@ class NamespaceIsolationTest {
     private final List<LlmPrompt> requests = new CopyOnWriteArrayList<>();
     /** The organisation in the scope of each model call, in order. */
     private final List<String> organisations = new CopyOnWriteArrayList<>();
+    /** While set, the model does not answer until the turn is told to stop: the turn keeps running. */
+    private volatile boolean holdUntilCancelled;
     private final ScopeSupplier namespaces = new ThreadBoundScope();
     private final LocalTaskQueue queue = new LocalTaskQueue(new InMemoryTaskStore());
     private final PluginRegistry registry = new DefaultPluginRegistry();
@@ -87,7 +89,7 @@ class NamespaceIsolationTest {
 
     @BeforeEach
     void assemble_a_runtime_for_several_namespaces() {
-        registry.install(provides(into -> {
+        registry.add(provides(into -> {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
@@ -95,6 +97,10 @@ class NamespaceIsolationTest {
                                                   BooleanSupplier cancelRequested) {
                     requests.add(request);
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
+                    long deadline = System.currentTimeMillis() + 5_000;
+                    while (holdUntilCancelled && !cancelRequested.getAsBoolean() && System.currentTimeMillis() < deadline) {
+                        Thread.onSpinWait();
+                    }
                     return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
                 }
 
@@ -104,15 +110,14 @@ class NamespaceIsolationTest {
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         }));
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new TaskQueuePlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.start();
-        registry.startWork();
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {
             in(namespace, () -> {
@@ -180,6 +185,32 @@ class NamespaceIsolationTest {
     }
 
     @Test
+    void a_turn_cannot_be_cancelled_from_another_namespace() throws Exception {
+        holdUntilCancelled = true;
+        script.add(TurnMessage.assistant("Answer for A."));
+        TurnId running = in("a", () -> turns.submit(TurnRequest.text(SAME_ID, "Question of A"), TurnListener.NOBODY));
+        awaitModelAsked();
+
+        in("b", () -> {
+            turns.cancel(running);
+            return null;
+        });
+
+        Thread.sleep(100);
+        assertThat(queue.get(running.value()).orElseThrow().cancelRequested()).isFalse();
+        assertThat(queue.get("turn-close-" + running.value())).as("no closing task for a foreign turn").isEmpty();
+        assertThat(queue.children(running.value())).isEmpty();
+        assertThat(in("a", () -> turns.findTurn(running)).orElseThrow().status()).isEqualTo(TurnStatus.RUNNING);
+
+        in("a", () -> {
+            turns.cancel(running);
+            return null;
+        });
+
+        assertThat(in("a", () -> awaitEnd(running)).status()).isEqualTo(TurnStatus.CANCELLED);
+    }
+
+    @Test
     void without_a_namespace_nothing_is_submitted() {
         assertThatThrownBy(() -> turns.submit(TurnRequest.text(SAME_ID, "Question of nobody"), TurnListener.NOBODY))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("namespace");
@@ -239,6 +270,14 @@ class NamespaceIsolationTest {
                         || message.type() == TurnMessage.Type.TOOL_RESULT)
                 .map(TurnMessage::text)
                 .toList();
+    }
+
+    private void awaitModelAsked() throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        while (requests.isEmpty() && System.currentTimeMillis() < deadline) {
+            Thread.sleep(10);
+        }
+        assertThat(requests).as("the turn is running").isNotEmpty();
     }
 
     private Turn awaitEnd(TurnId turnId) {

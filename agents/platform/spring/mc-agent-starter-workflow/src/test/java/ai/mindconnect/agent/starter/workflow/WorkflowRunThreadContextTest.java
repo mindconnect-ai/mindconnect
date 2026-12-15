@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.workflow;
 
+import ai.mindconnect.agent.management.workflow.WorkflowCaller;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -25,9 +26,9 @@ class WorkflowRunThreadContextTest {
     private static final Namespace NS = new Namespace("team");
     private static final UserId DAVID = UserId.of("david");
 
-    private final ThreadBoundScopeSupplier scope = ThreadBoundScopeSupplier.strict();
+    private final ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
     private final RunThreadContext context =
-            new NamespacedWorkflowStoresAutoConfiguration.AdminRuns().workflowRunThreadContext(scope);
+            new WorkflowAdminRunAutoConfiguration.AdminRuns().workflowRunThreadContext(scope);
 
     @Test
     void aStreamedRunWorksInTheRequestsNamespaceAndActsForItsUser() {
@@ -73,18 +74,18 @@ class WorkflowRunThreadContextTest {
     }
 
     @Test
-    void anUnboundThreadIsNobodyEvenWithAFallbackScope() {
-        ThreadBoundScopeSupplier withFallback = ThreadBoundScopeSupplier.withFallback(Scope.of(NS, DAVID));
+    void anUnboundThreadOfAStrictScopeIsNobody() {
+        ThreadBoundScopeSupplier strict = ScopeSupplier.strict();
         RunThreadContext unbound =
-                new NamespacedWorkflowStoresAutoConfiguration.AdminRuns().workflowRunThreadContext(withFallback);
+                new WorkflowAdminRunAutoConfiguration.AdminRuns().workflowRunThreadContext(strict);
 
-        assertThat(unbound.call(() -> new WorkflowCaller(withFallback).of(null))).isEmpty();
+        assertThat(unbound.call(() -> new WorkflowCaller(strict).of(null))).isEmpty();
     }
 
     @Test
-    void aFixedScopeWithAUserActsForThem() {
-        ScopeSupplier fixedScope = ScopeSupplier.fixed(Scope.of(NS, DAVID));
-        RunThreadContext fixed = new NamespacedWorkflowStoresAutoConfiguration.AdminRuns()
+    void aHomeScopeWithAUserActsForThem() {
+        ThreadBoundScopeSupplier fixedScope = ScopeSupplier.withHome(Scope.of(NS, DAVID));
+        RunThreadContext fixed = new WorkflowAdminRunAutoConfiguration.AdminRuns()
                 .workflowRunThreadContext(fixedScope);
 
         assertThat(fixed.call(() -> new WorkflowCaller(fixedScope).of(null).flatMap(ToolCallScope::userId)))

@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Stored sessions and managed agents on files, as the versions before the rename wrote them. */
 class StoredKeysMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
 
     /** Each current key and the key it was stored under before. */
     private static final Map<String, String> EARLIER = Map.of(
@@ -105,7 +105,7 @@ class StoredKeysMigrationTest {
                 .doesNotContain("\"workingDirectory\"");
         earlier(agentFile);
 
-        assertThat(migration(ScopeSupplier.fixed(new Namespace("other"))).migrate())
+        assertThat(migration(ScopeSupplier.withHome(new Namespace("other"))).migrate())
                 .as("another namespace's run finds nothing of its own").contains("in 0 session(s) and 0 managed");
         assertThat(migration(SCOPE).migrate()).isEqualTo(
                 "Renamed stored keys to the Java names in 1 session(s) and 1 managed agent(s)");

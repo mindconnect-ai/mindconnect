@@ -1,10 +1,11 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
-import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -21,9 +22,7 @@ import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.plugin.Plugin;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.nio.file.Path;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import java.nio.charset.StandardCharsets;
@@ -45,7 +44,7 @@ import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
-import ai.mindconnect.agent.admin.namespace.NamespaceAccessInterceptor;
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -113,6 +112,7 @@ class AdminUiEndpointsOverHttpTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final String REFUSING = "/admin/test/refusing";
+    private static final String UNAVAILABLE = "/admin/test/unavailable";
     private static final String CSRF = "test-csrf-token";
     private static final String CONTROLLER_SCREEN = "/admin/test/controller-screen";
     private static final String BROWSER = "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8";
@@ -193,7 +193,10 @@ class AdminUiEndpointsOverHttpTest {
         }
     }
 
-    /** What the test adds to the router: a look at the scope a handler runs in, and a route the policy refuses. */
+    /**
+     * What the test adds to the router: a look at the scope a handler runs in, a route the policy refuses and one
+     * that refuses as a screen without trace persistence does.
+     */
     @TestConfiguration
     static class Probe {
 
@@ -232,6 +235,13 @@ class AdminUiEndpointsOverHttpTest {
         }
 
         @Bean
+        UiEndpoints unavailable() {
+            return router -> router.handle(UiRoute.get(UNAVAILABLE), request -> {
+                throw new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled");
+            });
+        }
+
+        @Bean
         UiEndpoints refusing() {
             return router -> router.handle(UiRoute.get(REFUSING), request -> {
                 throw new AccessDeniedException(AccessPrincipal.of(Scope.of(ACME, UserId.of("ann"))), AccessAction.USE,
@@ -242,15 +252,22 @@ class AdminUiEndpointsOverHttpTest {
 
     @Autowired MockMvc mvc;
     @Autowired UiRouter router;
-    @Autowired NamespaceService namespaces;
-    @Autowired FileStore fileStore;
+    NamespaceService namespaces;
+    FileStore fileStore;
     @Autowired ScopeSupplier scope;
-    @Autowired AgentManagement agents;
-    @Autowired LlmConfigService llmConfigs;
+    AgentManagement agents;
+    LlmConfigService llmConfigs;
     @Autowired McpRegistryAdmin mcpServers;
-    @Autowired SessionStarter sessionStarter;
-    /** Stands in for the trace service, so that it refuses as one without trace persistence does. */
-    @MockitoBean SessionTraceUiService traces;
+    @Autowired LocalManagementRuntime runtime;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        namespaces = runtime.namespaceService();
+        fileStore = runtime.get(FileStore.class);
+        agents = runtime.agentManagement();
+        llmConfigs = new ReadCheckedLlmConfigService(runtime.get(LlmConfigService.class),
+                () -> runtime.find(AccessGuard.class));
+    }
 
     @BeforeEach
     void namespace() {
@@ -277,6 +294,15 @@ class AdminUiEndpointsOverHttpTest {
                 .isEqualTo(Boolean.TRUE);
         assertThat(session.getAttribute("mindconnect.namespace.onboarded")).as("NamespaceOnboardingFilter ran")
                 .isEqualTo(Boolean.TRUE);
+    }
+
+    @Test
+    void theMemoriesScreenComesBackInTheAdminShell_withTheMenu() throws Exception {
+        mvc.perform(inAcme(get("/admin/memories")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.type").value("page"))
+                .andExpect(jsonPath("$.node.id").value("admin-layout"))
+                .andExpect(jsonPath("$.node.menu").exists());
     }
 
     @Test
@@ -522,10 +548,7 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void whatCannotBeShownNowIs503WithTheReason() throws Exception {
-        when(traces.list("s1", false)).thenThrow(
-                new DomainException(SessionUiService.UNAVAILABLE, "LLM call trace persistence is not enabled"));
-
-        mvc.perform(inAcme(get("/admin/sessions/s1/traces")).session(signedIn("ann"))
+        mvc.perform(inAcme(get(UNAVAILABLE)).session(signedIn("ann"))
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "text/plain;charset=UTF-8"))
@@ -539,9 +562,10 @@ class AdminUiEndpointsOverHttpTest {
         Files.writeString(work.resolve("notes.txt"), "hello ä");
         Path big = Files.createDirectories(work.resolve("big"));
         for (int i = 0; i <= SessionFileBrowser.MAX_ARCHIVE_FILES; i++) Files.writeString(big.resolve("f" + i), "x");
-        ManagedSession opened = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
-                () -> sessionStarter.startSession(agents.getAgents().stream().findFirst().orElseThrow().id(), UserId.of("ann"), null,
-                        work.toString(), List.of()));
+        ManagedAgent agent = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
+                () -> agents.getAgents().stream().findFirst().orElseThrow());
+        ManagedSession opened = runtime.in(Scope.of(ACME, UserId.of("ann"))).sessionManagement()
+                .createSession(agent.sessionSpec(UserId.of("ann")).inDirectory(work));
         String files = "/admin/sessions/" + opened.id().value() + "/files";
         String root = work.toRealPath().toString();
         MockHttpSession session = signedIn("ann");

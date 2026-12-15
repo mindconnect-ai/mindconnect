@@ -34,7 +34,10 @@ resolve from environment variables), see
 | `embeddings` | LM Studio (local), `EMBEDDING` | `text-embedding-nomic-embed-text-v1.5` | none — `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL` to override |
 | `openai-embeddings` | OpenAI, `EMBEDDING` | `text-embedding-3-small` | `OPENAI_API_KEY`, `OPENAI_EMBEDDING_MODEL` |
 | `speech-to-text` | OpenAI, `SPEECH_TO_TEXT` | `whisper-1` | `OPENAI_API_KEY`, `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL` |
+| `assemblyai-speech-to-text` | AssemblyAI, `SPEECH_TO_TEXT` | `assemblyai-stt-3-7` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`, `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` — not used unless `speech-to-text` points at it |
+| `assemblyai-voice-speech-to-text` | AssemblyAI Sync STT, `SPEECH_TO_TEXT` | `universal-3-6-pro` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_SYNC_BASE_URL` — one call per utterance, for the voice conversation once it is pointed there |
 | `text-to-speech` | OpenAI, `TEXT_TO_SPEECH` | `gpt-4o-mini-tts`, voice `nova` | `OPENAI_API_KEY`, `TEXT_TO_SPEECH_BASE_URL`, `TEXT_TO_SPEECH_MODEL` |
+| `assemblyai-text-to-speech` | AssemblyAI, `TEXT_TO_SPEECH` | `assemblyai-tts-1-1` | `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_TTS_BASE_URL`, `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL` — not used unless an agent, `mindconnect.voice.text-to-speech` or `text-to-speech` points at it |
 
 :::info `agent-default` is the default
 Every bundled agent references **`agent-default`**. It is an alias, not a
@@ -73,7 +76,7 @@ change its `llmConfigName` instead.
 
 | Field | Meaning |
 |-------|---------|
-| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY` or `FIREWORKS` |
+| `provider` | `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`, or `ASSEMBLYAI` (speech to text and text to speech only) |
 | `model` | Model id. `${VAR:default}` reads an env var with a fallback |
 | `baseUrl` | API endpoint. Optional: each provider knows its own (`LlmModelProvider.defaultBaseUrl()`), so set it only for a proxy, a local server, or an Azure resource |
 | `apiKey` | API key, usually injected from an env var |
@@ -196,8 +199,8 @@ mindconnect:
   REST API shows. The same holds for the name, the model and the base URL; the numbers take plain
   values.
 - **A provider of the application's own.** Besides ours, a config may name a provider the application
-  declares as beans: an `LlmModelProvider` with its id and defaults, and an `LlmModelBundle` that serves
-  its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
+  contributes through a `Plugin` bean: an `LlmModelProvider` with its id and defaults, and an
+  `LlmModelBundle` that serves its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
   testing a running server without a model.
 - **The default config.** Every agent names its config. A new agent created in the admin UI, through
   the REST API or by a workflow step without one gets the config `mindconnect.llm.default-config`

@@ -64,7 +64,7 @@ class StoredMessageFormatTest {
         copy(stored(), directory.resolve("default/sessions"));
         Map<Path, String> before = contents(messages);
         FileSessionMessageRepository repository = new FileSessionMessageRepository(directory, json,
-                ScopeSupplier.fixed(new Namespace("default")), Clock.systemUTC());
+                ScopeSupplier.withHome(new Namespace("default")), Clock.systemUTC());
 
         List<StoredMessage> read = repository.findBySession(SESSION);
         repository.restore(SESSION, read);
@@ -87,7 +87,7 @@ class StoredMessageFormatTest {
         copy(stored(), directory.resolve("default/sessions"));
         Map<Path, String> before = contents(messages);
         FileSessionMessageRepository repository = new FileSessionMessageRepository(directory, hosts,
-                ScopeSupplier.fixed(new Namespace("default")), Clock.systemUTC());
+                ScopeSupplier.withHome(new Namespace("default")), Clock.systemUTC());
 
         repository.restore(SESSION, repository.findBySession(SESSION));
 
@@ -100,7 +100,7 @@ class StoredMessageFormatTest {
         Path messages = directory.resolve("default/sessions").resolve(SESSION.value()).resolve("messages");
         copy(stored(), directory.resolve("default/sessions"));
         FileSessionMessageRepository repository = new FileSessionMessageRepository(directory, json,
-                ScopeSupplier.fixed(new Namespace("default")), Clock.systemUTC());
+                ScopeSupplier.withHome(new Namespace("default")), Clock.systemUTC());
 
         List<StoredMessage> ofTheTurn = repository.findByTurn(SESSION, TURN);
 
@@ -134,10 +134,10 @@ class StoredMessageFormatTest {
                                 "chart.png")), Instant.parse("2026-12-01T10:00:00Z")));
         Path plainBase = directory.resolve("plain");
         Path hostsBase = directory.resolve("hosts");
-        new FileSessionRepository(plainBase, json, ScopeSupplier.fixed(new Namespace("default")),
+        new FileSessionRepository(plainBase, json, ScopeSupplier.withHome(new Namespace("default")),
                 AccessFilterSupplier.ALL).updateSteering(SESSION, kept -> steering);
         FileSessionRepository written = new FileSessionRepository(hostsBase, hosts,
-                ScopeSupplier.fixed(new Namespace("default")), AccessFilterSupplier.ALL);
+                ScopeSupplier.withHome(new Namespace("default")), AccessFilterSupplier.ALL);
         written.updateSteering(SESSION, kept -> steering);
 
         String file = "default/sessions/" + SESSION.value() + "/steering.json";

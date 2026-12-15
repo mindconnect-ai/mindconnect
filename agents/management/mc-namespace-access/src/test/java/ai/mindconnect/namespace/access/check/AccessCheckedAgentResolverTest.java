@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AccessCheckedAgentResolverTest {
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+    private final ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
     private final AgentManagement agents = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
 
     private AgentResolver forSessionOf(UserId user) {

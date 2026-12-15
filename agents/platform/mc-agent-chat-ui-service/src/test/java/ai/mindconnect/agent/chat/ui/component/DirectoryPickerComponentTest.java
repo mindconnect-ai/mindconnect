@@ -2,7 +2,7 @@ package ai.mindconnect.agent.chat.ui.component;
 
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.chat.ChatFixture;
-import ai.mindconnect.agent.management.directory.WorkingDirBrowser;
+import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
 import ai.mindconnect.agent.SessionId;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -32,7 +32,7 @@ class DirectoryPickerComponentTest {
 
     @Test
     void theFieldShowsTheListedDirectory_andUseOpenAndAddSubmitIt() throws Exception {
-        var listing = new WorkingDirBrowser.Listing("/srv/users/u", "/srv/users/u/app", "/srv/users/u",
+        var listing = new WorkingDirectoryListing("/srv/users/u", "/srv/users/u/app", "/srv/users/u",
                 List.of("/srv/users/u/app/src", "/srv/users/u/app/my docs"), false);
 
         String out = json(DirectoryPickerComponent.form(SESSION, session(), Optional.empty(), listing));
@@ -59,7 +59,7 @@ class DirectoryPickerComponentTest {
 
     @Test
     void additionalDirectoriesAreListedWithARemoveEach() throws Exception {
-        var listing = new WorkingDirBrowser.Listing("/srv/users/u", "/srv/users/u", null, List.of(), false);
+        var listing = new WorkingDirectoryListing("/srv/users/u", "/srv/users/u", null, List.of(), false);
 
         String out = json(DirectoryPickerComponent.form(SESSION, session(), Optional.empty(), listing));
 
@@ -76,7 +76,7 @@ class DirectoryPickerComponentTest {
      */
     @Test
     void theChatsOwnFolderIsListedWithoutARemove() throws Exception {
-        var listing = new WorkingDirBrowser.Listing("/srv/users/u", "/srv/users/u", null, List.of(), false);
+        var listing = new WorkingDirectoryListing("/srv/users/u", "/srv/users/u", null, List.of(), false);
         String own = "/srv/users/u/sessions/" + SESSION.value();
 
         String out = json(DirectoryPickerComponent.form(SESSION,
@@ -90,12 +90,12 @@ class DirectoryPickerComponentTest {
 
     @Test
     void aTruncatedListingSaysSo_andNoAdditionalDirectoriesSaysSoToo() throws Exception {
-        var listing = new WorkingDirBrowser.Listing(null, "/home/u", "/home", List.of("/home/u/a"), true);
+        var listing = new WorkingDirectoryListing(null, "/home/u", "/home", List.of("/home/u/a"), true);
 
         String out = json(DirectoryPickerComponent.form(SESSION,
                 ChatFixture.session("u", null, null, List.of()), Optional.empty(), listing));
 
-        assertThat(out).contains("Only the first " + WorkingDirBrowser.MAX_ENTRIES + " folders are shown")
+        assertThat(out).contains("Only the first " + WorkingDirectoryListing.MAX_ENTRIES + " folders are shown")
                 .contains("None yet. Step into a folder above")
                 .contains("\"label\":\"Add u\"")
                 .doesNotContain("Anything under");

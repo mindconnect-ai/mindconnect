@@ -39,7 +39,9 @@ class BuilderMethodTest {
     void the_directory_builder_offers_every_method_of_the_session_builder_but_the_ones_it_leaves_out() {
         assertEquals(Set.of(), missing(LOCAL, Set.of(
                 "mcpServer(McpServer[])", "builtInTools(BuiltInTools)", "approvalMemory(ApprovalMemory)",
-                "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)", "workLater()",
+                "skillResolver(SkillResolver)", "agentResolver(AgentResolver)", "registry(PluginRegistry)",
+                // For a builder that builds on the session builder: this one installs nothing of its own first.
+                "registryWithSettings()",
                 // The home holds the data directory, and the sessions are kept on files there.
                 "dataDirectory(Path)")));
     }
@@ -49,16 +51,22 @@ class BuilderMethodTest {
         assertEquals(Set.of(), missing(MANAGEMENT, Set.of(
                 "toolResolver(ToolResolver)", "toolResolver(SessionToolResolver[])",
                 "builtInTools(BuiltInTools)", "mcpServer(McpServer[])", "skillDirectory(Path)",
-                "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)")));
+                "skillResolver(SkillResolver)", "agentDirectory(Path)", "agentResolver(AgentResolver)",
+                // It builds on the session builder's registry itself.
+                "registryWithSettings()")));
     }
 
     @Test
     void the_loop_builder_offers_every_method_of_the_session_builder_but_the_ones_of_sessions() {
         assertEquals(Set.of(), missing(LOOP, Set.of(
                 "toolResolver(SessionToolResolver[])", "inputGuard(InputGuard)", "outputGuard(OutputGuard)",
-                "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)", "workLater()",
+                "approvalMemory(ApprovalMemory)", "plugin(Plugin[])", "without(Class)", "registry(PluginRegistry)",
+                // A bare loop has no plugins to start: it is built ready.
+                "install()",
                 // A typed setting moves what plugins keep, and a bare loop has no plugins.
-                "dataDirectory(Path)", "setting(Object)", "setting(String, Object)")));
+                "dataDirectory(Path)", "setting(Object)", "setting(String, Object)",
+                "settingSource(SettingSource)", "registryWithSettings()",
+                "preferPlugin(String, String)")));
     }
 
     @Test

@@ -13,11 +13,11 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnStatus;
+import ai.mindconnect.agent.session.port.in.SessionHandle;
 import ai.mindconnect.agent.session.port.in.SessionListener;
-import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
-import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.ui.endpoint.UiEventSink;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,14 +32,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 
 /**
  * Chat UI tests: the watch draws every turn of the chat once, a turn begun unwatched late from the store, and
- * keeps the pages' questions in step with the turn service.
+ * keeps the pages' questions in step with the chat's handle.
  */
 class ChatSessionTreeWatcherTest {
 
@@ -56,8 +55,7 @@ class ChatSessionTreeWatcherTest {
     private final Map<TurnId, List<TurnMessage>> written = new java.util.HashMap<>();
     private final Map<TurnId, Turn> told = new java.util.HashMap<>();
 
-    private final SessionService sessionService = mock(SessionService.class, ChatSessionTreeWatcherTest::unexpected);
-    private final TurnService turnService = mock(TurnService.class, ChatSessionTreeWatcherTest::unexpected);
+    private final SessionHandle chat = mock(SessionHandle.class, ChatSessionTreeWatcherTest::unexpected);
 
     private static Object unexpected(InvocationOnMock call) {
         throw new UnsupportedOperationException(call.getMethod().getName());
@@ -65,16 +63,23 @@ class ChatSessionTreeWatcherTest {
 
     @BeforeEach
     void answer_what_the_watch_asks() {
+        doAnswer(call -> CHAT).when(chat).sessionId();
         doAnswer(call -> {
-            SessionListener listener = call.getArgument(1);
+            SessionListener listener = call.getArgument(0);
             listeners.add(listener);
             return (Subscription) () -> listeners.remove(listener);
-        }).when(sessionService).listen(eq(CHAT), any());
-        doAnswer(call -> Optional.ofNullable(unfinished)).when(turnService).findUnfinishedTurn(CHAT);
-        doAnswer(call -> open).when(turnService).getOpenInterruptions(CHAT);
-        doAnswer(call -> Optional.ofNullable(told.get(call.<TurnId>getArgument(0)))).when(turnService).findTurn(any());
-        doAnswer(call -> written.getOrDefault(call.<TurnId>getArgument(1), List.of()))
-                .when(turnService).getMessages(any(), any());
+        }).when(chat).listen(any());
+        doAnswer(call -> Optional.ofNullable(unfinished).map(turn -> handleOf(turn.id()))).when(chat).findUnfinishedTurn();
+        doAnswer(call -> open).when(chat).getOpenInterruptions();
+        doAnswer(call -> Optional.of(handleOf(call.getArgument(0)))).when(chat).findTurn(any());
+    }
+
+    private TurnHandle handleOf(TurnId turnId) {
+        TurnHandle turn = mock(TurnHandle.class, ChatSessionTreeWatcherTest::unexpected);
+        doAnswer(call -> turnId).when(turn).turnId();
+        doAnswer(call -> told.getOrDefault(turnId, turn(turnId))).when(turn).getTurn();
+        doAnswer(call -> written.getOrDefault(turnId, List.of())).when(turn).getMessages();
+        return turn;
     }
 
     private record Drawing(TurnId turn, boolean late, List<Object> heard) implements TurnListener {
@@ -104,10 +109,10 @@ class ChatSessionTreeWatcherTest {
     private final List<String> drawn = new ArrayList<>();
 
     private ChatSessionTreeWatcher watch() {
-        return new ChatSessionTreeWatcher(sessionService, turnService, CHAT, new ChatSessionTreeWatcher.Publisher() {
+        return new ChatSessionTreeWatcher(chat, new ChatSessionTreeWatcher.Publisher() {
             @Override
-            public TurnListener draw(TurnId turn, boolean late) {
-                Drawing drawing = new Drawing(turn, late, new ArrayList<>());
+            public TurnListener draw(TurnHandle turn, boolean late) {
+                Drawing drawing = new Drawing(turn.turnId(), late, new ArrayList<>());
                 drawings.add(drawing);
                 return drawing;
             }
@@ -162,7 +167,7 @@ class ChatSessionTreeWatcherTest {
         tell(text(CHAT, FIRST, "one"));
         Interruption question = question("c1", CHAT, FIRST);
         open = List.of(question);
-        doThrow(new IllegalStateException("The store hiccups")).when(turnService).getOpenInterruptions(CHAT);
+        doThrow(new IllegalStateException("The store hiccups")).when(chat).getOpenInterruptions();
 
         tell(asked(question));
         tellWaiting(turn(CHAT, FIRST, TurnStatus.INTERRUPTED, question));
@@ -172,7 +177,7 @@ class ChatSessionTreeWatcherTest {
                 .containsExactly(TurnStatus.INTERRUPTED, TurnStatus.CANCELLED);
         assertThat(drawings.getFirst().heard()).anyMatch(told -> told instanceof TurnEvent event
                 && event.event() instanceof TurnStreamEvent.MessageWritten);
-        doAnswer(call -> open).when(turnService).getOpenInterruptions(CHAT);
+        doAnswer(call -> open).when(chat).getOpenInterruptions();
         tell(text(CHAT, SECOND, "two"));
         tellEnded(turn(CHAT, SECOND, TurnStatus.COMPLETED));
         assertThat(drawn).as("the next look draws the card").containsExactly("asked c1");

@@ -138,13 +138,13 @@ final class TestDb {
         if (database != null) {
             registry.provide(DataSourceService.class, () -> name -> database);
         }
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(namespace));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(namespace));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
-        registry.install(new PgVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
+        registry.add(new PgVectorStorePlugin());
         return registry;
     }
 

@@ -5,7 +5,9 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.SessionStarter;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.scope.Namespace;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -20,6 +22,12 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Locale;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.nio.file.Files;
@@ -61,9 +69,14 @@ class VoiceInTheBrowserTest {
 
     @LocalServerPort int port;
     @Autowired TestRestTemplate rest;
-    @Autowired AgentManagement agents;
-    @Autowired SessionStarter sessionStarter;
+    AgentManagement agents;
+    @Autowired LocalManagementRuntime runtime;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        agents = runtime.agentManagement();
+    }
 
     @Test
     void the_composer_offers_a_voice_conversation_on_the_browser_path() throws Exception {
@@ -99,6 +112,25 @@ class VoiceInTheBrowserTest {
         assertThat(((WebSocketHandshakeException) refused.getCause()).getResponse().statusCode()).isEqualTo(403);
     }
 
+    @Test
+    void the_connection_is_not_compressed_though_the_browser_asks_for_it() throws Exception {
+        try (var socket = new Socket("127.0.0.1", port)) {
+            socket.getOutputStream().write(("GET /chat/voice HTTP/1.1\r\nHost: 127.0.0.1:" + port
+                    + "\r\nOrigin: http://127.0.0.1:" + port + "\r\nUpgrade: websocket\r\nConnection: Upgrade"
+                    + "\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ=="
+                    + "\r\nSec-WebSocket-Extensions: permessage-deflate; client_max_window_bits\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
+            List<String> answer = new ArrayList<>();
+            for (String line = reader.readLine(); line != null && !line.isEmpty(); line = reader.readLine()) {
+                answer.add(line.toLowerCase(Locale.ROOT));
+            }
+
+            assertThat(answer.getFirst()).startsWith("http/1.1 101");
+            assertThat(answer).noneMatch(line -> line.startsWith("sec-websocket-extensions"));
+        }
+    }
+
     private CompletableFuture<WebSocket> connect(String origin, LinkedBlockingQueue<String> frames) {
         return HttpClient.newHttpClient().newWebSocketBuilder()
                 .header("Origin", origin)
@@ -120,7 +152,8 @@ class VoiceInTheBrowserTest {
 
     /** With authentication off every request runs as the dev user, in the default namespace. */
     private ManagedSession devUsersChat() throws Exception {
-        return scope.callIn(Scope.local(), () -> sessionStarter.startSession(agents.getAgents().stream().findFirst().orElseThrow().id(),
-                UserId.of("mc_user"), null, null, List.of()));
+        ManagedAgent agent = scope.callIn(Scope.local(), () -> agents.getAgents().stream().findFirst().orElseThrow());
+        return runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("mc_user"))).sessionManagement()
+                .createSession(agent.sessionSpec(UserId.of("mc_user")));
     }
 }

@@ -32,7 +32,7 @@ class TurnTaskOutcomeMigrationTest {
 
     private TurnTaskOutcomeMigration migration() {
         return new TurnTaskOutcomeMigration(new FileStoredDocuments(data, json,
-                ScopeSupplier.fixed(new Namespace("local"))));
+                ScopeSupplier.withHome(new Namespace("local"))));
     }
 
     @Test

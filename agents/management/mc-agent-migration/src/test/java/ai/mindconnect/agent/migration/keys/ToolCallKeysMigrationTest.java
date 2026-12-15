@@ -33,7 +33,7 @@ import static org.assertj.core.api.Assertions.tuple;
 /** Message files as the versions before the rename wrote them: a call named its name {@code name}. */
 class ToolCallKeysMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
     private static final SessionId SESSION = SessionId.of("s1");
 
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
@@ -67,7 +67,7 @@ class ToolCallKeysMigrationTest {
         }
         assertThat(String.join("", files().values())).contains("\"name\":\"read_file\"").doesNotContain("\"toolName\"");
 
-        assertThat(migration(ScopeSupplier.fixed(new Namespace("other"))).migrate())
+        assertThat(migration(ScopeSupplier.withHome(new Namespace("other"))).migrate())
                 .as("another namespace's run finds nothing of its own").endsWith("in 0 message(s)");
         assertThat(migration(SCOPE).migrate()).isEqualTo("Renamed the name of tool calls to toolName in 1 message(s)");
 

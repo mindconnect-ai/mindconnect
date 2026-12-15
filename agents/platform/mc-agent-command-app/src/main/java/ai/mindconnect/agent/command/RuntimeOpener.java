@@ -4,14 +4,14 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptRenderer;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.filerepo.FileRepoException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -48,7 +48,7 @@ final class RuntimeOpener {
      * @throws CommandException with {@link ExitCode#IN_USE} when the data directory is still held by
      *                          another process once {@code wait} is over
      */
-    ManagementRuntime open(Path home, Duration wait, boolean turn) {
+    LocalManagementRuntime open(Path home, Duration wait, boolean turn) {
         Instant deadline = Instant.now().plus(wait);
         while (true) {
             try {
@@ -83,22 +83,23 @@ final class RuntimeOpener {
      * that runs a turn, so queued work is not started and cut off; approvals wait as long as the call
      * says, because a later process answers them.
      */
-    private ManagementRuntime build(Path home, boolean turn) {
+    private LocalManagementRuntime build(Path home, boolean turn) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder()
                 .registry(registry)
                 .home(home)
                 .setting(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit)
                 .setting(ToolRegistryPlugin.WARM_UP_AT_START, false)
                 .setting(TaskQueuePlugin.RUN_WORKERS, turn)
-                .without(SessionTitleGeneratorPlugin.class)
-                // Stored agents write their instructions as Pebble templates, as the Spring apps render them.
-                .promptRenderer(new PebblePromptRenderer());
+                // A turn waiting for an approval is answered by a later call: the queue keeps it on files.
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
+                // Stored agents' instructions are Pebble templates: mc-agent-loop-pebble on the class path renders them.
+                .without(SessionTitleGeneratorPlugin.class);
         defaultModel = model.configure(builder, home, turn);
         return builder.build();
     }
 
     /** Uses every store the commands use and the start did not once, which takes its lock; closes the runtime when one is held elsewhere. */
-    private ManagementRuntime claimed(ManagementRuntime runtime) {
+    private LocalManagementRuntime claimed(LocalManagementRuntime runtime) {
         try {
             runtime.in(Scope.local()).sessionManagement().getSessions(SessionSpec.LOCAL_USER);
             runtime.namespaceService().getNamespaces();

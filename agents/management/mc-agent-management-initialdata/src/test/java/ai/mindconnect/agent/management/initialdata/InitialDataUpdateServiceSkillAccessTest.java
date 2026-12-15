@@ -43,7 +43,7 @@ class InitialDataUpdateServiceSkillAccessTest {
     private static final UserId MANAGER = UserId.of("max");
     private static final UserId BEN = UserId.of("ben");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private final AccessGuard managersManage = new AccessGuard() {
         @Override
         public boolean allows(AccessAction action, AccessResource what) {

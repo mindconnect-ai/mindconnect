@@ -20,7 +20,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** Workflow definitions on files as the versions before wrote them, steps named by class. */
 class WorkflowStepTypesMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
 
     private final ObjectMapper json = new JsonMapperFactory(List.of()).create();
 
@@ -70,7 +70,7 @@ class WorkflowStepTypesMigrationTest {
         assertThat(Files.readString(current)).as("the current form is left as it is").isEqualTo(currentText);
         assertThat(Files.readString(elsewhere)).as("another namespace waits for its own run").contains("@class");
         assertThat(migration(SCOPE).migrate()).as("a second run").contains("in 0 workflow(s)");
-        assertThat(migration(ScopeSupplier.fixed(new Namespace("other"))).migrate()).contains("in 1 workflow(s)");
+        assertThat(migration(ScopeSupplier.withHome(new Namespace("other"))).migrate()).contains("in 1 workflow(s)");
     }
 
     @Test

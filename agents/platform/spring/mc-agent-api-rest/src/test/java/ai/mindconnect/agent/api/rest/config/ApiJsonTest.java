@@ -18,7 +18,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
 import ai.mindconnect.agent.session.domain.WaitingMessage;
 import com.fasterxml.jackson.databind.JsonNode;

@@ -41,7 +41,7 @@ class ProjectAgentPluginTest {
     @Test
     void an_agent_that_names_no_sub_agent_is_offered_the_projects_agents() throws IOException {
         PluginRegistry registry = registry();
-        registry.install(new ProjectAgentPlugin());
+        registry.add(new ProjectAgentPlugin());
         Session session = sessionWithVerifier();
 
         List<ToolDefinition> offered = offered(registry, session);
@@ -61,7 +61,7 @@ class ProjectAgentPluginTest {
 
     private static PluginRegistry registry() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new SubAgentPlugin());
+        registry.add(new SubAgentPlugin());
         return registry;
     }
 

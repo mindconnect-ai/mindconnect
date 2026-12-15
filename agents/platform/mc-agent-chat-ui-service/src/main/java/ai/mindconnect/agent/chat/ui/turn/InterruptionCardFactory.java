@@ -3,8 +3,8 @@ package ai.mindconnect.agent.chat.ui.turn;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.component.InterruptionCardComponent;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.session.domain.Session;
-import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.ui.shared.SessionTextFormat;
 import ai.mindconnect.ui.model.UiList;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,11 +21,11 @@ import java.util.Optional;
 final class InterruptionCardFactory {
 
     private final ObjectMapper objectMapper;
-    private final SessionService sessionService;
+    private final SessionManagement sessionManagement;
 
-    InterruptionCardFactory(ObjectMapper objectMapper, SessionService sessionService) {
+    InterruptionCardFactory(ObjectMapper objectMapper, SessionManagement sessionManagement) {
         this.objectMapper = objectMapper;
-        this.sessionService = sessionService;
+        this.sessionManagement = sessionManagement;
     }
 
     List<UiList.Item> cards(SessionId chat, List<Interruption> open) {
@@ -49,8 +49,8 @@ final class InterruptionCardFactory {
         if (askingSessionId == null || askingSessionId.equals(chat)) {
             return null;
         }
-        return sessionService.findSession(askingSessionId)
-                .flatMap(Session::subAgentSessionName)
+        return sessionManagement.findSession(askingSessionId)
+                .flatMap(ManagedSession::subAgentSessionName)
                 .orElse(askingSessionId.value());
     }
 }

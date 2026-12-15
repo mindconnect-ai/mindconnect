@@ -1,14 +1,15 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.management.initialdata.InitialDataUpdateService;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SharedSetting;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
@@ -29,16 +30,14 @@ public class InitialDataLoader implements ApplicationRunner {
 
     private final NamespaceSeeding seeding;
     private final InitialDataUpdateService initialDataUpdateService;
-    private final ScopeSupplier scope;
+    private final ThreadBoundScopeSupplier scope;
     private final Namespace startupNamespace;
 
-    public InitialDataLoader(NamespaceSeeding seeding, InitialDataUpdateService initialDataUpdateService,
-                             ObjectProvider<ScopeSupplier> scope,
-                             @Value("${mindconnect.namespace:local}") String startupNamespace) {
-        this.seeding = seeding;
-        this.initialDataUpdateService = initialDataUpdateService;
-        this.scope = scope.getIfAvailable();
-        this.startupNamespace = new Namespace(startupNamespace);
+    public InitialDataLoader(AdminUi adminUi, ThreadBoundScopeSupplier scope, PluginRegistry registry) {
+        this.seeding = adminUi.installationAdminUi().namespaceSeeding();
+        this.initialDataUpdateService = adminUi.installationAdminUi().initialDataUpdateService();
+        this.scope = scope;
+        this.startupNamespace = new Namespace(registry.setting(SharedSetting.NAMESPACE));
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */

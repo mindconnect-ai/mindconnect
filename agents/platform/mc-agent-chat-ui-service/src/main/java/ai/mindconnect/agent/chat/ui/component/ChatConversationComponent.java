@@ -5,7 +5,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiList;

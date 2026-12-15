@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.user.port.in.NotificationService;
 import ai.mindconnect.user.adapter.memory.InMemoryNotificationRepository;
 import ai.mindconnect.user.domain.Notification;
 import ai.mindconnect.user.domain.NotificationId;
@@ -8,8 +10,6 @@ import ai.mindconnect.user.domain.NotificationLevel;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -21,7 +21,8 @@ class NotificationUiServiceTest {
 
     private final DefaultNotificationService notifications =
             new DefaultNotificationService(new InMemoryNotificationRepository());
-    private final NotificationUiService service = new NotificationUiService(() -> Optional.of(notifications));
+    private final NotificationUiService service = new NotificationUiService(
+            RegistryRuntime.offering(NotificationService.class, notifications));
 
     @Test
     void dismissing_somebody_elses_notice_answers_like_a_missing_one_and_leaves_it() throws Exception {

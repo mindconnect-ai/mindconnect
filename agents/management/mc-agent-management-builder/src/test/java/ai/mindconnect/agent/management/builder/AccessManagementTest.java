@@ -27,7 +27,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
@@ -55,12 +55,12 @@ class AccessManagementTest {
 
     private final List<AccessChange> changes = new ArrayList<>();
 
-    private ManagementRuntime runtime() {
+    private LocalManagementRuntime runtime() {
         return runtime(Plugin.of("no-rule", registry -> { }));
     }
 
-    private ManagementRuntime runtime(Plugin rule) {
-        ManagementRuntime runtime = new ManagementRuntimeBuilder()
+    private LocalManagementRuntime runtime(Plugin rule) {
+        LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
                 .without(SessionTitleGeneratorPlugin.class)
                 .plugin(Plugin.of("audit", registry -> registry.contribute(AccessAuditListener.class,
@@ -86,7 +86,7 @@ class AccessManagementTest {
 
     @Test
     void a_manager_keeps_the_groups_and_grants_and_every_change_is_told() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
             var anna = runtime.namespaceService().actor(ANNA).email();
 
@@ -107,7 +107,7 @@ class AccessManagementTest {
 
     @Test
     void a_manager_invites_promotes_demotes_and_removes_a_member_and_every_change_is_told() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
             var carol = runtime.namespaceService().actor(CAROL).email();
             var erin = runtime.namespaceService().address("erin");
@@ -132,7 +132,7 @@ class AccessManagementTest {
 
     @Test
     void the_namespace_services_own_rules_hold_the_creator_stays_an_admin() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
             var carol = runtime.namespaceService().actor(CAROL).email();
 
@@ -145,7 +145,7 @@ class AccessManagementTest {
 
     @Test
     void a_member_who_does_not_manage_the_namespace_changes_no_member() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement annas = runtime.in(Scope.of(ACME, ANNA)).accessManagement();
             var bob = runtime.namespaceService().actor(BOB).email();
 
@@ -159,7 +159,7 @@ class AccessManagementTest {
 
     @Test
     void anybody_who_does_not_manage_the_namespace_is_refused() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement annas = runtime.in(Scope.of(ACME, ANNA)).accessManagement();
 
             assertThatThrownBy(annas::getGroups).isInstanceOf(AccessDeniedException.class);
@@ -172,8 +172,30 @@ class AccessManagementTest {
     }
 
     @Test
+    void the_system_keeps_the_groups_and_grants_and_nobody_keeps_none() {
+        try (LocalManagementRuntime runtime = runtime()) {
+            AccessManagement systems = runtime.in(Scope.system(ACME)).accessManagement();
+            AccessManagement nobodys = runtime.in(Scope.of(ACME)).accessManagement();
+
+            systems.setGroupMembers("support", Set.of(Email.of("anna@acme.example")));
+            systems.setGrants(AccessResource.Agent.of("helpdesk"), Set.of("group:support"), AccessAction.USE);
+            assertThat(systems.getGroups()).containsKey("support");
+            assertThat(systems.getGrants(AccessResource.Agent.of("helpdesk"))).hasSize(1);
+
+            assertThatThrownBy(nobodys::getGroups).isInstanceOfAny(AccessDeniedException.class,
+                    IllegalStateException.class);
+            assertThatThrownBy(() -> nobodys.deleteGroup("support")).isInstanceOfAny(AccessDeniedException.class,
+                    IllegalStateException.class);
+            assertThatThrownBy(() -> nobodys.clearGrants(AccessResource.Agent.of("helpdesk")))
+                    .isInstanceOfAny(AccessDeniedException.class, IllegalStateException.class);
+            assertThat(systems.getGroups()).containsKey("support");
+            assertThat(systems.getGrants(AccessResource.Agent.of("helpdesk"))).hasSize(1);
+        }
+    }
+
+    @Test
     void a_restricted_agent_is_listed_and_run_only_for_those_it_is_granted_to() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             var carol = runtime.in(Scope.of(ACME, CAROL));
             carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helpdesk", "any")
                     .withDescription("Helps.").withInstructions("You help.")));
@@ -195,7 +217,7 @@ class AccessManagementTest {
 
     @Test
     void with_overlapping_grants_each_ones_list_check_and_open_by_name_agree() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             bank(runtime);
 
             // bank_* is Anna's, bank_x Bob's as well: a grant that names somebody lets them, one of those is enough.
@@ -211,7 +233,7 @@ class AccessManagementTest {
         Plugin daveUsesBankX = Plugin.of("dave-uses-bank-x", registry -> registry.contribute(AccessRule.class,
                 AccessRule.on(AccessResource.Agent.class, (who, action, agent) -> who.is(DAVE)
                         && agent.name().equals("bank_x") ? AccessVote.ALLOW : AccessVote.ABSTAIN)));
-        try (ManagementRuntime runtime = runtime(daveUsesBankX)) {
+        try (LocalManagementRuntime runtime = runtime(daveUsesBankX)) {
             bank(runtime);
 
             seesExactly(runtime, DAVE, "bank_x", "writer");
@@ -221,7 +243,7 @@ class AccessManagementTest {
 
     @Test
     void renaming_or_deleting_an_agent_takes_the_grants_on_its_name_along() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             bank(runtime);
             var carol = runtime.in(Scope.of(ACME, CAROL));
             ManagedAgent bankX = carol.agentManagement().findAgentByName("bank_x").orElseThrow();
@@ -244,7 +266,7 @@ class AccessManagementTest {
 
     @Test
     void a_restricted_model_is_refused_as_a_users_choice_while_an_agent_stored_on_it_still_runs() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             var carol = runtime.in(Scope.of(ACME, CAROL));
             carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("deep", "premium")
                     .withDescription("Thinks.").withInstructions("You think.")));
@@ -271,7 +293,7 @@ class AccessManagementTest {
 
     @Test
     void a_grant_gives_use_alone_while_one_stored_with_another_action_stays_readable_and_in_force() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
             String anna = AccessGrant.user(runtime.namespaceService().actor(ANNA).email());
             assertThatThrownBy(() -> carols.setGrants(AccessResource.Agent.of("helpdesk"), Set.of(anna),
@@ -297,7 +319,7 @@ class AccessManagementTest {
 
     @Test
     void a_bare_name_among_grantees_and_members_is_qualified_as_an_invitation_is_and_a_non_address_refused() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             AccessManagement carols = runtime.in(Scope.of(ACME, CAROL)).accessManagement();
             var dave = runtime.namespaceService().address("dave");
 
@@ -317,7 +339,7 @@ class AccessManagementTest {
 
     @Test
     void the_open_default_namespace_takes_no_grant_as_everyone_manages_it() {
-        try (ManagementRuntime runtime = runtime()) {
+        try (LocalManagementRuntime runtime = runtime()) {
             Namespace open = runtime.namespaceService().defaultNamespace();
             assertThat(runtime.namespaceService().defaultIsOpen()).isTrue();
             AccessManagement annas = runtime.in(Scope.of(open, ANNA)).accessManagement();
@@ -329,7 +351,7 @@ class AccessManagementTest {
     }
 
     /** bank_x, bank_y and writer; bank_* granted to Anna, bank_x to Bob. */
-    private static void bank(ManagementRuntime runtime) {
+    private static void bank(LocalManagementRuntime runtime) {
         var carol = runtime.in(Scope.of(ACME, CAROL));
         for (String name : BANK) {
             carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of(name, "any")
@@ -342,9 +364,9 @@ class AccessManagementTest {
     }
 
     /** {@code user}'s list is exactly {@code visible}, and finding each by id and by name, and opening it, agree. */
-    private static void seesExactly(ManagementRuntime runtime, UserId user, String... visible) {
+    private static void seesExactly(LocalManagementRuntime runtime, UserId user, String... visible) {
         var theirs = runtime.in(Scope.of(ACME, user));
-        var system = runtime.in(Scope.of(ACME));
+        var system = runtime.in(Scope.system(ACME));
         assertThat(theirs.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
                 .as(user.value() + "'s list").containsExactlyInAnyOrder(visible);
         for (ManagedAgent agent : system.agentManagement().getAgents()) {

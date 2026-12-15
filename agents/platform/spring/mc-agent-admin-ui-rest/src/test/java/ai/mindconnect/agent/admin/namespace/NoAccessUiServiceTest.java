@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin.namespace;
 
+import ai.mindconnect.agent.admin.ui.rest.web.NamespaceOnboardingFilter;
+
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.branding.BrandedDocuments;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;

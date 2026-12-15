@@ -25,8 +25,8 @@ Each level builds on the one before; take the first that does what you need.
 |-------|---------|---------|
 | Sessions | `SessionRuntimeBuilder` | `runtime.openSession(spec)` hands out a `SessionHandle` to ask, stream and answer in; stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
 | Directories | `DirectorySessionRuntimeBuilder` | the same, set up from a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
-| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` (or `current()` in a web request) is a `ScopedManagement` whose sessions come as a `ManagedSessionHandle` |
-| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
+| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; its services act for the calling thread's scope, `runtime.in(scope)` for one fixed scope, and its sessions come as a `ManagedSessionHandle` |
+| Spring Boot | `mc-agent-starter-session` | the management runtime as a bean (`LocalManagementRuntime`, also injected as `ManagementRuntime`), configured by `mindconnect.*` properties |
 
 [Choose your level](./agents/choose-your-level.md) explains the choice;
 [Modules](./agents/modules.md) lists the dependency each takes, and
@@ -48,8 +48,8 @@ Each level builds on the one before; take the first that does what you need.
   developer's `allow` cannot loosen a company's `deny`.
 - **A waiting turn survives a restart** when both the sessions and the turns'
   queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and
-  `plugin(new FileTaskQueuePlugin())` (`RestartDemo`), `ManagementRuntimeBuilder`
-  on files (it installs both; one process per data directory), or Spring Boot
+  `plugin(new FileTaskQueuePlugin())` and `task-queue.persistence=file` (`RestartDemo`), `ManagementRuntimeBuilder`
+  on files with `task-queue.persistence=file` (one process per data directory), or Spring Boot
   with `mindconnect.task-queue.persistence=file` or `postgres` beside sessions
   on files or in Postgres. A new runtime over the same data finds the turn that
   waits for an approval and finishes it. The queue is in memory unless you

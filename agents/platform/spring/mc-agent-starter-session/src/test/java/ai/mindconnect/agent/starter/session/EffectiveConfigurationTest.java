@@ -83,7 +83,7 @@ class EffectiveConfigurationTest {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
                     assertThat(registry.get(ScopeSupplier.class).namespace().value()).isEqualTo("acme");
 
-                    SessionService sessions = context.getBean(SessionService.class);
+                    SessionService sessions = context.getBean(PluginRegistry.class).get(SessionService.class);
                     Session root = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     assertThat(dataDirectory.resolve("acme/sessions/" + root.id().value() + "/runtime-session.json"))
                             .exists();
@@ -96,7 +96,7 @@ class EffectiveConfigurationTest {
                     }
                     assertThat(traces.findBySession(root.id())).hasSize(3);
 
-                    context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
+                    context.getBean(PluginRegistry.class).get(AgentManagement.class).create(ManagedAgent.of(HELPER));
                     AgentDefinition caller = HELPER.withSubAgents(List.of("helper"));
                     Session child = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER).childOf(root.id()));
                     Session grandchild = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER).childOf(child.id()));
@@ -115,6 +115,6 @@ class EffectiveConfigurationTest {
                 });
     }
 
-    /** The file store a file installation keeps its uploads in when no backend is named. */
-    private static final String FILE_STORE = "FilesystemFileStore";
+    /** The file store as the access plugin hands it out; its backend is the setting {@code fileStoreBackend}. */
+    private static final String FILE_STORE = "AccessCheckedFileStore";
 }

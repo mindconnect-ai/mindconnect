@@ -75,7 +75,7 @@ class FileMcpServerRepositoryTest {
                 { "id": "gmail", "target": { "type": "process", "command": ["a"] } }
                 """);
 
-        assertThat(new FileMcpServerRepository(base, ScopeSupplier.fixed(new Namespace("other")), new JsonMapperFactory(List.of())).findAll()).isEmpty();
+        assertThat(new FileMcpServerRepository(base, ScopeSupplier.withHome(new Namespace("other")), new JsonMapperFactory(List.of())).findAll()).isEmpty();
     }
 
     @Test
@@ -159,7 +159,7 @@ class FileMcpServerRepositoryTest {
     }
 
     private FileMcpServerRepository repository() {
-        return new FileMcpServerRepository(base, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of()));
+        return new FileMcpServerRepository(base, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of()));
     }
 
     private void write(String name, String json) throws IOException {

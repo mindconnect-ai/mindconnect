@@ -135,6 +135,8 @@
         <module>llm/mc-llm-gateway-api</module>
         <module>llm/mc-llm-management-api</module>
         <module>llm/mc-llm-model-standard</module>
+        <module>llm/mc-llm-model-assemblyai</module>
+        <module>llm/mc-llm-model-scripted</module>
         <module>llm/mc-llm-model-catalog</module>
         <module>llm/mc-llm-management</module>
         <module>llm/mc-llm-gateway</module>
@@ -184,6 +186,7 @@
         <module>agents/management/mc-agent-management-skill</module>
         <module>agents/management/mc-agent-management-skill-file</module>
         <module>agents/management/mc-agent-management-skill-pg</module>
+        <module>agents/management/mc-agent-management-workflow</module>
         <module>agents/tools/core/mc-agent-tools-todo</module>
         <module>agents/tools/core/mc-agent-tools-todo-pg</module>
         <module>agents/tools/core/mc-agent-tools-usermemory</module>
@@ -247,6 +250,7 @@
         <module>agents/platform/spring/mc-agent-starter-virtual-env</module>
         <module>agents/tools/mcp/mc-mcp-gateway-pg</module>
         <module>agents/tools/mcp/mc-agent-tools-mcp</module>
+        <module>agents/platform/mc-mcp-gateway-admin-ui-service</module>
         <module>agents/platform/spring/mc-mcp-gateway-admin-ui-rest</module>
         <module>agents/platform/mc-agent-api-service</module>
         <module>agents/platform/mc-agent-ui-shared</module>
@@ -259,6 +263,7 @@
         <module>agents/platform/spring/mc-agent-voice-websocket</module>
         <module>agents/platform/spring/mc-agent-starter-voice</module>
         <module>agents/platform/spring/mc-agent-chat-ui-rest</module>
+        <module>agents/platform/mc-agent-registry-admin-ui-service</module>
         <module>agents/platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-app</module>

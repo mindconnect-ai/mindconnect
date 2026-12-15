@@ -61,6 +61,15 @@ object instead of dropping them.
 - **Response Reviewers** — the agents an answer passes through before the user
   sees it, in the order of the ticked rows (move them up and down). Offered:
   the agents in the `reviewer` group.
+- **Voice** — the section at the end: **Speech to text** and **Text to
+  speech**, the LLM configs a [voice conversation](../voice.md#per-agent) with
+  this agent transcribes and speaks with (dictation in the chat transcribes with
+  the first too). Offered: the configs of that type, and the aliases that lead
+  to one. **Default** is the installation's. A config the agent names that no
+  longer exists is shown as missing and stays chosen until you pick another.
+  **Greeting** is a text the agent says when a voice conversation opens, before
+  the user says anything ([Greeting](../voice.md#greeting)); empty for none.
+  Saving keeps the other entries of the agent's `voice` metadata.
 
 Tools are **not** part of this form — they're managed on the detail view's
 Tools tab. Editing is the same form in "edit" mode; **Copy** pre-fills it from

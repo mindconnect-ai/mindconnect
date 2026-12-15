@@ -29,7 +29,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
  *
  * <p>Works in the namespace of whoever calls, like the runtime. The one a
  * plugin provides knows owners, not who may do what; the one a
- * {@link ScopedManagement} hands out asks the installation's access policy
+ * {@link ManagementRuntime} hands out asks the installation's access policy
  * for the scope's principal before each call.
  */
 public interface SessionManagement {

@@ -1,20 +1,25 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
+import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
 import ai.mindconnect.agent.plugin.review.ResponseReviewPlugin;
 import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiFieldGroup;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiLink;
 import ai.mindconnect.ui.model.UiList;
@@ -25,7 +30,7 @@ import java.util.List;
 
 /**
  * Agent screens: the create/edit form of an agent definition, with group, sub-agent and reviewer
- * candidates from all agents.
+ * candidates from all agents, and the voice section with the agent's speech configs and greeting.
  */
 public final class AgentFormComponent implements UiComponent {
 
@@ -61,10 +66,11 @@ public final class AgentFormComponent implements UiComponent {
     public UiNode render() {
         boolean isNew = agent == null;
 
+        List<LlmConfig> configs = llmConfigService.getConfigs();
         List<UiField.Option> llmOptions = new java.util.ArrayList<>();
         String model = isNew ? defaultModel : definition.modelSettings().model();
         if (model == null) llmOptions.add(UiField.Option.of("", "Choose a config"));
-        llmConfigService.getConfigs().forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
+        configs.forEach(c -> llmOptions.add(UiField.Option.of(c.name(), c.label())));
         if (model != null && llmOptions.stream().noneMatch(option -> option.getValue().equals(model))) {
             llmOptions.add(UiField.Option.of(model, model + " (missing)"));
         }
@@ -157,6 +163,12 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("Off for agents the host calls on its own, like a title generator "
                                 + "or a summarizer: they are not offered as a sub-agent and "
                                 + "run_agent refuses them"))
+                .field(UiField.bool(Indexing.METADATA_KEY, "Add uploaded files to the search index",
+                        !isNew && Indexing.ofAgent(definition.metadata()) == Indexing.SEARCH_INDEX)
+                        .asEditable()
+                        .hint("Recommended for agents that work with large documents: a file attached in a chat "
+                                + "is also indexed for vector_search, which needs an embedding model. Off: the "
+                                + "agent reads it with the document tools"))
                 .field(UiField.multiselect("responseReviewers", "Response Reviewers",
                         reviewers, reviewerOptions)
                         .orderable()
@@ -164,6 +176,7 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("Agents that review and may rewrite the response, in order. "
                                 + "Offered: the agents in the '" + AgentSetting.REVIEWER_GROUP
                                 + "' group — file an agent there to make it a candidate"))
+                .content(voiceGroup(configs))
                 .action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew
                                 ? AgentRoutes.create(id())
@@ -191,6 +204,37 @@ public final class AgentFormComponent implements UiComponent {
                 .sorted()
                 .forEach(names::add);
         return names.stream().map(n -> UiField.Option.of(n, existing.contains(n) ? n : n + " (missing)")).toList();
+    }
+
+    private UiFieldGroup voiceGroup(List<LlmConfig> configs) {
+        AgentVoiceSetting voice = agent == null ? AgentVoiceSetting.of()
+                : AgentVoiceSetting.ofAgent(definition.metadata());
+        return UiFieldGroup.of(id() + "-voice", "Voice")
+                .hint("The LLM configs a voice conversation with this agent transcribes and speaks with; the chat's "
+                        + "dictation transcribes with its speech-to-text config too. Default: the installation's")
+                .field(UiField.select(AgentVoiceSetting.SPEECH_TO_TEXT, "Speech to text", orEmpty(voice.speechToText()),
+                                speechOptions(configs, LlmConfigType.SPEECH_TO_TEXT, voice.speechToText()))
+                        .asEditable())
+                .field(UiField.select(AgentVoiceSetting.TEXT_TO_SPEECH, "Text to speech", orEmpty(voice.textToSpeech()),
+                                speechOptions(configs, LlmConfigType.TEXT_TO_SPEECH, voice.textToSpeech()))
+                        .asEditable())
+                .field(UiField.textarea(AgentVoiceSetting.GREETING, "Greeting", orEmpty(voice.greeting()))
+                        .asEditable()
+                        .hint("Spoken when a voice conversation opens, before the user says anything. Empty: none"));
+    }
+
+    private static List<UiField.Option> speechOptions(List<LlmConfig> configs, LlmConfigType type, String chosen) {
+        List<UiField.Option> options = new java.util.ArrayList<>();
+        options.add(UiField.Option.of("", "Default"));
+        AgentVoiceSetting.configsOfType(configs, type).forEach(c -> options.add(UiField.Option.of(c.name(), c.label())));
+        if (chosen != null && options.stream().noneMatch(option -> option.getValue().equals(chosen))) {
+            options.add(UiField.Option.of(chosen, chosen + " (missing)"));
+        }
+        return options;
+    }
+
+    private static String orEmpty(String name) {
+        return name == null ? "" : name;
     }
 
     private boolean isSelf(String name) {

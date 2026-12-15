@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.rest.config.HostJson;
-import ai.mindconnect.agent.api.service.SessionFileService;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -36,7 +38,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -53,10 +54,8 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -65,12 +64,8 @@ import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -140,17 +135,33 @@ class SessionApiControllerStreamTest {
         });
         when(management.getMessages(any())).thenAnswer(call -> registry.get(SessionStore.class)
                 .getHistory(call.<SessionId>getArgument(0)).stream().map(ManagedMessage::of).toList());
-        SessionApiController controller = new SessionApiController(new SessionTurnService(registry),
-                new TurnFrameStream(registry), registry, mock(SessionStarter.class),
-                new SessionFileService(new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
-                        new JsonMapperFactory(List.of(new IdJsonModule()))), java.util.Optional::empty,
-                        java.util.Optional::empty, registry, new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,         java.util.Optional::empty, registry), dir.toString(),
-                        java.util.Optional::empty, java.util.Optional::empty),
-                mock(SessionAccess.class), HostJson.MAPPER);
+        ManagementRuntime scoped = sessionsOf(runtime, management);
+        when(scoped.scope()).thenReturn(Scope.of(new Namespace("test"), UserId.of("alice")));
+        SessionApiController controller = new SessionApiController(scoped,
+                new SessionSse(scoped, new TurnFrameStream(registry), HostJson.MAPPER));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         callers.actAs("alice");
+    }
+
+    /** The session runtime's handles as the management runtime in the request's scope hands them out. */
+    private static ManagementRuntime sessionsOf(SessionRuntime runtime, SessionManagement management) {
+        ManagementRuntime scoped = mock(ManagementRuntime.class);
+        ManagedSession alices = mock(ManagedSession.class);
+        when(alices.userId()).thenReturn(UserId.of("alice"));
+        when(scoped.openExistingSession(any())).thenAnswer(call -> runtime.openExistingSession(call.getArgument(0))
+                .map(handle -> {
+                    ManagedSessionHandle managed = mock(ManagedSessionHandle.class,
+                            org.mockito.AdditionalAnswers.delegatesTo(handle));
+                    org.mockito.Mockito.doReturn(alices).when(managed).getManagedSession();
+                    return managed;
+                }));
+        when(scoped.sessionManagement()).thenReturn(management);
+        when(scoped.turnService()).thenAnswer(call -> runtime.turnService());
+        when(management.findSession(any())).thenAnswer(call -> runtime.sessionService()
+                .findSession(call.<SessionId>getArgument(0)).map(found -> mock(ManagedSession.class)));
+        return scoped;
     }
 
     @AfterEach

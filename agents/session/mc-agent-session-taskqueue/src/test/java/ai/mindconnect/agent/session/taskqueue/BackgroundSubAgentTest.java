@@ -119,7 +119,7 @@ class BackgroundSubAgentTest {
 
     @BeforeEach
     void assemble_the_runtime() {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "namespace-fixed";
@@ -127,22 +127,21 @@ class BackgroundSubAgentTest {
 
             @Override
             public void install(PluginRegistry into) {
-                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
                 into.provide(ModelGateway.class, () -> model);
             }
         });
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
+        registry.add(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash()))));
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
-        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));

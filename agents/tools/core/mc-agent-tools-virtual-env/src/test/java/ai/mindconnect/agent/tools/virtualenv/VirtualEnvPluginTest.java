@@ -38,7 +38,7 @@ class VirtualEnvPluginTest {
     @Test
     void without_a_server_the_tools_stay_on_this_machine() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new VirtualEnvPlugin());
+        registry.add(new VirtualEnvPlugin());
 
         assertThat(registry.find(WorkspaceProvider.class)).isEmpty();
         assertThat(registry.find(OnBehalfTokens.class)).isEmpty();
@@ -50,7 +50,7 @@ class VirtualEnvPluginTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.set(VirtualEnvPlugin.URL, "http://localhost:9120");
         registry.set(VirtualEnvPlugin.ISSUER, "mindconnect-test");
-        registry.install(new VirtualEnvPlugin());
+        registry.add(new VirtualEnvPlugin());
 
         assertThat(registry.find(WorkspaceProvider.class)).containsInstanceOf(VirtualEnvWorkspaceProvider.class);
         assertThat(registry.find(OnBehalfTokens.class)).hasValueSatisfying(tokens ->

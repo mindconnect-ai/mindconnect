@@ -3,8 +3,8 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
-import ai.mindconnect.agent.api.service.FileUsageService.FileUsage;
-import ai.mindconnect.agent.api.service.VectorStoreContents.StoreSummary;
+import ai.mindconnect.agent.admin.vectorstore.FileUsageService.FileUsage;
+import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents.StoreSummary;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
@@ -31,6 +31,13 @@ import java.util.stream.Collectors;
 final class VectorStoreOverviewPage {
 
     public static final String HEADER_ID = "vs-header";
+    static final String NOT_INSTALLED = "Vector stores are not set up in this installation.";
+
+    static UiPage notInstalled() {
+        UiStack page = UiStack.of("vs-shell").child(UiList.of(HEADER_ID, "Vector Stores").icon("database"))
+                .child(UiText.of("vs-not-installed", NOT_INSTALLED).withCssClass("task-card-body"));
+        return UiPage.of(VectorStoreRoutes.LIST.url(), page);
+    }
 
     private final List<VectorStoreTemplate> templates;
     private final List<IndexView> indexes;

@@ -71,6 +71,20 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-file</artifactId>
         </dependency>
+        <!-- The credentials users attach, installation-wide like the users, on files unless their
+             PersistenceSetting says otherwise; and how they stand in JSON. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-file</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-credentials-jackson</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-toolregistry</artifactId>
@@ -142,16 +156,32 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-migration</artifactId>
         </dependency>
+        <!-- The areas beside the agents every installation has: uploads, attachments, workflows, transcription,
+             and the models of the stored LLM configs where the host brings a model bundle. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-filestore</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-persistence</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-management</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-gateway</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- The LLM configs, to show the registry hands out their checked store. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-llm-management</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>
@@ -162,6 +192,11 @@
         <dependency>
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

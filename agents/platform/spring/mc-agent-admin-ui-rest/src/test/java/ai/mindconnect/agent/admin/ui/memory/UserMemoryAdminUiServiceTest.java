@@ -5,7 +5,9 @@ import ai.mindconnect.agent.admin.ui.profile.UserMemoryComponent.Row;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRepository;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
@@ -13,7 +15,6 @@ import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.auth.Oversight;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -23,6 +24,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.lang.reflect.Proxy;
 import java.time.Clock;
 import java.util.List;
 import java.util.Map;
@@ -145,8 +147,7 @@ class UserMemoryAdminUiServiceTest {
 
     @Test
     void withoutTheMemoryThePageSaysSo() throws Exception {
-        assertThat(json(new UserMemoryAdminUiService(Optional::empty, Optional::empty, oversight(openDefault(), false),
-                callers()).list(null, null))).contains("keeps no memory");
+        assertThat(json(new UserMemoryAdminUiService(runtime(openDefault(), false, false)).list(null, null))).contains("keeps no memory");
     }
 
     @Test
@@ -188,27 +189,31 @@ class UserMemoryAdminUiServiceTest {
     }
 
     private UserMemoryAdminUiService service(NamespaceService namespaces, boolean authEnabled) {
-        return new UserMemoryAdminUiService(() -> Optional.of(memory), Optional::empty, oversight(namespaces, authEnabled),
-                callers());
-    }
-
-    private CurrentCaller callers() {
-        return new CurrentCaller(() -> Optional.of(() -> Optional.ofNullable(caller.get())), true, "nobody");
+        return new UserMemoryAdminUiService(runtime(namespaces, authEnabled, true));
     }
 
     private static DefaultNamespaceService openDefault() {
         return new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     }
 
-    private static Oversight oversight(NamespaceService namespaces, boolean authEnabled) {
+    /**
+     * The runtime of the caller in the default namespace, with the installation's access rules: without sign-in the
+     * open default namespace's users oversee. It knows no agents, and keeps the memory only if {@code withMemory}.
+     */
+    private LocalManagementRuntime runtime(NamespaceService namespaces, boolean authEnabled, boolean withMemory) {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(NamespaceService.class, () -> namespaces);
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(Namespace.DEFAULT));
-        // The installation's rules, as the runtime has them; without sign-in the open default namespace's users oversee.
+        registry.provide(ScopeSupplier.class, () -> () -> Scope.of(Namespace.DEFAULT, caller.get()));
+        if (withMemory) {
+            registry.provide(UserMemoryService.class, () -> memory);
+        }
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
-        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+        registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
-        return new Oversight(registry);
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        return (LocalManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[] {LocalManagementRuntime.class}, (proxy, method, args) ->
+                        method.getName().equals("agentManagement") ? null : method.invoke(runtime, args));
     }
 
     private static String json(Object node) throws Exception {

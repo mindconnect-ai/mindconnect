@@ -35,7 +35,7 @@ public final class DiceToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> scope) {
         DiceRollRepository store = diceRollRepository;
         return new DiceTool(new Random(), store == null ? roll -> { } : store::append);
     }

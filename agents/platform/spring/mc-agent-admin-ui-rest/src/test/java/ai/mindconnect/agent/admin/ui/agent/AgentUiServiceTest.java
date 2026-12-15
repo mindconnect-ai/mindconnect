@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.llm.management.adapter.memory.InMemoryLlmConfigRepository;
@@ -65,10 +69,10 @@ class AgentUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier namespace = ScopeSupplier.withHome(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")),
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")),
                 java.time.Clock.systemUTC());
         var store = new DefaultSessionStore(sessionRepository, messages);
         agents = new RepositoryAgentManagement(agentRepository);
@@ -81,15 +85,20 @@ class AgentUiServiceTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
+        registry.provide(ScopeSupplier.class,
+                () -> () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller));
+        registry.provide(ai.mindconnect.agent.access.port.in.AccessGuard.class, RegistryRuntime::ownerWrites);
         registry.start();
-        service = new AgentUiService(new AgentService(registry),
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        service = new AgentUiService(new DefaultAgentEditingService(registry),
                 new ai.mindconnect.llm.management.service.DefaultLlmConfigService(new InMemoryLlmConfigRepository(
                         TenantScope.local()),
                                 new ai.mindconnect.llm.management.adapter.memory.InMemoryLlmPriceRepository(
                                         TenantScope.local())), json,
-                Optional::empty,
-                new AgentDetailLoader(registry, Optional::empty,
-                        new JsonMapperFactory(List.of()), (binding, caller) -> Optional.empty()),
+                runtime,
+                new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime),
+                        new JsonMapperFactory(List.of()), (binding, owner) -> Optional.empty(),
+                        new SessionOwnership(runtime)),
                 TestAccess.definitionAccess(namespaces,
                         () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));
         namespaces.create("test", null, UserId.of("alice"));

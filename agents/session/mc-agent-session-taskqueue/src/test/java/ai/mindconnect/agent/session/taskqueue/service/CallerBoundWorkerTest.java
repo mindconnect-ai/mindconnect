@@ -31,7 +31,7 @@ class CallerBoundWorkerTest {
         Scope requested = TokenGroupAttribute.carry(Scope.of(ACME, SAM).withAttribute("org", "acme-ltd"),
                 List.of("support", "billing"));
 
-        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.fixed(requested));
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(requested));
 
         assertThat(payload.get(CallerBoundWorker.ATTRIBUTES)).isEqualTo(Map.of("org", "acme-ltd"));
         assertThat(payload.get(CallerBoundWorker.TOKEN_GROUPS)).isEqualTo(List.of("support", "billing"));
@@ -53,6 +53,48 @@ class CallerBoundWorkerTest {
         assertThat(old.attribute("org")).contains("acme-ltd");
         assertThat(TokenGroupAttribute.groupsOf(CallerBoundWorker.scopeOf(task(unreadable))))
                 .as("what is no list carries none").isEmpty();
+    }
+
+    @Test
+    void a_task_the_system_submitted_runs_as_the_system() {
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.system(ACME)));
+
+        assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(true);
+        assertThat(CallerBoundWorker.scopeOf(task(payload))).isEqualTo(Scope.system(ACME));
+        assertThat(CallerBoundWorker.callerOf(task(payload))).isEqualTo(payload);
+        Map<String, Object> asText = new LinkedHashMap<>(payload);
+        asText.put(CallerBoundWorker.SYSTEM, "true");
+        assertThat(CallerBoundWorker.scopeOf(task(asText)).isSystem()).as("a store that keeps text").isTrue();
+    }
+
+    @Test
+    void a_task_nobody_submitted_runs_as_nobody() {
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.of(ACME)));
+
+        assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(false);
+        Scope running = CallerBoundWorker.scopeOf(task(payload));
+        assertThat(running.isSystem()).isFalse();
+        assertThat(running.userIfAny()).isEmpty();
+    }
+
+    @Test
+    void a_task_a_user_submitted_runs_as_that_user() {
+        Map<String, Object> payload = CallerBoundWorker.caller(ScopeSupplier.withHome(Scope.of(ACME, SAM)));
+
+        assertThat(payload.get(CallerBoundWorker.SYSTEM)).isEqualTo(false);
+        assertThat(CallerBoundWorker.scopeOf(task(payload))).isEqualTo(Scope.of(ACME, SAM));
+        Map<String, Object> marked = payload();
+        marked.put(CallerBoundWorker.SYSTEM, true);
+        assertThat(CallerBoundWorker.scopeOf(task(marked))).as("a user is never the system").isEqualTo(Scope.of(ACME, SAM));
+    }
+
+    @Test
+    void a_task_stored_before_the_mark_without_a_user_was_the_systems() {
+        Map<String, Object> old = new LinkedHashMap<>(Map.of(CallerBoundWorker.NAMESPACE, ACME.value()));
+
+        assertThat(CallerBoundWorker.scopeOf(task(old))).isEqualTo(Scope.system(ACME));
+        assertThat(CallerBoundWorker.callerOf(task(old)).get(CallerBoundWorker.SYSTEM)).isEqualTo(true);
+        assertThat(CallerBoundWorker.scopeOf(task(payload()))).as("with a user").isEqualTo(Scope.of(ACME, SAM));
     }
 
     private static Map<String, Object> payload() {

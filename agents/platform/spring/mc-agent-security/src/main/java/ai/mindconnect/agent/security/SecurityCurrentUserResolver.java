@@ -1,27 +1,23 @@
 package ai.mindconnect.agent.security;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentUserResolver;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.util.Optional;
 
 /**
- * The caller of the current request, from whatever authenticated it: a
- * personal API token, a bearer JWT, or a browser login (including the fixed
- * dev user, which is a login too). Everything else — anonymous, or an
- * authentication this does not know — has no caller, and the REST layer
- * answers 401.
+ * The caller of a request, from whatever authenticated it: a personal API
+ * token, a bearer JWT, or a browser login (including the fixed dev user, which
+ * is a login too). Everything else — anonymous, or an authentication this does
+ * not know — has no caller: the request filter binds a scope without a user,
+ * and the REST layer answers 401.
  */
-public class SecurityCurrentUserResolver implements CurrentUserResolver {
+public final class SecurityCurrentUserResolver {
 
-    @Override
-    public Optional<UserId> currentUser() {
-        return userIdOf(SecurityContextHolder.getContext().getAuthentication());
+    private SecurityCurrentUserResolver() {
     }
 
     /** The user an authentication stands for; empty when it stands for nobody we know. */

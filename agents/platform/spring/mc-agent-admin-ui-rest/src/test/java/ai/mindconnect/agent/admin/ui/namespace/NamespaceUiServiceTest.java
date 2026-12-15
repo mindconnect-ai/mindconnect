@@ -3,11 +3,11 @@ package ai.mindconnect.agent.admin.ui.namespace;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespace.PersonalNamespace;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -57,10 +57,9 @@ class NamespaceUiServiceTest {
     private final NamespaceUiService service = service(Namespace.DEFAULT, HostNamespaceResolver.none(), null, personal);
 
     private NamespaceUiService service(Namespace current, HostNamespaceResolver hosts, String host, PersonalNamespace own) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaces, users);
         return new NamespaceUiService(namespaces, userStore, users, members, own,
-                new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
+                new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }
 
     private NamespaceUiService underBrand(Namespace current) {
@@ -141,6 +140,15 @@ class NamespaceUiServiceTest {
         assertThat(namespaces.isAdmin(UserId.of("bob"), ACME)).isTrue();
         assertThat(json(service.demote(user("alice"), "acme", "bob@local"))).contains("uses 'acme' now");
         assertThat(namespaces.isAdmin(UserId.of("bob"), ACME)).isFalse();
+    }
+
+    @Test
+    void thePageAnsweringAnInviteAlreadyListsTheInvitee() throws Exception {
+        namespaces.create("acme", null, UserId.of("alice"));
+
+        String answered = json(service.invite(user("alice"), "acme", Map.of("email", "carol@local")));
+
+        assertThat(answered).contains("carol@local may now work in 'acme'").contains("carol@local — not signed in yet");
     }
 
     @Test

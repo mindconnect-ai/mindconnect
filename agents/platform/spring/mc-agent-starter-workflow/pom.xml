@@ -18,9 +18,10 @@
         Workflows for a Spring Boot server: the workflow stores routed per
         namespace (file or Postgres, following mindconnect.persistence), the
         admin's runs in the request's namespace and on the request user's
-        behalf, and the agent-call and tool-call steps wired to the in-process
-        runtime. mc-agent-tools-workflow is a plain library — a server gets
-        its wiring from here.
+        behalf, and the plugins and step invokers of
+        mc-agent-management-workflow wired to the in-process runtime.
+        mc-agent-tools-workflow and mc-agent-management-workflow are plain
+        libraries — a server gets their wiring from here.
     </description>
 
     <dependencies>
@@ -50,7 +51,7 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-management</artifactId>
+            <artifactId>mc-agent-management-workflow</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -84,6 +85,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The runtime the workflow plugins are found by. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-starter-session</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -99,10 +106,10 @@
             <artifactId>mc-agent-loop-scripted-model</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- The workflows as the caller may read them (ReadCheckedWorkflowRepository). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-access</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

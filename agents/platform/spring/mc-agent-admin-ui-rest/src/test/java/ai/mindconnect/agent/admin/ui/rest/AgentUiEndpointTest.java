@@ -1,6 +1,12 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.admin.ui.AdminUi;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointRouterFunction;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -72,7 +78,7 @@ class AgentUiEndpointTest {
 
     @BeforeEach
     void setUp() {
-        ScopeSupplier namespace = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier namespace = ScopeSupplier.withHome(new Namespace("test"));
         var agentRepository = new InMemoryAgentRepository(namespace);
         var sessionRepository = new InMemorySessionRepository(namespace);
         var store = new DefaultSessionStore(sessionRepository,
@@ -90,25 +96,31 @@ class AgentUiEndpointTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(AgentManagement.class, () -> agents);
         registry.provide(SessionManagement.class, () -> sessions);
+        registry.provide(AccessGuard.class, RegistryRuntime::ownerWrites);
         registry.start();
-        var service = new AgentUiService(new AgentService(registry),
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        var service = new AgentUiService(new DefaultAgentEditingService(registry),
                 new DefaultLlmConfigService(new InMemoryLlmConfigRepository(TenantScope.local()),
                         new InMemoryLlmPriceRepository(TenantScope.local())),
-                json, Optional::empty,
-                new AgentDetailLoader(registry, Optional::empty, new JsonMapperFactory(List.of()),
-                        (binding, owner) -> Optional.empty()),
+                json, runtime,
+                new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime),
+                        new JsonMapperFactory(List.of()), (binding, owner) -> Optional.empty(),
+                        new SessionOwnership(runtime)),
                 TestAccess.none());
         // The tools screen on an agent that is gone by the time its tools are saved: found once, then no more.
         PluginRegistry vanishing = new DefaultPluginRegistry();
         AgentManagement once = foundOnce(agents);
         vanishing.provide(AgentManagement.class, () -> once);
         vanishing.provide(SessionManagement.class, () -> sessions);
+        vanishing.provide(AccessGuard.class, RegistryRuntime::ownerWrites);
         vanishing.start();
+        LocalManagementRuntime vanishingRuntime = RegistryRuntime.over(vanishing);
         ToolRegistry noTools = (binding, owner) -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
-        var tools = new AgentToolUiService(new AgentService(vanishing), noTools, json,
-                new AgentDetailLoader(vanishing, Optional::empty, mappers, noTools), mappers);
-        var router = AdminUiEndpointConfig.refusals(new UiRouter()
+        var tools = new AgentToolUiService(new DefaultAgentEditingService(vanishing), noTools, json,
+                new AgentDetailLoader(vanishingRuntime, List::of, new UserMemoryAdminUiService(vanishingRuntime), mappers,
+                        noTools, new SessionOwnership(vanishingRuntime)), mappers);
+        var router = AdminUi.answerRefusals(new UiRouter()
                 .add(AgentBinding.bind(service))
                 .add(AgentToolBinding.bind(tools)));
         UiRequestCustomizer theCaller = (http, request) -> request.value(UserId.class, () -> caller);

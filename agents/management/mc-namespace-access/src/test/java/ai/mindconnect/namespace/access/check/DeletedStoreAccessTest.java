@@ -53,7 +53,7 @@ class DeletedStoreAccessTest {
                 deleted.add(what);
             }
         });
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         AccessCheck.install(registry);
         VectorStoreService stores = registry.get(VectorStoreService.class);
         stores.get("docs");

@@ -9,6 +9,7 @@ import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * What a started registry holds, as text to compare: the plugins in their order, which plugin
@@ -26,7 +27,7 @@ final class InstalledPlugins {
         StringBuilder out = new StringBuilder("== plugins\n");
         ((Map<String, Plugin>) field(registry, "plugins")).forEach((name, plugin) -> out.append(name).append(' ')
                 .append(plugin.getClass().isAnonymousClass() ? "(anonymous)" : plugin.getClass().getName()).append('\n'));
-        section(out, "provided by", ((Map<Class<?>, String>) field(registry, "providedBy")).entrySet().stream()
+        section(out, "provided by", ((Map<Class<?>, String>) answer(field(registry, "providers"), "providedBy")).entrySet().stream()
                 .map(entry -> entry.getKey().getName() + " <- " + entry.getValue()).toList());
         section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
@@ -52,6 +53,14 @@ final class InstalledPlugins {
         return out.toString();
     }
 
+    /** {@code text}, also written to {@code target/installed-plugins/<name>.txt}: what to compare a snapshot with. */
+    static String keptAs(String name, String text) throws java.io.IOException {
+        java.nio.file.Path file = java.nio.file.Path.of("target", "installed-plugins", name + ".txt");
+        java.nio.file.Files.createDirectories(file.getParent());
+        java.nio.file.Files.writeString(file, text);
+        return text;
+    }
+
     private static void section(StringBuilder out, String name, List<String> lines) {
         out.append("== ").append(name).append('\n');
         lines.stream().sorted().forEach(line -> out.append(line).append('\n'));
@@ -70,8 +79,27 @@ final class InstalledPlugins {
     /** The class that made a contribution or a hook: a lambda's declaring class, an anonymous class's outer one. */
     private static String origin(Object made) {
         String name = made.getClass().getName();
+        // A hook of the registry's own made of a step: the step's maker is the one who hooked.
+        if (name.startsWith(RegistryHook.class.getName() + "$$Lambda")) {
+            for (Field captured : made.getClass().getDeclaredFields()) {
+                if (Runnable.class.isAssignableFrom(captured.getType())) {
+                    try {
+                        captured.setAccessible(true);
+                        return origin(captured.get(made));
+                    } catch (IllegalAccessException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }
+            }
+        }
         int lambda = name.indexOf("$$Lambda");
         return (lambda >= 0 ? name.substring(0, lambda) : name).replaceAll("\\$[0-9]+", "\\$anonymous");
+    }
+
+    private static Object answer(Object owner, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method asked = owner.getClass().getDeclaredMethod(method);
+        asked.setAccessible(true);
+        return asked.invoke(owner);
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {

@@ -80,6 +80,19 @@
             <artifactId>mc-agent-loop</artifactId>
         </dependency>
         <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-file-store-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-api</artifactId>
+        </dependency>
+        <dependency>
+            <!-- FileTextReader: an upload is read as vector_ingest_file reads a file. -->
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-vector</artifactId>
+        </dependency>
+        <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>

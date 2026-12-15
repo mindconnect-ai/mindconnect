@@ -1,11 +1,14 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
+import ai.mindconnect.agent.tool.domain.ConnectionTest;
+import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -22,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -49,9 +53,10 @@ class ConnectionUiServiceTest {
             .acquire(Acquisition.OAuth.of("ms-graph", "Mail.Read"))
             .allowingSeveral();
 
-    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository(),
+            Clock.systemUTC(), new ConnectionTools(provider(registry(EMAIL)), connection -> connection, Optional::empty));
     private final ConnectionUiService ui = new ConnectionUiService(
-            new ToolConnectionService(provider(registry(EMAIL)), provider(service), null));
+            RegistryRuntime.offering(ConnectionService.class, service));
 
     @Test
     void the_edit_form_of_a_signed_in_connection_offers_the_name_only() throws Exception {
@@ -86,6 +91,23 @@ class ConnectionUiServiceTest {
         String json = json(ui.edit(ME, typed.id().value()));
 
         assertThat(json).contains("\"host\"").contains("\"password\"").doesNotContain("Signed in at the provider");
+    }
+
+    @Test
+    void the_list_that_answers_an_add_or_an_edit_shows_the_verdict_of_the_test_run_for_it() throws Exception {
+        ConnectionService refusing = new DefaultConnectionService(new InMemoryConnectionRepository(), Clock.systemUTC(),
+                new ConnectionTools(provider(registry(connection -> ConnectionTest.failed("Wrong password"), EMAIL)),
+                        connection -> connection, Optional::empty));
+        ConnectionUiService screen = new ConnectionUiService(RegistryRuntime.offering(ConnectionService.class, refusing));
+        Map<String, Object> form = Map.of("label", "Privat", "host", "imap.example.com", "password", "s3cret");
+
+        String added = json(screen.add(ME, "email", form));
+        Connection stored = refusing.getConnections(ME, "email").getFirst();
+        refusing.markUsable(stored.id());
+        String edited = json(screen.update(ME, stored.id().value(), form));
+
+        assertThat(added).contains("error — Wrong password").doesNotContain("\"connected\"");
+        assertThat(edited).contains("error — Wrong password").doesNotContain("\"connected\"");
     }
 
     @Test
@@ -162,12 +184,20 @@ class ConnectionUiServiceTest {
     }
 
     private static ToolRegistry registry(ConnectionSpec... specs) {
+        return registry(null, specs);
+    }
+
+    /** The tools of {@code specs}, each provider tested by {@code tester} where it is given. */
+    private static ToolRegistry registry(ConnectionTester tester, ConnectionSpec... specs) {
         List<ConnectionSpec> declared = List.of(specs);
         return new ToolRegistry() {
             @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return declared; }
+            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+                return Optional.ofNullable(tester);
+            }
         };
     }
 

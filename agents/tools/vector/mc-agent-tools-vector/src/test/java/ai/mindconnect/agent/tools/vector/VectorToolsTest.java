@@ -90,7 +90,7 @@ class VectorToolsTest {
 
     private ToolEnvironment env;
     private VectorStoreService stores;
-    private final ScopeSupplier scope = ScopeSupplier.fixed(NS);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(NS);
     /** The user each chat belongs to: the first one a test names with it. */
     private final Map<SessionId, UserId> chats = new ConcurrentHashMap<>();
     /** The sessions as far as the vector stores ask: whose a chat is. */
@@ -126,8 +126,8 @@ class VectorToolsTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         stores = registry.get(VectorStoreService.class);
         VectorStoreService service = stores;
         return new ToolEnvironment() {

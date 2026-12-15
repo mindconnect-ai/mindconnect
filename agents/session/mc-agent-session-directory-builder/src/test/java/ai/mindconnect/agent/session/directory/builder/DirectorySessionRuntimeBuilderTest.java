@@ -276,11 +276,16 @@ class DirectorySessionRuntimeBuilderTest {
     }
 
     @Test
-    void a_plugin_is_installed_after_the_homes_so_the_session_store_it_provides_replaces_the_files() throws IOException {
+    void a_session_store_of_the_files_name_preferred_replaces_the_files() throws IOException {
         Plugin inMemory = new Plugin() {
             @Override
             public String name() {
-                return "sessions-in-memory";
+                return "session-repository-file";
+            }
+
+            @Override
+            public String implementation() {
+                return "in-memory";
             }
 
             @Override
@@ -293,7 +298,7 @@ class DirectorySessionRuntimeBuilderTest {
         };
 
         try (SessionRuntime runtime = new DirectorySessionRuntimeBuilder().modelGateway(answering()).home(home)
-                .plugin(inMemory).build()) {
+                .plugin(inMemory).preferPlugin("session-repository-file", "in-memory").build()) {
             assertThat(runtime.turnService().ask(runtime.sessionService().createSession(SessionSpec.of(CODER)).id(), "Hello?"))
                     .isEqualTo(ANSWER);
         }

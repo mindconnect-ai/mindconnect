@@ -213,7 +213,7 @@ class SessionTitleGeneratorPluginTest {
                 throw new UnsupportedOperationException();
             }
         });
-        registry.install(new SessionTitleGeneratorPlugin());
+        registry.add(new SessionTitleGeneratorPlugin());
         return registry;
     }
 }

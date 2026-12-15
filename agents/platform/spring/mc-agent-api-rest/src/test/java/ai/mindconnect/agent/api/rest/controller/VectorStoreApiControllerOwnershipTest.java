@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
+import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
@@ -8,15 +10,12 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.agent.api.service.IngestionWorkflowExecution;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -31,7 +30,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -43,10 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
 
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -73,7 +68,7 @@ class VectorStoreApiControllerOwnershipTest {
     private final TestCallers callers = new TestCallers();
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private MockMvc mvc;
     private ManagedAgent helper;
     private String alicesStore;
@@ -81,18 +76,18 @@ class VectorStoreApiControllerOwnershipTest {
     @BeforeEach
     void setUp() {
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
-                .modelGateway(mock(ModelGateway.class)).build();
+                .modelGateway(mock(ModelGateway.class)).plugin(new FileStorePlugin()).build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
         for (UserId user : List.of(ALICE, BOB)) {
             namespaces.invite(ACME, CAROL, namespaces.actor(user).address().orElseThrow(), NamespaceRole.USER);
         }
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         helper = carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helper", "any")
                 .withDescription("An agent.").withInstructions("Work.")));
         carol.accessManagement().setGrants(AccessResource.VectorStore.of("payroll"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
-        ManagedSession alicesChat = runtime.in(Scope.of(ACME)).sessionManagement()
+        ManagedSession alicesChat = runtime.in(Scope.system(ACME)).sessionManagement()
                 .createSession(helper.sessionSpec(ALICE));
         asSystem(() -> {
             VectorStoreService stores = registry.get(VectorStoreService.class);
@@ -101,19 +96,12 @@ class VectorStoreApiControllerOwnershipTest {
             alicesStore = stores.getOrCreateChatStore(alicesChat.id(), Optional.of(ALICE)).name();
         });
 
-        mvc = mvc(new VectorStoreApiController(service()));
+        mvc = mvc(new VectorStoreApiController(runtime));
     }
 
     @AfterEach
     void tearDown() {
         runtime.close();
-    }
-
-    /** The service over the registry's vector stores, without a file store or an ingestion workflow. */
-    private VectorStoreManagementService service() {
-        VectorStoreService stores = registry.get(VectorStoreService.class);
-        return new VectorStoreManagementService(() -> java.util.Optional.of(stores), java.util.Optional::<FileStore>empty,
-                dir.toString(), java.util.Optional::<DocumentTextReader>empty, mock(IngestionWorkflowExecution.class));
     }
 
     private MockMvc mvc(VectorStoreApiController controller) {
@@ -122,7 +110,7 @@ class VectorStoreApiControllerOwnershipTest {
     }
 
     private void asSystem(Runnable body) {
-        registry.get(ScopeSupplier.class).runIn(Scope.of(ACME), body);
+        registry.get(ScopeSupplier.class).runIn(Scope.system(ACME), body);
     }
 
     /** What the namespace starter's filter does: the request runs in its namespace, for its caller. */
@@ -200,7 +188,7 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void no_store_is_created_under_a_chat_stores_name() throws Exception {
-        ManagedSession carolsChat = runtime.in(Scope.of(ACME)).sessionManagement()
+        ManagedSession carolsChat = runtime.in(Scope.system(ACME)).sessionManagement()
                 .createSession(helper.sessionSpec(CAROL));
         actAs(CAROL);
 
@@ -212,15 +200,14 @@ class VectorStoreApiControllerOwnershipTest {
 
     @Test
     void ingestion_reads_the_file_as_the_caller() throws Exception {
-        VectorStoreManagementService service = mock(VectorStoreManagementService.class);
-        when(service.ingestStoredFile(any(), any(), any())).thenReturn("ingested");
-        MockMvc mocked = mvc(new VectorStoreApiController(service));
+        StoredFile alices = registry.get(ScopeSupplier.class).callIn(Scope.of(ACME, ALICE), () ->
+                registry.get(FileStore.class).save("notes.txt", "text/plain",
+                        new java.io.ByteArrayInputStream("secret".getBytes(java.nio.charset.StandardCharsets.UTF_8)),
+                        ALICE.value()));
 
         actAs(BOB);
-        mocked.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"), "{\"fileId\":\"file-1\"}"))
-                .andExpect(status().isOk());
-
-        verify(service).ingestStoredFile("handbook", "file-1", BOB);
+        mvc.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"),
+                "{\"fileId\":\"" + alices.id().value() + "\"}")).andExpect(status().isNotFound());
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

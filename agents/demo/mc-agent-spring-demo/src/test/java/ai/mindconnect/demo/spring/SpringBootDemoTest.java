@@ -36,7 +36,7 @@ class SpringBootDemoTest {
     static final List<String> OFFERED = new CopyOnWriteArrayList<>();
 
     @Autowired
-    LlmConfigRepository llmConfigs;
+    PluginRegistry registry;
 
     @TestConfiguration
     static class FixedChat {
@@ -64,7 +64,7 @@ class SpringBootDemoTest {
     }
 
     @Test
-    void the_runner_asks_through_the_starters_scoped_management_and_prints_the_answer(CapturedOutput output) {
+    void the_runner_asks_through_the_starters_management_runtime_and_prints_the_answer(CapturedOutput output) {
         assertThat(output.getOut()).contains("> What time is it in Canberra?", "It is 9:41 in Canberra.");
         assertThat(ROUTED).as("the agent names the one config there is").contains("openai");
         assertThat(OFFERED).as("the @ToolMethod bean is a tool of the agent").contains("current_time");
@@ -72,7 +72,7 @@ class SpringBootDemoTest {
 
     @Test
     void the_model_config_comes_from_application_yaml_with_its_key_a_reference() {
-        LlmConfig openai = llmConfigs.findByName("openai").orElseThrow();
+        LlmConfig openai = registry.get(LlmConfigRepository.class).findByName("openai").orElseThrow();
 
         assertThat(openai.model()).isEqualTo("gpt-6-luna");
         assertThat(openai.apiKey()).isEqualTo("${OPENAI_API_KEY}");

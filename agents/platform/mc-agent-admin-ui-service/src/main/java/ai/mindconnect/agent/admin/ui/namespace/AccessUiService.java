@@ -5,7 +5,6 @@ import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.AccessService;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiAction;
@@ -40,7 +39,7 @@ public class AccessUiService {
 
     @UiGet("/{kind}/{name}")
     public UiPatch dialog(String kind, String name) {
-        AccessResource what = AccessService.resource(kind, name);
+        AccessResource what = definition(kind, name);
         if (access.openToEveryone()) {
             return UiPatch.of().toast(UiToast.info("This namespace is open: everyone in it manages it, so there is "
                     + "nobody to keep " + name + " from.").title("Open to everyone"));
@@ -61,7 +60,7 @@ public class AccessUiService {
     public UiPatch save(String kind, String name, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         try {
-            access.save(AccessService.resource(kind, name), body);
+            access.save(definition(kind, name), body);
         } catch (AccessDeniedException e) {
             return refused();
         } catch (DomainException e) {
@@ -80,6 +79,14 @@ public class AccessUiService {
                     access.whoField(new FormBody(raw))));
         } catch (AccessDeniedException e) {
             return refused();
+        }
+    }
+
+    private static AccessResource definition(String kind, String name) {
+        try {
+            return AccessResource.ofKind(kind, name);
+        } catch (IllegalArgumentException e) {
+            throw DomainException.invalid(e.getMessage());
         }
     }
 

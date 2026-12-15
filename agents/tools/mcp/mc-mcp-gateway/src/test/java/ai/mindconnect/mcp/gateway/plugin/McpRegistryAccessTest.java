@@ -84,7 +84,7 @@ class McpRegistryAccessTest {
             registry.provide(AccessGuard.class, () -> managers);
             registry.provide(AccessGrantFollower.class, () -> follower);
         }
-        registry.install(new McpGatewayPlugin());
+        registry.add(new McpGatewayPlugin());
         registry.start();
         return registry;
     }

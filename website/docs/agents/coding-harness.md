@@ -37,8 +37,9 @@ builder installs:
 - **A tool** comes beside the built-in tools and wins a name it shares with one of them.
 - **A skill** given in code comes beside the skills of the home and the project and wins a name it
   shares with one of theirs.
-- **A plugin** is installed after the plugins of the home: a service it provides, such as a
-  `SessionRepository`, replaces theirs (sessions are then not on files); agents or skills it
+- **A plugin** is installed after the plugins of the home. To keep sessions elsewhere than on files it
+  carries the files' name, `session-repository-file`, with an `implementation()` of its own, and the
+  builder prefers it: `.preferPlugin("session-repository-file", "in-memory")`; agents or skills it
   contributes come below those of the files; what its `after` hook on `SessionHook.INSTRUCTIONS`
   adds stands ahead of the user's and the project's `AGENTS.md`. Such a hook is how house
   instructions reach every agent, the user's own included.

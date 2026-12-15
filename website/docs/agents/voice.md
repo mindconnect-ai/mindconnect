@@ -41,6 +41,159 @@ provider for every caller at once. Without a `text-to-speech` config, the
 conversation still works, but answers come as text only. The `ready` frame
 says which of the two it is.
 
+### Speech configs per agent {#per-agent}
+
+An agent can name configs of its own, in its metadata under `voice`, beside
+the other voice settings kept there
+([answering by voice](#answering-by-voice)):
+
+```json
+"voice": {
+  "speechToText": "assemblyai-voice-speech-to-text",
+  "textToSpeech": "tts-calm"
+}
+```
+
+Both are optional names of LLM configs or aliases. For each, the conversation
+takes:
+
+1. the config the agent names, when it exists;
+2. otherwise the server's, `mindconnect.voice.speech-to-text` or
+   `mindconnect.voice.text-to-speech` (below).
+
+A name whose config was deleted or renamed does not stop the conversation: the
+server's config is used, and the server logs a warning naming the agent and
+the config each time it looks. Answers are spoken when the config chosen
+this way for speaking exists; otherwise they come as text only, as without
+the setting. The `Voice conversation open` log line names both configs.
+
+The agent is read from the session, as the session holds it at that moment
+(its copy of the agent, as for [answering by voice](#answering-by-voice)). It
+is looked up when the conversation opens and again for every turn, so a chat
+switched to another agent while the conversation is open transcribes and
+speaks as that agent from its next turn on.
+
+The chat's dictation (the microphone in the composer) transcribes with the
+`speechToText` of the chat's agent too, else with `speech-to-text`, the
+transcription API's default. The transcription API (`/api/transcriptions`)
+knows no agent and keeps using the config named in `model`, else
+`speech-to-text`.
+
+In the admin UI the agent form has a **Voice** section with both selects
+([Agents](./admin-ui/agents.md)). Over REST, `PATCH /api/agents/{id}` is a
+JSON Merge Patch, so
+`{"definition": {"metadata": {"voice": {"textToSpeech": "tts-calm"}}}}` sets
+that one name and keeps every other entry of `voice`, and `null` for a field
+removes it. `AgentVoiceSetting` in `mc-agent-api-service` reads and writes the
+two fields and the [greeting](#greeting) for Java code; its `writeTo` keeps the
+map's other entries.
+
+### Greeting {#greeting}
+
+An agent can open a voice conversation with a fixed text, set in its metadata
+under `voice` as `greeting`, beside the two configs:
+
+```json
+"voice": {
+  "textToSpeech": "tts-calm",
+  "greeting": "Hallo, hier ist Ida. Was kann ich für dich tun?"
+}
+```
+
+In the admin UI it is the **Greeting** field of the agent form's **Voice**
+section. Blank or absent means no greeting, the default.
+
+The server says it every time a conversation opens: right after `ready`, for
+the session's agent as it is at that moment, with the agent's text-to-speech
+config and the `voice` of `start`. It arrives as answers do, a `speech` frame
+followed by its audio, so a client plays it unchanged. No model is called and
+no turn runs: there is no `token`, `done` or `turn_done`, and nothing is
+stored in the session or shown in the chat. The server logs one INFO line
+with the session and the greeting's length.
+
+There is no greeting when:
+
+- `start` carries a `message`: the agent opens the conversation with its
+  answer to it;
+- speech is off (`ready` says `"speech": false`);
+- the greeting cannot be spoken: the server logs one warning and sends
+  `SPEECH_FAILED`, and the conversation goes on.
+
+The caller can talk over it as over an answer. `hush` stops it for good (a
+`resume` does not bring it back), and so does an utterance, a `text` or a
+`cancel`: what is said starts a turn, and the rest of the greeting is not
+spoken. Closing the connection while it is spoken stops it quietly.
+
+### Transcribing and speaking with AssemblyAI {#assemblyai}
+
+Speech-to-text and text-to-speech can also go to
+[AssemblyAI](https://www.assemblyai.com/docs) (provider `ASSEMBLYAI`, both
+types only). For speaking see [below](#assemblyai-speaking). For transcribing,
+the config's model picks AssemblyAI's interface:
+
+| Seeded config | Model | Interface | For |
+|---|---|---|---|
+| `assemblyai-voice-speech-to-text` | `universal-3-6-pro` | [Sync STT](https://www.assemblyai.com/docs/sync-stt/getting-started/transcribe-a-short-audio-file): one call per utterance | voice conversations |
+| `assemblyai-speech-to-text` | `assemblyai-stt-3-7` (or `universal-2`) | pre-recorded: upload, transcript, waiting for it | long recordings |
+
+Both use `${ASSEMBLYAI_API_KEY}`, and the conversation keeps using
+`speech-to-text` until you switch it:
+
+1. Set `ASSEMBLYAI_API_KEY` in the server's environment (or put the key into
+   the config in the admin UI). For processing in the EU, set
+   `ASSEMBLYAI_SYNC_BASE_URL` to `https://sync.eu.assemblyai.com` and
+   `ASSEMBLYAI_BASE_URL` to `https://api.eu.assemblyai.com` (or the configs'
+   Base URL). A config without a base URL uses AssemblyAI's default host of
+   its interface.
+2. Set `mindconnect.voice.speech-to-text` to `assemblyai-voice-speech-to-text`,
+   which moves the voice conversation only (or name it for one agent,
+   [per agent](#per-agent)). To move every caller of
+   `speech-to-text` (the chat's dictation and the transcription API too),
+   make `speech-to-text` an alias instead: in **LLM Configs** set its
+   **Delegates To** to `assemblyai-voice-speech-to-text` (or to
+   `assemblyai-speech-to-text` for long files); its OpenAI settings are then
+   no longer used.
+3. Test the config with a recording in the config's Test dialog first.
+
+With the sync model each utterance is one `POST /v1/transcribe` to
+`sync.assemblyai.com`, the audio as it was recorded (WebM, M4A, Ogg/Opus and
+others), up to 20 minutes and 30 s of processing. The language of the `start`
+frame (or `mindconnect.voice.language`) is sent as `language_codes`
+(`de`, `en`, `en_uk`, … 34 codes); without one AssemblyAI steers toward no
+language and reports none. Its confidence goes through `min-confidence` like
+OpenAI's. With the pre-recorded models each utterance is uploaded, transcribed
+and waited for (first look after 250 ms, then up to every 3 s); that path is
+built for files and slower per utterance. There the language is sent as
+`language_code`, and without one AssemblyAI detects it.
+
+#### Speaking with AssemblyAI {#assemblyai-speaking}
+
+The seeded config `assemblyai-text-to-speech` speaks with
+`assemblyai-tts-1-1` (25 languages, German among them; `assemblyai-tts-1`
+speaks six). Each sentence is one
+[`POST /v1/speech`](https://www.assemblyai.com/docs/tts/api-reference/http-api/create-speech)
+to `tts.us.assemblyai.com`, which answers with the whole clip as MP3
+(`audio/mpeg`), the format the browser already plays for OpenAI. The installation's
+`text-to-speech` stays OpenAI's until you switch it:
+
+1. Set `ASSEMBLYAI_API_KEY` (as above). AssemblyAI's speech has no global
+   host; for the EU set `ASSEMBLYAI_TTS_BASE_URL` (or the config's Base URL)
+   to `https://tts.eu.assemblyai.com`.
+2. Pick the voice in the config's provider parameters: `voice` is an
+   AssemblyAI voice id such as `aai-magdalena` (German) or `aai-kyla`
+   (English), copied from the voice catalog in AssemblyAI's dashboard;
+   `language` is the language's English name (`german`). Without either,
+   AssemblyAI speaks English with its default voice; with only `language` it
+   takes that language's default voice. `response_format` is `mp3` (default)
+   or `wav`. An OpenAI voice such as `nova` is refused by AssemblyAI.
+3. Name it for one agent in the agent's **Voice** section (**Text to speech**,
+   [per agent](#per-agent)), or for every conversation with
+   `mindconnect.voice.text-to-speech: assemblyai-text-to-speech`, or make
+   `text-to-speech` an alias of it.
+4. Test it in the config's Test dialog first: it speaks the text you enter.
+
+A sentence may have up to 5,000 characters.
+
 ## Connecting
 
 The handshake is an ordinary request under `/api`, so it is authenticated the
@@ -246,8 +399,10 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   and the confidence is the mean over its segments of
   `(1 - no_speech_prob) × exp(avg_logprob)`; a `gpt-4o…-transcribe` model is
   asked for its token log probabilities, and the confidence is `exp` of their
-  mean. A speech-to-text config that sets its own `response_format`, or
-  another model, gives no confidence, and every transcript counts.
+  mean. AssemblyAI gives a `confidence` from 0 to 1 with every transcript,
+  which is taken as it is. A speech-to-text config that sets its own
+  `response_format`, or another model, gives no confidence, and every
+  transcript counts.
 - **One turn at a time.** A new utterance or text while the conversation's
   turn runs goes into that turn, as the typed chat steers one. The words the
   agent wrote between `hush` and taking up the utterance are not spoken. An
@@ -255,6 +410,9 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   voice go on from the text that comes next; what the hush dropped stays
   dropped. While a typed turn of
   the session runs, an utterance is a turn of its own and waits (`queued`).
+- **A greeting is not a turn.** An agent's [greeting](#greeting) comes as
+  `speech` frames without a turn around them; `hush`, an utterance or a
+  `text` stop it.
 - **The turn ends with the conversation.** A disconnect, `bye` or `cancel`
   cancels the conversation's turn. That differs from the REST chat, where a
   turn runs on when the client goes away. Only the voice turn is cancelled:
@@ -330,8 +488,8 @@ from the agent as the session took it.
 | `mindconnect.voice.enabled` | `true` | Registers the endpoint |
 | `mindconnect.voice.path` | `/api/voice` | Where it is served |
 | `mindconnect.voice.browser-path` | `/chat/voice` | Where the server's own pages open it, with the login session; empty switches it and the chat's button off |
-| `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes |
-| `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks |
+| `mindconnect.voice.speech-to-text` | `speech-to-text` | LLM config (or alias) that transcribes, for an agent that names none of its own ([per agent](#per-agent)) |
+| `mindconnect.voice.text-to-speech` | `text-to-speech` | LLM config (or alias) that speaks, for an agent that names none of its own |
 | `mindconnect.voice.language` | `de` | Spoken language when `start` names none |
 | `mindconnect.voice.max-utterance-bytes` | `10485760` | Largest utterance |
 | `mindconnect.voice.min-confidence` | `0.3` | How sure the transcription must be (0 to 1) for an utterance to count; raise it when noise still gets through, lower it when short answers are lost. `0` takes every transcript |

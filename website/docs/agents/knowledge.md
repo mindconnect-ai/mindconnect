@@ -31,7 +31,7 @@ type `EMBEDDING`, by default the one named `embeddings` ([Embeddings](#embedding
 states both models in code:
 
 ```java
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")),
                 LlmConfig.of("embeddings", StandardLlmModelProvider.OPENAI, "text-embedding-3-small")
@@ -46,7 +46,7 @@ The program writes the staff handbook into the store `handbook`, in chunks of up
 tools use; `index` embeds the chunks and lists the document in the store:
 
 ```java
-static long index(ManagementRuntime runtime) {
+static long index(LocalManagementRuntime runtime) {
     VectorStore handbook = runtime.get(VectorStoreService.class).getOrCreate(STORE, VectorStoreSpec.of());
     // The runtime's counter: JTokkit's with mc-agent-plugin-jtokkit, else the estimate of four characters a token.
     TextChunker chunker = DefaultChunker.of(runtime.get(TokenCounter.class)).withMaxTokens(60).withOverlapTokens(0);

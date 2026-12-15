@@ -17,7 +17,7 @@ final class UnreachableDataSource implements DataSource {
     /** Keeps the application from starting the runtime's work once it is up, which reads the queue in the database. */
     static void withoutRuntimeWork(ConfigurableApplicationContext context) {
         context.addBeanFactoryPostProcessor(
-                factory -> ((BeanDefinitionRegistry) factory).removeBeanDefinition("runtimeWork"));
+                factory -> ((BeanDefinitionRegistry) factory).removeBeanDefinition("runtimeStart"));
     }
 
     @Override

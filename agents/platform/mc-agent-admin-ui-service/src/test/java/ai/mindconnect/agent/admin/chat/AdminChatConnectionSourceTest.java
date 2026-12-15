@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.chat;
 
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -14,6 +14,7 @@ import ai.mindconnect.agent.ui.shared.ChatConnectionSource.State;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.port.in.ConnectionService;
+import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,8 @@ class AdminChatConnectionSourceTest {
     private static final UserId ALICE = UserId.of("alice");
     private static final Set<String> SSH = Set.of("ssh");
 
-    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository());
+    private final ConnectionService service = new DefaultConnectionService(new InMemoryConnectionRepository(),
+            Clock.systemUTC(), new ConnectionTools(provider(toolRegistry()), connection -> connection, Optional::empty));
     private final AtomicInteger tests = new AtomicInteger();
     private ConnectionTester tester = connection -> {
         tests.incrementAndGet();
@@ -47,7 +49,8 @@ class AdminChatConnectionSourceTest {
     };
     private Instant now = Instant.parse("2026-12-05T10:00:00Z");
 
-    private final AdminChatConnectionSource connections = new AdminChatConnectionSource(toolConnectionService())
+    private final AdminChatConnectionSource connections = new AdminChatConnectionSource(
+            RegistryRuntime.offering(ConnectionService.class, service))
             .clock(new Clock() {
                 @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
                 @Override public Clock withZone(java.time.ZoneId zone) { return this; }
@@ -103,8 +106,8 @@ class AdminChatConnectionSourceTest {
 
     // ── fixtures ────────────────────────────────────────────────────────────
 
-    private ToolConnectionService toolConnectionService() {
-        ToolRegistry registry = new ToolRegistry() {
+    private ToolRegistry toolRegistry() {
+        return new ToolRegistry() {
             @Override public Optional<Tool> resolve(ToolBinding binding,
                     Optional<ToolCallScope> scope) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() {
@@ -114,7 +117,6 @@ class AdminChatConnectionSourceTest {
                 return "ssh".equals(provider) ? Optional.of(connection -> tester.test(connection)) : Optional.empty();
             }
         };
-        return new ToolConnectionService(provider(registry), provider(service), null);
     }
 
     /** What a host hands out: {@code value}, empty for null. */

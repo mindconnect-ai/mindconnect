@@ -44,7 +44,7 @@ class StoredFileUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        store = new FilesystemFileStore(dir, ScopeSupplier.fixed(new Namespace("test")),
+        store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
         service = new StoredFileUiService(store, null, null);
     }
@@ -70,7 +70,7 @@ class StoredFileUiServiceTest {
         StoredFile alices = store.save("notes.txt", "text/plain", text("hello"), "alice");
         StoredFile legacy = store.save("old.txt", "text/plain", text("before creators"), null);
         StoredFileUiService deleting = new StoredFileUiService(store, null,
-                new VectorStoreUiService(null, null, null, null, null) {
+                new VectorStoreUiService(null, null, null, null) {
                     @Override
                     public UiPage overview(String openTab) {
                         return UiPage.of(VectorStoreUiService.PAGE, UiStack.of("files"));

@@ -1,11 +1,12 @@
 package ai.mindconnect.agent.admin.chat;
 
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionId;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
@@ -38,14 +40,14 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
 
     static final String CONNECTIONS_HREF = "/admin/profile?section=connections";
 
-    private final ToolConnectionService toolConnectionService;
+    private final ManagementRuntime runtime;
     private final Map<ConnectionId, Instant> tested = new ConcurrentHashMap<>();
     private final ExecutorService testRunner = Executors.newVirtualThreadPerTaskExecutor();
     private Clock clock = Clock.systemUTC();
     private Duration timeout = TIMEOUT;
 
-    public AdminChatConnectionSource(ToolConnectionService toolConnectionService) {
-        this.toolConnectionService = toolConnectionService;
+    public AdminChatConnectionSource(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     @TestOnly
@@ -68,13 +70,15 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
     @Override
     public List<Account> checked(UserId user, Set<String> providers) {
         Instant now = clock.instant();
+        ConnectionService service = connectionService().orElse(null);
+        if (service == null) return List.of();
         List<CompletableFuture<?>> running = new ArrayList<>();
         for (Connection connection : stored(user, providers)) {
             Instant last = tested.get(connection.id());
             if (last != null && last.plus(RECHECK_AFTER).isAfter(now)) continue;
-            if (toolConnectionService.tester(connection.provider()).isEmpty()) continue;
+            if (service.findConnectionTester(connection.provider()).isEmpty()) continue;
             tested.put(connection.id(), now);
-            running.add(CompletableFuture.runAsync(() -> toolConnectionService.test(connection), testRunner));
+            running.add(CompletableFuture.runAsync(() -> service.test(user, connection.id()), testRunner));
         }
         await(running);
         return of(user, providers);
@@ -82,7 +86,7 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
 
     @Override
     public String connectHref() {
-        return toolConnectionService.available() ? CONNECTIONS_HREF : null;
+        return connectionService().isPresent() ? CONNECTIONS_HREF : null;
     }
 
     private void await(List<CompletableFuture<?>> running) {
@@ -100,8 +104,13 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
     }
 
     private List<Connection> stored(UserId user, Set<String> providers) {
-        if (user == null || providers == null) return List.of();
-        return providers.stream().flatMap(provider -> toolConnectionService.of(user, provider).stream()).toList();
+        ConnectionService service = connectionService().orElse(null);
+        if (user == null || providers == null || service == null) return List.of();
+        return providers.stream().flatMap(provider -> service.getConnections(user, provider).stream()).toList();
+    }
+
+    private Optional<ConnectionService> connectionService() {
+        return runtime.find(ConnectionService.class);
     }
 
     private static Account account(Connection connection) {

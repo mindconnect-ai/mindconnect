@@ -17,7 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.scope.Scope;
 
@@ -151,7 +151,7 @@ class AgentResolutionTest {
         assertThat(model.prompts.getLast().tools()).extracting(ToolDefinition::name).contains("file_read")
                 .doesNotContain("grep");
 
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).build()) {
             ManagedAgent keeper = runtime.in(Scope.local()).agentManagement().getAgents().getFirst();
             runtime.in(Scope.local()).agentManagement().update(keeper.id(), keeper.version(), stored -> stored.withDefinition(
@@ -210,7 +210,7 @@ class AgentResolutionTest {
     }
 
     private void store(AgentDefinition... agents) {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model)
                 .dataDirectory(home.resolve("data")).build()) {
             for (AgentDefinition agent : agents) {
                 runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));

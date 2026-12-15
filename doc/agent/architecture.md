@@ -94,8 +94,8 @@ their dependencies.
       in memory. Persistence adapters (File, Pg, the file-store backends, the vector-store repositories) and
       the runtime take the `ScopeSupplier` in their constructor and ask it on every call for the namespace to
       work in — one adapter serves every namespace (`Scope` =
-      namespace + optional `UserId` + host attributes; a library embeds with `ScopeSupplier.fixed`,
-      a server binds a `ThreadBoundScopeSupplier` per request, and a queued task runs in its submitter's scope via `CallerBoundWorker`;
+      namespace + optional `UserId` + host attributes; one `ThreadBoundScopeSupplier` per runtime: a library or a
+      local installation has a home scope (`ScopeSupplier.withHome`), a server is `ScopeSupplier.strict()` and binds per request, and a queued task runs in its submitter's scope via `CallerBoundWorker`;
       `mindconnect.namespace` is only the fallback while not every entry point binds). Work a
       namespace needs once per process — the Admin UI's seeding of `initial-data/**` into every
       namespace, see `NamespaceSeeding` — is a `NamespaceFirstUse` (`mc-agent-scope`)
@@ -178,8 +178,9 @@ their dependencies.
     `mc-agent-starter-registry` and `mc-agent-starter-extension` wire the registry and the
     extensions (the libraries under `management/` carry no Spring), and the namespace starter
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
-    the workflow stores per namespace and the agent and tool steps (`mc-agent-tools-workflow`
-    carries none either)
+    the workflow stores per namespace and the plugins and step invokers of
+    `management/mc-agent-management-workflow` (that module and `mc-agent-tools-workflow` carry
+    none either)
   - `session/mc-agent-session-builder` + `demo/mc-agent-session-demo` — the Spring-free
     builder and runnable examples. The builder installs the session level as plugins in
     one plugin registry: the turn service on the task queue, the default plugins (`SessionPluginList`)
@@ -280,8 +281,9 @@ the thing to grep for.
   no namespace. A persistence adapter takes the `ScopeSupplier` in its constructor and asks
   it on every call for the namespace (`Scope` = namespace + optional `UserId` + host
   attributes); one adapter serves every namespace — an in-memory one keeps its entries in a
-  `NamespaceMap` and reads the entry of `scope.namespace()`. A library embeds with
-  `ScopeSupplier.fixed`; a server binds a `ThreadBoundScopeSupplier` (`mc-agent-scope`) per request and per queued task
+  `NamespaceMap` and reads the entry of `scope.namespace()`. The one supplier is a `ThreadBoundScopeSupplier`
+  (`mc-agent-scope`), one per runtime: with a home scope for a library or a local installation
+  (`ScopeSupplier.withHome`), strict for a server (`ScopeSupplier.strict()`), which binds per request and per queued task
   via `CallerBoundWorker` (`mc-agent-session-taskqueue`), which reads the namespace, user and attributes from the task's payload and runs the task through `ScopeSupplier.callIn`, and so knows no thread binding. Work a namespace needs once per process is a `NamespaceFirstUse`
   (`mc-agent-scope`) registered with `ThreadBoundScopeSupplier.onBind` (example: `NamespaceSeeding`);
   what a store does when a namespace is deleted is a `NamespacePurge` (`mc-namespace-api`). Decision: [0007](../decisions/0007-scope-supplier-per-call.md).
@@ -296,10 +298,13 @@ the thing to grep for.
 - **A runtime is a container; the API is what it hands out: handles and services.** `SessionRuntime`
   hands out a `SessionHandle` on one session (`openSession`, `openExistingSession`) and, for whoever works by
   id, `sessionService()` and `turnService()`, and closes them. `ManagementRuntime` stands alone, it is
-  no `SessionRuntime`: `in(scope)` and `current()` hand out a `ScopedManagement` — the management's
-  services in one namespace for one user, and `openSession`/`openExistingSession` with a
-  `ManagedSessionHandle` that keeps that scope — and the runtime itself keeps only what is
-  installation-wide (`userService()`, `userToolService()`, `namespaceService()`). Whoever holds a
+  no `SessionRuntime`: it is the one interface for every client — the management's services and
+  `openSession`/`openExistingSession` with a `ManagedSessionHandle`, each acting for the caller the
+  runtime knows (in the process the scope bound on the calling thread) and checking access itself,
+  beside what is installation-wide (`userService()`, `userToolService()`, `namespaceService()`).
+  `LocalManagementRuntime` adds `scopeSupplier()` and `in(scope)`, the runtime acting for one scope
+  on any thread. A handle holds the runtime and the session id, knows no scope and checks nothing of
+  its own. Whoever holds a
   session is given its handle, whoever works with sessions or turns by id the service, not the
   runtime. The rule for users: `website/docs/agents/architecture.md`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points

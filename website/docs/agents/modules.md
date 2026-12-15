@@ -145,7 +145,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-management-bundle` | Entry bundle, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-mcp-bundle` | Add-on bundle for MCP servers, no code: see [Dependencies & bundles](./dependencies.md). | — |
 | `mc-agent-postgres-bundle` | Add-on bundle for every store in Postgres without Spring, no code: see [Dependencies & bundles](./dependencies.md). | PostgreSQL driver |
-| `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime` with users and namespaces, and `in(scope)`, a `ScopedManagement` that works in one namespace for one user; `ManagedSessionHandle`, a session handle that keeps its scope. | — |
+| `mc-agent-management-api` | What a screen or an operator does beside running turns: `AgentManagement`, `SessionManagement`, `ManagementRuntime`, the one interface for every client, with users and namespaces, and `LocalManagementRuntime` with `in(scope)`, the runtime acting in one namespace for one user; `ManagedSessionHandle`, a session handle that acts for the caller it was opened by. | — |
 | `mc-agent-management` | That API on stores (`ManagementPlugin`), `DirectoryPlugin`, `SkillSourcePlugin`, `AgentJson`. | Jackson |
 | `mc-agent-management-builder` | `ManagementRuntimeBuilder`: one installation for a Java program, on files — see [Many users and namespaces](./many-users.md). | — |
 | `mc-agent-management-file` | Stored agents on files. | Jackson |
@@ -154,6 +154,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-management-skill` | Stored [skills](./skills.md), their repository port and the store in memory. | — |
 | `mc-agent-management-skill-file` | The skills on files. | Jackson |
 | `mc-agent-management-skill-pg` | The skills on Postgres. | — |
+| `mc-agent-management-workflow` | The agents on the [workflow engine](/workflow/overview), as plain plugins: a store's ingestion workflow (`IngestionWorkflowPlugin`), `run_workflow` for a project's workflows (`ProjectWorkflowPlugin`), and the invokers of the agent-call and tool-call steps. Apart so `mc-agent-management` does not bring the engine. | — |
 | `mc-agent-migration` | Migrations of stored data as Java classes, run once per namespace and logged. | Jackson |
 | `mc-agent-migration-pg` | The migration log and the earlier runtime's tables on Postgres. | — |
 | `mc-user-api` | Users and their API tokens: `UserService`, `ApiTokenService`, `NotificationService`, `UserToolService`. | — |
@@ -191,7 +192,9 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-api-service` | What the REST API and the Admin UI do behind their endpoints: chats, session files, vector stores, transcriptions, session costs, the task monitor, tool test calls, namespace members, the caller and the access to a session — without Spring. | Jackson |
 | `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
-| `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to. | Jackson |
+| `mc-agent-registry-admin-ui-service` | The *Registry* screen without Spring: its UI services, pages and components. | — |
+| `mc-mcp-gateway-admin-ui-service` | The *MCP Servers* screen without Spring: its UI service, pages and form parts. | Jackson |
+| `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to, assembled by `ChatUi` from the `ManagementRuntime` and what the host hands in (`ChatUiInput`). | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |
@@ -207,19 +210,19 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-starter-namespace` | The scope every store routes by and the namespaces' plugin. | Spring Boot, Spring Web, Jackson |
 | `mc-agent-starter-registry` | The registry for a server. | Spring Boot |
 | `mc-agent-starter-extension` | The extensions of an installation. | Spring Boot, Jackson |
-| `mc-agent-starter-workflow` | Workflows for a server, wired to the runtime. | Spring Boot |
+| `mc-agent-starter-workflow` | Workflows for a server: the stores per namespace, the admin's runs, and the plugins of `mc-agent-management-workflow` wired in. | Spring Boot |
 | `mc-agent-starter-mcp` | The MCP gateway for a server: file or Postgres stores, bundled registrations, catalog. | Spring Boot |
 | `mc-agent-starter-virtual-env` | The virtual environment server's tools for a server, with the endpoint for the on-behalf tokens' key. | Spring Boot |
-| `mc-agent-starter-scripted-model` | The LLM provider `scripted` for a server under test: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |
+| `mc-agent-starter-scripted-model` | Adds `mc-llm-model-scripted` to a Spring server under test, the LLM provider `scripted`: the user message scripts what the "model" does — tool calls, sub-agents, streamed or held answers, provider errors — and no model is asked. Off unless `mindconnect.llm.scripted.enabled=true`; in no distribution. | Spring Boot, Jackson |
 | `mc-agent-security` | Login and API-token security for both applications. | Spring Security, OAuth2 resource server |
 | `mc-agent-api-rest` | The [REST API](./rest-api.md) as a library. | Spring Web, springdoc, Jackson, OkHttp |
 | `mc-agent-api-responses-rest` | The OpenAI Responses API shape over the runtime. | Spring Web |
 | `mc-agent-admin-ui-rest` | The [Admin UI](./admin-ui/index.md) as a library on Spring: the configurations, controllers, filters and interceptors serving `mc-agent-admin-ui-service` under `/admin/**`, and the SPA assets. | Spring Web, Spring Security, OAuth2 client, Jackson, OkHttp |
-| `mc-agent-chat-ui-rest` | The chat screens on Spring, embedded by the Admin UI: the configuration serving `mc-agent-chat-ui-service` under `/chat/**` and the chat's scripts and styles. | Spring Web, Spring Security, OAuth2 client, Jackson |
+| `mc-agent-chat-ui-rest` | The chat screens on Spring, embedded by the Admin UI: the configuration that makes `ChatUi` a bean and its UI services beans, serving them under `/chat/**`, and the chat's scripts and styles. | Spring Web, Spring Security, OAuth2 client, Jackson |
 | `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
 | `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
-| `mc-agent-registry-admin-ui-rest` | The *Registry* screen. | Spring Web MVC |
-| `mc-mcp-gateway-admin-ui-rest` | The *MCP Servers* screen. | Spring Web MVC, Jackson |
+| `mc-agent-registry-admin-ui-rest` | Adds the *Registry* screen to the admin UI of a Spring host. | Spring Boot |
+| `mc-mcp-gateway-admin-ui-rest` | Adds the *MCP Servers* screen to the admin UI of a Spring host. | Spring Boot |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090. | Spring Boot, Spring Security, OAuth2 client |
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |
@@ -253,6 +256,8 @@ a program needs.
 |--------|---------------|--------|
 | `mc-llm-model-api` | What a model implements (chat, embedding, transcription, speech), on the JDK alone. | — |
 | `mc-llm-model-standard` | Our models: OpenAI, Azure OpenAI, OpenAI-compatible servers, Claude, Gemini. | OkHttp, Jackson |
+| `mc-llm-model-assemblyai` | Speech-to-text through AssemblyAI, for configs of the provider `ASSEMBLYAI`. | OkHttp, Jackson |
+| `mc-llm-model-scripted` | The LLM provider `scripted` for a server under test, without Spring: `ScriptedModelPlugin` hands a runtime the provider and its model, which answers from the script in the user message. A host adds it on purpose; in no distribution. | Jackson |
 | `mc-llm-gateway-api` | Calling a model by its config's name: `LlmChatGateway` and its siblings — see [LLM gateway](./llm-gateway.md). | — |
 | `mc-llm-gateway` | The gateway: routing by config name, aliases, fallbacks, retry and throttling. | — |
 | `mc-llm-builder` | `LlmGatewayBuilder`, the gateway without wiring it by hand. | Jackson |

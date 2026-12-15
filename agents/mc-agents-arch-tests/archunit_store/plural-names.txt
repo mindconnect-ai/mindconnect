@@ -2,5 +2,3 @@
 # canonical constructor parameter that mirrors one) are accessors and JSON field names. Read by
 # PluralNameTest; the list may only shrink — remove a line when its variable is gone or renamed.
 agents/platform/mc-agent-command-app/src/main/java/ai/mindconnect/agent/command/SessionUsageSummary.java: record component Usage usageIncludingChildSessions
-agents/platform/spring/mc-agent-admin-ui-rest/src/main/java/ai/mindconnect/agent/admin/service/UserStream.java: record component Subscription tasks
-agents/platform/spring/mc-agent-admin-ui-rest/src/main/java/ai/mindconnect/agent/admin/service/UserStream.java: record component ai.mindconnect.agent.session.port.in.Subscription events

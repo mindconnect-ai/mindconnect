@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.namespace.domain.Email;
@@ -12,8 +12,6 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.adapter.memory.InMemoryUserRepository;
 
 import org.junit.jupiter.api.Test;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -32,9 +30,8 @@ class NamespaceMemberServiceTest {
     private static final UserId MALLORY = UserId.of("mallory");
 
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
-    private final NamespaceMemberService members = new NamespaceMemberService(namespaces,
-            new DefaultUserService(new InMemoryUserRepository()),
-                    ai.mindconnect.agent.admin.ui.common.TestAccess.runtime(namespaces), Optional::empty);
+    private final NamespaceMemberService members = ai.mindconnect.agent.admin.ui.common.TestAccess.members(namespaces,
+            new DefaultUserService(new InMemoryUserRepository()));
 
     NamespaceMemberServiceTest() {
         namespaces.create("acme", "ACME", ALICE);

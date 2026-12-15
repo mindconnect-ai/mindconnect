@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.session;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,18 +35,18 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -91,26 +91,27 @@ class ChatModelPickerTest {
             }
         }
     };
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private SessionManagement sessionManagement;
     private ChatUiFixture fixture;
 
     @BeforeEach
     void setUp() {
         PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(FileStore.class, () -> mock(FileStore.class));
         registry.provide(AccessGuard.class, () -> guard);
         runtime = new ManagementRuntimeBuilder().modelGateway(model).registry(registry)
+                .plugin(new SessionAttachmentPlugin())
                 .dataDirectory(dir).without(SessionTitleGeneratorPlugin.class).build();
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(config(PREMIUM), config("cheap"), config("fast")));
-        fixture = new ChatUiFixture(registry, new SessionTurnService(registry), mock(SessionStarter.class),
-                sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                new ChatStreamBusRegistry(), configs);
+        fixture = new ChatUiFixture(runtime, registry, configs);
     }
 
     @AfterEach
     void close() {
+        fixture.chatUi.close();
         runtime.close();
     }
 

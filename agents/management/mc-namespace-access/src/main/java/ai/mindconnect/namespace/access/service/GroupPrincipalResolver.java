@@ -12,7 +12,7 @@ import ai.mindconnect.agent.scope.Scope;
 
 /**
  * A scope's user with the groups of every provider and those of the user's token the scope carries
- * ({@link TokenGroupAttribute}), together; the system is in none.
+ * ({@link TokenGroupAttribute}), together; the system and nobody are in none.
  */
 public final class GroupPrincipalResolver implements PrincipalResolver {
 

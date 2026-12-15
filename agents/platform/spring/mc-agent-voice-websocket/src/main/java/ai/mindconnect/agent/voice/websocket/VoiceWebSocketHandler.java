@@ -17,6 +17,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.web.socket.BinaryMessage;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketExtension;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
@@ -72,6 +73,14 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         UserId user = (UserId) session.getAttributes().get(VoiceHandshakeInterceptor.USER);
         Scope scope = (Scope) session.getAttributes().get(VoiceHandshakeInterceptor.SCOPE);
         connections.put(session.getId(), new Connection(new VoiceConversation(context, scope, user, out), out));
+        log.info("Voice connection {} of {}: extensions {}, browser {}", session.getId(), user,
+                session.getExtensions().stream().map(WebSocketExtension::getName).toList(),
+                session.getHandshakeHeaders().getFirst("User-Agent"));
+    }
+
+    @Override
+    public void handleTransportError(WebSocketSession session, Throwable error) {
+        log.warn("Voice connection {} failed in transport: {}", session.getId(), error.toString());
     }
 
     @Override

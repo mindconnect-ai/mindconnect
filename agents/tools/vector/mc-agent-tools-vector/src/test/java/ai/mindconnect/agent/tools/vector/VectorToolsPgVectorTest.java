@@ -93,13 +93,13 @@ class VectorToolsPgVectorTest {
         registry.set(VectorStorePlugin.URL, URL);
         registry.set(VectorStorePlugin.USER, USER);
         registry.set(VectorStorePlugin.PASSWORD, PASSWORD);
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(NS));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(NS));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> FAKE_EMBEDDINGS);
         registry.provide(LlmConfigRepository.class, () -> FAKE_CONFIGS);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
-        registry.install(new PgVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
+        registry.add(new PgVectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")

@@ -53,9 +53,17 @@ class LlmDependencyTest {
         assertEquals(List.of(), rule.offences(), "the standard models depend on more of llm/ than the model API");
     }
 
+    @Test
+    void the_assemblyai_model_names_no_module_of_the_area_but_the_model_api() {
+        Set<String> forbidden = new HashSet<>(ABOVE_THE_MODEL_API);
+        forbidden.remove("llm/mc-llm-model-assemblyai");
+        PomDependencyRule rule = new PomDependencyRule(RepositoryRoot.find(), Set.of("llm/mc-llm-model-assemblyai"), forbidden);
+        assertEquals(List.of(), rule.offences(), "the AssemblyAI model depends on more of llm/ than the model API");
+    }
+
     /** Every module of the area but the model API: what stands above it. */
     private static final Set<String> ABOVE_THE_MODEL_API = Set.of("llm/mc-llm-gateway-api", "llm/mc-llm-management-api",
-            "llm/mc-llm-model-standard", "llm/mc-llm-model-catalog", "llm/mc-llm-gateway", "llm/mc-llm-management", "llm/mc-llm-management-file",
+            "llm/mc-llm-model-standard", "llm/mc-llm-model-assemblyai", "llm/mc-llm-model-catalog", "llm/mc-llm-gateway", "llm/mc-llm-management", "llm/mc-llm-management-file",
             "llm/mc-llm-management-pg", "llm/mc-llm-builder", "llm/mc-llm-jackson", "llm/mc-llm-demo",
             "llm/mc-llm-gateway-app");
 }

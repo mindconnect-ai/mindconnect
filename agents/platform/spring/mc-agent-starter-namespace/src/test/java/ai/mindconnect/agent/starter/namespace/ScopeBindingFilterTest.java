@@ -1,10 +1,13 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.namespace.service.DefaultNamespaceService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
+import ai.mindconnect.agent.security.DevUserFilter;
 import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -15,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockFilterChain;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -32,7 +36,7 @@ class ScopeBindingFilterTest {
 
     private static final Namespace ACME = new Namespace("acme");
 
-    private final ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+    private final ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
     private final ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, null, null, null);
     private final AtomicReference<Scope> seen = new AtomicReference<>();
@@ -81,6 +85,16 @@ class ScopeBindingFilterTest {
     }
 
     @Test
+    void withAuthenticationOffAnApiCallWorksForTheDevUser() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/sessions");
+
+        new DevUserFilter("mc_user").doFilter(request, new MockHttpServletResponse(),
+                (req, res) -> filter.doFilter(req, res, chain));
+
+        assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT, UserId.of("mc_user")));
+    }
+
+    @Test
     void aSignedInUserWithoutAChoiceWorksInTheDefaultNamespaceOnTheirOwnBehalf() throws Exception {
         signIn("david");
 
@@ -88,6 +102,35 @@ class ScopeBindingFilterTest {
 
         assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT, UserId.of("david")));
         assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isEqualTo("local");
+    }
+
+    @Test
+    void aSignInWithoutAUserNameIsRefused_notTakenForTheSystem() throws Exception {
+        OidcIdToken token = OidcIdToken.withTokenValue("t").issuedAt(Instant.now()).expiresAt(Instant.now().plusSeconds(60))
+                .subject("9f3c-subject-only").build();
+        DefaultOidcUser principal = new DefaultOidcUser(List.of(new SimpleGrantedAuthority("ROLE_USER")), token);
+        SecurityContextHolder.getContext().setAuthentication(
+                UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities()));
+
+        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/admin/agents"));
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(response.getErrorMessage()).contains("no user name");
+        assertThat(chain.getRequest()).as("the chain is not called").isNull();
+        assertThat(seen.get()).isNull();
+        assertThat(response.getHeader(ScopeBindingFilter.HEADER)).isNull();
+        assertThat(bound.isBound()).isFalse();
+    }
+
+    @Test
+    void anAnonymousTokenStillWorksInTheDefaultNamespace() throws Exception {
+        SecurityContextHolder.getContext().setAuthentication(new AnonymousAuthenticationToken(
+                "key", "anonymousUser", List.of(new SimpleGrantedAuthority("ROLE_ANONYMOUS"))));
+
+        MockHttpServletResponse response = run(new MockHttpServletRequest("GET", "/css/app.css"));
+
+        assertThat(response.getStatus()).isEqualTo(200);
+        assertThat(seen.get()).isEqualTo(Scope.of(Namespace.DEFAULT));
     }
 
     @Test
@@ -407,6 +450,27 @@ class ScopeBindingFilterTest {
     void anAsyncDispatchWithNothingAnsweredBeforeBindsNothing() throws Exception {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/admin/stream");
         request.setDispatcherType(jakarta.servlet.DispatcherType.ASYNC);
+
+        java.util.concurrent.atomic.AtomicBoolean ranBound = new java.util.concurrent.atomic.AtomicBoolean(true);
+        MockFilterChain unbound = new MockFilterChain(new jakarta.servlet.http.HttpServlet() {
+            @Override
+            protected void service(jakarta.servlet.http.HttpServletRequest req, jakarta.servlet.http.HttpServletResponse res) {
+                ranBound.set(bound.isBound());
+            }
+        });
+
+        filter.doFilter(request, new MockHttpServletResponse(), unbound);
+
+        assertThat(ranBound.get()).as("the chain ran, unbound").isFalse();
+    }
+
+    /** The one dispatch that reaches the app unbound: the error page, which runs in no request's namespace. */
+    @Test
+    void theErrorDispatchBindsNothing() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/error");
+        request.setDispatcherType(jakarta.servlet.DispatcherType.ERROR);
+        // As the container sets it: the request that failed.
+        request.setAttribute(org.springframework.web.util.WebUtils.ERROR_REQUEST_URI_ATTRIBUTE, "/admin/scheduler");
 
         java.util.concurrent.atomic.AtomicBoolean ranBound = new java.util.concurrent.atomic.AtomicBoolean(true);
         MockFilterChain unbound = new MockFilterChain(new jakarta.servlet.http.HttpServlet() {

@@ -12,6 +12,11 @@ public class ConflictException extends RuntimeException {
         this.code = code;
     }
 
+    /** A change refused while a turn is under way in the session: {@link ApiError.Code#UNFINISHED_TURN}. */
+    public static ConflictException unfinishedTurn(IllegalStateException turnUnderWay) {
+        return new ConflictException(ApiError.Code.UNFINISHED_TURN, turnUnderWay.getMessage());
+    }
+
     public ApiError.Code code() {
         return code;
     }

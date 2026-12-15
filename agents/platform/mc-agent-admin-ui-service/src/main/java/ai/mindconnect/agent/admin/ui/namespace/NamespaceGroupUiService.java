@@ -9,10 +9,8 @@ import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.admin.ui.route.NamespaceGroupRoutes;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.api.service.Group;
-import ai.mindconnect.agent.api.service.GroupEdit;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.agent.management.port.in.AccessManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.Email;
@@ -22,10 +20,10 @@ import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Namespaces screen: the endpoints of a namespace's groups, working in the namespace of the path
@@ -38,11 +36,11 @@ public class NamespaceGroupUiService {
     static final String DIALOG_ID = "namespace-group-dialog";
     static final String FORM_ID = "namespace-group-form";
 
-    private final AccessService access;
+    private final LocalManagementRuntime runtime;
     private final NamespaceService namespaceService;
 
-    public NamespaceGroupUiService(AccessService access, NamespaceService namespaceService) {
-        this.access = access;
+    public NamespaceGroupUiService(LocalManagementRuntime runtime, NamespaceService namespaceService) {
+        this.runtime = runtime;
         this.namespaceService = namespaceService;
     }
 
@@ -58,33 +56,34 @@ public class NamespaceGroupUiService {
 
     @UiGet("/{group}/edit")
     public UiPatch edit(@UiValue UserId me, String id, String group) {
-        Group found;
+        Set<Email> members;
         try {
-            found = accessInPathNamespace(me, id).getGroup(group);
+            members = accessInPathNamespace(me, id).getGroups().get(group);
         } catch (AccessDeniedException e) {
             return refused(id);
-        } catch (DomainException e) {
+        }
+        if (members == null) {
             return UiPatch.of().toast(UiToast.error("'" + id + "' has no group " + group + ".").title("No such group"));
         }
-        return DialogPatch.open(DIALOG_ID, "Members of " + group, form(id, group, emails(found), null));
+        return DialogPatch.open(DIALOG_ID, "Members of " + group, form(id, group, members, null));
     }
 
     @UiPost
     public UiPatch save(@UiValue UserId me, String id, Map<String, Object> raw) {
         FormBody body = new FormBody(raw);
         String group = body.str("name") == null ? null : body.str("name").strip();
-        AccessService access = accessInPathNamespace(me, id);
+        AccessManagement access = accessInPathNamespace(me, id);
         boolean isNew;
         try {
-            isNew = access.getGroups().stream().noneMatch(found -> found.name().equals(group));
+            isNew = !access.getGroups().containsKey(group);
         } catch (AccessDeniedException e) {
             return refused(id);
         }
         try {
-            access.putGroup(group, new GroupEdit(memberAddressesFrom(body.str("members"))));
+            access.setGroupMembers(group, memberAddressesFrom(body.str("members")));
         } catch (AccessDeniedException e) {
             return refused(id);
-        } catch (IllegalArgumentException | DomainException e) {
+        } catch (IllegalArgumentException e) {
             return DialogPatch.open(DIALOG_ID, isNew ? "New group in " + id : "Members of " + group,
                     form(id, isNew ? null : group, Set.of(), e.getMessage()));
         }
@@ -95,40 +94,36 @@ public class NamespaceGroupUiService {
 
     @UiDelete("/{group}")
     public UiPatch delete(@UiValue UserId me, String id, String group) {
-        AccessService access = accessInPathNamespace(me, id);
+        AccessManagement access = accessInPathNamespace(me, id);
         try {
+            if (!access.getGroups().containsKey(group)) {
+                return UiPatch.of().toast(UiToast.error("'" + id + "' has no group " + group + ".")
+                        .title("Not deleted"));
+            }
             access.deleteGroup(group);
             return changed(access, id).toast(UiToast.success("Group " + group + " is gone; grants no longer name it.")
                     .title("Group deleted"));
         } catch (AccessDeniedException e) {
             return refused(id);
-        } catch (DomainException e) {
-            return UiPatch.of().toast(UiToast.error(e.getMessage()).title("Not deleted"));
         }
     }
 
-    private AccessService accessInPathNamespace(UserId me, String id) {
-        return access.in(new Namespace(id), me);
+    private AccessManagement accessInPathNamespace(UserId me, String id) {
+        return runtime.in(runtime.scope().withNamespace(new Namespace(id)).withUser(me))
+                .accessManagement();
     }
 
-    private Set<String> memberAddressesFrom(String text) {
-        Set<String> members = new LinkedHashSet<>();
+    private Set<Email> memberAddressesFrom(String text) {
+        Set<Email> members = new LinkedHashSet<>();
         if (text == null) return members;
         Arrays.stream(text.split("[,;\\s]+")).filter(entry -> !entry.isBlank())
-                .forEach(entry -> members.add(namespaceService.address(entry).value()));
+                .forEach(entry -> members.add(namespaceService.address(entry)));
         return members;
     }
 
-    private static Set<Email> emails(Group group) {
-        Set<Email> members = new LinkedHashSet<>();
-        group.members().forEach(member -> members.add(Email.of(member)));
-        return members;
-    }
-
-    private static UiPatch changed(AccessService access, String id) {
+    private static UiPatch changed(AccessManagement access, String id) {
         Namespace namespace = new Namespace(id);
-        Map<String, Set<Email>> groups = new LinkedHashMap<>();
-        access.getGroups().forEach(group -> groups.put(group.name(), emails(group)));
+        Map<String, Set<Email>> groups = new TreeMap<>(access.getGroups());
         return UiPatch.of().patch(UiPatch.Operation.replace(NamespaceGroupComponent.tableId(namespace),
                 NamespaceGroupComponent.table(namespace, groups)));
     }

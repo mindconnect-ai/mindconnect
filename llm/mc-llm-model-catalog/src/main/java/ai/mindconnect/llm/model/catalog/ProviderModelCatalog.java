@@ -38,6 +38,21 @@ public class ProviderModelCatalog {
     /** How long an answer is reused. Long enough for one form session, short enough to stay honest. */
     static final Duration CACHE_TTL = Duration.ofSeconds(60);
 
+    /**
+     * AssemblyAI publishes no model listing; these are the models its documentation names as current
+     * (2026-12): {@code universal-3-6-pro} of the Sync STT API, one call for a short utterance, and the
+     * pre-recorded {@code assemblyai-stt-3-7}, the recommended one with 32 languages, and
+     * {@code universal-2} with 99; for speech {@code assemblyai-tts-1-1}, its default with 25 languages, and
+     * {@code assemblyai-tts-1} with six.
+     */
+    static final List<Model> ASSEMBLYAI_MODELS = List.of(
+            Model.of("universal-3-6-pro", "universal-3-6-pro (sync, for conversations, 34 language codes)",
+                    LlmConfigType.SPEECH_TO_TEXT),
+            Model.of("assemblyai-stt-3-7", "assemblyai-stt-3-7 (recommended, 32 languages)", LlmConfigType.SPEECH_TO_TEXT),
+            Model.of("universal-2", "universal-2 (99 languages)", LlmConfigType.SPEECH_TO_TEXT),
+            Model.of("assemblyai-tts-1-1", "assemblyai-tts-1-1 (default, 25 languages)", LlmConfigType.TEXT_TO_SPEECH),
+            Model.of("assemblyai-tts-1", "assemblyai-tts-1 (6 languages)", LlmConfigType.TEXT_TO_SPEECH));
+
     private final ModelListingReader reader;
     private final ConcurrentHashMap<String, Cached> cache = new ConcurrentHashMap<>();
 
@@ -80,10 +95,11 @@ public class ProviderModelCatalog {
 
     /**
      * Does a listing at this provider need an API key to answer? Local servers
-     * do not, and OpenRouter publishes its catalog to anyone.
+     * do not, OpenRouter publishes its catalog to anyone, and AssemblyAI's is a fixed list.
      */
     public static boolean needsApiKey(LlmModelProvider provider) {
-        return provider != StandardLlmModelProvider.OLLAMA && provider != StandardLlmModelProvider.OPENROUTER;
+        return provider != StandardLlmModelProvider.OLLAMA && provider != StandardLlmModelProvider.OPENROUTER
+                && provider != StandardLlmModelProvider.ASSEMBLYAI;
     }
 
     /**
@@ -96,6 +112,9 @@ public class ProviderModelCatalog {
         }
         LlmModelProvider provider = config.provider();
         String baseUrl = normalise(provider.baseUrlOr(config.baseUrl()));
+        if (provider == StandardLlmModelProvider.ASSEMBLYAI) {
+            return new ModelListing<>(baseUrl, ASSEMBLYAI_MODELS, null);
+        }
         if (baseUrl == null || HttpUrl.parse(baseUrl) == null) {
             // "localhost:11434" or "api.mistral.ai" typed without a scheme —
             // OkHttp would throw on it, and the form should say why instead.

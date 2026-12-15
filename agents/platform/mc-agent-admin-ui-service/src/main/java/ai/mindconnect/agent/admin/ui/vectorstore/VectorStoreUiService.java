@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
+import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
 import ai.mindconnect.ui.endpoint.UiQuery;
@@ -7,19 +10,15 @@ import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.api.service.FileUsageService;
-import ai.mindconnect.agent.api.service.VectorStoreContents;
-import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.agent.api.service.VectorStoreManagementService;
+import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.vectorstore.domain.IndexView;
+import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 
@@ -38,19 +37,17 @@ public class VectorStoreUiService {
 
     private static final int PAGE_SIZE = 20;
 
-    private final VectorStoreManagementService vectorStoreService;
+    private final VectorStoreEditingService editing;
     private final VectorStoreContents contents;
-    private final FileUsageService fileUsage;
-    private final FileStore fileStore;
-    private final CurrentCaller currentCaller;
+    private final VectorStoreOverviewLoader overviewLoader;
+    private final ManagementRuntime runtime;
 
-    public VectorStoreUiService(VectorStoreManagementService vectorStoreService, VectorStoreContents contents,
-                                FileUsageService fileUsage, FileStore fileStore, CurrentCaller currentCaller) {
-        this.vectorStoreService = vectorStoreService;
+    public VectorStoreUiService(VectorStoreEditingService editing, VectorStoreContents contents,
+                                VectorStoreOverviewLoader overviewLoader, ManagementRuntime runtime) {
+        this.editing = editing;
         this.contents = contents;
-        this.fileUsage = fileUsage;
-        this.fileStore = fileStore;
-        this.currentCaller = currentCaller;
+        this.overviewLoader = overviewLoader;
+        this.runtime = runtime;
     }
 
     @UiGet
@@ -59,17 +56,7 @@ public class VectorStoreUiService {
     }
 
     public UiPage overview(String openTab) {
-        UserId asking = currentCaller.require();
-        var readableFiles = fileStore.list().stream().filter(file -> file.readableBy(asking.value())).toList();
-        List<IndexView> indexes = List.of();
-        String indexesUnavailable = null;
-        try {
-            indexes = vectorStoreService.indexes();
-        } catch (RuntimeException e) {
-            indexesUnavailable = e.getMessage();
-        }
-        return new VectorStoreOverviewPage(vectorStoreService.templates(), indexes, indexesUnavailable,
-                contents.summaries(), readableFiles, fileUsage.of(asking), openTab).render();
+        return overviewLoader.page(openTab);
     }
 
     @UiGet("/header")
@@ -80,7 +67,7 @@ public class VectorStoreUiService {
 
     @UiGet("/stores/new")
     public UiPage newStore() {
-        return new VectorStoreFormPage(vectorStoreService.templates().stream()
+        return new VectorStoreFormPage(vectorStoreService().findTemplates().stream()
                 .map(VectorStoreTemplate::name).toList()).render();
     }
 
@@ -92,7 +79,7 @@ public class VectorStoreUiService {
             return overview("stores");
         }
         return onStore(name, () -> {
-            vectorStoreService.createStore(name, body.str("template"));
+            vectorStoreService().getOrCreate(name.trim(), VectorStoreSpec.of().withTemplate(body.str("template")));
             return overview("stores");
         });
     }
@@ -128,13 +115,12 @@ public class VectorStoreUiService {
     @UiPost("/stores/{name}/upload")
     public UiPage upload(String name, @UiUploaded(value = UPLOAD_FIELD, required = true) List<UiUploadedFile> files) {
         return onStore(name, () -> {
-            vectorStoreService.store(name);
+            vectorStoreService().get(name);
             StringBuilder message = new StringBuilder();
             for (UiUploadedFile file : files) {
                 String fileName = file.name() == null ? "upload.bin" : file.name();
                 try (var content = file.content().open()) {
-                    message.append(vectorStoreService.ingestUpload(name, fileName, file.contentType(), content,
-                            currentCaller.require())).append('\n');
+                    message.append(editing.ingest(name, fileName, file.contentType(), content)).append('\n');
                 } catch (Exception e) {
                     message.append(fileName).append(": failed — ").append(e.getMessage()).append('\n');
                 }
@@ -151,7 +137,7 @@ public class VectorStoreUiService {
     @UiDelete("/stores/{name}/files")
     public UiPage deleteFile(String name, @UiQuery(value = "file", required = true) String fileId) {
         return onStore(name, () -> {
-            vectorStoreService.removeEntry(name, fileId);
+            editing.removeMember(name, fileId);
             return detailPage(name, null).opening("search").render();
         });
     }
@@ -159,7 +145,7 @@ public class VectorStoreUiService {
     @UiDelete("/stores/{name}")
     public UiPage deleteStore(String name) {
         return onStore(name, () -> {
-            vectorStoreService.deleteStore(name);
+            vectorStoreService().deleteDefinition(name);
             return overview("stores");
         });
     }
@@ -173,7 +159,7 @@ public class VectorStoreUiService {
         double minScore = Math.max(0, Math.min(body.num("minScore", 0), 100)) / 100.0;
         UiNode result;
         try {
-            result = new VectorStoreHitTableComponent(vectorStoreService.search(name, query, topK, minScore)).render();
+            result = new VectorStoreHitTableComponent(contents.search(name, query, topK, minScore)).render();
         } catch (RuntimeException e) {
             result = VectorStoreHitTableComponent.failed(e.getMessage());
         }
@@ -181,9 +167,9 @@ public class VectorStoreUiService {
     }
 
     private VectorStoreDetailPage detailPage(String name, String entry) {
-        VectorStore store = vectorStoreService.store(name);
+        VectorStore store = vectorStoreService().get(name);
         String indexName = store.indexName();
-        String location = vectorStoreService.index(indexName).map(IndexView::location)
+        String location = editing.findIndex(indexName).map(IndexView::location)
                 .orElse("unknown (there is no index '" + indexName + "')");
         return new VectorStoreDetailPage(name, store.definition(), indexName, location,
                 entriesTable(name, null, 0), chunksTable(name, null, entry, 0));
@@ -222,5 +208,9 @@ public class VectorStoreUiService {
         } catch (IllegalArgumentException e) {
             return overview("stores").toast(UiToast.error(e.getMessage()));
         }
+    }
+
+    private VectorStoreService vectorStoreService() {
+        return runtime.get(VectorStoreService.class);
     }
 }

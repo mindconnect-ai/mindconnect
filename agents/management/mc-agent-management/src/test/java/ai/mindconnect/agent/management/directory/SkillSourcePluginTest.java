@@ -71,7 +71,7 @@ class SkillSourcePluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SkillFilePlugin.USER_SKILLS, userSkills);
         registry.provide(SkillRepository.class, () -> stored);
-        registry.install(new SkillSourcePlugin());
+        registry.add(new SkillSourcePlugin());
         return SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class)).forSession(session);
     }
 
@@ -82,7 +82,7 @@ class SkillSourcePluginTest {
     @Test
     void theStoredSkillsAreReadAsTheSystem_whoeverTheTurnRunsFor() throws Exception {
         UserId ben = UserId.of("ben");
-        ScopeSupplier scope = ScopeSupplier.fixed(Namespace.DEFAULT);
+        ScopeSupplier scope = ScopeSupplier.withHome(Namespace.DEFAULT);
         // A store that lists nothing but to the system, as one whose reads are checked does to ben.
         SkillRepository checked = new InMemorySkillRepository(scope) {
             @Override
@@ -95,7 +95,7 @@ class SkillSourcePluginTest {
         registry.set(SkillFilePlugin.USER_SKILLS, "off");
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(SkillRepository.class, () -> checked);
-        registry.install(new SkillSourcePlugin());
+        registry.add(new SkillSourcePlugin());
         Session session = new Session(SessionId.of("s1"), ben, Optional.empty(), null, Map.of(), Instant.EPOCH);
 
         List<String> offered = scope.callIn(Scope.of(Namespace.DEFAULT, ben), () -> SessionSkillResolver

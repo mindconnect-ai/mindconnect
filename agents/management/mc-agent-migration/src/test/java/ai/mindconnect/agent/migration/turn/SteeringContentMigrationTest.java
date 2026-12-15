@@ -28,7 +28,7 @@ import org.junit.jupiter.api.io.TempDir;
 /** Steering files as the versions before wrote them: a message stored before content parts kept its words in {@code text}. */
 class SteeringContentMigrationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("local"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("local"));
     private static final SessionId SESSION = SessionId.of("s1");
 
     private final ObjectMapper json = new JsonMapperFactory(List.of(new IdJsonModule())).create()
@@ -56,7 +56,7 @@ class SteeringContentMigrationTest {
                  {"id":"w2","kind":"STEERING","turnId":"t1","content":[{"kind":"text","text":"Keep it short."}],"text":null,
                   "createdAt":"2026-11-02T10:01:00Z"}],"closedTurn":null}""");
 
-        assertThat(migration(ScopeSupplier.fixed(new Namespace("other"))).migrate())
+        assertThat(migration(ScopeSupplier.withHome(new Namespace("other"))).migrate())
                 .as("another namespace's run finds nothing of its own").endsWith("of 0 session(s)");
         assertThat(migration(SCOPE).migrate())
                 .isEqualTo("Moved the text of waiting messages into their content in the steering of 1 session(s)");

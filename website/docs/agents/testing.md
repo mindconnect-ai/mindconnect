@@ -57,7 +57,7 @@ Plugin embeddings = Plugin.of("embeddings", registry -> {
                     .withType(LlmConfigType.EMBEDDING)));
 });
 
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
         .plugin(embeddings).build()) {
     assertThat(KnowledgeDemo.index(runtime)).isEqualTo(5);
     assertThat(KnowledgeDemo.run(runtime)).contains("14 days");

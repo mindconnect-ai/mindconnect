@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
 import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionTraceBinding;
@@ -15,7 +18,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import java.util.Optional;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,9 +32,10 @@ class SessionUiEndpointTest {
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.provide(ObjectMapper.class, ObjectMapper::new);
         registry.start();
-        var router = AdminUiEndpointConfig.refusals(new UiRouter()
-                .add(SessionBinding.bind(new SessionUiService(registry, null, null)))
-                .add(SessionTraceBinding.bind(new SessionTraceUiService(registry, Optional::empty, null, null))));
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        var router = AdminUi.answerRefusals(new UiRouter()
+                .add(SessionBinding.bind(new SessionUiService(runtime, null)))
+                .add(SessionTraceBinding.bind(new SessionTraceUiService(runtime, null, null))));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();
 
         for (String path : new String[] {"", "/table", "/t1"}) {

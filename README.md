@@ -30,8 +30,8 @@ Apache 2.0.
 |-------|---------|---------|
 | Sessions | `SessionRuntimeBuilder` | `runtime.openSession(spec)` hands out a `SessionHandle` to ask, stream and answer in; stored sessions, a queue of turns, plugins with hooks, sub-agents in sessions of their own |
 | Directories | `DirectorySessionRuntimeBuilder` | the same, set up from a home like `~/.mindconnect` and the project directory: `AGENTS.md`, skills, agents and `settings.json` read from files |
-| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` (or `current()` in a web request) is a `ScopedManagement` whose sessions come as a `ManagedSessionHandle` |
-| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `ScopedManagement`), configured by `mindconnect.*` properties |
+| Management | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, a tool registry, on files; `runtime.in(scope)` is a `ManagementRuntime` for that scope (in a web request the runtime itself works in the request's scope), whose sessions come as a `ManagedSessionHandle` |
+| Spring Boot | `mc-agent-starter-session` | the management runtime as beans (`ManagementRuntime`, `LocalManagementRuntime`), configured by `mindconnect.*` properties |
 
 A bare agent loop without sessions is there too, for whoever needs only that:
 see [capabilities by level](https://mindconnect-ai.github.io/mindconnect/agents/capabilities).
@@ -133,9 +133,9 @@ and the [demo index](agents/demo/README.md).
   ([`CompanyPolicyDemo`](agents/demo/mc-agent-directory-demo/src/main/java/ai/mindconnect/demo/directory/CompanyPolicyDemo.java)).
 - **A waiting turn survives a restart** — when both the sessions and the
   turns' queue are kept: `SessionRuntimeBuilder` with `dataDirectory(path)` and
-  `plugin(new FileTaskQueuePlugin())`
+  `plugin(new FileTaskQueuePlugin())` and `task-queue.persistence=file`
   ([`RestartDemo`](agents/demo/mc-agent-session-demo/src/main/java/ai/mindconnect/demo/session/RestartDemo.java)),
-  `ManagementRuntimeBuilder` on files (it installs both), or Spring Boot with
+  `ManagementRuntimeBuilder` on files with `task-queue.persistence=file`, or Spring Boot with
   `mindconnect.task-queue.persistence=file` or `postgres` beside sessions on
   files or in Postgres. A new runtime over the same data finds the turn that
   waits for an approval and finishes it; on files, one process per data

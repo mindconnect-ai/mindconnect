@@ -10,6 +10,7 @@ import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -27,6 +28,8 @@ import ai.mindconnect.taskqueue.local.LocalTaskQueue;
  *
  * <p>Finished task trees are purged after {@link InstallationSetting#TASK_QUEUE_RETENTION}, also
  * once at start: the store reads every task file when it opens.
+ *
+ * <p>Provides the queue only where {@link InstallationSetting#taskQueuePersistence} says {@code file}.
  */
 public final class FileTaskQueuePlugin implements Plugin {
 
@@ -52,6 +55,10 @@ public final class FileTaskQueuePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
+        if (!InstallationSetting.FILE.equals(InstallationSetting.taskQueuePersistence(registry))) {
+            return;
+        }
         // Made on first use, when the data directory and the mapper's modules are known.
         registry.provide(TaskQueue.class, () -> {
             fileTaskStore = new FileTaskStore(directory(registry).resolve("tasks"), registry.get(JsonMapperFactory.class));
@@ -74,8 +81,7 @@ public final class FileTaskQueuePlugin implements Plugin {
     }
 
     /** The queue's workers stop first, then the directories are let go for the next process. */
-    @Override
-    public void close() {
+    private void close() {
         if (queue != null) queue.close();
         if (fileTaskStore != null) fileTaskStore.close();
         if (sharedState != null) sharedState.close();

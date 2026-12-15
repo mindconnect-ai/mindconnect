@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.api.service.SessionFileService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
@@ -11,12 +11,10 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.plugin.memory.MemoryInspection;
-import ai.mindconnect.agent.plugin.memory.WorkingMemory;
-import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.model.UiList;
 import ai.mindconnect.ui.model.UiPage;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -36,50 +34,46 @@ public final class ChatConversationLoader {
     private static final Logger log = LoggerFactory.getLogger(ChatConversationLoader.class);
 
     private final SessionManagement sessionManagement;
-    private final PluginRegistry registry;
     private final ObjectMapper objectMapper;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final ChatStreamBusRegistry streamBusRegistry;
-    private final SessionFileService sessionFileService;
     private final ChatSetup setup;
     private final AgentManagement agentManagement;
     private final SubAgentCardFactory subAgentCardFactory;
     private final InterruptionCardFactory interruptionCardFactory;
 
-    public ChatConversationLoader(SessionManagement sessionManagement, PluginRegistry registry, ObjectMapper objectMapper,
-                               RunningTurnStreamRegistry runningTurnStreamRegistry, ChatStreamBusRegistry streamBusRegistry,
-                               SessionFileService sessionFileService, ChatSetup setup) {
-        this.sessionManagement = sessionManagement;
-        this.registry = registry;
+    public ChatConversationLoader(ChatRuntime runtime, ObjectMapper objectMapper,
+                                  RunningTurnStreamRegistry runningTurnStreamRegistry, ChatStreamBusRegistry streamBusRegistry,
+                                  ChatSetup setup) {
+        this.sessionManagement = runtime.sessionManagement();
         this.objectMapper = objectMapper;
         this.runningTurnStreamRegistry = runningTurnStreamRegistry;
         this.streamBusRegistry = streamBusRegistry;
-        this.sessionFileService = sessionFileService;
         this.setup = setup;
-        this.agentManagement = registry.get(AgentManagement.class);
-        this.subAgentCardFactory = new SubAgentCardFactory(sessionManagement, registry, objectMapper);
-        this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, registry.get(SessionService.class));
+        this.agentManagement = runtime.agentManagement();
+        this.subAgentCardFactory = new SubAgentCardFactory(runtime, objectMapper);
+        this.interruptionCardFactory = new InterruptionCardFactory(objectMapper, sessionManagement);
     }
 
-    public ChatConversationComponent load(SessionId chat) {
-        return load(sessionManagement.getSession(chat));
+    public ChatConversationComponent load(ManagedSessionHandle chat) {
+        return load(chat, sessionManagement.getSession(chat.sessionId()));
     }
 
-    public ChatConversationComponent load(ManagedSession session) {
-        return load(session, agentOf(session));
+    public ChatConversationComponent load(ManagedSessionHandle chat, ManagedSession session) {
+        return load(chat, session, agentOf(session));
     }
 
-    public ChatConversationComponent load(ManagedSession session, ManagedAgent agent) {
+    public ChatConversationComponent load(ManagedSessionHandle chat, ManagedSession session, ManagedAgent agent) {
         var history = sessionManagement.getMessages(session.id());
-        var memory = safeMemorySnapshot(session.id());
+        var memory = safeMemorySnapshot(chat);
         String channelId = SessionOwnership.channelOf(session.id());
         var handleOpt = runningTurnStreamRegistry.findHandle(channelId);
         var page = new ChatConversationComponent(session, agent, history, memory, handleOpt.isPresent(),
-                subAgentCardFactory.reader(session.id(), handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
+                subAgentCardFactory.reader(chat, handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withChatHost(setup.chatHost())
                 .withOfferedTools(setup.toolCatalog().names());
-        page.withAttachments(sessionFileService.attachments(session.id()));
+        page.withAttachments(session.attachments());
         page.withDirChoice(setup.dirChoice());
         page.withVoice(setup.voicePath());
         long lastSeq = streamBusRegistry.lastSeq(channelId);
@@ -119,11 +113,11 @@ public final class ChatConversationLoader {
         return agent.definition().name() != null ? agent.definition().name() : "Agent";
     }
 
-    private WorkingMemory safeMemorySnapshot(SessionId sessionId) {
+    private WorkingMemory safeMemorySnapshot(ManagedSessionHandle chat) {
         try {
-            return registry.get(MemoryInspection.class).inspect(sessionId);
+            return chat.getWorkingMemory();
         } catch (Exception e) {
-            log.warn("Failed to load working memory for session {}: {}", sessionId, e.getMessage());
+            log.warn("Failed to load working memory for session {}: {}", chat.sessionId(), e.getMessage());
             return null;
         }
     }

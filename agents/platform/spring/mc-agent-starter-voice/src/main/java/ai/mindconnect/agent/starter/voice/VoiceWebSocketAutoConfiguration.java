@@ -1,15 +1,13 @@
 package ai.mindconnect.agent.starter.voice;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
+import ai.mindconnect.agent.voice.websocket.VoiceHandshakeHandler;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
@@ -27,7 +25,6 @@ import org.springframework.core.Ordered;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
 import org.springframework.web.socket.config.annotation.WebSocketConfigurer;
 import org.springframework.web.socket.config.annotation.WebSocketHandlerRegistry;
-import org.springframework.web.socket.server.support.DefaultHandshakeHandler;
 import org.springframework.web.socket.server.support.OriginHandshakeInterceptor;
 import org.springframework.web.socket.server.support.WebSocketHandlerMapping;
 import org.springframework.web.socket.server.support.WebSocketHttpRequestHandler;
@@ -71,6 +68,18 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     @Value("${mindconnect.voice.max-utterance-bytes:10485760}")
     private int maxUtteranceBytes;
 
+    @Value("${mindconnect.voice.speech-to-text:speech-to-text}")
+    private String speechToText;
+
+    @Value("${mindconnect.voice.text-to-speech:text-to-speech}")
+    private String textToSpeech;
+
+    @Value("${mindconnect.voice.language:de}")
+    private String language;
+
+    @Value("${mindconnect.voice.min-confidence:" + VoiceConfig.MIN_CONFIDENCE + "}")
+    private double minConfidence;
+
     private final ObjectProvider<VoiceWebSocketHandler> handler;
     private final ObjectProvider<VoiceHandshakeInterceptor> interceptor;
 
@@ -80,53 +89,32 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
         this.interceptor = interceptor;
     }
 
+    /** The handler, on the runtime's transcription, speech and LLM configs, acting for whoever is bound. */
     @Bean
-    public VoiceConfig voiceConfig(@Value("${mindconnect.voice.speech-to-text:speech-to-text}") String stt,
-                                       @Value("${mindconnect.voice.text-to-speech:text-to-speech}") String tts,
-                                       @Value("${mindconnect.voice.language:de}") String language,
-                                       @Value("${mindconnect.voice.min-confidence:" + VoiceConfig.MIN_CONFIDENCE
-                                               + "}") double minConfidence) {
-        return new VoiceConfig(stt, tts, language, maxUtteranceBytes, minConfidence);
-    }
-
-    @Bean
-    public VoiceContext voiceContext(PluginRegistry registry, SessionStarter sessionStarter, SessionAccess sessionAccess,
-                                     SessionTurnService sessionTurnService, TurnFrameStream frameStream,
-                                     LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
-                                     LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, sessionStarter, sessionAccess, sessionTurnService, frameStream, transcription, speech,
-                llmConfigRepository, scope, config);
-    }
-
-    @Bean
-    public VoiceWebSocketHandler voiceWebSocketHandler(VoiceContext context, ObjectMapper json) {
+    public VoiceWebSocketHandler voiceWebSocketHandler(PluginRegistry registry, LocalManagementRuntime runtime,
+                                                       TurnFrameStream frameStream, ObjectMapper json) {
+        VoiceConfig config = new VoiceConfig(speechToText, textToSpeech, language, maxUtteranceBytes, minConfidence);
+        VoiceContext context = new VoiceContext(registry, runtime, frameStream,
+                runtime.get(LlmTranscriptionGateway.class), runtime.get(LlmSpeechGateway.class),
+                runtime.get(LlmConfigRepository.class), runtime.scopeSupplier(), config);
         return new VoiceWebSocketHandler(context, json);
     }
 
     @Bean
-    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(CurrentCaller currentCaller, ScopeSupplier scope) {
-        return new VoiceHandshakeInterceptor(currentCaller, scope);
+    public VoiceHandshakeInterceptor voiceHandshakeInterceptor(ManagementRuntime runtime) {
+        return new VoiceHandshakeInterceptor(runtime);
     }
 
-    /** Tells a page that it may offer a voice conversation, and where it opens one. */
     @Bean
     @ConditionalOnExpression(BROWSER_PATH_SET)
     public BrowserVoiceEndpoint browserVoiceEndpoint() {
         return new BrowserVoiceEndpoint(browserPath);
     }
 
-    /**
-     * The browser's path, mapped on its own and ahead of the controllers: a UI's catch-all route (a single
-     * page app's {@code /chat/**}) would otherwise take the handshake. Only a WebSocket upgrade is taken
-     * here; any other request on the path goes on to the rest of the application.
-     *
-     * <p>The origin check has no allowed origins on purpose: only a handshake from the server's own origin
-     * (or one without an {@code Origin} header, which no browser omits) gets through.
-     */
     @Bean
     @ConditionalOnExpression(BROWSER_PATH_SET)
     public WebSocketHandlerMapping browserVoiceHandlerMapping() {
-        var handshake = new WebSocketHttpRequestHandler(handler.getObject(), new DefaultHandshakeHandler());
+        var handshake = new WebSocketHttpRequestHandler(handler.getObject(), new VoiceHandshakeHandler());
         handshake.setHandshakeInterceptors(List.of(interceptor.getObject(), new OriginHandshakeInterceptor()));
         var mapping = new WebSocketHandlerMapping();
         mapping.setUrlMap(Map.of(browserPath, handshake));
@@ -137,7 +125,8 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        var registration = registry.addHandler(handler.getObject(), path).addInterceptors(interceptor.getObject());
+        var registration = registry.addHandler(handler.getObject(), path)
+                .setHandshakeHandler(new VoiceHandshakeHandler()).addInterceptors(interceptor.getObject());
         if (allowedOrigins.length > 0) registration.setAllowedOriginPatterns(allowedOrigins);
     }
 }

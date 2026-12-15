@@ -6,9 +6,9 @@ starter, with as little of their own as possible.
 [`SpringBootDemo`](src/main/java/ai/mindconnect/demo/spring/SpringBootDemo.java) is one
 `@SpringBootApplication` class and [`application.yaml`](src/main/resources/application.yaml). The model
 stands in `application.yaml`; one bean with a `@ToolMethod` is the agent's tool. The `CommandLineRunner`
-injects the `ScopedManagement` bean the starter exports — the management runtime seen from the scope of
-the calling thread, here the one namespace `local` — opens a session, asks one question and prints the
-answer:
+injects the `ManagementRuntime` bean the starter exports — it acts for whoever the calling thread
+carries; in a runner nobody is bound, so it acts as the system of the application's one namespace,
+`local` — opens a session, asks one question and prints the answer:
 
 ```
 > What time is it in Canberra?

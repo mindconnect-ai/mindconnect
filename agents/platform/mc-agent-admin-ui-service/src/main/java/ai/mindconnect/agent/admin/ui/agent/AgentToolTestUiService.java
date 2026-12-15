@@ -1,25 +1,26 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import java.util.Map;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.admin.tool.ToolTestService;
 import ai.mindconnect.agent.admin.ui.route.AgentToolTestRoutes;
 import ai.mindconnect.agent.admin.ui.tool.ToolTestComponent;
-import ai.mindconnect.agent.api.service.ToolTestService;
-import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import java.util.Map;
 
 /**
  * Agent screens, Tools tab: the test dialog of an agent's tool, opening it and running the tool
@@ -34,9 +35,9 @@ public class AgentToolTestUiService {
     private final ToolTestService toolTestService;
     private final ObjectMapper json;
 
-    public AgentToolTestUiService(PluginRegistry registry, ToolRegistry toolRegistry, ToolTestService toolTestService,
+    public AgentToolTestUiService(ManagementRuntime runtime, ToolRegistry toolRegistry, ToolTestService toolTestService,
                                   JsonMapperFactory json) {
-        this.agentManagement = registry.get(AgentManagement.class);
+        this.agentManagement = runtime.agentManagement();
         this.toolRegistry = toolRegistry;
         this.toolTestService = toolTestService;
         this.json = json.create();

@@ -59,7 +59,7 @@ class LocalMcpGatewayForgetTest {
 
     private LocalMcpGateway gateway(InMemoryRepository repository) {
         return new LocalMcpGateway(repository, proxy, sessions,
-                new FileMcpDiscoveryStore(storage, ScopeSupplier.fixed(Namespace.DEFAULT), new JsonMapperFactory(List.of())), ScopeSupplier.fixed(Namespace.DEFAULT), "nothing-here",
+                new FileMcpDiscoveryStore(storage, ScopeSupplier.withHome(Namespace.DEFAULT), new JsonMapperFactory(List.of())), ScopeSupplier.withHome(Namespace.DEFAULT), "nothing-here",
                 McpStartPolicy.allowAll());
     }
 

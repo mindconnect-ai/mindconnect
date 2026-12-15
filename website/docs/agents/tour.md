@@ -224,10 +224,9 @@ Guide: [Many users and namespaces](./many-users.md).
 database of their own — settings alone, the program stays the same. It is a test and asks no model:
 
 ```java
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
         .chatGateway(ANSWERING).defaultModel("fast")
         .dataDirectory(data)
-        .registry(registry)
         .setting(PersistenceSetting.of(Persistence.MEMORY))
         .setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))
         .setting("traces", traces)
@@ -239,27 +238,28 @@ Guide: [Choosing where data is stored](./persistence/index.md).
 ## Spring Boot
 
 `SpringBootDemo` is the smallest Spring Boot application with an agent: a bean with a `@ToolMethod`
-is a tool, and the `ScopedManagement` bean opens sessions:
+is a tool, and the `ManagementRuntime` bean opens sessions:
 
 ```java
-/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
+/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code SpringAgentBeanPlugin}). */
 @Bean
 WorldClock worldClock() {
     return new WorldClock();
 }
 
 /**
- * The {@code ScopedManagement} bean works in the scope the calling thread carries — in a web request
- * the one the server bound, here the application's one namespace, {@code local}.
+ * The {@code ManagementRuntime} bean acts for whoever the calling thread carries — in a web request
+ * the user the server bound; here, where nobody is bound, the system of the application's one
+ * namespace, {@code local}.
  */
 @Bean
-CommandLineRunner askOnce(ScopedManagement management) {
+CommandLineRunner askOnce(ManagementRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")
                 .withInstructions("You answer in one sentence.")
                 .withTools("current_time");
-        try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
+        try (ManagedSessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);
             System.out.println(session.ask(question));

@@ -100,7 +100,7 @@ was closed, and answers it:
 ```java
 try (SessionRuntime runtime = runtimeOver(dataDirectory);
      SessionHandle session = runtime.openExistingSession(sessionId).orElseThrow()) {
-    Turn open = session.findTurn(waitingTurn).orElseThrow();
+    Turn open = session.findTurn(waitingTurn).orElseThrow().getTurn();
     System.out.println("[found turn " + open.id().value() + ", " + open.status() + "; approving]");
     Turn ended = session.resume(List.of(InterruptionAnswer.approve(open.interruptions().getFirst().id())));
     System.out.println(ended.text() + "\n[" + ended.status() + "]");
@@ -145,9 +145,9 @@ agent between two questions, deletes from the second question on and asks it aga
 sessionManagement.rename(kitchen, "Household questions");
 print(sessionManagement);
 
-ask(local, kitchen, FIRST_QUESTION);
+ask(ada, kitchen, FIRST_QUESTION);
 sessionManagement.changeAgent(kitchen, GERMAN);
-ask(local, kitchen, SECOND_QUESTION);
+ask(ada, kitchen, SECOND_QUESTION);
 printMessages(sessionManagement, kitchen);
 
 // The API deletes by sequence; which sequence the second question has is looked up in the messages.
@@ -156,13 +156,13 @@ long secondQuestion = sessionManagement.getMessages(kitchen).stream()
                 && SECOND_QUESTION.equals(message.message().text()))
         .mapToLong(ManagedMessage::sequence)
         .findFirst().orElseThrow();
-sessionManagement.deleteFrom(kitchen, secondQuestion);
+sessionManagement.deleteMessagesFrom(kitchen, secondQuestion);
 System.out.println("deleted from sequence " + secondQuestion + ", asked again:");
-ask(local, kitchen, SECOND_QUESTION);
+ask(ada, kitchen, SECOND_QUESTION);
 ```
 
-`SessionManagement` deletes with `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)` and
-`deleteRange(id, from, to)` — refused for what a turn that has not ended wrote — and `delete(id)`,
+`SessionManagement` deletes with `deleteMessagesFrom(id, sequence)`, `deleteMessagesFrom(id, messageId)` and
+`deleteMessagesInRange(id, from, to)` — refused for what a turn that has not ended wrote — and `delete(id)`,
 which cancels the session's unfinished turns; `changeAgent(id, agent)` changes the session's copy of
 its agent, never the stored agent. A `ManagedSessionHandle` does the same for its session:
 `rename(title)`, `useAgent(agentName)`, `delete()`.
@@ -173,7 +173,7 @@ its agent, never the stored agent. A `ManagedSessionHandle` does the same for it
 approval, one whose agent asks a question — lists them with their status, and answers by session:
 
 ```java
-for (ManagedSession managedSession : local.sessionManagement().getSessions(ada)) {
+for (ManagedSession managedSession : ada.sessionManagement().getSessions()) {
     for (Interruption open : turnService.getOpenInterruptions(managedSession.id())) {
         Optional<ToolCall> approval = open.toolApproval();
         if (approval.isPresent()) {

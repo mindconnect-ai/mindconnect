@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
+import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -17,7 +19,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
-import ai.mindconnect.agent.api.service.SessionStarter;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,11 +45,10 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.TurnService;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
@@ -119,8 +119,8 @@ class ChatTurnDrawingTest {
     private final CountDownLatch holdMayFinish = new CountDownLatch(1);
     private final CountDownLatch holdRuns = new CountDownLatch(1);
     private PluginRegistry registry;
-    private final ChatStreamBusRegistry streamBusRegistry = new ChatStreamBusRegistry();
-    private ManagementRuntime runtime;
+    private ChatStreamBusRegistry streamBusRegistry;
+    private LocalManagementRuntime runtime;
     private final UiSession uiSession = UiSession.inMemory();
     private ChatUiFixture fixture;
     private TurnUiService turn;
@@ -134,7 +134,9 @@ class ChatTurnDrawingTest {
 
     private void start(ManagementRuntimeBuilder builder) {
         registry = new DefaultPluginRegistry();
-        runtime = builder.registry(registry).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
+        registry.provide(ai.mindconnect.filestore.port.out.FileStore.class,
+                () -> mock(ai.mindconnect.filestore.port.out.FileStore.class));
+        runtime = builder.registry(registry).plugin(new SessionAttachmentPlugin()).dataDirectory(dir.resolve(java.util.UUID.randomUUID().toString()))
                 .tool(Tool.of(new ToolDefinition("slow", "Takes its time.", Map.of("type", "object")), arguments -> {
                     slowRuns.countDown();
                     try {
@@ -162,11 +164,8 @@ class ChatTurnDrawingTest {
                 .agent(HELPER)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
-        var sessionTurnService = new SessionTurnService(registry);
-        var json = new JsonMapperFactory(List.of(new IdJsonModule())).create();
-        fixture = new ChatUiFixture(registry, sessionTurnService, mock(SessionStarter.class),
-                runtime.in(Scope.local()).sessionManagement(), json, streamBusRegistry,
-                mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
+        fixture = new ChatUiFixture(runtime, registry, mock(ai.mindconnect.llm.management.port.in.LlmConfigService.class));
+        streamBusRegistry = fixture.streamBusRegistry;
         turn = fixture.turn;
         turnActions = fixture.runningTurn;
         chat = runtime.in(Scope.local()).sessionManagement().createSession(SessionSpec.of(ALICE, OPERATOR)).id();
@@ -177,6 +176,7 @@ class ChatTurnDrawingTest {
         slowMayFinish.countDown();
         holdMayFinish.countDown();
         helperMayAnswer.countDown();
+        fixture.chatUi.close();
         runtime.close();
     }
 
@@ -252,7 +252,8 @@ class ChatTurnDrawingTest {
         script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "slow", Map.of()))));
         script.add(TurnMessage.assistant("It ran."));
         slowMayFinish.countDown();
-        new SessionTurnService(registry).submit(chat, List.of(new ai.mindconnect.agent.loop.domain.ContentPart.Text("Run it.")), TurnListener.NOBODY);
+        runtime.in(Scope.local()).openExistingSession(chat).orElseThrow()
+                .submit(ai.mindconnect.agent.session.domain.SessionTurnRequest.text("Run it."), TurnListener.NOBODY);
         eventually(() -> registry.get(TurnService.class).findUnfinishedTurn(chat)
                 .filter(ai.mindconnect.agent.session.domain.Turn::waitsForAnswer).isPresent());
 
@@ -283,7 +284,7 @@ class ChatTurnDrawingTest {
         TimeUnit.MILLISECONDS.sleep(120);
 
         int stoppedAt = page.frames.size();
-        assertThat(fixture.turnControl.cancel(chat)).isTrue();
+        assertThat(turnActions.cancel(chat.value(), ALICE)).isInstanceOf(UiResponse.Done.class);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         String notice = "turn-cancelled-" + runtime.in(Scope.local()).sessionManagement().getMessages(chat).get(0).message().turnId().value();
@@ -373,7 +374,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("Once upon a time"));
 
         int stoppedAt = page.frames.size();
-        fixture.turnControl.cancel(chat);
+        turnActions.cancel(chat.value(), ALICE);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("drawn as stored, which says that the turn was cancelled")
@@ -390,7 +391,7 @@ class ChatTurnDrawingTest {
         page.waitFor(frame -> frame.contains("interruption-c1"));
 
         int stoppedAt = page.frames.size();
-        assertThat(fixture.turnControl.cancel(chat)).isTrue();
+        assertThat(turnActions.cancel(chat.value(), ALICE)).isInstanceOf(UiResponse.Done.class);
 
         page.waitFor(ChatTurnDrawingTest::isDone, stoppedAt);
         assertThat(page.since(stoppedAt)).as("the card goes")

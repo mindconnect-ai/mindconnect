@@ -6,11 +6,11 @@ import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.agent.starter.namespace.ScopeBindingFilter;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -69,10 +69,9 @@ class NamespaceSwitchTest {
 
     private NamespaceUiService service(Namespace current, HostNamespaceResolver hosts, String host,
                                        PersonalNamespace personal) {
-        NamespaceMemberService members = new NamespaceMemberService(namespaces, users, TestAccess.runtime(namespaces),
-                Optional::empty);
+        NamespaceMemberService members = TestAccess.members(namespaces, users);
         return new NamespaceUiService(namespaces, userStore, users, members, personal,
-                new NamespaceOffer(namespaces, hosts, ScopeSupplier.fixed(current), () -> host));
+                new NamespaceOffer(namespaces, hosts, ScopeSupplier.withHome(current), () -> host));
     }
 
     private NamespaceUiService underBrand(Namespace current) {
@@ -87,13 +86,13 @@ class NamespaceSwitchTest {
         UiSession session = UiSession.inMemory();
         session.get(NamespaceSelection.SESSION_KEY, Namespace.DEFAULT::value);
 
-        UiResponse refused = NamespaceSwitchConfig.forgetSessionNamespace(request(session),
+        UiResponse refused = NamespaceSwitch.forgetSessionNamespace(request(session),
                 call -> service.switchTo(UserId.of("bob"), "acme"));
         assertThat(refused).isInstanceOf(UiResponse.Patch.class);
         assertThat((String) session.get(NamespaceSelection.SESSION_KEY, () -> "forgotten"))
                 .isEqualTo(Namespace.DEFAULT.value());
 
-        UiResponse entered = NamespaceSwitchConfig.forgetSessionNamespace(request(session),
+        UiResponse entered = NamespaceSwitch.forgetSessionNamespace(request(session),
                 call -> service.switchTo(UserId.of("alice"), "acme"));
         assertThat(entered).isEqualTo(UiResponse.navigate(NamespaceUiService.AFTER_SWITCH));
         assertThat((String) session.get(NamespaceSelection.SESSION_KEY, () -> "forgotten")).isEqualTo("forgotten");
@@ -138,7 +137,7 @@ class NamespaceSwitchTest {
     }
 
     private Namespace nextRequestWorksIn(String user) throws Exception {
-        ThreadBoundScopeSupplier bound = ThreadBoundScopeSupplier.strict();
+        ThreadBoundScopeSupplier bound = ScopeSupplier.strict();
         ScopeBindingFilter filter = new ScopeBindingFilter(bound, namespaces, users, BRAND_HOST, null);
         MockHttpServletRequest next = new MockHttpServletRequest("GET", "/chat");
         next.setServerName(BRAND_HOST_NAME);

@@ -40,8 +40,8 @@ public final class StateToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        String sessionId = caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
+    public Tool create(ToolBinding binding, Optional<ToolCallScope> scope) {
+        String sessionId = scope.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
         return new StateTool(demoStore, sessionId);
     }
 }

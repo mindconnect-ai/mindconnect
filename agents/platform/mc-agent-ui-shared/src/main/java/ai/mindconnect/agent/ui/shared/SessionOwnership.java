@@ -2,33 +2,44 @@ package ai.mindconnect.agent.ui.shared;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.api.service.auth.Oversight;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 
 import java.util.Optional;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * Chat UI: decides whether a session or its message-list channel is the caller's chat; one that is
- * not is reported as not existing.
+ * Chat UI: decides whether a session or its message-list channel is the caller's chat, and opens it for the caller;
+ * one that is not is reported as not existing.
  */
 public class SessionOwnership {
 
     public static final String CHANNEL_PREFIX = "msg-list-";
 
-    private final SessionAccess sessionAccess;
+    private final ManagementRuntime runtime;
 
-    public SessionOwnership(PluginRegistry registry) {
-        this.sessionAccess = new SessionAccess(registry, new Oversight(registry));
+    public SessionOwnership(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
-    public Optional<ManagedSession> owned(SessionId sessionId, UserId user) {
-        return sessionAccess.owned(sessionId, user);
+    public Optional<ManagedSessionHandle> openForWriting(SessionId sessionId, UserId user) {
+        if (user == null) {
+            return Optional.empty();
+        }
+        return runtime.sessionManagement().findSession(sessionId)
+                .filter(session -> runtime.accessGuard().allows(user, AccessAction.WRITE,
+                        AccessResource.Session.of(session.id(), session.userId())))
+                .flatMap(session -> runtime.openExistingSession(session.id()));
     }
 
-    public Optional<ManagedSession> ownedByChannel(String channelId, UserId user) {
-        return sessionIdOf(channelId).flatMap(id -> owned(id, user));
+    public Optional<ManagedSession> findForWriting(SessionId sessionId, UserId user) {
+        return openForWriting(sessionId, user).map(ManagedSessionHandle::getManagedSession);
+    }
+
+    public Optional<ManagedSession> findForWritingByChannel(String channelId, UserId user) {
+        return sessionIdOf(channelId).flatMap(id -> findForWriting(id, user));
     }
 
     public static String channelOf(SessionId sessionId) {

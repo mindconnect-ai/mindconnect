@@ -59,7 +59,7 @@ class PgSessionRepositoryTest {
     }
 
     private PgSessionRepository in(String namespace) {
-        return new PgSessionRepository(sql, ScopeSupplier.fixed(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema();
+        return new PgSessionRepository(sql, ScopeSupplier.withHome(new Namespace(namespace)), AccessFilterSupplier.ALL).initSchema();
     }
 
     @Test
@@ -116,7 +116,7 @@ class PgSessionRepositoryTest {
     @Test
     void a_list_holds_what_the_scope_may_read_and_the_query_returns_nothing_else() {
         AtomicReference<AccessFilter> readable = new AtomicReference<>(AccessFilter.ownedBy(UserId.of("ada")));
-        PgSessionRepository sessions = new PgSessionRepository(sql, ScopeSupplier.fixed(new Namespace("a")),
+        PgSessionRepository sessions = new PgSessionRepository(sql, ScopeSupplier.withHome(new Namespace("a")),
                 (action, type) -> readable.get()).initSchema();
         Session adas = owned("s1", "ada", null);
         Session bobs = owned("s2", "bob", null);

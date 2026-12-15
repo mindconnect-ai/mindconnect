@@ -92,7 +92,9 @@ the names the seed configs use: `OPENAI_API_KEY`, `OPENAI_MODEL`,
 `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_DEPLOYMENT`,
 `LM_STUDIO_BASE_URL`, `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`,
 `SPEECH_TO_TEXT_BASE_URL`, `SPEECH_TO_TEXT_MODEL`, `TEXT_TO_SPEECH_BASE_URL`,
-`TEXT_TO_SPEECH_MODEL`. `*` allows every variable,
+`TEXT_TO_SPEECH_MODEL`, `ASSEMBLYAI_API_KEY`, `ASSEMBLYAI_BASE_URL`,
+`ASSEMBLYAI_SYNC_BASE_URL`, `ASSEMBLYAI_TTS_BASE_URL`,
+`ASSEMBLYAI_SPEECH_TO_TEXT_MODEL`, `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL`. `*` allows every variable,
 as before. Any other name reads as not set.
 
 An allowed key is still the installation's: whoever may edit an LLM config can
@@ -103,7 +105,7 @@ The lookup is pluggable: the gateways take an `EnvVarResolver`, the servers
 wire the chain above (`UserEnvVarResolver`, `NamespaceEnvVarResolver`, the
 allowed process variables), a library gets the process environment unless it
 provides its own to `LlmConfigPlugin` — a vault, say — and any Spring
-host may define an `EnvVarResolver` bean of its own.
+host may provide one of its own through a `Plugin` bean.
 
 ## Core
 
@@ -170,7 +172,7 @@ as an env var in `SCREAMING_SNAKE` form (e.g. `MINDCONNECT_DATA_BASE_DIR`).
 | `mindconnect.task-queue.retention` | `1h` | How long a finished turn's task records (the turn, its tool calls and sub-agents) stay in the queue, in memory, on files and in Postgres alike; the Admin UI's task monitor shows them that long. `0` keeps them forever. Their messages stay with the session. See [What is kept and what is cleaned up](./persistence/retention.md). |
 | `mindconnect.task-queue.maintenance-interval` | `20s` | How often the queue renews leases, reclaims dead ones and applies the retention. |
 | `mindconnect.task-queue.cancel-grace` | `5s` | How long a stopped turn has to end by itself — keep what the model had said, record how it ended — before the queue interrupts its thread. A tool call is interrupted at once. |
-| `mindconnect.task-queue.persistence` | `memory` | Where the turns' task queue keeps its tasks: `memory`, `file` (the Spring CLI's default) or `postgres` (needs `mindconnect.persistence.kind=postgres`); does not follow the persistence; formerly `mindconnect.task-queue.store` — see [Choosing where data is stored](./persistence/index.md#areas-with-a-switch-of-their-own). |
+| `mindconnect.task-queue.persistence` | `memory` | Where the turns' task queue keeps its tasks: `memory`, `file` (the Spring CLI's default) or `postgres` (needs `mindconnect.persistence.kind=postgres`); memory unless set, whatever the persistence, on every way the runtime is built; `file` or `postgres` make waiting turns outlive the process; formerly `mindconnect.task-queue.store` — see [Choosing where data is stored](./persistence/index.md#areas-with-a-switch-of-their-own). |
 | `mindconnect.task-queue.run-workers` | `true` | Whether this runtime runs turns and tool calls from its queue; `false` only reads and queues. Formerly `mindconnect.agent.task-queue.run-workers`, still read in @mc.version@. |
 | `mindconnect.task-queue.node-id` | host and pid | This node's name on a shared store. |
 | `mindconnect.task-queue.lease` | `PT30S` | How long a claim on a shared store holds before another node may take the task over. |
@@ -227,6 +229,12 @@ a chat's copy.
 | `LM_STUDIO_BASE_URL` | `gemma-reader` | Where LM Studio listens (default `http://localhost:1234`) |
 | `SPEECH_TO_TEXT_MODEL` | `speech-to-text` | Override model id (default `whisper-1`) |
 | `SPEECH_TO_TEXT_BASE_URL` | `speech-to-text` | Where the transcription endpoint lives (default `https://api.openai.com`) — point it at Groq or a local Whisper server |
+| `ASSEMBLYAI_API_KEY` | `assemblyai-speech-to-text`, `assemblyai-voice-speech-to-text`, `assemblyai-text-to-speech` | AssemblyAI key |
+| `ASSEMBLYAI_SYNC_BASE_URL` | `assemblyai-voice-speech-to-text` | AssemblyAI's Sync STT API (default `https://sync.assemblyai.com`); `https://sync.eu.assemblyai.com` processes in the EU |
+| `ASSEMBLYAI_BASE_URL` | `assemblyai-speech-to-text` | AssemblyAI's API (default `https://api.assemblyai.com`); `https://api.eu.assemblyai.com` processes in the EU |
+| `ASSEMBLYAI_SPEECH_TO_TEXT_MODEL` | `assemblyai-speech-to-text` | Override model id (default `assemblyai-stt-3-7`) |
+| `ASSEMBLYAI_TTS_BASE_URL` | `assemblyai-text-to-speech` | AssemblyAI's speech API (default `https://tts.us.assemblyai.com`; there is no global host); `https://tts.eu.assemblyai.com` processes in the EU |
+| `ASSEMBLYAI_TEXT_TO_SPEECH_MODEL` | `assemblyai-text-to-speech` | Override model id (default `assemblyai-tts-1-1`) |
 | `TEXT_TO_SPEECH_MODEL` | `text-to-speech` | Override model id (default `gpt-4o-mini-tts`) |
 | `TEXT_TO_SPEECH_BASE_URL` | `text-to-speech` | Where the speech endpoint lives (default `https://api.openai.com`) |
 

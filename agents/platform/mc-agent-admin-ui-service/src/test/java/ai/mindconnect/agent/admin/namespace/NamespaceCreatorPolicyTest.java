@@ -1,12 +1,11 @@
 package ai.mindconnect.agent.admin.namespace;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import org.junit.jupiter.api.Test;
-
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -17,7 +16,7 @@ class NamespaceCreatorPolicyTest {
 
     @Test
     void without_the_runtimes_access_guard_nobody_may_create_a_namespace() {
-        assertThat(NamespaceCreatorPolicy.asking(Optional::empty).includes(ALICE)).isFalse();
+        assertThat(NamespaceCreatorPolicy.asking(RegistryRuntime.empty()).includes(ALICE)).isFalse();
     }
 
     @Test
@@ -38,7 +37,7 @@ class NamespaceCreatorPolicyTest {
             public void require(AccessAction action, AccessResource what) {
             }
         };
-        NamespaceCreatorPolicy policy = NamespaceCreatorPolicy.asking(() -> Optional.of(onlyAlice));
+        NamespaceCreatorPolicy policy = NamespaceCreatorPolicy.asking(RegistryRuntime.offering(AccessGuard.class, onlyAlice));
 
         assertThat(policy.includes(ALICE)).isTrue();
         assertThat(policy.includes(UserId.of("bob"))).isFalse();

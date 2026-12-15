@@ -2,6 +2,8 @@ package ai.mindconnect.agent.loop.adapter.llm;
 
 import java.util.Base64;
 
+import ai.mindconnect.agent.SessionId;
+
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ContentPart.MediaSource;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -32,16 +34,19 @@ final class MediaParts {
     private static final String VIEWER_TOOL = "view_attachment";
 
     private final MediaReader media;
+    private final SessionId sessionId;
     private final LlmConfig model;
     private final TurnId turnId;
     private final boolean viewerOffered;
 
     /**
-     * @param model  the configuration of the model asked; {@code null} where nothing is known of it
-     * @param turnId the request id of the call, which in a session is the turn's id
+     * @param sessionId the session the call is for; {@code null} outside a session
+     * @param model     the configuration of the model asked; {@code null} where nothing is known of it
+     * @param turnId    the request id of the call, which in a session is the turn's id
      */
-    MediaParts(MediaReader media, LlmConfig model, TurnId turnId, List<ToolDefinition> tools) {
+    MediaParts(MediaReader media, SessionId sessionId, LlmConfig model, TurnId turnId, List<ToolDefinition> tools) {
         this.media = media;
+        this.sessionId = sessionId;
         this.model = model;
         this.turnId = turnId;
         this.viewerOffered = tools.stream().anyMatch(offered -> VIEWER_TOOL.equals(offered.name()));
@@ -75,7 +80,7 @@ final class MediaParts {
                     ? "sent in an earlier turn, not resent; call " + VIEWER_TOOL + "(\"" + name + "\") to see it again"
                     : "sent in an earlier turn, not resent");
         }
-        MediaSource.Inline content = media.read(file).orElse(null);
+        MediaSource.Inline content = media.read(sessionId, file).orElse(null);
         if (content == null) {
             return note(what, "no longer available");
         }

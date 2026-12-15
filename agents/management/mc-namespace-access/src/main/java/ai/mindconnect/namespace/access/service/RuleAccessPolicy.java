@@ -19,7 +19,9 @@ import org.slf4j.LoggerFactory;
 
 /**
  * The policy of the rules: asked in their order, the first that does not abstain decides, and where none
- * decides the answer is no — a question nobody thought of is refused, not let through. Every decision is
+ * decides the answer is no — a question nobody thought of is refused, not let through. Nobody — neither a
+ * user nor the system — is refused everything before any rule is asked: the rules speak for users and the
+ * system, and one that lets every user read would otherwise let an anonymous request read too. Every decision is
  * told to the listeners, and so is every change to who may do what; one that fails is logged and changes
  * nothing.
  */
@@ -66,6 +68,9 @@ public final class RuleAccessPolicy implements AccessPolicy {
      */
     @Override
     public AccessFilter filterFor(AccessPrincipal who, AccessAction action, Class<? extends AccessResource> type) {
+        if (who.isNobody()) {
+            return AccessFilter.none();
+        }
         List<AccessFilter> narrowed = new ArrayList<>();
         for (AccessRule rule : rules) {
             if (!rule.concerns(type)) {
@@ -77,6 +82,9 @@ public final class RuleAccessPolicy implements AccessPolicy {
     }
 
     private boolean decide(AccessPrincipal who, AccessAction action, AccessResource what) {
+        if (who.isNobody()) {
+            return false;
+        }
         for (AccessRule rule : rules) {
             // One that does not concern the kind abstains on it, and is not asked.
             if (!rule.concerns(what.getClass())) {

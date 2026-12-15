@@ -122,6 +122,17 @@ class LlmConfigPropertyReaderTest {
     }
 
     @Test
+    void an_assemblyai_config_needs_no_base_url_since_its_model_picks_the_host() {
+        List<LlmConfig> configs = LlmConfigPropertyReader.read(environment(Map.of(
+                "mindconnect.llm.configs.voice.provider", "assemblyai",
+                "mindconnect.llm.configs.voice.model", "universal-3-6-pro",
+                "mindconnect.llm.configs.voice.type", "speech-to-text")));
+
+        assertThat(configs.get(0).provider()).isEqualTo(StandardLlmModelProvider.ASSEMBLYAI);
+        assertThat(configs.get(0).baseUrl()).isNull();
+    }
+
+    @Test
     void a_missing_field_is_named_by_its_property() {
         assertThatThrownBy(() -> LlmConfigPropertyReader.read(environment(Map.of(
                 "mindconnect.llm.configs.luna.provider", "openai"))))
@@ -141,16 +152,16 @@ class LlmConfigPropertyReaderTest {
 
     @Test
     void the_default_config_is_the_one_named_else_the_only_one() {
-        List<LlmConfig> one = LlmConfigPropertyReader.read(environment(Map.of(
+        List<String> one = LlmConfigPropertyReader.names(environment(Map.of(
                 "mindconnect.llm.configs.luna.provider", "openai",
                 "mindconnect.llm.configs.luna.model", "gpt-6-luna")));
 
+        assertThat(one).containsExactly("luna");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), one)).contains("luna");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of(
                 "mindconnect.llm.default-config", "agent-default")), one)).contains("agent-default");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), List.of())).isEmpty();
-        assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()),
-                List.of(one.get(0), LlmConfig.alias("agent-default", "luna")))).isEmpty();
+        assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), List.of("luna", "agent-default"))).isEmpty();
     }
 
     @Test

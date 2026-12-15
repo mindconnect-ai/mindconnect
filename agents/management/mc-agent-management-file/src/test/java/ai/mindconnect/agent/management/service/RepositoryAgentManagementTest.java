@@ -35,7 +35,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** The same management over both kinds of repository. */
 class RepositoryAgentManagementTest {
 
-    private static final ScopeSupplier NAMESPACES = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier NAMESPACES = ScopeSupplier.withHome(new Namespace("test"));
 
     @TempDir
     static Path directory;

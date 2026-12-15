@@ -1,9 +1,15 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
-import ai.mindconnect.agent.api.service.SkillService;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
+import ai.mindconnect.agent.management.skill.SkillEditingService;
+import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -21,9 +27,7 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -50,10 +54,17 @@ class SkillApiControllerTest {
     Path dir;
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(new SkillService(
-            repository,
-            () -> Optional.of(UserSkillDirectory.of(dir.resolve("{user}").toString()))),
-            AgentApiControllerAgentTest.JSON);
+    private final SkillApiController controller = new SkillApiController(
+            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON);
+
+    private PluginRegistry skillEditing() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(UserSkillDirectory.class, () -> UserSkillDirectory.of(dir.resolve("{user}").toString()));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV)));
+        registry.provide(SkillRepository.class, () -> repository);
+        registry.provide(SkillEditingService.class, () -> new DefaultSkillEditingService(registry));
+        return registry;
+    }
 
     private static JsonNode request(String name) {
         Map<String, Object> skill = new java.util.HashMap<>(Map.of("description", "Use when releasing",
@@ -74,8 +85,8 @@ class SkillApiControllerTest {
         return MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(new StringHttpMessageConverter(),
                         new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
-                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
-                        new CurrentCaller(Optional::empty, false, DEV.value())))
+                .setCustomArgumentResolvers(new RequestCaller.Resolver(
+                        ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV))))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }
 
@@ -92,7 +103,7 @@ class SkillApiControllerTest {
         assertRefused(() -> controller.create(request("Release")), "NAME_TAKEN");
 
         Skill other = controller.create(request("hotfix"));
-        assertRefused(() -> controller.update(other.id().value(), json("{\"name\":\"release\"}"), DEV), "NAME_TAKEN");
+        assertRefused(() -> controller.update(other.id().value(), json("{\"name\":\"release\"}")), "NAME_TAKEN");
         assertThat(repository.findAll()).extracting(Skill::name).containsExactly("hotfix", "release");
     }
 
@@ -106,7 +117,7 @@ class SkillApiControllerTest {
         Skill saved = controller.create(request("release"));
 
         var updated = controller.update(saved.id().value(),
-                json("{\"description\":\"Use when cutting a release\"}"), DEV);
+                json("{\"description\":\"Use when cutting a release\"}"));
 
         assertThat(updated.description()).isEqualTo("Use when cutting a release");
     }
@@ -179,7 +190,7 @@ class SkillApiControllerTest {
     @Test
     void aStaleVersionIsAConflict() throws Exception {
         Skill release = controller.create(request("release"));
-        controller.update(release.id().value(), json("{\"description\":\"Changed.\"}"), DEV);
+        controller.update(release.id().value(), json("{\"description\":\"Changed.\"}"));
 
         mvc().perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + release.version() + ",\"description\":\"Stale.\"}"))

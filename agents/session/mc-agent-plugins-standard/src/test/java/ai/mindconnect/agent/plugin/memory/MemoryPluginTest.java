@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.session.domain.WorkingMemory;
+
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,8 +179,8 @@ class MemoryPluginTest {
                 throw new UnsupportedOperationException();
             }
         });
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
-        registry.install(new MemoryPlugin());
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
+        registry.add(new MemoryPlugin());
         registry.start();
     }
 

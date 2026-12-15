@@ -23,6 +23,8 @@
         <module>mc-llm-gateway-api</module>
         <module>mc-llm-management-api</module>
         <module>mc-llm-model-standard</module>
+        <module>mc-llm-model-assemblyai</module>
+        <module>mc-llm-model-scripted</module>
         <module>mc-llm-model-catalog</module>
         <module>mc-llm-management</module>
         <module>mc-llm-gateway</module>

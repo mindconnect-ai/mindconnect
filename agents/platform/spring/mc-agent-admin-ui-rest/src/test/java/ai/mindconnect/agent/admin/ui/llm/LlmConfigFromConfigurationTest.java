@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.llm.management.adapter.secret.LlmConfigResolver;
 import ai.mindconnect.llm.model.catalog.ModelListingProbe;
 
@@ -61,7 +62,7 @@ class LlmConfigFromConfigurationTest {
         return new LlmConfigUiService(configService, pricing, new LmStudioModelCatalog(new OkHttpClient(), json),
                 new ModelListingProbe(new ProviderModelCatalog(new OkHttpClient(), json),
                         new LlmConfigResolver(EnvVarResolver.none(), SecretCipher.noEncryption())), access,
-                () -> registry.find(ReadOnlyLlmConfigRepository.class));
+                RegistryRuntime.over(registry));
     }
 
     @AfterEach

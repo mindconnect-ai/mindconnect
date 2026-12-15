@@ -30,7 +30,7 @@ class PgLlmCallTraceRepositoryTest {
     @BeforeEach
     void setUp() {
         sql = TestDb.fresh("mc_llm_call_trace");
-        repo = new PgLlmCallTraceRepository(sql, LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.fixed(NS)).initSchema();
+        repo = new PgLlmCallTraceRepository(sql, LlmCallTracePlugin.MAX_PER_SESSION.defaultValue(), ScopeSupplier.withHome(NS)).initSchema();
     }
 
     private LlmCallTrace trace(TurnId turn, TurnId parentTurn, long atMillis) {
@@ -84,7 +84,7 @@ class PgLlmCallTraceRepositoryTest {
 
     @Test
     void aSessionKeepsOnlyItsNewestTraces() {
-        PgLlmCallTraceRepository small = new PgLlmCallTraceRepository(sql, 3, ScopeSupplier.fixed(NS));
+        PgLlmCallTraceRepository small = new PgLlmCallTraceRepository(sql, 3, ScopeSupplier.withHome(NS));
         TurnId turn = turn();
         IntStream.rangeClosed(1, 5).forEach(i -> small.save(trace(turn, null, i * 1_000L)));
 

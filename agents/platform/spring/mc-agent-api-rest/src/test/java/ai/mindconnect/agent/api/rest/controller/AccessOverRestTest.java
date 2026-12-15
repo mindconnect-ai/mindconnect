@@ -1,31 +1,23 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
 import ai.mindconnect.agent.access.port.out.AccessRule;
-import ai.mindconnect.agent.api.service.SessionTurnService;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.auth.Oversight;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.AgentService;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.filestore.adapter.file.FilesystemFileStore;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -69,10 +61,10 @@ class AccessOverRestTest {
     private static final UserId BOB = UserId.of("bob@acme.example");
     private static final UserId CEO = UserId.of("ceo@acme.example");
 
-    /** The ceo's sessions are the ceo's to read alone, overseers included. */
+    /** The ceo's sessions are the ceo's to read alone, overseers included; the runtime's own work reads them. */
     private static final Plugin CEO_ONLY = Plugin.of("ceo-only", into -> into.contribute(AccessRule.class,
             (who, action, what) -> what instanceof AccessResource.Session session
-                    && session.ownerIfAny().filter(CEO::equals).isPresent() && !who.is(CEO)
+                    && session.ownerIfAny().filter(CEO::equals).isPresent() && !who.is(CEO) && !who.isSystem()
                     ? AccessVote.DENY : AccessVote.ABSTAIN));
 
     @TempDir
@@ -81,7 +73,7 @@ class AccessOverRestTest {
     private final TestCallers callers = new TestCallers();
     private final AtomicReference<UserId> caller = new AtomicReference<>();
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private MockMvc mvc;
     private ManagedAgent helper;
     private ManagedAgent bankBot;
@@ -89,30 +81,22 @@ class AccessOverRestTest {
     @BeforeEach
     void setUp() {
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
-                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class)).plugin(CEO_ONLY).build();
+                .modelGateway(org.mockito.Mockito.mock(ModelGateway.class)).plugin(CEO_ONLY, new FileStorePlugin()).build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
         for (UserId user : List.of(ALICE, BOB, CEO)) {
             namespaces.invite(ACME, CAROL, namespaces.actor(user).address().orElseThrow(), NamespaceRole.USER);
         }
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         helper = carol.agentManagement().create(agent("helper"));
         bankBot = carol.agentManagement().create(agent("bank_bot"));
         carol.accessManagement().setGrants(AccessResource.Agent.of("bank_bot"),
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
-        SessionApiController controller = new SessionApiController(
-                org.mockito.Mockito.mock(SessionTurnService.class),
-                org.mockito.Mockito.mock(TurnFrameStream.class),
-                registry, new SessionStarter(registry),
-                new ai.mindconnect.agent.api.service.SessionFileService(new FilesystemFileStore(dir.resolve("files"),
-                        ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of(new IdJsonModule()))),
-                        java.util.Optional::empty, java.util.Optional::empty, registry,
-                        new ai.mindconnect.agent.api.service.IngestionWorkflowExecution(java.util.Optional::empty,
-                                java.util.Optional::empty, registry), dir.toString(), java.util.Optional::empty, java.util.Optional::empty),
-                new SessionAccess(registry, new Oversight(registry)), new ObjectMapper());
-        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(new AgentService(registry),
-                AgentApiControllerAgentTest.JSON))
+        SessionApiController controller = new SessionApiController(runtime,
+                new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
+        mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(
+                        runtime, AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice())
                 .addFilters(scopeOfTheCaller()).build();
@@ -151,7 +135,7 @@ class AccessOverRestTest {
 
     /** A session of {@code user} on {@code agent}, opened by the system. */
     private ManagedSession sessionOf(UserId user, ManagedAgent agent) {
-        return runtime.in(Scope.of(ACME)).sessionManagement().createSession(agent.sessionSpec(user));
+        return runtime.in(Scope.system(ACME)).sessionManagement().createSession(agent.sessionSpec(user));
     }
 
     @Test

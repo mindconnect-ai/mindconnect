@@ -26,8 +26,8 @@ class PgRegistrySourceRepositoryTest {
     void setUp() {
         sql = Sql.of(TestDb.require());
         sql.execute("DROP TABLE IF EXISTS mc_registry_source");
-        acme = new PgRegistrySourceRepository(sql, ScopeSupplier.fixed(new Namespace("acme"))).initSchema();
-        other = new PgRegistrySourceRepository(sql, ScopeSupplier.fixed(new Namespace("other"))).initSchema();
+        acme = new PgRegistrySourceRepository(sql, ScopeSupplier.withHome(new Namespace("acme"))).initSchema();
+        other = new PgRegistrySourceRepository(sql, ScopeSupplier.withHome(new Namespace("other"))).initSchema();
     }
 
     @Test

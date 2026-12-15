@@ -1,13 +1,11 @@
 package ai.mindconnect.agent.chat.ui.session;
 
+import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.access.port.in.AccessGuard;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -17,7 +15,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
-import ai.mindconnect.plugin.PluginRegistry;
 
 import java.util.List;
 import java.util.Optional;
@@ -41,30 +38,29 @@ public final class DefaultChat {
             several steps.
             """;
 
+    private final ChatRuntime runtime;
     private final AgentManagement agentManagement;
     private final SessionManagement sessionManagement;
-    private final SessionStarter sessionStarter;
-    private final PluginRegistry registry;
     private final ChatSetup setup;
 
-    public DefaultChat(AgentManagement agentManagement, SessionManagement sessionManagement, SessionStarter sessionStarter,
-                       PluginRegistry registry, ChatSetup setup) {
-        this.agentManagement = agentManagement;
-        this.sessionManagement = sessionManagement;
-        this.sessionStarter = sessionStarter;
-        this.registry = registry;
+    public DefaultChat(ChatRuntime runtime, ChatSetup setup) {
+        this.runtime = runtime;
+        this.agentManagement = runtime.agentManagement();
+        this.sessionManagement = runtime.sessionManagement();
         this.setup = setup;
     }
 
     public ManagedSession open(UserId user) {
         return agentManagement.findAgentByName(ManagedAgent.DEFAULT_CHAT_AGENT)
-                .map(agent -> sessionStarter.startSession(ChatAgent.id(agent), user, null, null, List.of()))
+                .map(agent -> sessionManagement.createSession(agent.sessionSpec(user)))
                 .orElseGet(() -> sessionManagement.createSession(SessionSpec.of(user, fallbackAgent())));
     }
 
+    /** A chat of {@code user} on the stored agent; {@code type} marks what kind of session it is, {@code null} a chat. */
     public Optional<ManagedSession> open(AgentId agentId, UserId user, String type) {
-        return agentManagement.findAgentById(agentId)
-                .map(agent -> sessionStarter.startSession(agentId, user, type, null, List.of()));
+        return agentManagement.findAgentById(agentId).map(agent -> sessionManagement.createSession(
+                Optional.ofNullable(type).map(kind -> agent.sessionSpec(user).withMetadata(ManagedSession.TYPE, kind))
+                        .orElseGet(() -> agent.sessionSpec(user))));
     }
 
     public List<LlmConfig> pickableConfigs(String current) {
@@ -90,9 +86,7 @@ public final class DefaultChat {
     }
 
     private boolean usable(String name) {
-        return registry.find(AccessGuard.class)
-                .map(guard -> guard.allows(AccessAction.USE, AccessResource.LlmConfig.of(name)))
-                .orElse(true);
+        return runtime.management().accessGuard().allows(AccessAction.USE, AccessResource.LlmConfig.of(name));
     }
 
     private String defaultLlmConfigName() {

@@ -23,7 +23,6 @@ import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
-import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionHandle;
 
@@ -86,11 +85,28 @@ class SessionHandleLookupTest {
     void closing_the_runtime_closes_the_handles_it_found() {
         SessionId id = runtime.openSession(SessionSpec.of(ASSISTANT)).sessionId();
         SessionHandle found = runtime.openExistingSession(id).orElseThrow();
-        assertThat(runtime.holds(found)).isTrue();
+        SessionHandle listening = runtime.openExistingSession(id).orElseThrow();
+        listening.listen(SessionRecording.ofEvents(event -> { }));
+        assertThat(runtime.holds(found)).as("it holds nothing to let go of").isFalse();
+        assertThat(runtime.holds(listening)).isTrue();
 
         runtime.close();
 
-        assertThat(runtime.holds(found)).isFalse();
+        assertThat(runtime.holds(listening)).isFalse();
+        assertThatThrownBy(found::getMessages).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(listening::getMessages).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void a_handle_that_was_not_closed_is_held_only_while_it_listens() {
+        SessionHandle handle = runtime.openSession(SessionSpec.of(ASSISTANT));
+        assertThat(runtime.holds(handle)).isFalse();
+
+        handle.listen(SessionRecording.ofEvents(event -> { }));
+        assertThat(runtime.holds(handle)).isTrue();
+
+        handle.close();
+        assertThat(runtime.holds(handle)).isFalse();
     }
 
     @Test
@@ -131,12 +147,14 @@ class SessionHandleLookupTest {
             assertThat(fork.getMessages()).extracting(TurnMessage::text)
                     .containsExactly("Hi", "Hello.", "And now?", "In the fork.");
             assertThat(opened.getMessages()).extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
+            fork.listen(SessionRecording.ofEvents(event -> { }));
         }
         assertThat(runtime.holds(fork)).as("closing the source leaves the fork open").isTrue();
 
         runtime.close();
 
         assertThat(runtime.holds(fork)).isFalse();
+        assertThatThrownBy(fork::getMessages).isInstanceOf(IllegalStateException.class);
     }
 
     @Test
@@ -168,7 +186,7 @@ class SessionHandleLookupTest {
             await(() -> heard.stream().anyMatch(event -> event.is(EventType.SUB_AGENT_STARTED)));
             TurnId subTurn = heard.stream().filter(event -> event.is(EventType.SUB_AGENT_STARTED))
                     .findFirst().orElseThrow().turnId().orElseThrow();
-            assertThat(lead.findTurn(subTurn)).map(Turn::sessionId)
+            assertThat(lead.findTurn(subTurn)).map(found -> found.getTurn().sessionId())
                     .contains(lead.getSubAgentSessions().getFirst().id());
             assertThat(other.findTurn(subTurn)).isEmpty();
         }

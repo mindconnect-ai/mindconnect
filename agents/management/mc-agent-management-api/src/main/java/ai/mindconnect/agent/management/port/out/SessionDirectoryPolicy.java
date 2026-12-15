@@ -30,6 +30,15 @@ public interface SessionDirectoryPolicy {
      */
     Optional<String> assign(UserId user, SessionId session);
 
+    /**
+     * Lets a change of a session's directories pass where users may choose them; the directory the runtime gives a
+     * session is no choice and needs no leave.
+     *
+     * @throws IllegalArgumentException saying that choosing is switched off
+     */
+    default void requireChoice() {
+    }
+
     /** Every directory as it is named, and no session with one of its own. */
     static SessionDirectoryPolicy unrestricted() {
         return new SessionDirectoryPolicy() {

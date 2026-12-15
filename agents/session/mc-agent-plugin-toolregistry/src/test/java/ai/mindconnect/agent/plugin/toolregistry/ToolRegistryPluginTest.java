@@ -43,7 +43,7 @@ class ToolRegistryPluginTest {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             ToolRegistry[] beneathTheLayer = new ToolRegistry[1];
             registry.provide(ToolRepository.class, InMemorySettings::new);
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolRegistryPlugin.Layer.class, tools -> {
                 beneathTheLayer[0] = tools;
                 return tools;
@@ -66,7 +66,7 @@ class ToolRegistryPluginTest {
     void a_deleted_session_releases_its_tools_and_an_ended_turn_does_not() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             List<SessionId> released = new ArrayList<>();
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
                 @Override
                 public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
@@ -96,7 +96,7 @@ class ToolRegistryPluginTest {
     void closing_the_runtime_closes_the_tools() {
         ClosingTool tool = new ClosingTool();
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new ToolRegistryPlugin());
+            registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolFactory.class, tool);
             registry.start();
             assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");
@@ -105,14 +105,44 @@ class ToolRegistryPluginTest {
         assertThat(tool.closed).isTrue();
     }
 
+    /** A source's tools are made when the registry is first asked for, after the contributed factories. */
+    @Test
+    void a_source_is_asked_once_when_the_registry_is_made_and_its_tools_follow_the_contributed_ones() {
+        List<String> asked = new ArrayList<>();
+        try (PluginRegistry registry = new DefaultPluginRegistry()) {
+            registry.add(new ToolRegistryPlugin());
+            registry.contribute(ToolFactorySource.class, () -> {
+                asked.add("source");
+                return List.of(new ClosingTool("late"));
+            });
+            registry.contribute(ToolFactory.class, new ClosingTool("early"));
+            registry.set(ToolRegistryPlugin.WARM_UP_AT_START, false);
+            registry.start();
+            assertThat(asked).isEmpty();
+
+            assertThat(registry.get(ToolRegistry.class).knownToolNames()).containsSubsequence("early", "late");
+            registry.get(ToolRegistry.class).knownToolNames();
+            assertThat(asked).containsExactly("source");
+        }
+    }
+
     /** A tool that holds something until it is closed. */
     private static final class ClosingTool implements ToolFactory, AutoCloseable {
 
+        private final String name;
         private volatile boolean closed;
+
+        ClosingTool() {
+            this("closing");
+        }
+
+        ClosingTool(String name) {
+            this.name = name;
+        }
 
         @Override
         public String name() {
-            return "closing";
+            return name;
         }
 
         @Override

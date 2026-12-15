@@ -33,10 +33,10 @@ class DirectIngestionTest {
             return FakeEmbeddings.gateway().embed(request);
         };
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         registry.provide(LlmEmbeddingGateway.class, () -> counting);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         store = registry.get(VectorStoreService.class)
                 .getOrCreate("kb", VectorStoreSpec.of());
     }

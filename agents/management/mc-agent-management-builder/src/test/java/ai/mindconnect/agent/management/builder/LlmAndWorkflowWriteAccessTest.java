@@ -23,7 +23,7 @@ import ai.mindconnect.namespace.access.check.AccessCheckedLlmConfigRepository;
 import ai.mindconnect.namespace.access.check.AccessCheckedLlmPriceRepository;
 import ai.mindconnect.namespace.access.check.AccessCheckedWorkflowRepository;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -61,7 +61,7 @@ class LlmAndWorkflowWriteAccessTest {
     Path dir;
 
     private final PluginRegistry registry = new DefaultPluginRegistry();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private ThreadBoundScopeSupplier scope;
     private LlmConfigService configs;
     private LlmConfigRepository configStore;
@@ -193,10 +193,10 @@ class LlmAndWorkflowWriteAccessTest {
 
     /** {@code body} in the namespace, for {@code user}, or for the system where it is null. */
     private <T> T as(UserId user, Supplier<T> body) {
-        return scope.runIn(user == null ? Scope.of(ACME) : Scope.of(ACME, user), body);
+        return scope.runIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
     }
 
     private void as(UserId user, Runnable body) {
-        scope.runIn(user == null ? Scope.of(ACME) : Scope.of(ACME, user), body);
+        scope.runIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
     }
 }

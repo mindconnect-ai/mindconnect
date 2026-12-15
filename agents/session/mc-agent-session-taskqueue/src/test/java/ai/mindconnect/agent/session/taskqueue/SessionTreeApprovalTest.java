@@ -137,7 +137,7 @@ class SessionTreeApprovalTest {
     private Session lead;
 
     private void assemble(Duration approvalTimeLimit) {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "namespace-fixed";
@@ -145,26 +145,25 @@ class SessionTreeApprovalTest {
 
             @Override
             public void install(PluginRegistry into) {
-                into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+                into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
                 into.provide(ModelGateway.class, () -> model);
             }
         });
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
+        registry.add(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash(), pause(), hold()))));
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.contribute(PermissionRuleSource.class, any -> {
             awaitLeadParked();
             return List.of(new PermissionRule("bash", PermissionEffect.ASK));
         });
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();
-        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         lead = sessions.createSession(SessionSpec.of(UserId.of("ada"), BOSS));
@@ -347,7 +346,9 @@ class SessionTreeApprovalTest {
         // The lead's own request is told though the sub-agent beside it has not ended: it asks too.
         await(() -> requested().containsAll(List.of("c1", "b1")));
         askOnceParked.set(false);
-        await(() -> openAt(leadTurn).equals(List.of("c1", "b1")));
+        // The turn reads as interrupted once nothing of it works any more, a moment after it lists the questions.
+        await(() -> openAt(leadTurn).equals(List.of("c1", "b1"))
+                && turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
         assertThat(turns.getOpenInterruptions(lead.id())).extracting(Interruption::id).containsExactly("c1", "b1");
         assertThat(turns.getSessionStatus(lead.id())).isEqualTo(SessionStatus.NEEDS_APPROVAL);
@@ -357,8 +358,11 @@ class SessionTreeApprovalTest {
         // Answered while the sub-agent still waits for its own answer, the call runs.
         turns.submitResume(leadTurn, List.of(InterruptionAnswer.approve("c1")));
         await(() -> bashRuns.get() == 1);
-        await(() -> openAt(leadTurn).equals(List.of("b1")));
+        // c1 is answered and off the list while its call still runs: the turn waits until the call has ended.
+        await(() -> openAt(leadTurn).equals(List.of("b1"))
+                && turns.findTurn(leadTurn).orElseThrow().status() == TurnStatus.INTERRUPTED);
         assertThat(turns.findTurn(leadTurn).orElseThrow().status()).isEqualTo(TurnStatus.INTERRUPTED);
+        assertThat(openAt(leadTurn)).containsExactly("b1");
 
         turns.submitResume(lead.id(), List.of(InterruptionAnswer.approve("b1")));
         assertThat(awaitEnd(leadTurn).outcome().orElseThrow().text()).isEqualTo("Both done.");

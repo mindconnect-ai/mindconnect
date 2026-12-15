@@ -1,8 +1,11 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
-import ai.mindconnect.agent.api.service.connection.UserToolAccount;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.tool.service.DefaultUserToolCatalogue;
+import ai.mindconnect.agent.tool.service.UserToolCatalogue;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.ui.profile.ApiTokenUiService;
 import ai.mindconnect.agent.admin.ui.profile.ConnectionUiService;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
@@ -12,7 +15,7 @@ import ai.mindconnect.agent.admin.ui.profile.UserToolUiService;
 import ai.mindconnect.agent.admin.ui.route.ProfileRoutes;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -36,7 +39,6 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,16 +53,15 @@ class ProfileSignInTest {
             Namespace.DEFAULT);
 
     private ProfileUiService profile() {
-        ToolConnectionService connections = new ToolConnectionService(Optional::empty, Optional::empty, null);
-        UserToolAccount userToolAccount = new UserToolAccount(Optional::empty, Optional::empty, connections,
-                Optional::empty);
+        LocalManagementRuntime noToolsInstalled = RegistryRuntime.offering(UserToolCatalogue.class,
+                new DefaultUserToolCatalogue(java.util.Optional::empty, UserToolPolicy.of(java.util.Optional::empty)));
         NamespaceOffer offer = new NamespaceOffer(namespaces, HostNamespaceResolver.none(),
-                ScopeSupplier.fixed(Namespace.DEFAULT), () -> null);
+                ScopeSupplier.withHome(Namespace.DEFAULT), () -> null);
         return new ProfileUiService(users, offer,
                 new ApiTokenUiService(new DefaultApiTokenService(new InMemoryApiTokenRepository(),
                         Clock.fixed(NOW, ZoneOffset.UTC)), Clock.fixed(NOW, ZoneOffset.UTC), () -> "https://<host>", true),
-                new ConnectionUiService(connections), new UserToolUiService(userToolAccount),
-                new UserMemoryUiService(Optional::empty, Optional::empty), UserTimeZone.system());
+                new ConnectionUiService(noToolsInstalled), new UserToolUiService(noToolsInstalled),
+                new UserMemoryUiService(noToolsInstalled), UserTimeZone.system());
     }
 
     @Test
@@ -68,7 +69,7 @@ class ProfileSignInTest {
         MockHttpServletRequest http = new MockHttpServletRequest();
         http.setUserPrincipal(new TestingAuthenticationToken(principal("alice"), null));
         UiRequest.Builder request = UiRequest.of(ProfileRoutes.PAGE);
-        new AdminUiServiceConfig().signInOfTheRequest().customize(http, request);
+        new AdminUiConfig().formTokenAndSignInOfTheRequest().customize(http, request);
         UiRequest signedIn = request.build();
 
         String page = json(profile().page(UserId.of("alice"), signedIn.value(ProfileUiService.SIGN_IN_NAME, String.class),

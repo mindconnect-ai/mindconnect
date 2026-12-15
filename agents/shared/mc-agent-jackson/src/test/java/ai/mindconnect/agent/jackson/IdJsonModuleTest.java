@@ -33,8 +33,8 @@ class IdJsonModuleTest {
     /** The factory as a runtime has it: from the modules its plugins contribute. */
     private static PluginRegistry runtime() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin());
-        registry.install(new IdJsonPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new IdJsonPlugin());
         registry.start();
         return registry;
     }

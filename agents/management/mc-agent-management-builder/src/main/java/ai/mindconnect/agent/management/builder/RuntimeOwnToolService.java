@@ -17,7 +17,7 @@ import ai.mindconnect.user.domain.UserToolId;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The {@link OwnToolService} a {@link RuntimeScopedManagement} hands out: each call is the runtime's
+ * The {@link OwnToolService} a {@link PluginManagementRuntime} hands out: each call is the runtime's
  * {@link UserToolService} call for the user of the view's scope at that moment, made in that scope.
  */
 final class RuntimeOwnToolService implements OwnToolService {

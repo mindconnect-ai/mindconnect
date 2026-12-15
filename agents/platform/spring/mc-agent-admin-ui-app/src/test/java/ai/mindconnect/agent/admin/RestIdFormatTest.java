@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.time.Instant;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -20,7 +21,7 @@ import org.springframework.test.context.DynamicPropertySource;
 /**
  * What a REST client reads of an agent: its ids as plain strings, through the
  * mapper the application's web layer writes with — not only through a mapper
- * a test builds itself.
+ * a test builds itself; its dates as ISO text.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
@@ -43,6 +44,9 @@ class RestIdFormatTest {
 
     @Autowired
     TestRestTemplate http;
+
+    @Autowired
+    ObjectMapper webMapper;
 
     @Test
     void an_agent_in_the_list_carries_its_ids_as_strings() throws Exception {
@@ -70,5 +74,11 @@ class RestIdFormatTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("\"id\":\"" + id + "\"").doesNotContain("\"value\"");
+    }
+
+    @Test
+    void the_web_layer_writes_a_date_as_iso_text() throws Exception {
+        assertThat(webMapper.writeValueAsString(Instant.parse("2026-12-15T10:15:30Z")))
+                .isEqualTo("\"2026-12-15T10:15:30Z\"");
     }
 }

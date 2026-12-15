@@ -58,20 +58,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-session</artifactId>
         </dependency>
-        <!-- The turns' tasks in the database. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-task-queue-jdbc</artifactId>
-        </dependency>
         <!-- PostgresMcpStoresTest starts the gateway's auto-configuration on the tables. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-starter-mcp</artifactId>
             <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

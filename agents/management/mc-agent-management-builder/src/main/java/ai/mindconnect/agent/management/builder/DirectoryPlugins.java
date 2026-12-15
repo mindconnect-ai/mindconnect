@@ -6,11 +6,9 @@ import java.util.List;
 import ai.mindconnect.agent.management.directory.DirectoryPlugin;
 import ai.mindconnect.agent.management.directory.SkillSourcePlugin;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
-import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
 import ai.mindconnect.agent.session.directory.ProjectAgentPlugin;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
-import ai.mindconnect.agent.session.directory.SkillFilePlugin;
 import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
@@ -29,19 +27,13 @@ final class DirectoryPlugins {
     private DirectoryPlugins() {
     }
 
-    static List<Plugin> of(SessionRuntimeBuilder sessionRuntimeBuilder, PluginRegistry registry, ManagementPart part) {
+    static List<Plugin> of(PluginRegistry registry, ManagementPart part) {
         List<Plugin> plugins = new ArrayList<>();
-        if (part.instructionDirectory != null) {
-            sessionRuntimeBuilder.setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, part.instructionDirectory.toString());
-        }
         if (part.userHomes) {
             // Installs the instruction files with the homes.
             plugins.add(new DirectoryPlugin());
         } else if (part.instructionDirectory != null) {
             plugins.add(new DirectoryPromptPlugin());
-        }
-        if (part.skillDirectory != null) {
-            sessionRuntimeBuilder.setting(SkillFilePlugin.USER_SKILLS, part.skillDirectory.toString());
         }
         if (part.userHomes || part.skillDirectory != null) {
             plugins.add(new SkillSourcePlugin());
@@ -52,7 +44,6 @@ final class DirectoryPlugins {
         }
         if (part.settingsDirectory != null) {
             plugins.add(new SettingsFilePlugin());
-            sessionRuntimeBuilder.setting(SettingsFilePlugin.USER_SETTINGS, part.settingsDirectory.toString());
         }
         if (part.userHomes || part.projectAgents) {
             plugins.add(new ProjectAgentPlugin());
@@ -60,7 +51,6 @@ final class DirectoryPlugins {
         // After the project's: a project's agent of the same name stands in for the user's.
         if (part.userAgentDirectory != null) {
             plugins.add(new UserAgentPlugin());
-            sessionRuntimeBuilder.setting(UserAgentPlugin.USER_AGENTS, part.userAgentDirectory.toString());
         }
         return plugins;
     }

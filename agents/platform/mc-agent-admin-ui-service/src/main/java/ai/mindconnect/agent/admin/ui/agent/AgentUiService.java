@@ -1,35 +1,36 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.UnaryOperator;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
-import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiDelete;
-import ai.mindconnect.ui.endpoint.UiPut;
-import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.ui.endpoint.UiDelete;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiPut;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /**
  * Agent screens: the endpoints of the agent list, form and detail page and what they save or
@@ -41,24 +42,24 @@ public class AgentUiService {
     private static final String AGENTS = "agents";
     private static final String NAME_TAKEN = "NAME_TAKEN";
 
-    private final AgentService agentService;
+    private final AgentEditingService agentEditingService;
     private final LlmConfigService llmConfigService;
     private final ObjectMapper objectMapper;
-    private final Supplier<Optional<SkillRepository>> skillRepository;
+    private final ManagementRuntime runtime;
     private final AgentFormReader form;
     private final AgentDetailLoader detail;
     private final DefinitionAccess access;
 
-    public AgentUiService(AgentService agentService,
+    public AgentUiService(AgentEditingService agentEditingService,
                           LlmConfigService llmConfigService,
                           ObjectMapper objectMapper,
-                          Supplier<Optional<SkillRepository>> skillRepository,
+                          ManagementRuntime runtime,
                           AgentDetailLoader detail,
                           DefinitionAccess access) {
-        this.agentService = agentService;
+        this.agentEditingService = agentEditingService;
         this.llmConfigService = llmConfigService;
         this.objectMapper = objectMapper;
-        this.skillRepository = skillRepository;
+        this.runtime = runtime;
         this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
         this.access = access;
@@ -66,7 +67,7 @@ public class AgentUiService {
 
     @UiGet
     public UiPage list(@UiQuery String q) {
-        return new AgentListPage(filterAgents(agentService.getAgents(), q), q).render();
+        return new AgentListPage(filterAgents(agentEditingService.getAgents(), q), q).render();
     }
 
     @UiPost("/search")
@@ -94,7 +95,7 @@ public class AgentUiService {
     }
 
     private AgentFormPage formPage(ManagedAgent agent) {
-        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentService.getAgents(), objectMapper,
+        return new AgentFormPage(agent, llmConfigService, defaultModel(), agentEditingService.getAgents(), objectMapper,
                 skills());
     }
 
@@ -129,7 +130,7 @@ public class AgentUiService {
         try {
             ManagedAgent fresh = ManagedAgent.of(AgentDefinition.of(name,
                     model == null || model.isBlank() ? defaultModel() : model));
-            created = agentService.create(apply(edit(formComponent(null).render(), body), fresh));
+            created = agentEditingService.create(apply(edit(formComponent(null).render(), body), fresh));
         } catch (DomainException e) {
             if (NAME_TAKEN.equals(e.code())) return UiResponse.patch(VersionedForm.nameTaken("Agent", name));
             throw e;
@@ -148,7 +149,9 @@ public class AgentUiService {
         }
         UnaryOperator<ManagedAgent> change = edit(formComponent(existing).render(), body);
         try {
-            ManagedAgent saved = agentService.update(existing.id(), VersionedForm.version(body), change);
+            Long version = VersionedForm.version(body);
+            ManagedAgent saved = version == null ? agentEditingService.update(existing.id(), change)
+                    : agentEditingService.update(existing.id(), version, change);
             access.save(AGENTS, saved.definition().name(), body);
             return UiResponse.page(detail(id, null, null, user));
         } catch (StaleVersionException e) {
@@ -179,7 +182,7 @@ public class AgentUiService {
     public UiPatch skillsField(@UiQuery("id") String idValue, Map<String, Object> raw) {
         var body = new FormBody(raw);
         ManagedAgent agent = idValue == null || idValue.isBlank() ? null
-                : agentService.getAgents().stream()
+                : agentEditingService.getAgents().stream()
                         .filter(each -> each.id().value().equals(idValue)).findFirst().orElse(null);
         var picker = formComponent(agent);
         return UiPatch.of().patch(UiPatch.Operation.replace("skills",
@@ -189,30 +192,34 @@ public class AgentUiService {
 
     @UiPost("/{id}/copy")
     public UiPage copy(String id) {
-        ManagedAgent copy = agentService.copy(AgentId.of(id));
+        ManagedAgent copy = agentEditingService.copy(AgentId.of(id));
         return withAccess(formPage(copy).render(), copy);
     }
 
     @UiDelete("/{id}")
     public UiPage delete(String id) {
-        agentService.delete(AgentId.of(id));
-        return new AgentListPage(agentService.getAgents(), null).render();
+        agentEditingService.delete(AgentId.of(id));
+        return new AgentListPage(agentEditingService.getAgents(), null).render();
     }
 
     private ManagedAgent find(String idValue) {
-        return agentService.getAgent(AgentId.of(idValue));
+        return agentEditingService.getAgent(AgentId.of(idValue));
     }
 
     private AgentFormComponent formComponent(ManagedAgent agent) {
-        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentService.getAgents(),
+        return new AgentFormComponent(agent, llmConfigService, defaultModel(), agentEditingService.getAgents(),
                 objectMapper, skills());
     }
 
     private String defaultModel() {
-        return agentService.defaultModel().orElse(null);
+        return agentEditingService.findDefaultModel().orElse(null);
     }
 
     private SkillRepository skills() {
-        return skillRepository.get().orElse(null);
+        return skillRepository().orElse(null);
+    }
+
+    private Optional<SkillRepository> skillRepository() {
+        return runtime.find(SkillRepository.class);
     }
 }

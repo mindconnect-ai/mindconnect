@@ -44,6 +44,14 @@ class LlmArchitectureTest {
                             "ai.mindconnect.jackson.."))))
             .as("The standard LLM models depend on the model API and the mapper factory alone");
 
+    /** The AssemblyAI model stands where the standard models do: on the model API and the mapper factory alone. */
+    @ArchTest
+    static final ArchRule assemblyAiModelNeedsOnlyTheModelApi = noClasses().that().resideInAPackage("ai.mindconnect.llm.model.assemblyai..")
+            .should().dependOnClassesThat(resideInAPackage("ai.mindconnect..")
+                    .and(not(resideInAnyPackage("ai.mindconnect.llm.model.assemblyai..", "ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..",
+                            "ai.mindconnect.jackson.."))))
+            .as("The AssemblyAI model depends on the model API and the mapper factory alone");
+
     /** The bottom of llm/: whoever writes a model takes the model API and nothing with it, not even a logging facade. */
     @ArchTest
     static final ArchRule modelApiNeedsOnlyTheJdk = classes().that().resideInAnyPackage("ai.mindconnect.llm.model.domain..", "ai.mindconnect.llm.model.port..")

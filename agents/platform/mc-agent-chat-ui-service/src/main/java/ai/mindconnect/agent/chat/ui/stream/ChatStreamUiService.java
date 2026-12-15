@@ -60,7 +60,7 @@ public class ChatStreamUiService {
     }
 
     private boolean owned(String channelId, UserId user) {
-        return ownership.ownedByChannel(channelId, user).isPresent();
+        return ownership.findForWritingByChannel(channelId, user).isPresent();
     }
 
     private void attach(String channelId, long cursor, UiEventSink page) {

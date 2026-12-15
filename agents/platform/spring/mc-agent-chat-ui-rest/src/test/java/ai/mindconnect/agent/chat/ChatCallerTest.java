@@ -1,7 +1,9 @@
 package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.chat.ui.dictation.DictationUiService;
 import ai.mindconnect.agent.chat.ui.file.ChatFileUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
@@ -24,7 +26,6 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import java.lang.reflect.Method;
 import java.lang.reflect.Parameter;
 import java.util.ArrayList;
-import java.util.Optional;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -63,10 +64,10 @@ class ChatCallerTest {
 
     @Test
     void a_request_without_a_caller_is_answered_with_401() throws Exception {
-        CurrentCaller nobody = new CurrentCaller(Optional::empty, true, "dev");
+        ScopeSupplier nobody = () -> Scope.of(Namespace.DEFAULT);
         var router = new UiRouter().add(ChatStreamBinding.bind(new ChatStreamUiService(null, null, null)));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router,
-                List.of(new ChatUiEndpointConfig().chatCallerOfTheRequest(nobody)))).build();
+                List.of(new ChatUiAutoConfiguration().callerOfTheRequest(nobody)))).build();
 
         mvc.perform(get("/chat/streams")).andExpect(status().isUnauthorized());
     }

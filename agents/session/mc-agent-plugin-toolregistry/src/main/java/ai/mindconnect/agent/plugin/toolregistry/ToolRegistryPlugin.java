@@ -12,7 +12,9 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.ToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.agent.tool.service.DefaultToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.UserToolSource;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
@@ -20,12 +22,13 @@ import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * The tools of an installation: every tool a module on the classpath
  * offers, less the ones the operator disabled, with the operator's settings
- * laid over them. Tools a program contributes under {@link ToolFactory} join
- * the classpath's, as if found there.
+ * laid over them. Tools a program contributes under {@link ToolFactory}, or
+ * makes later through a {@link ToolFactorySource}, join the classpath's, as if found there.
  */
 public final class ToolRegistryPlugin implements Plugin {
 
@@ -70,13 +73,16 @@ public final class ToolRegistryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         RegistryToolEnvironment.install(registry);
         registry.provide(ToolRegistryPlugin.class, () -> this);
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
             // Deferred: the tools bind their providers on warmUp, once the host is up.
-            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
-                    registry.all(ToolFactory.class));
+            List<ToolFactory> given = new ArrayList<>(registry.all(ToolFactory.class));
+            registry.all(ToolFactorySource.class).forEach(source -> given.addAll(source.factories()));
+            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class), given);
             ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
@@ -90,6 +96,9 @@ public final class ToolRegistryPlugin implements Plugin {
             registry.get(ToolRegistryRef.class).set(effective);
             return effective;
         });
+        // What the namespace decided about its tools, for whoever reads or changes it outside a turn.
+        registry.provide(ToolSettingsService.class,
+                () -> new DefaultToolSettingsService(() -> registry.find(ToolRepository.class)));
         // A deleted session's tools let go of what they hold for it: pooled MCP connections, started
         // containers. Not at the end of a turn: the next turn of the session reuses them.
         registry.contribute(SessionCleanup.class,
@@ -114,8 +123,7 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Every plugin is installed: the services the providers bind to are there. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (installedIn.setting(WARM_UP_AT_START)) {
             warmUp();
         }
@@ -128,8 +136,7 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Stops the warm-up and lets go of what the tools hold: pooled connections, started containers. */
-    @Override
-    public void close() {
+    private void close() {
         if (spiToolRegistry != null) {
             spiToolRegistry.close();
         }

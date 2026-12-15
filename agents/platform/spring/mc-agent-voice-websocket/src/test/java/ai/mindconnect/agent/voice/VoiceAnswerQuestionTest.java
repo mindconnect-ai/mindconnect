@@ -3,6 +3,8 @@ package ai.mindconnect.agent.voice;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -26,9 +28,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
-import ai.mindconnect.agent.api.service.auth.SessionAccess;
-import ai.mindconnect.agent.api.service.SessionTurnService;
-import ai.mindconnect.agent.api.rest.service.TurnFrameStream;
+import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway;
 import ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
@@ -83,7 +83,7 @@ class VoiceAnswerQuestionTest {
     private volatile String heard = "Ja";
     private volatile Double confidence;
 
-    private final OwnSessionAccess access = new OwnSessionAccess();
+    private final LosableAccess access = new LosableAccess();
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -273,6 +273,7 @@ class VoiceAnswerQuestionTest {
         DefaultPluginRegistry registry = new DefaultPluginRegistry();
         TurnService turns = turnService();
         registry.provide(TurnService.class, () -> turns);
+        registry.provide(AccessGuard.class, () -> access);
         SessionManagement sessions = sessionManagement();
         registry.provide(SessionManagement.class, () -> sessions);
         LlmTranscriptionGateway transcription = request -> LlmTranscriptionResult.of(heard).withConfidence(confidence);
@@ -281,7 +282,7 @@ class VoiceAnswerQuestionTest {
         LlmConfigRepository configs = (LlmConfigRepository) Proxy.newProxyInstance(getClass().getClassLoader(),
                 new Class<?>[]{LlmConfigRepository.class}, (proxy, method, args) ->
                         method.getName().equals("findResolvedByName") ? Optional.of("text-to-speech") : Optional.empty());
-        VoiceContext context = new VoiceContext(registry, null, access, new SessionTurnService(registry),
+        VoiceContext context = new VoiceContext(registry, TestSessionHandles.runtime(registry),
                 new TurnFrameStream(registry), transcription, speech, configs, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceConversation(context, ScopeSupplier.local().get(), UserId.of("ann"), output);
@@ -373,22 +374,24 @@ class VoiceAnswerQuestionTest {
         return new Turn(id, Optional.empty(), SESSION, null, status, List.of(), Optional.empty(), Optional.empty());
     }
 
-    /** The caller's own session, until the caller loses it. */
-    private static final class OwnSessionAccess extends SessionAccess {
+    /** The caller talks in the session until the caller loses it. */
+    private static final class LosableAccess implements AccessGuard {
 
         private volatile boolean lost;
 
-        OwnSessionAccess() {
-            super(null, null);
+        @Override
+        public boolean allows(AccessAction action, AccessResource what) {
+            return !lost;
         }
 
         @Override
-        public ManagedSession require(SessionId sessionId, UserId caller, AccessAction action) {
-            if (lost) {
-                throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such session");
-            }
-            return new ManagedSession(sessionId, caller, Optional.empty(), Optional.empty(), Optional.empty(),
-                    ManagedSession.CHAT, SessionStatus.IDLE, SessionDirectories.NONE, Instant.EPOCH, Map.of());
+        public boolean allows(UserId user, AccessAction action, AccessResource what) {
+            return !lost;
+        }
+
+        @Override
+        public void require(AccessAction action, AccessResource what) {
+            throw new UnsupportedOperationException();
         }
     }
 }

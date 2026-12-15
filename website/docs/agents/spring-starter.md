@@ -55,8 +55,9 @@ The smallest application is `SpringBootDemo` in
 
 ## The beans the starter reads
 
-The starter installs every `Plugin` bean after its own plugins. It hands these beans to the builder
-(`ApplicationPartReader`); an application without them gets the runtime it had:
+The starter installs every `Plugin` bean after its own plugins. It reads these beans when the runtime first
+asks for them, not while it builds the runtime, so such a bean may inject the runtime itself
+(`SpringAgentBeanPlugin`); an application without them gets the runtime it had:
 
 | Bean | Becomes |
 |------|---------|
@@ -75,20 +76,20 @@ static class WorldClock {
     }
 }
 
-/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code ApplicationPartReader}). */
+/** Nothing here wires the tool: the starter offers every {@code @ToolMethod} of a bean as a tool ({@code SpringAgentBeanPlugin}). */
 @Bean
 WorldClock worldClock() {
     return new WorldClock();
 }
 
 @Bean
-CommandLineRunner askOnce(ScopedManagement management) {
+CommandLineRunner askOnce(ManagementRuntime runtime) {
     return args -> {
         AgentDefinition assistant = AgentDefinition.of("assistant", "openai")
                 .withDescription("Answers briefly.")
                 .withInstructions("You answer in one sentence.")
                 .withTools("current_time");
-        try (ManagedSessionHandle session = management.openSession(SessionSpec.of(assistant))) {
+        try (ManagedSessionHandle session = runtime.openSession(SessionSpec.of(assistant))) {
             String question = "What time is it in Canberra?";
             System.out.println("> " + question);
             System.out.println(session.ask(question));
@@ -97,10 +98,10 @@ CommandLineRunner askOnce(ScopedManagement management) {
 }
 ```
 
-`ScopedManagement` is the management runtime seen from the scope of the calling thread
-(`managementRuntime.current()`): in a web request the namespace and user the server's filter bound,
-in an application without the namespace starter its one namespace (`mindconnect.namespace`, `local`
-by default). A handle it opens keeps the scope it was opened in.
+The `ManagementRuntime` bean works in the scope of the calling thread: in a web request the
+namespace and user the server's filter bound, in an application without the namespace starter its
+one namespace (`mindconnect.namespace`, `local` by default). A handle it opens keeps acting for that
+caller on any thread.
 
 A tool that changes something asks before it runs; in a `CommandLineRunner` nobody answers, so use
 reading tools or a `PermissionRule` bean. The whole rule:
@@ -110,8 +111,9 @@ reading tools or a `PermissionRule` bean. The whole rule:
 
 Each export is the runtime's own service, `registry.get(X.class)` on the registry the starter built:
 
-- the runtime: `ManagementRuntime` (closed with the context), `ScopedManagement` — its
-  `current()`, which follows the calling thread's scope —, `PluginRegistry`, and the two services,
+- the runtime: `LocalManagementRuntime managementRuntime` (closed with the context) — inject it as
+  `ManagementRuntime` to use its services in the calling thread's scope, as
+  `LocalManagementRuntime` for `in(scope)` and `scopeSupplier()` —, `PluginRegistry`, and the two services,
   `SessionService` and `TurnService`, for a bean that works with sessions or turns as such, in the
   calling thread's scope;
 - management: `AgentManagement`, `SessionManagement`, `ToolActivation`, `ToolRegistry`,
@@ -121,7 +123,39 @@ Each export is the runtime's own service, `registry.get(X.class)` on the registr
   gateways (`DefaultLlmChatGateway`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`,
   `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStoreService`,
   `WorkflowDataRepository`, `WorkflowInstanceRepository`;
-- JSON: `ObjectMapper`, `JsonMapperFactory`, and `EnvVarResolver` unless the application has one.
+- JSON: `ObjectMapper`, `JsonMapperFactory`.
+
+## The application's own services
+
+The one way in is a `Plugin` bean. A bean of the service's type alone — a `DataSource`, an `EnvVarResolver`,
+an `LlmModelProvider` or `LlmModelBundle` — is the application's and not taken up by the runtime. To run the
+runtime on the application's database:
+
+```java
+@Bean
+Plugin ownDataSource(DataSource dataSource) {
+    return Plugin.of("own-data-source", registry -> registry.provide(DataSource.class, () -> dataSource));
+}
+```
+
+An `EnvVarResolver` is provided the same way; a provider of the application's own is contributed,
+`registry.contribute(LlmModelProvider.class, ...)` and `registry.contribute(LlmModelBundle.class, ...)`.
+
+For the application's beans that tools and plugins use, list them in a `SpringServiceBeanPlugin`: each type
+becomes a service of the runtime, `registry.get(MailAccounts.class)`, and a tool's `ToolEnvironment` finds it
+there. The bean is fetched from the context when it is first asked for, so it may inject the runtime itself; a
+type two plugins offer fails the start like any service provided twice, and a `decorate` wraps it.
+
+```java
+@Bean
+Plugin officeServices(ApplicationContext context) {
+    return new SpringServiceBeanPlugin("office-services", context, MailAccounts.class, CalendarAccounts.class);
+}
+```
+
+The two plugins of the starter are a pair: with `SpringServiceBeanPlugin` the application names its service
+beans; `SpringAgentBeanPlugin` finds the beans that are tools, rules, skills or agents. Today a tool may still
+ask for any bean of the context that no plugin lists; that fallback is to be removed, so list what tools use.
 
 ## Models from `application.yaml`
 
@@ -175,6 +209,6 @@ An application contributes to the runtime with a bean:
 ```
 
 The application reaches what its plugin provides through the bean `PluginRegistry` —
-`registry.get(AuditLog.class)`; `ManagementRuntime`, `ScopedManagement` (its `current()`),
+`registry.get(AuditLog.class)`; `LocalManagementRuntime` (also injected as `ManagementRuntime`),
 `SessionService` and `TurnService` are beans as well.
 

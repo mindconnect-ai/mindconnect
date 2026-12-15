@@ -73,6 +73,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-plugin-llm</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <dependency>
@@ -90,11 +94,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-api</artifactId>
-        </dependency>
-        <!-- What the chat does behind its endpoints, shared with the REST API. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-agent-api-service</artifactId>
         </dependency>
         <!-- What the chat UI shares with the admin UI. -->
         <dependency>
@@ -130,7 +129,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-scope</artifactId>
-            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

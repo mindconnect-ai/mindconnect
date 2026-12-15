@@ -51,7 +51,7 @@ class PgVectorStoreRepositoriesTest {
     }
 
     private PgVectorStorePersistence persistence(Namespace namespace) {
-        return new PgVectorStorePersistence(sql, ScopeSupplier.fixed(namespace)).initSchema();
+        return new PgVectorStorePersistence(sql, ScopeSupplier.withHome(namespace)).initSchema();
     }
 
     @Test

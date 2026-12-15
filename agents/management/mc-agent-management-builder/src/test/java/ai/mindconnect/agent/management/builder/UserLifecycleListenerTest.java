@@ -24,7 +24,7 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
@@ -72,7 +72,7 @@ class UserLifecycleListenerTest {
                     new ScriptedModel().alwaysAnswer("A title"));
     private final PluginRegistry registry = new DefaultPluginRegistry();
     private final List<SessionLifecycleEvent> heard = new CopyOnWriteArrayList<>();
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
 
     private SessionManagement assemble(boolean withTitles) {
         ManagementRuntimeBuilder builder = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)

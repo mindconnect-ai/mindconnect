@@ -54,7 +54,7 @@ import ai.mindconnect.schema.Schema;
  */
 class ToolPermissionSettingTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
 
     @TempDir
     Path dataDirectory;
@@ -149,9 +149,9 @@ class ToolPermissionSettingTest {
                     }
                 })
                 .run(context -> {
-                    Session session = context.getBean(SessionService.class)
+                    Session session = context.getBean(PluginRegistry.class).get(SessionService.class)
                             .createSession(SessionSpec.of(UserId.of("ada"), agent));
-                    TurnService turns = context.getBean(TurnService.class);
+                    TurnService turns = context.getBean(PluginRegistry.class).get(TurnService.class);
                     TurnId id = turns.submit(TurnRequest.text(session.id(), "Go."), TurnListener.NOBODY);
                     long deadline = System.currentTimeMillis() + 10_000;
                     while (!turns.findTurn(id).orElseThrow().status().isFinal()

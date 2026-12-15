@@ -41,8 +41,10 @@ import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.taskqueue.LoggingTaskListener;
 import ai.mindconnect.taskqueue.SharedStateStore;
@@ -110,11 +112,15 @@ public final class TaskQueuePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        // Outermost, so the last work taken up: the turns begin once every other worker is on the queue.
+        registry.after(RegistryHook.START, RegistryHook.working(this::takeUpWork), Ordered.FIRST);
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         // The order of a session's turns has to hold for every process on the queue: in memory for one process.
         registry.provideDefault(SharedStateStore.class, InMemorySharedStateStore::new);
-        // Hears every turn before the listeners plugins contributed, and the queue once its work begins.
+        // Hears every turn before the listeners plugins contributed, and the queue once its work begins; reads
+        // the status unchecked, as the runtime's own work, whatever thread it is told on.
         SessionStatusPublisher statusPublisher = new SessionStatusPublisher(
-                sessionId -> registry.get(TurnService.class).getSessionStatus(sessionId),
+                sessionId -> registry.get(TurnWork.class).turnService().getSessionStatus(sessionId),
                 registry.supplier(SessionStore.class), registry.supplier(SessionEventPublisher.class),
                 registry.supplier(ScopeSupplier.class));
         registry.provide(SessionEventHub.class, () -> {
@@ -146,7 +152,7 @@ public final class TaskQueuePlugin implements Plugin {
                 // A session's usage counts every session under it, whoever asks.
                 new SessionUsageReader(registry.get(SessionStore.class), SystemSessionRepository.of(
                         registry.get(SessionRepository.class), registry.get(ScopeSupplier.class)),
-                        turnId -> registry.get(TurnService.class).findTurn(turnId)),
+                        turnId -> registry.get(TurnWork.class).turnService().findTurn(turnId)),
                 registry.get(SessionEventHub.class)));
         registry.provide(QueuedBackgroundWork.class,
                 () -> new QueuedBackgroundWork(registry.get(TaskQueue.class),
@@ -209,13 +215,11 @@ public final class TaskQueuePlugin implements Plugin {
     }
 
     /** Lets the turns run: those an earlier process left go on, and submitted ones begin. */
-    @Override
-    public void startWork() {
+    private void takeUpWork() {
         installedIn.get(TurnWork.class).begin(installedIn.setting(RUN_WORKERS));
     }
 
-    @Override
-    public void close() {
+    private void close() {
         SessionEventHub hub = sessionEventHub;
         if (hub != null) {
             hub.close();

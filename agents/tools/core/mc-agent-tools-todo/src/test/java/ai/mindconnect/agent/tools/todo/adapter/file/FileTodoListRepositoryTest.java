@@ -23,7 +23,7 @@ class FileTodoListRepositoryTest {
     @Test
     void theLastFileOutOfTheSessionsFolderTakesTheFolder() throws Exception {
         var todos = new FileTodoListRepository(directory,
-                new ObjectMapper().registerModule(new JavaTimeModule()), ScopeSupplier.fixed(new Namespace("test")));
+                new ObjectMapper().registerModule(new JavaTimeModule()), ScopeSupplier.withHome(new Namespace("test")));
         Path sessions = directory.resolve("test").resolve("sessions");
         todos.save(TodoList.empty(SessionId.of("s1")));
         todos.save(TodoList.empty(SessionId.of("s2")));

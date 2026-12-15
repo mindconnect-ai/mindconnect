@@ -32,7 +32,7 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.retention.SessionRetentionPlugin;
 import ai.mindconnect.agent.management.retention.SessionRetentionSweep;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -103,7 +103,7 @@ class SessionRetentionTest {
     @Test
     void in_memory_an_idle_tree_is_deleted_after_a_day_and_one_that_waits_for_an_answer_stays() {
         // Everything in memory; the stored skills too, which no plugin brings there.
-        try (ManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
+        try (LocalManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class))))).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
@@ -129,7 +129,7 @@ class SessionRetentionTest {
 
     @Test
     void on_files_nothing_is_deleted_unless_a_retention_is_set() {
-        try (ManagementRuntime runtime = installation().build()) {
+        try (LocalManagementRuntime runtime = installation().build()) {
             Session session = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
             SessionRuntimeUnderneath.of(runtime).turnService().ask(session.id(), "Hi.");
@@ -143,7 +143,7 @@ class SessionRetentionTest {
     @Test
     void on_files_a_retention_deletes_idle_trees_with_their_messages_and_a_childs_activity_keeps_its_root()
             throws InterruptedException {
-        try (ManagementRuntime runtime = installation()
+        try (LocalManagementRuntime runtime = installation()
                 .setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1)).build()) {
             Session idle = open(runtime);
             model.add(TurnMessage.assistant("Hello."));
@@ -175,13 +175,13 @@ class SessionRetentionTest {
 
     @Test
     void the_sweep_runs_as_the_system_though_it_is_called_in_a_users_scope() {
-        try (ManagementRuntime runtime = installation()
+        try (LocalManagementRuntime runtime = installation()
                 .setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1)).build()) {
             Session adas = open(runtime);
             ScopeSupplier scope = registry.get(ScopeSupplier.class);
 
             // bob may not even read ada's session: as bob, the sweep would find nothing to delete.
-            int deleted = runtime.runIn(Scope.of(Scope.local().namespace(), UserId.of("bob")),
+            int deleted = runtime.scopeSupplier().runIn(Scope.of(Scope.local().namespace(), UserId.of("bob")),
                     () -> sweep().sweep(Instant.now().plus(Duration.ofHours(2))));
 
             assertThat(deleted).isEqualTo(1);
@@ -192,7 +192,7 @@ class SessionRetentionTest {
 
     @Test
     void a_sweep_that_fails_still_queues_the_sweep_of_the_next_hour() throws InterruptedException {
-        try (ManagementRuntime runtime = installation().build()) {
+        try (LocalManagementRuntime runtime = installation().build()) {
             open(runtime);
         }
         // A new runtime over the same files, with a retention that makes the session idle and a cleanup
@@ -202,7 +202,7 @@ class SessionRetentionTest {
             throw new IllegalStateException("The cleanup failed");
         }));
         long hour = Instant.now().getEpochSecond() / 3600;
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(again).modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(again).modelGateway(model)
                 .dataDirectory(data).without(SessionTitleGeneratorPlugin.class)
                 .setting(SessionRetentionPlugin.RETENTION, Duration.ofMillis(1)).plugin(failingCleanup).build()) {
             TaskQueue queue = again.get(TaskQueue.class);
@@ -218,14 +218,14 @@ class SessionRetentionTest {
     }
 
     @Test
-    void a_runtime_that_works_later_queues_no_sweep_before_its_work_begins() {
-        try (ManagementRuntime runtime = installation().setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1))
-                .workLater().build()) {
+    void a_runtime_installed_and_not_started_queues_no_sweep_until_it_starts() {
+        try (LocalManagementRuntime runtime = installation().setting(SessionRetentionPlugin.RETENTION, Duration.ofHours(1))
+                .install()) {
             TaskQueue queue = registry.get(TaskQueue.class);
             assertThat(queue.byStatus(TaskStatus.QUEUED, 10)).isEmpty();
             assertThat(queue.hasRegisteredType("session-retention")).isFalse();
 
-            registry.startWork();
+            runtime.start();
 
             assertThat(queue.hasRegisteredType("session-retention")).isTrue();
             assertThat(queue.await("session-retention/local/" + Instant.now().getEpochSecond() / 3600, Duration.ofSeconds(10))
@@ -235,7 +235,7 @@ class SessionRetentionTest {
 
     @Test
     void an_installation_without_the_retention_plugin_builds_and_queues_no_sweep() {
-        try (ManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
+        try (LocalManagementRuntime runtime = installation().setting(PersistenceSetting.of(Persistence.MEMORY)).plugin(Plugin.of("skills-in-memory", into -> into.provide(
                 SkillRepository.class, () -> new InMemorySkillRepository(into.get(ScopeSupplier.class)))))
                 .without(SessionRetentionPlugin.class).build()) {
             long hour = Instant.now().getEpochSecond() / 3600;
@@ -248,7 +248,7 @@ class SessionRetentionTest {
         return registry.get(SessionRetentionSweep.class);
     }
 
-    private static Session open(ManagementRuntime runtime) {
+    private static Session open(LocalManagementRuntime runtime) {
         return SessionRuntimeUnderneath.of(runtime).sessionService().createSession(SessionSpec.of(ADA, OPERATOR));
     }
 }

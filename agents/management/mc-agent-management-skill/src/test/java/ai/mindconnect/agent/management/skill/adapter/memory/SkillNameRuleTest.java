@@ -20,7 +20,7 @@ import ai.mindconnect.common.DomainException;
  */
 class SkillNameRuleTest {
 
-    private final SkillRepository skills = new InMemorySkillRepository(ScopeSupplier.fixed(new Namespace("test")));
+    private final SkillRepository skills = new InMemorySkillRepository(ScopeSupplier.withHome(new Namespace("test")));
 
     private static Skill skill(String name) {
         return Skill.create(name, "Use when " + name, "Do it.", List.of());

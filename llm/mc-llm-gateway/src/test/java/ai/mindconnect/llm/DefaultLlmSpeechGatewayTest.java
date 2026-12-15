@@ -26,7 +26,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Routing speech by config name: aliases followed, the wrong config type refused before the provider sees it. */
+/**
+ * Routing speech by config name: aliases followed, the wrong config type refused before the provider sees it,
+ * a config of a provider with a speech model of its own (AssemblyAI) sent there.
+ */
 class DefaultLlmSpeechGatewayTest {
 
     private LlmConfigRepository repository;
@@ -48,7 +51,7 @@ class DefaultLlmSpeechGatewayTest {
             used.set(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         };
-        gateway = new DefaultLlmSpeechGateway(repository, speechModel,
+        gateway = new DefaultLlmSpeechGateway(repository, speechModel, Map.of(),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
@@ -73,6 +76,47 @@ class DefaultLlmSpeechGatewayTest {
         gateway.synthesize(new LlmSpeechGatewayRequest("openai-tts", "Hallo", "onyx", "opus"));
         assertThat(used.get().voice()).isEqualTo("onyx");
         assertThat(used.get().format()).isEqualTo("opus");
+    }
+
+    @Test
+    void a_config_of_a_provider_with_a_speech_model_of_its_own_goes_to_that_model() {
+        AtomicReference<LlmSpeechModelRequest> usedByOwn = new AtomicReference<>();
+        LlmSpeechModel assemblyAi = (at, request) -> {
+            usedByOwn.set(request);
+            return new LlmSpeechResult(new byte[]{1}, "audio/mpeg");
+        };
+        LlmSpeechModel openAi = (at, request) -> {
+            used.set(request);
+            return new LlmSpeechResult(new byte[]{2}, "audio/mpeg");
+        };
+        DefaultLlmSpeechGateway routing = new DefaultLlmSpeechGateway(repository, openAi,
+                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi),
+                new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
+        repository.save(LlmConfig.of("assemblyai-tts", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-tts-1-1")
+                .withType(LlmConfigType.TEXT_TO_SPEECH)
+                .withApiKey("key")
+                .withAdditionalParams(Map.of("voice", "aai-magdalena")));
+
+        assertThat(routing.synthesize(LlmSpeechGatewayRequest.of("assemblyai-tts", "Hallo")).audio())
+                .containsExactly(1);
+        assertThat(usedByOwn.get().model()).isEqualTo("assemblyai-tts-1-1");
+        assertThat(usedByOwn.get().voice()).isEqualTo("aai-magdalena");
+        assertThat(used.get()).as("not the OpenAI-compatible model").isNull();
+
+        assertThat(routing.synthesize(LlmSpeechGatewayRequest.of("openai-tts", "Hallo")).audio())
+                .as("every other provider to the OpenAI-compatible model").containsExactly(2);
+        assertThat(used.get().model()).isEqualTo("gpt-4o-mini-tts");
+    }
+
+    @Test
+    void without_a_model_for_every_provider_another_provider_is_refused() {
+        DefaultLlmSpeechGateway onlyAssemblyAi = new DefaultLlmSpeechGateway(repository, null,
+                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), (at, request) -> null),
+                new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
+
+        assertThatThrownBy(() -> onlyAssemblyAi.synthesize(LlmSpeechGatewayRequest.of("openai-tts", "Hallo")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("No speech model serves provider OPENAI");
     }
 
     @Test

@@ -1,35 +1,34 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.ui.endpoint.UiValue;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.admin.ui.route.AgentToolPickerRoutes;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.api.service.AgentService;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.ui.route.AgentToolPickerRoutes;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
-import ai.mindconnect.agent.ui.shared.FormBody;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPatch;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.Set;
-import java.util.function.Supplier;
 
 /**
  * Agent screens, Tools tab: the "Choose tools" picker over an agent, each click saving at once and
@@ -44,17 +43,16 @@ public class AgentToolPickerUiService {
     private final ToolRegistry toolRegistry;
     private final AgentFormReader form;
     private final AgentDetailLoader detail;
-    private final AgentService agentService;
+    private final AgentEditingService agentEditingService;
     private final ConnectionChipComponent connectionChipComponent;
 
-    public AgentToolPickerUiService(AgentService agentService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
-                                    AgentDetailLoader detail, Supplier<Optional<ChatConnectionSource>> connections) {
+    public AgentToolPickerUiService(AgentEditingService agentEditingService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+                                    AgentDetailLoader detail, ChatConnectionSource chatConnectionSource) {
         this.toolRegistry = toolRegistry;
         this.form = new AgentFormReader(objectMapper);
         this.detail = detail;
-        this.agentService = agentService;
-        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry,
-                connections.get().orElse(ChatConnectionSource.NONE));
+        this.agentEditingService = agentEditingService;
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, chatConnectionSource);
     }
 
     @UiGet
@@ -75,7 +73,7 @@ public class AgentToolPickerUiService {
     }
 
     private UiPatch set(String idValue, Collection<String> names, ToolState state, UserId user) {
-        ManagedAgent updated = agentService.changeTools(agent(idValue).id(), null, tools -> {
+        ManagedAgent updated = agentEditingService.updateTools(agent(idValue).id(), tools -> {
             List<ToolBinding> next = new ArrayList<>(tools);
             names.forEach(name -> set(next, name, state));
             return next;
@@ -113,6 +111,6 @@ public class AgentToolPickerUiService {
     }
 
     private ManagedAgent agent(String idValue) {
-        return agentService.getAgent(AgentId.of(idValue));
+        return agentEditingService.getAgent(AgentId.of(idValue));
     }
 }

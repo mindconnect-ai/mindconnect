@@ -75,10 +75,7 @@ final class LlmConfigPropertyReader {
      * @throws IllegalStateException naming the property of an unknown provider or a missing field
      */
     static List<LlmConfig> read(Environment environment, LlmModelProvider... ownProvider) {
-        // Without a placeholder resolver: what is written is what the config holds, see the class comment.
-        Map<String, Entry> entries = new Binder(ConfigurationPropertySources.get(environment))
-                .bind(PREFIX, Bindable.mapOf(String.class, Entry.class))
-                .orElse(Map.of());
+        Map<String, Entry> entries = entries(environment);
         List<LlmConfig> configs = new ArrayList<>();
         List<LlmModelProvider> providers = new ArrayList<>(Arrays.asList(StandardLlmModelProvider.values()));
         providers.addAll(Arrays.asList(ownProvider));
@@ -90,12 +87,24 @@ final class LlmConfigPropertyReader {
      * The default config, the one a new agent is given when none is chosen: the one {@link #DEFAULT_CONFIG} names,
      * stored or stated; unset, the one config of {@code configs} when there is exactly one; else none.
      */
-    static Optional<String> defaultConfig(Environment environment, List<LlmConfig> configs) {
+    static Optional<String> defaultConfig(Environment environment, List<String> configs) {
         String named = environment.getProperty(DEFAULT_CONFIG);
         if (named != null && !named.isBlank()) {
             return Optional.of(named.strip());
         }
-        return configs.size() == 1 ? Optional.of(configs.get(0).name()) : Optional.empty();
+        return configs.size() == 1 ? Optional.of(configs.get(0)) : Optional.empty();
+    }
+
+    /** The names of the configs under {@link #PREFIX}, in the order the properties name them; read without a provider. */
+    static List<String> names(Environment environment) {
+        return List.copyOf(entries(environment).keySet());
+    }
+
+    private static Map<String, Entry> entries(Environment environment) {
+        // Without a placeholder resolver: what is written is what the config holds, see the class comment.
+        return new Binder(ConfigurationPropertySources.get(environment))
+                .bind(PREFIX, Bindable.mapOf(String.class, Entry.class))
+                .orElse(Map.of());
     }
 
     private static LlmConfig config(String name, Entry entry, List<LlmModelProvider> providers) {
@@ -112,7 +121,8 @@ final class LlmConfigPropertyReader {
         if (entry.model() == null || entry.model().isBlank()) {
             throw new IllegalStateException(key + ".model is missing");
         }
-        if (entry.baseUrl() == null && provider.defaultBaseUrl() == null) {
+        if (entry.baseUrl() == null && provider.defaultBaseUrl() == null
+                && provider != StandardLlmModelProvider.ASSEMBLYAI) {
             throw new IllegalStateException(key + ".base-url is missing: " + provider.id() + " has no default");
         }
         // The type first: it sets the sampling defaults of its kind, which the entry may then override.

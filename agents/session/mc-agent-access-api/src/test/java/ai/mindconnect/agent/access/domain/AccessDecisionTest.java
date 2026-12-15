@@ -30,19 +30,26 @@ class AccessDecisionTest {
     void the_owner_the_system_and_what_the_namespace_shares_are_not_foreign() {
         assertThat(AccessDecision.of(AccessPrincipal.of(ACME.withUser(ANNA)), AccessAction.WRITE, ANNAS, true)
                 .reachesForeignResource()).isFalse();
-        assertThat(AccessDecision.of(AccessPrincipal.of(ACME), AccessAction.DELETE, ANNAS, true)
+        assertThat(AccessDecision.of(AccessPrincipal.of(Scope.system(ACME.namespace())), AccessAction.DELETE, ANNAS, true)
                 .reachesForeignResource()).isFalse();
         assertThat(AccessDecision.of(AccessPrincipal.of(ACME.withUser(ANNA)), AccessAction.USE,
                 AccessResource.Agent.of("assistant"), true).reachesForeignResource()).isFalse();
     }
 
     @Test
-    void a_principal_without_a_user_is_the_system_and_is_nobody() {
-        AccessPrincipal system = AccessPrincipal.of(ACME);
+    void the_system_is_marked_and_a_principal_without_a_user_that_is_not_is_nobody() {
+        AccessPrincipal system = AccessPrincipal.of(Scope.system(ACME.namespace()));
+        AccessPrincipal nobody = AccessPrincipal.of(ACME);
 
         assertThat(system.isSystem()).isTrue();
+        assertThat(system.isNobody()).isFalse();
         assertThat(system.is(null)).isFalse();
         assertThat(system.withGroup("support").groups()).containsExactly("support");
+        assertThat(system.withGroup("support").isSystem()).isTrue();
+        assertThat(nobody.isSystem()).isFalse();
+        assertThat(nobody.isNobody()).isTrue();
+        assertThat(nobody.is(null)).isFalse();
+        assertThat(AccessPrincipal.of(ACME.withUser(ANNA)).isNobody()).isFalse();
         assertThat(AccessPrincipal.of(ACME.withUser(ANNA), Set.of(AccessPrincipal.INSTALLATION_ADMIN)).managesNamespace()).isTrue();
         assertThat(AccessPrincipal.of(ACME.withUser(ANNA), Set.of(AccessPrincipal.INSTALLATION_ADMIN)).overseesNamespace()).isTrue();
     }

@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.namespace.PersonalNamespace;
-import ai.mindconnect.agent.api.service.NamespaceMemberService;
+import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.EnvironmentVariableComponent;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.scope.Namespace;
@@ -168,7 +168,8 @@ public class NamespaceUiService {
     @UiPost("/{id}/members")
     public UiPage invite(@UiValue UserId me, String id, Map<String, Object> raw) {
         try {
-            return page(me).toast(invite(me, new Namespace(id), new FormBody(raw)));
+            UiToast invited = invite(me, new Namespace(id), new FormBody(raw));
+            return page(me).toast(invited);
         } catch (IllegalArgumentException e) {
             return page(me).toast(UiToast.error(e.getMessage()).title("Not invited"));
         }

@@ -107,7 +107,7 @@ class GrantAccessRuleTest {
     void managers_and_the_system_are_left_to_the_default_rules() {
         assertThat(policy.allows(who(CAROL), AccessAction.USE, AccessResource.Agent.of("helpdesk"))).isTrue();
         assertThat(policy.allows(who(CAROL), AccessAction.MANAGE, AccessResource.Tool.of("bank_transfer"))).isTrue();
-        AccessPrincipal system = resolver.principalOf(Scope.of(ACME));
+        AccessPrincipal system = resolver.principalOf(Scope.system(ACME));
         assertThat(policy.allows(system, AccessAction.USE, AccessResource.Agent.of("helpdesk"))).isTrue();
     }
 

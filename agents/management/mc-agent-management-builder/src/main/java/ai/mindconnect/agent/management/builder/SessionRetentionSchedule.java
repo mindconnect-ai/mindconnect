@@ -12,7 +12,6 @@ import ai.mindconnect.agent.management.retention.SessionRetentionSweep;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
@@ -20,6 +19,7 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -38,11 +38,11 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
     static final String TYPE = "session-retention";
     private static final String NAMESPACE = "namespace";
 
-    private final ScopeSupplier scope;
+    private final ThreadBoundScopeSupplier scope;
     private final Namespace startup;
     private PluginRegistry registry;
 
-    SessionRetentionSchedule(ScopeSupplier scope, Namespace startup) {
+    SessionRetentionSchedule(ThreadBoundScopeSupplier scope, Namespace startup) {
         this.scope = scope;
         this.startup = startup;
     }
@@ -55,6 +55,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        registry.after(RegistryHook.START, RegistryHook.working(this::takeUpWork));
     }
 
     /**
@@ -62,8 +63,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
      * first used later when it is; a runtime that runs no workers queues them for one that does.
      * Nothing where no sweep is installed or no retention is set.
      */
-    @Override
-    public void startWork() {
+    private void takeUpWork() {
         if (!registry.provides(SessionRetentionSweep.class) || !SessionRetentionPlugin.retention(registry).isPositive()) {
             return;
         }
@@ -74,9 +74,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {
             registry.get(TaskQueue.class).register(TYPE, this);
         }
-        if (scope instanceof ThreadBoundScopeSupplier bound) {
-            bound.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));
-        }
+        scope.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));
         known.forEach(this::sweepNow);
     }
 
@@ -85,7 +83,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         Namespace namespace = new Namespace((String) taskContext.task().payload().get(NAMESPACE));
         Instant now = Instant.now();
         try {
-            scope.callIn(Scope.of(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
+            scope.callIn(Scope.system(namespace), () -> registry.get(SessionRetentionSweep.class).sweep(now));
         } finally {
             Instant nextHour = now.truncatedTo(ChronoUnit.HOURS).plus(Duration.ofHours(1));
             registry.get(TaskQueue.class).submit(submission(namespace, nextHour).after(Duration.between(now, nextHour)));

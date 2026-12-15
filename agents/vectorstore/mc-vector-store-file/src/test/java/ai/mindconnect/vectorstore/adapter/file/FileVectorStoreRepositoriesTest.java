@@ -35,7 +35,7 @@ class FileVectorStoreRepositoriesTest {
     Path dir;
 
     private FileVectorStorePersistence persistence() {
-        return new FileVectorStorePersistence(dir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of()));
+        return new FileVectorStorePersistence(dir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of()));
     }
 
     @Test
@@ -129,7 +129,7 @@ class FileVectorStoreRepositoriesTest {
                 VectorStoreTemplate.of("default", "embeddings"), StoreScope.GLOBAL, Optional.empty()));
 
         FileVectorStorePersistence other = new FileVectorStorePersistence(dir,
-                ScopeSupplier.fixed(new Namespace("other")), new JsonMapperFactory(List.of()));
+                ScopeSupplier.withHome(new Namespace("other")), new JsonMapperFactory(List.of()));
 
         assertThat(other.definitions().findAll()).isEmpty();
         assertThat(persistence().definitions().findById("kb")).isPresent();

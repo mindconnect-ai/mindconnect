@@ -13,7 +13,6 @@ import ai.mindconnect.vectorstore.plugin.VectorStorePlugin;
 import ai.mindconnect.vectorstore.service.LegacyStoreSource;
 
 import java.nio.file.Path;
-import java.util.Set;
 
 /**
  * The vector stores on files. Under file persistence the records are kept on files; under any persistence
@@ -27,11 +26,6 @@ public final class FileVectorStorePlugin implements Plugin {
     @Override
     public String name() {
         return "vector-stores-file";
-    }
-
-    @Override
-    public Set<Class<? extends Plugin>> dependsOn() {
-        return Set.of(VectorStorePlugin.class);
     }
 
     @Override

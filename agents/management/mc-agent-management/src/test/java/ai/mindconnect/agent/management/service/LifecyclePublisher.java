@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.service;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
@@ -31,7 +32,7 @@ final class LifecyclePublisher implements SessionEventPublisher {
     static SessionLifecycle lifecycle(SessionRepository sessions, Function<SessionId, Optional<Turn>> unfinishedTurn,
                                       Function<SessionId, SessionStatus> status, List<SessionCleanup> cleanups) {
         LifecyclePublisher publisher = new LifecyclePublisher();
-        SessionLifecycle lifecycle = new SessionLifecycle(sessions, unfinishedTurn, status, publisher, cleanups);
+        SessionLifecycle lifecycle = new SessionLifecycle(sessions, ScopeSupplier.local(), unfinishedTurn, status, publisher, cleanups);
         publisher.contributed.set(lifecycle);
         return lifecycle;
     }

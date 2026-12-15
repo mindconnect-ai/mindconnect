@@ -3,75 +3,63 @@ package ai.mindconnect.agent.scope;
 import ai.mindconnect.scope.ThreadBinding;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
- * A {@link ScopeSupplier} that answers with whatever the current thread has
- * been bound to — the server case, where the scope is chosen per request
- * or per queued task.
+ * The one {@link ScopeSupplier}: it answers with the scope the current thread is bound to, else with
+ * its home scope; one without a home fails an unbound thread. Made by {@link ScopeSupplier#withHome}
+ * and {@link ScopeSupplier#strict()}, one instance per runtime.
  *
- * <p>Whoever enters a unit of work binds it with {@link #runIn}: a servlet
- * filter around the request, the task advisor around a queued execution, a
- * seeding routine around its start-up work. Everything underneath merely
- * asks {@link #get()}.
+ * <p>Whoever calls the runtime binds first with {@link #runIn}: a servlet filter around the request,
+ * the task advisor around a queued execution, the runtime around a listener it calls back, start-up
+ * work as the system. Everything underneath merely asks {@link #get()}.
  *
- * <p>A thread started <em>while bound</em> inherits the binding — the
- * ThreadLocal is inheritable, so the virtual threads a turn fans out to work
- * where their parent did. What does not inherit is a
- * thread created elsewhere: a pooled platform thread from start-up, the
- * queue's task threads (the task advisor binds those from the task's
- * payload). A pool that grows <em>during</em> a bound request would keep
- * that request's scope on the new thread — create pools at start-up, or
- * hand work to them through {@link #wrap}.
+ * <p>A thread started <em>while bound</em> inherits the binding, so the virtual threads a turn fans
+ * out to work where their parent did. A thread created elsewhere does not: a pooled platform thread
+ * from start-up, the queue's task threads. A pool that grows <em>during</em> a bound request would keep
+ * that request's scope on the new thread — create pools at start-up, or hand work to them through
+ * {@link #wrap}.
  *
- * <p>Unbound is an error: a server that forgot to bind would otherwise write
- * into a namespace nobody chose. {@link #withFallback} answers unbound threads
- * with a fallback scope; {@linkplain #strict() strict} fails them.
- *
- * <p>Whoever has to know when work enters a namespace — to prepare it once,
- * the first time it is used after start (see {@link NamespaceFirstUse}) —
- * registers with {@link #onBind}. Every entry point binds through here, so
- * that one hook sees requests, queued tasks and start-up routines alike.
+ * <p>Whoever has to know when work enters a namespace — to prepare it once, the first time it is used
+ * after start (see {@link NamespaceFirstUse}) — registers with {@link #onBind}. The home namespace is
+ * entered without a binding: whoever prepares namespaces prepares the {@linkplain #home() home} one at
+ * start.
  */
-public class ThreadBoundScopeSupplier implements ScopeSupplier {
+public final class ThreadBoundScopeSupplier implements ScopeSupplier {
 
     private final ThreadBinding<Scope> bound = new ThreadBinding<>();
-    private final Scope fallback;
+    private final Scope home;
     private final List<Consumer<Scope>> bindListeners = new CopyOnWriteArrayList<>();
 
-    private ThreadBoundScopeSupplier(Scope fallback) {
-        this.fallback = fallback;
-    }
-
-    /** Unbound threads fail. */
-    public static ThreadBoundScopeSupplier strict() {
-        return new ThreadBoundScopeSupplier(null);
-    }
-
-    /** Unbound threads work in {@code fallback}. */
-    public static ThreadBoundScopeSupplier withFallback(Scope fallback) {
-        if (fallback == null) throw new IllegalArgumentException("fallback must not be null");
-        return new ThreadBoundScopeSupplier(fallback);
+    ThreadBoundScopeSupplier(Scope home) {
+        this.home = home;
     }
 
     @Override
     public Scope get() {
         Scope scope = bound.current().orElse(null);
         if (scope != null) return scope;
-        if (fallback != null) return fallback;
+        if (home != null) return home;
         throw new IllegalStateException("No scope is bound to thread '" + Thread.currentThread().getName()
                 + "' — the entry point (request filter, task advisor, start-up routine) did not bind one");
     }
 
-    /** Whether the current thread has an explicit binding (the fallback does not count). */
+    /** The scope of a thread nobody bound; empty for a strict supplier. */
+    public Optional<Scope> home() {
+        return Optional.ofNullable(home);
+    }
+
+    /** Whether the current thread has an explicit binding (the home scope does not count). */
     public boolean isBound() {
         return bound.current().isPresent();
     }
 
     /** Runs {@code body} with {@code scope} bound to the current thread; restores the previous binding after. */
+    @Override
     public <T> T runIn(Scope scope, Supplier<T> body) {
         if (scope == null) throw new IllegalArgumentException("scope must not be null");
         Scope before = bound.current().orElse(null);
@@ -136,6 +124,6 @@ public class ThreadBoundScopeSupplier implements ScopeSupplier {
 
     @Override
     public String toString() {
-        return "ThreadBoundScopeSupplier[" + (fallback == null ? "strict" : "fallback=" + fallback) + "]";
+        return "ThreadBoundScopeSupplier[" + (home == null ? "strict" : "home=" + home) + "]";
     }
 }

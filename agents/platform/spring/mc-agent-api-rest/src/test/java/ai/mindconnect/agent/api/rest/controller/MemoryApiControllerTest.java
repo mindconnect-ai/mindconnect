@@ -1,5 +1,12 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
@@ -7,6 +14,8 @@ import ai.mindconnect.agent.tools.usermemory.adapter.memory.InMemoryUserMemoryRe
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryType;
 import ai.mindconnect.agent.tools.usermemory.NewMemory;
+import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
+import ai.mindconnect.agent.tools.usermemory.ScopedOwnMemoryService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
@@ -14,7 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The REST API reads and deletes the caller's own memory — never anyone else's. */
+/** The REST API reads and deletes the memory of the user the request acts for, never anyone else's. */
 class MemoryApiControllerTest {
 
     private static final UserId ALICE = UserId.of("alice");
@@ -22,7 +31,17 @@ class MemoryApiControllerTest {
     private static final AgentId SECRETARY = AgentId.of("secretary");
 
     private final UserMemoryService memory = new UserMemoryService(new InMemoryUserMemoryRepository(ScopeSupplier.local()));
-    private final MemoryApiController controller = new MemoryApiController(memory);
+    private final ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, ALICE));
+    private final MemoryApiController controller = new MemoryApiController(runtimeWith(memory));
+
+    private LocalManagementRuntime runtimeWith(UserMemoryService kept) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(ScopeSupplier.class, () -> scope);
+        if (kept != null) {
+            registry.provide(OwnMemoryService.class, () -> new ScopedOwnMemoryService(kept, scope));
+        }
+        return RegistryRuntime.over(registry);
+    }
 
     @Test
     void theCallerListsTheirOwnEntriesAndNarrowsToOneMemory() {
@@ -31,10 +50,10 @@ class MemoryApiControllerTest {
                 .withAgentId(SECRETARY).withContent("c"));
         memory.write(NewMemory.of(BOB, "role", MemoryType.USER, "Engineer").withContent("c"));
 
-        assertThat(controller.list(ALICE, null)).extracting(MemoryEntry::description)
+        assertThat(controller.list(null)).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
-        assertThat(controller.list(ALICE, "shared")).extracting(MemoryEntry::description).containsExactly("Buyer");
-        assertThat(controller.list(ALICE, "secretary")).extracting(MemoryEntry::description).containsExactly("Egencia");
+        assertThat(controller.list("shared")).extracting(MemoryEntry::description).containsExactly("Buyer");
+        assertThat(controller.list("secretary")).extracting(MemoryEntry::description).containsExactly("Egencia");
     }
 
     @Test
@@ -43,22 +62,22 @@ class MemoryApiControllerTest {
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(SECRETARY).withContent("c"));
 
-        assertThat(controller.get(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);
-        assertThat(controller.delete(ALICE, "role", null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.get("role", null).getStatusCode().value()).isEqualTo(404);
+        assertThat(controller.delete("role", null).getStatusCode().value()).isEqualTo(404);
         assertThat(memory.read(BOB, "role")).isPresent();
 
-        assertThat(controller.get(ALICE, "travel", null).getStatusCode().value())
+        assertThat(controller.get("travel", null).getStatusCode().value())
                 .as("an agent's entry is found only with its agent").isEqualTo(404);
-        assertThat(controller.get(ALICE, "travel", "secretary").getBody().description()).isEqualTo("Egencia");
-        assertThat(controller.delete(ALICE, "travel", "secretary").getStatusCode().value()).isEqualTo(204);
+        assertThat(controller.get("travel", "secretary").getBody().description()).isEqualTo("Egencia");
+        assertThat(controller.delete("travel", "secretary").getStatusCode().value()).isEqualTo(204);
         assertThat(memory.list(ALICE)).isEmpty();
     }
 
     @Test
     void aNameOfNothingIsABadRequestAndNoMemoryIsNotFound() {
-        assertThatThrownBy(() -> controller.get(ALICE, "...", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> controller.get("...", null)).isInstanceOf(IllegalArgumentException.class);
         assertThat(controller.badRequest(new IllegalArgumentException("x")).getStatusCode().value()).isEqualTo(400);
-        assertThatThrownBy(() -> new MemoryApiController((UserMemoryService) null).list(ALICE, null))
+        assertThatThrownBy(() -> new MemoryApiController(runtimeWith(null)).list(null))
                 .isInstanceOf(ResponseStatusException.class).hasMessageContaining("404");
     }
 }

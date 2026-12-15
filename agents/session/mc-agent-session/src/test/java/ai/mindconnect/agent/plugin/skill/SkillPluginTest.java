@@ -61,7 +61,7 @@ class SkillPluginTest {
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("java-test", "How tests are written.", "Write a main.").withOrigin("this project"))));
         registry.provide(SessionEventPublisher.class, () -> publisher);
-        registry.install(new SkillPlugin());
+        registry.add(new SkillPlugin());
         registry.start();
 
         load(registry, "java-test", ToolOutput.ok("Write a main."));
@@ -80,7 +80,7 @@ class SkillPluginTest {
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("java-test", "How tests are written.", "Write a main."))));
         registry.provide(SessionEventPublisher.class, () -> publisher);
-        registry.install(new SkillPlugin());
+        registry.add(new SkillPlugin());
         registry.start();
         AgentContext reader = new AgentContext(SESSION, AgentDefinition.of("coder", "any")
                 .withDescription("Codes.")
@@ -116,7 +116,7 @@ class SkillPluginTest {
             public void require(AccessAction action, AccessResource what) {
             }
         });
-        registry.install(new SkillPlugin());
+        registry.add(new SkillPlugin());
         registry.start();
         AgentContext system = new AgentContext(new Session(SessionId.of("s2"), null, Optional.empty(), null,
                 Map.of(), Instant.EPOCH), CODER.agent(), TurnId.of("t2"));

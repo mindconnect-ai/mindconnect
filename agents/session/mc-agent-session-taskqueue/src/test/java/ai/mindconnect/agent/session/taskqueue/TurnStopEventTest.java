@@ -109,16 +109,16 @@ class TurnStopEventTest {
             public void cancel(TurnId requestId) {
             }
         };
-        registry.install(plugin("host", into -> {
-            into.provide(ScopeSupplier.class, () -> ScopeSupplier.fixed(new Namespace("test")));
+        registry.add(plugin("host", into -> {
+            into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
             into.provide(PromptRenderer.class, () -> (template, variables) -> template);
             into.provide(ModelGateway.class, () -> model);
         }));
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new TaskQueuePlugin());
+        registry.add(new PermissionPlugin());
         Tool bash = new Tool() {
             @Override
             public ToolDefinition definition() {
@@ -138,7 +138,6 @@ class TurnStopEventTest {
         });
         registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
-        registry.startWork();
         turns = registry.get(TurnService.class);
         SessionService sessions = registry.get(SessionService.class);
         session = sessions.createSession(SessionSpec.of(UserId.of("ada"), AGENT));

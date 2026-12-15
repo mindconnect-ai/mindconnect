@@ -1,6 +1,6 @@
 ---
 title: Plugins and the plugin registry
-description: What a plugin is, the registry as the container of services, contributions and hooks, the order plugins are installed in, discovery through ServiceLoader, start and close, and the settings a plugin declares.
+description: What a plugin is, the registry as the container of services, contributions and hooks, the order plugins are installed in, discovery through ServiceLoader, the start and the close as hooks, and the settings a plugin declares.
 ---
 
 # Plugins and the plugin registry
@@ -64,22 +64,59 @@ A service has exactly one answer per type: the model gateway, the session store.
 - `provide(type, factory)` offers a **lazy singleton**. The factory runs once, on the thread that
   first asks for it; another thread asking meanwhile waits. It may ask for other services; a factory
   that needs its own service is an error that names the chain.
-- **The later `provide` wins.** Providing a type again replaces the earlier answer, whatever order
-  either states. When the host starts, the registry logs which plugin's service replaced which.
 - `provideDefault(type, factory)` offers a service only for the case that nobody provides the type,
-  before or after: sessions in memory until a store plugin keeps them elsewhere. Of two defaults the
-  first stays.
+  before or after: sessions in memory until a store plugin keeps them elsewhere.
+- Who wins where two plugins provide one type is below; the order they are installed in decides none.
 - `get(type)` returns the service and fails if none is provided; `find(type)` returns an `Optional`.
   `provides(type)` asks without making it; `supplier(type)` looks it up only when called, for a class
   built before its service is provided or one whose service may be replaced later.
 
-To decorate a service, ask for it first and provide your wrapper around it. `DemoPlugin` does this
-with the trace store:
+- `decorate(type, wrapper)` wraps the service whoever provides it, before or after: every `get`,
+  `find` and factory gets the wrapped one; a type nobody provides stays without. `DemoPlugin` counts
+  the calls the trace store keeps:
 
 ```java
-registry.find(LlmCallTraceRepository.class).ifPresent(llmCallTraceRepository ->
-        registry.provide(LlmCallTraceRepository.class, () -> new CountingTraceRepository(llmCallTraceRepository, counter)));
+registry.decorate(LlmCallTraceRepository.class, traces -> new CountingTraceRepository(traces, counter));
 ```
+
+A plugin **looks up nothing while it installs** — no `get`, `find`, `all`, `provides` — only its
+settings: who provides a service may be installed after it. It asks in the factories and hooks it
+registers, which run once every plugin is installed; the registry refuses a look-up during an install.
+
+## Alternatives: one name, several implementations
+
+Plugins of one `name()` are alternatives of each other, each with its own `implementation()` — a short
+stable text such as `file`, `postgres` or `acme`; a plugin that is no alternative keeps the default,
+`default`. Of one name exactly one is installed, the others not at all: none of their services, hooks
+or settings. Which one does not depend on the order they were added in:
+
+1. the only one added;
+2. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
+   the builder;
+3. else the start fails, naming every such name at once:
+   `Plugin vector-stores comes as postgres and as acme. Choose one with preferPlugin("vector-stores", "acme"), or leave one out.`
+
+Whose plugin it is — the program's, the runtime's own, one found on the class path — decides nothing.
+A plugin added twice, the same object or one `equals` to it, is installed once; two different plugins of
+one name and implementation fail the start. The registry installs what was added once something is
+asked of it or it starts; the start log says which implementation was chosen and which left out.
+
+## When two plugins provide the same service
+
+Plugins of different names that provide one type are not alternatives, and a service has one provider:
+
+- a `provideDefault` loses to any `provide`;
+- every other double — two `provide`, two `provideDefault` with no `provide` — fails the start, all in
+  one message:
+  `VectorStore is provided twice: by vector-stores-pg and by acme-vector. Give them one name, as alternatives of each other, or leave one out.`
+
+To replace a service the runtime brings there are two ways, both said where they are decided: the
+runtime offers it as a default — the model ports `LlmChatGateway` and `ModelGateway`, the file store,
+the data source, the env-var resolver, sessions in memory — and any plugin's `provide` takes its place;
+or the replacing plugin carries the built-in's name with an implementation of its own, and the host
+prefers it: `preferPlugin("session-repository-file", "in-memory")`.
+
+The stores of one kind — on files, in Postgres — still choose themselves by their setting.
 
 ## Contributions: one of many
 
@@ -114,7 +151,7 @@ constants of `SessionHook`; the table and how hooks of several plugins compose a
 
 ## Install order
 
-The builder installs the plugins in one list, each name once (the first of a name stays). For
+The builder adds the plugins in one list, each name once ([alternatives](#alternatives-one-name-several-implementations) aside). For
 `SessionRuntimeBuilder` the order is (from `SessionPluginList`):
 
 1. the host's task queue default, the JSON mappers, `SessionPlugin`, the data directory;
@@ -128,9 +165,8 @@ The builder installs the plugins in one list, each name once (the first of a nam
 
 A program's plugin **of a class the builder installs itself takes that one's place**, in the same
 position: `.plugin(new SubAgentPlugin())` configures the sub-agents instead of adding a second set.
-`without(Class)` leaves a default out. Since the program's plugins come after the stores, their
-services win over the stores'. Order matters only where one plugin replaces another's service or adds
-to the prompt after it; what a plugin needs of another it asks the registry for on first use.
+`without(Class)` leaves a default out. Order matters only where plugins add to the prompt or a hook point one
+after another; what a plugin needs of another it asks the registry for on first use.
 
 `ManagementRuntimeBuilder` builds on the same list and adds the installation's plugins; their order
 is on [Architecture](./architecture.md#what-an-installation-adds).
@@ -139,7 +175,8 @@ is on [Architecture](./architecture.md#what-an-installation-adds).
 
 The builders load every plugin a jar lists in `META-INF/services/ai.mindconnect.plugin.Plugin`,
 through `ServiceLoader`, sorted by name so that a run does not depend on the class path order. A
-plugin the program hands over under the same name is used instead. The extension demo's file:
+plugin of the same class the program hands over is used instead; one of the same name and another class
+is an [alternative](#alternatives-one-name-several-implementations). The extension demo's file:
 
 ```text
 ai.mindconnect.extension.demo.DemoPlugin
@@ -151,17 +188,36 @@ Spring Boot application a `Plugin` bean is installed as well.
 
 ## Start and close
 
-- `dependsOn()` names plugin classes that must be installed before this one; a missing one fails the
-  install.
+A host **adds** its plugins and settings (`add(plugin)`, `preferPlugin`, `set`), the registry **installs**
+them, one per name, at the first look-up or at the start, then the host **starts** it.
+The start and the close are hook points of the registry, `RegistryHook`, which a plugin hooks in
+`install` like any other:
+
 - `requires()` names services the plugin cannot work without. Whoever provides them may come before
-  or after; when the registry starts, every missing one is named at once.
-- `start()` runs once every plugin is installed, in installation order, after the registry checked
-  the required plugins, services and settings.
-- `startWork()` runs after every plugin has started: here a plugin takes up work that runs by itself,
-  on a queue say. The builder calls it at once unless `workLater()` was given; then the host calls
-  `registry.startWork()` when its own services are ready.
-- `close()` runs when the runtime closes, in reverse installation order; one plugin that fails to
-  close does not keep the others open.
+  or after; when the registry starts, every missing one, and every required setting not set, is named
+  at once.
+- `before(RegistryHook.START, …)` prepares, in order: migrating the data, seeding it, checking a
+  setting, binding the tools. `StartupMigrationPlugin` prepares at `Ordered.LAST`, after every
+  plugin's own first look at its store.
+- `after(RegistryHook.START, …)` takes up work that runs by itself, on a queue say, once every plugin
+  has prepared. After-hooks run in reverse order, as nested calls: the turns' workers begin at
+  `Ordered.FIRST`, last of all.
+- `after(RegistryHook.CLOSE, …)` lets go when the runtime closes, in reverse installation order; one
+  that fails does not keep the others open.
+- `listen(RegistryHook.INSTALL, …)` is told each plugin installed, to observe only.
+
+A start that fails closes the registry; starting again does nothing, and so does closing again.
+`RegistryHook.preparing(step)`, `working(step)` and `closing(step)` turn a `Runnable` into such a hook:
+
+```java
+registry.before(RegistryHook.START, RegistryHook.preparing(this::migrate), Ordered.LAST);
+registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
+```
+
+A builder's `build()` installs and starts; `install()` hands out the runtime installed and not
+started, and `runtime.start()` starts it — for a host whose own services the plugins use, such as a
+Spring application, which starts the runtime once every bean is made and before its web server takes
+a request.
 
 ## Settings a plugin declares
 
@@ -200,17 +256,21 @@ How a program gives the values is on [Guards and hooks](./guards-and-hooks.md#gi
 ## The registry of a runtime
 
 Each runtime has one registry, a `DefaultPluginRegistry` the builder makes. A host that wants more
-than the runtime hands out makes its own and passes it with `registry(…)`; what it installed or
-provided there before comes first, and the runtime starts and closes it. From `SessionStatusDemo`:
+than the runtime hands out makes its own and passes it with `registry(…)`; what it added or
+provided there before comes first, and the runtime starts and closes it. From `SettingsDemo`:
 
 ```java
 PluginRegistry registry = new DefaultPluginRegistry();
-try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
-        .registry(registry)
+registry.provide(SettingSource.class, () -> SettingSource.of(Map.of(
+    "agent.sub-agents.max-depth", "2",
+    "agent.tools.permission-mode", "ask")));
+
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .registry(registry)
 ```
 
 ```java
-TurnService turnService = registry.get(TurnService.class);
+for (Setting<?> setting : registry.settings()) {
 ```
 
 Without a registry of its own, a program asks the runtime: `runtime.get(Class)` on `SessionRuntime`

@@ -1,6 +1,11 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
-import ai.mindconnect.agent.api.service.AgentService;
+import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
+import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -47,7 +52,7 @@ class AgentToolPickerUiServiceTest {
 
     @BeforeEach
     void setUp() {
-        agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))));
+        agents = new RepositoryAgentManagement(new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))));
         scout = agents.create(ManagedAgent.of(AgentDefinition.of("Scout", "any")
                 .withDescription("A test agent")
                 .withInstructions("prompt")
@@ -73,8 +78,11 @@ class AgentToolPickerUiServiceTest {
             }
         };
         var mappers = new JsonMapperFactory(List.of());
-        var detail = new AgentDetailLoader(registry, Optional::empty, mappers, tools);
-        service = new AgentToolPickerUiService(new AgentService(registry), tools, json, detail, Optional::empty);
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        var detail = new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime), mappers, tools,
+                new SessionOwnership(runtime));
+        service = new AgentToolPickerUiService(new DefaultAgentEditingService(registry), tools, json, detail,
+                ChatConnectionSource.NONE);
     }
 
     private String base() {

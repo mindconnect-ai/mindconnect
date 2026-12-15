@@ -18,8 +18,8 @@ import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -54,7 +54,7 @@ public final class AccessDemo {
     }
 
     public static void main(String[] args) throws IOException {
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
                         .withApiKey(System.getenv("OPENAI_API_KEY")))
                 .dataDirectory(Files.createTempDirectory("access-demo"))
@@ -98,10 +98,10 @@ public final class AccessDemo {
     }
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
-    static SessionId run(ManagementRuntime runtime) {
+    static SessionId run(LocalManagementRuntime runtime) {
         // carol creates the namespace, and so is its admin; anna, ben and sam work in it as users.
         runtime.namespaceService().create(ACME.value(), "Acme", CAROL);
-        ScopedManagement anna = runtime.in(Scope.of(ACME, ANNA));
+        ManagementRuntime anna = runtime.in(Scope.of(ACME, ANNA));
         SessionId annasSession;
         try (ManagedSessionHandle session = anna.openSession(SessionSpec.of(ASSISTANT))) {
             System.out.println("anna asks: " + session.ask("What is a thermos bottle for?"));
@@ -109,12 +109,12 @@ public final class AccessDemo {
         }
 
         // To ben, anna's session does not exist: not found, not listed.
-        ScopedManagement ben = runtime.in(Scope.of(ACME, BEN));
+        ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
         System.out.println("ben finds anna's session: " + ben.openExistingSession(annasSession).isPresent());
         System.out.println("ben lists " + ben.sessionManagement().getSessions().size() + " sessions");
 
         // sam reads it through the support rule, and may not change it.
-        ScopedManagement sam = runtime.in(Scope.of(ACME, SAM));
+        ManagementRuntime sam = runtime.in(Scope.of(ACME, SAM));
         System.out.println("sam reads " + sam.sessionManagement().getMessages(annasSession).size() + " messages");
         try {
             sam.sessionManagement().rename(annasSession, "Read by support");
@@ -123,7 +123,7 @@ public final class AccessDemo {
         }
 
         // carol, the admin, reads it and deletes it, but may not ask in it.
-        ScopedManagement carol = runtime.in(Scope.of(ACME, CAROL));
+        ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
         try (ManagedSessionHandle session = carol.openExistingSession(annasSession).orElseThrow()) {
             System.out.println("carol reads " + session.getMessages().size() + " messages");
             try {

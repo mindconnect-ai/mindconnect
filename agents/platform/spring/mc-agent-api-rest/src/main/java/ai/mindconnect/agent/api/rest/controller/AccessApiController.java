@@ -2,10 +2,11 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.List;
 
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.api.service.GrantEdit;
-import ai.mindconnect.agent.api.service.Group;
-import ai.mindconnect.agent.api.service.GroupEdit;
+import ai.mindconnect.agent.api.service.access.AccessApiService;
+import ai.mindconnect.agent.api.service.access.GrantEdit;
+import ai.mindconnect.agent.api.service.access.Group;
+import ai.mindconnect.agent.api.service.access.GroupEdit;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The groups of the request's namespace and the grants on its definitions, as {@link AccessService} keeps
+ * The groups of the request's namespace and the grants on its definitions, as {@link AccessApiService} keeps
  * them: for the namespace's managers alone (403 for anyone else). Refusals are answered by {@link ApiErrorAdvice}.
  */
 @Tag(name = "Access", description = "Groups of the namespace, and who may use which agent, tool, MCP server, "
@@ -31,21 +32,21 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/access")
 public class AccessApiController {
 
-    private final AccessService access;
+    private final AccessApiService access;
 
-    public AccessApiController(AccessService access) {
-        this.access = access;
+    public AccessApiController(ManagementRuntime runtime) {
+        this.access = new AccessApiService(runtime);
     }
 
     @Operation(summary = "List the groups", description = "Each group of the namespace with its members' addresses.")
     @GetMapping("/groups")
-    public List<Group> groups() {
+    public List<Group> getGroups() {
         return access.getGroups();
     }
 
     @Operation(summary = "Read a group", description = "404 for a group the namespace does not have.")
     @GetMapping("/groups/{group}")
-    public Group group(@PathVariable String group) {
+    public Group getGroup(@PathVariable String group) {
         return access.getGroup(group);
     }
 
@@ -69,8 +70,8 @@ public class AccessApiController {
                     + "every member. An LLM config's grant restricts choosing it as a model, not a stored agent's "
                     + "own; a workflow's restricts its chat tool workflow_<id>.")
     @GetMapping("/grants/{kind}/{name}")
-    public List<AccessGrant> grants(@PathVariable String kind, @PathVariable String name) {
-        return access.getGrants(AccessService.resource(kind, name));
+    public List<AccessGrant> getGrants(@PathVariable String kind, @PathVariable String name) {
+        return access.getGrants(kind, name);
     }
 
     @Operation(summary = "Restrict a definition",
@@ -79,7 +80,7 @@ public class AccessApiController {
     @PutMapping("/grants/{kind}/{name}")
     public List<AccessGrant> putGrant(@PathVariable String kind, @PathVariable String name,
                                       @RequestBody GrantEdit edit) {
-        return access.putGrant(AccessService.resource(kind, name), edit);
+        return access.putGrant(kind, name, edit);
     }
 
     @Operation(summary = "Open a definition", description = "Takes the grants on the name away: every member may "
@@ -87,6 +88,6 @@ public class AccessApiController {
     @DeleteMapping("/grants/{kind}/{name}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteGrants(@PathVariable String kind, @PathVariable String name) {
-        access.deleteGrants(AccessService.resource(kind, name));
+        access.deleteGrants(kind, name);
     }
 }

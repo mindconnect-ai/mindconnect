@@ -3,14 +3,17 @@ package ai.mindconnect.agent.admin.ui.session;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.management.service.RepositorySessionManagement;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
@@ -55,7 +58,7 @@ public final class SessionFileFixture {
 
     /** The service, with the session working in {@code root}, for whoever {@code caller} names. */
     public static SessionFileUiService service(String root, Supplier<Optional<UserId>> caller) {
-        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
         var sessions = new InMemorySessionRepository(scope);
         var messages = new InMemorySessionMessageRepository(scope, Clock.systemUTC());
         SessionManagement management = new RepositorySessionManagement(sessions,
@@ -66,8 +69,10 @@ public final class SessionFileFixture {
                 Instant.parse("2026-11-01T00:00:00Z")));
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(SessionManagement.class, () -> management);
+        registry.provide(AccessGuard.class, RegistryRuntime::ownerWrites);
+        registry.provide(ScopeSupplier.class, () -> () -> Scope.of(new Namespace("test"), caller.get().orElse(null)));
         registry.start();
-        return new SessionFileUiService(new SessionOwnership(registry),
-                new CurrentCaller(() -> Optional.of(caller::get), true, "nobody"), UserHome.none(), Optional::empty);
+        LocalManagementRuntime runtime = RegistryRuntime.over(registry);
+        return new SessionFileUiService(new SessionOwnership(runtime), UserHome.none(), runtime);
     }
 }

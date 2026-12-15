@@ -29,7 +29,7 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 /** A turn's steering messages, taken from the store: each once, and none lost at the turn's end. */
 class StoredSteeringInboxTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
     private static final Turn TURN = new Turn(TurnId.of("t1"), Optional.empty(), SESSION, null, TurnStatus.RUNNING,
             List.of(), Optional.empty(), Optional.empty());

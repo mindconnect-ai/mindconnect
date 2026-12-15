@@ -63,7 +63,16 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     MOONSHOT("https://api.moonshot.ai", Set.of(LlmCapability.TOOL_CALLING), ReasoningParams.CHAT),
     GOOGLE_GEMINI("https://generativelanguage.googleapis.com",
             Set.of(LlmCapability.TOOL_CALLING, LlmCapability.VISION, LlmCapability.DOCUMENTS,
-            LlmCapability.AUDIO_INPUT));
+            LlmCapability.AUDIO_INPUT)),
+    /**
+     * AssemblyAI, speech-to-text and text-to-speech, through its own APIs rather than the OpenAI-compatible
+     * one; its models live in {@code mc-llm-model-assemblyai}. No default base URL: the interface decides
+     * the host — Sync STT ({@code https://sync.assemblyai.com}), pre-recorded
+     * ({@code https://api.assemblyai.com}) or speech ({@code https://tts.us.assemblyai.com}). For the EU a
+     * config sets {@code https://sync.eu.assemblyai.com}, {@code https://api.eu.assemblyai.com} or
+     * {@code https://tts.eu.assemblyai.com}.
+     */
+    ASSEMBLYAI(null, Set.of(), SpeechParams.ASSEMBLYAI);
 
     private final String defaultBaseUrl;
     private final Set<LlmCapability> defaultCapabilities;
@@ -133,6 +142,7 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
         return switch (this) {
             case XAI -> "XAI (Grok)";
             case MOONSHOT -> "MOONSHOT (Kimi)";
+            case ASSEMBLYAI -> "ASSEMBLYAI (speech to text, text to speech)";
             default -> name();
         };
     }
@@ -141,6 +151,12 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
     @Override
     public List<AdditionalParamSpec> additionalParams() {
         return additionalParams;
+    }
+
+    /** AssemblyAI only transcribes and speaks; every other provider of ours is offered for every type. */
+    @Override
+    public boolean serves(LlmConfigType type) {
+        return this != ASSEMBLYAI || type == LlmConfigType.SPEECH_TO_TEXT || type == LlmConfigType.TEXT_TO_SPEECH;
     }
 
     /** LM Studio's server keeps answers short by default; Anthropic and Gemini models write long ones. */
@@ -236,6 +252,39 @@ public enum StandardLlmModelProvider implements LlmModelProvider {
                         List.of("mp3", "opus", "aac", "flac", "wav", "pcm"),
                         "The audio format. Leave empty for 'mp3', which every browser plays.",
                         LlmConfigType.TEXT_TO_SPEECH));
+
+        /**
+         * What AssemblyAI's transcription reads of a config: only the language. It takes no prompt and
+         * answers in one JSON shape, so the other OpenAI-compatible knobs do not apply.
+         */
+        static final List<AdditionalParamSpec> ASSEMBLYAI_TRANSCRIPTION = List.of(
+                AdditionalParamSpec.text("language", "Language",
+                        "Language code of the speech (de, en, en_uk). Leave empty to let AssemblyAI "
+                                + "detect it (the sync model universal-3-6-pro then just steers toward none) — "
+                                + "on short utterances naming it is more reliable.",
+                        LlmConfigType.SPEECH_TO_TEXT));
+
+        /**
+         * What AssemblyAI's speech reads of a config: the voice, the language and the format. Its speed
+         * is fixed and it takes no style instructions.
+         */
+        static final List<AdditionalParamSpec> ASSEMBLYAI_SPEECH = List.of(
+                AdditionalParamSpec.text("voice", "Voice",
+                        "The voice that speaks, e.g. aai-magdalena (German) or aai-kyla (English). "
+                                + "Leave empty for the language's default voice.",
+                        LlmConfigType.TEXT_TO_SPEECH),
+                AdditionalParamSpec.text("language", "Language",
+                        "The language's English name, e.g. german. Leave empty for the voice's own "
+                                + "language, else English; naming it makes numbers and dates read right.",
+                        LlmConfigType.TEXT_TO_SPEECH),
+                AdditionalParamSpec.select("response_format", "Response Format",
+                        List.of("mp3", "wav"),
+                        "The audio format. Leave empty for 'mp3', which every browser plays.",
+                        LlmConfigType.TEXT_TO_SPEECH));
+
+        /** AssemblyAI's transcription and speech knobs. */
+        static final List<AdditionalParamSpec> ASSEMBLYAI =
+                Stream.concat(ASSEMBLYAI_TRANSCRIPTION.stream(), ASSEMBLYAI_SPEECH.stream()).toList();
 
         /** Both: for the providers that transcribe and speak. */
         static final List<AdditionalParamSpec> TRANSCRIPTION_AND_SPEECH =

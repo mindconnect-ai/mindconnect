@@ -55,7 +55,7 @@ public final class PgEmbeddingIndexProvider implements EmbeddingIndexProvider {
         }
         String where = definition.url().map(IndexDatabases::withoutCredentials)
                 .orElseGet(() -> databases.systemDatabase().orElse("the application's database"));
-        return IndexOpening.opened(new PgEmbeddingIndex(Sql.of(database.get()), ScopeSupplier.fixed(namespace),
+        return IndexOpening.opened(new PgEmbeddingIndex(Sql.of(database.get()), ScopeSupplier.withHome(namespace),
                         definition.effectiveTable(), jsonMapperFactory.get()),
                 "Postgres (pgvector), " + where + " — table " + definition.effectiveTable());
     }

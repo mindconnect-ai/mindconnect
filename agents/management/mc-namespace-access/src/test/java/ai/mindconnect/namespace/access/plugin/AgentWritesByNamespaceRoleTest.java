@@ -36,7 +36,7 @@ class AgentWritesByNamespaceRoleTest {
     private static final UserId DAVID = UserId.of("david");
     private static final UserId ALICE = UserId.of("alice");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(ACME);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(ACME);
     private final AgentManagement stored = new RepositoryAgentManagement(new InMemoryAgentRepository(scope));
     private final NamespaceService namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(),
             Namespace.DEFAULT);
@@ -49,7 +49,7 @@ class AgentWritesByNamespaceRoleTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(NamespaceService.class, () -> namespaces);
         registry.provide(AgentManagement.class, () -> stored);
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
         agents = registry.get(AgentManagement.class);
     }

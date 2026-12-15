@@ -109,7 +109,7 @@ public final class NamespaceIndexes {
      * clears the application's database and the namespace's folder by itself — and forgets them.
      */
     public void purge(Namespace namespace) {
-        scope.runIn(Scope.of(namespace), () -> definitions().values().forEach(definition -> {
+        scope.runIn(Scope.system(namespace), () -> definitions().values().forEach(definition -> {
             try {
                 backend.purge(namespace, definition);
             } catch (RuntimeException e) {

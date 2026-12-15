@@ -1,7 +1,11 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import ai.mindconnect.agent.ui.shared.DialogPatch;
+import java.time.Clock;
+import java.util.Optional;
+
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -13,10 +17,6 @@ import ai.mindconnect.ui.model.UiToast;
 import ai.mindconnect.user.domain.NotificationId;
 import ai.mindconnect.user.port.in.NotificationService;
 
-import java.time.Clock;
-import java.util.Optional;
-import java.util.function.Supplier;
-
 /**
  * Admin shell: the notification panel behind the bell, opening, dismissing and acting on the
  * caller's own notices.
@@ -24,15 +24,15 @@ import java.util.function.Supplier;
 @UiEndpoint(name = "Notification", value = NotificationComponent.API, routes = "ai.mindconnect.agent.admin.ui.route")
 public class NotificationUiService {
 
-    private final Supplier<Optional<NotificationService>> notifications;
+    private final ManagementRuntime runtime;
     private final Clock clock = Clock.systemUTC();
 
-    public NotificationUiService(Supplier<Optional<NotificationService>> notifications) {
-        this.notifications = notifications;
+    public NotificationUiService(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     private NotificationService notificationsOrNotFound() {
-        return notifications.get().orElseThrow(() -> DomainException.notFound("Notifications", "panel"));
+        return notificationService().orElseThrow(() -> DomainException.notFound("Notifications", "panel"));
     }
 
     @UiGet
@@ -71,5 +71,9 @@ public class NotificationUiService {
     private UiNode badge(UserId user) {
         return NotificationComponent.badge(notificationsOrNotFound().unreadCount(user),
                 notificationsOrNotFound().hasActionRequired(user));
+    }
+
+    private Optional<NotificationService> notificationService() {
+        return runtime.find(NotificationService.class);
     }
 }

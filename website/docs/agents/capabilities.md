@@ -99,7 +99,7 @@ handle comes from `runtime.in(scope).openSession(…)`, and whoever works by id 
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | a `TurnEvent` for each whole step — the loop's but its pieces, and `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`) — a `TurnDelta` for each piece of text or thinking, and `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): to the `TurnListener` of `turnService().submit(request, listener)` and the `SessionListener` of `sessionService().listen(sessionId, listener)` ([who hears what](./streaming.md#listening)) | same | also `sessionManagement().listen(user, …)`: the lifecycle of a user's sessions | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `turnService().ask(sessionId, message)` | same | same | same |
-| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentName).ask(question, Type.class)` | same, on the `ScopedManagement` bean |
+| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentName).ask(question, Type.class)` | same, on the `ManagementRuntime` bean |
 | Following a turn ([Streaming and listening](./streaming.md#listening)) | — | `submit(request, listener)`: the `TurnListener` hears the turn and the sub-agents it waits for to the turn's end, and `waiting(turn)` and `ended(turn)` carry the turn; `listen(turnId, listener)` puts one on a turn that exists, before it is answered; `findTurn(turnId)` says how a turn stands, `awaitStandstill(turnId)` waits for it | same | same | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
@@ -159,7 +159,7 @@ with an `IllegalArgumentException` that names the part.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; as data `sessionService().createSession(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that keeps its namespace and user | same, on the `ScopedManagement` bean |
+| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; as data `sessionService().createSession(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that acts for the caller it was opened by | same, on the `ManagementRuntime` bean |
 | List | — | `sessionService().getSessions(userId)` | same | `in(scope).sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `session.fork()`, a handle on the copy; `sessionService().createSession(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsage(id, true)` counts them | same | also `sessionManagement().getChildSessions(id)`, `getDescendantSessions(id)` | same |
@@ -194,7 +194,7 @@ with an `IllegalArgumentException` that names the part.
 |---|---|---|---|---|---|
 | Users | — | a user id per session (`SessionSpec.of(user, agent)`), no user store | one user, `SessionSpec.LOCAL_USER` | `userService()` | same |
 | Namespaces | — | — | — | `namespaceService()`; a folder per namespace | per request (`mc-agent-starter-namespace`) |
-| A call in a scope | — | — | — | `in(scope)`, a view that works in the scope, and `current()`, one that follows the calling thread's; `runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle keeps the scope it was opened in | the scope bound per request |
+| A call in a scope | — | — | — | `in(scope)`, a view that works in the scope; the runtime itself follows the calling thread's; `scopeSupplier().runIn(scope, body)`; `scope(ScopeSupplier)`; a session handle acts for the caller it was opened by | the scope bound per request |
 | Stored agents | — | — | — | `agentManagement()`: create, update, copy, delete; a stored agent carries a change counter that an update must match | same; REST, Admin UI |
 | Migrations of stored data | — | — | — | when a namespace is first used (`migrations.enabled`) | same |
 

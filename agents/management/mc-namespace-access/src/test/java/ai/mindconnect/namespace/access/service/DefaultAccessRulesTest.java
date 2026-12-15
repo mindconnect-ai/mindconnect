@@ -27,7 +27,7 @@ class DefaultAccessRulesTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
-    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.of(ACME));
+    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.system(ACME));
     private static final AccessPrincipal OWNER = AccessPrincipal.of(Scope.of(ACME, ANNA));
     private static final AccessPrincipal USER = AccessPrincipal.of(Scope.of(ACME, UserId.of("ben")));
     private static final AccessPrincipal ADMIN = AccessPrincipal.of(Scope.of(ACME, UserId.of("carol")),
@@ -62,6 +62,26 @@ class DefaultAccessRulesTest {
         assertThat(each(policy, SYSTEM, ANNAS)).containsExactly(actions(true, true, true, true, true));
         assertThat(each(policy, SYSTEM, AccessResource.McpServer.of("shell", Transport.PROCESS)))
                 .containsExactly(actions(true, true, true, true, true));
+    }
+
+    @Test
+    void nobody_may_do_nothing_and_lists_nothing() {
+        AccessPrincipal nobody = AccessPrincipal.of(Scope.of(ACME));
+
+        assertThat(nobody.isSystem()).isFalse();
+        assertThat(each(policy, nobody, ANNAS)).containsExactly(actions(false, false, false, false, false));
+        assertThat(each(policy, nobody, AccessResource.Agent.of("helper")))
+                .containsExactly(actions(false, false, false, false, false));
+        assertThat(each(policy, nobody, AccessResource.Namespace.of("acme")))
+                .containsExactly(actions(false, false, false, false, false));
+        assertThat(each(policy, nobody, AccessResource.Namespace.toBeCreated()))
+                .containsExactly(actions(false, false, false, false, false));
+        for (AccessAction action : AccessAction.values()) {
+            assertThat(policy.filterFor(nobody, action, AccessResource.Agent.class))
+                    .isEqualTo(ai.mindconnect.agent.access.domain.AccessFilter.none());
+            assertThat(policy.filterFor(nobody, action, AccessResource.Session.class))
+                    .isEqualTo(ai.mindconnect.agent.access.domain.AccessFilter.none());
+        }
     }
 
     @Test

@@ -14,9 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.LazyInitializationBeanFactoryPostProcessor;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.core.env.StandardEnvironment;
 
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -36,19 +34,19 @@ class PostgresInstalledPluginsTest {
     void the_runtime_holds_what_it_held_before() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean(PostgresTaskQueue.class, () -> PostgresPersistence.taskQueue(new StandardEnvironment()))
-                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
-                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",
                         "mindconnect.persistence=postgres",
                         "mindconnect.migrations.enabled=false",
-                        "mindconnect.sessions.delete-directory=true")
+                        "mindconnect.sessions.delete-directory=true",
+                        // The credentials read their store when they start, which would open a connection.
+                        "mindconnect.persistence.credentials.kind=memory")
                 // Each store in Postgres opens its table when made: nothing here may open a connection.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, UnreachableDataSource::new)))
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override
                     public String name() {
@@ -60,8 +58,8 @@ class PostgresInstalledPluginsTest {
                         registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
                     }
                 })
-                .run(context -> assertThat(InstalledPlugins.of(context.getBean(PluginRegistry.class))
-                        .replace(dataDirectory.toString(), "<data>"))
+                .run(context -> assertThat(InstalledPlugins.keptAs("postgres", InstalledPlugins.of(
+                        context.getBean(PluginRegistry.class)).replace(dataDirectory.toString(), "<data>")))
                         .isEqualTo(expected()));
     }
 

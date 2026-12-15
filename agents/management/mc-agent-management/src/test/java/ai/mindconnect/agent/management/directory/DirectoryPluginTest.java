@@ -23,7 +23,7 @@ class DirectoryPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
 
         registry.set(InstallationSetting.DATA_DIRECTORY, data);
-        registry.install(new DirectoryPlugin());
+        registry.add(new DirectoryPlugin());
 
         assertThat(registry.all(SessionCleanup.class)).isEmpty();
     }

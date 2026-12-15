@@ -49,8 +49,8 @@ class LlmGatewayPluginTest {
     void a_registry_with_the_two_llm_plugins_chats_on_a_stored_configuration() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(LlmModelBundle.class, () -> models);
-        registry.install(new LlmConfigPlugin());
-        registry.install(new LlmGatewayPlugin());
+        registry.add(new LlmConfigPlugin());
+        registry.add(new LlmGatewayPlugin());
         registry.start();
         registry.get(LlmConfigRepository.class).save(LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini").withApiKey("key"));
 

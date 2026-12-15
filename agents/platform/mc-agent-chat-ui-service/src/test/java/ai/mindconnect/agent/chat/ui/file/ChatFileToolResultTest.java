@@ -23,8 +23,6 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
 import ai.mindconnect.agent.chat.ChatFixture;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
@@ -47,11 +45,11 @@ class ChatFileToolResultTest {
 
     @BeforeEach
     void setUp() {
-        var stored = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-        var messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+        var stored = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+        var messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
         var store = new DefaultSessionStore(stored, messages);
         SessionManagement management = new RepositorySessionManagement(stored, store,
-                new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
+                new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test"))), SessionDirectoryPolicy.unrestricted(),
                 ChatFixture.lifecycleWithoutTurns(stored), ScopeSupplier.local());
         store.insert(new Session(ALICES, UserId.of("alice"), Optional.empty(),
                 AgentDefinition.of("helper", "any")
@@ -65,10 +63,8 @@ class ChatFileToolResultTest {
         question = kept.get(0).id();
         result = kept.get(1).id();
 
-        PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SessionManagement.class, () -> management);
-        registry.start();
-        service = new ChatFileUiService(null, management, new SessionOwnership(registry), null, null);
+        service = new ChatFileUiService(null, management, new SessionOwnership(ChatFixture.ownerOnlyRuntime(management)),
+                null);
     }
 
     @Test

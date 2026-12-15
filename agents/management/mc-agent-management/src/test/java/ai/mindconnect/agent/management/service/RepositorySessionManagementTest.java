@@ -49,11 +49,11 @@ class RepositorySessionManagementTest {
             .withInstructions("You help.")
             .withMaxRounds(5);
 
-    private final SessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.fixed(new Namespace("test")));
-    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.fixed(new Namespace("test")), java.time.Clock.systemUTC());
+    private final SessionRepository sessions = new InMemorySessionRepository(ScopeSupplier.withHome(new Namespace("test")));
+    private final InMemorySessionMessageRepository messages = new InMemorySessionMessageRepository(ScopeSupplier.withHome(new Namespace("test")), java.time.Clock.systemUTC());
     /** What the runtime does: the sessions and messages the management API is to find. */
     private final DefaultSessionStore runtime = new DefaultSessionStore(sessions, messages);
-    private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.fixed(new Namespace("test")));
+    private final AgentRepository agents = new InMemoryAgentRepository(ScopeSupplier.withHome(new Namespace("test")));
     /** The sessions a cleanup was told are gone. */
     private final List<Session> cleanedUp = new java.util.ArrayList<>();
     private final SessionManagement management = management(SessionDirectoryPolicy.unrestricted(),
@@ -78,7 +78,7 @@ class RepositorySessionManagementTest {
 
     @Test
     void a_spec_for_nobody_in_particular_is_opened_for_the_scopes_user_without_access_checks_too() throws Exception {
-        ScopeSupplier scope = ScopeSupplier.fixed(new Namespace("test"));
+        ScopeSupplier scope = ScopeSupplier.withHome(new Namespace("test"));
         SessionManagement scoped = new RepositorySessionManagement(sessions, runtime, agents,
                 SessionDirectoryPolicy.unrestricted(), lifecycle(List.of()), scope);
 
@@ -355,18 +355,19 @@ class RepositorySessionManagementTest {
     @Test
     void a_session_holds_one_file_of_a_name_and_gives_it_up_again() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty());
-        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"));
+        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty(), false);
+        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"), true);
 
         management.attachFile(id, owl);
         assertThat(management.attachFile(id, notes).attachments()).containsExactly(owl, notes);
-        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty());
+        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty(), false);
         assertThat(management.attachFile(id, larger).attachments()).containsExactly(notes, larger);
         // The runtime finds them where it reads a session's attachments.
         assertThat(runtime.findById(id).orElseThrow().metadata().get(ManagedSession.ATTACHMENTS))
                 .isEqualTo(List.of(Map.of("id", "f-2", "name", "notes.docx", "sizeBytes", 9L,
-                                "path", "/srv/ada/notes.docx"),
-                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L)));
+                                "path", "/srv/ada/notes.docx", "indexed", true),
+                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L,
+                                "indexed", false)));
 
         assertThat(management.detachFile(id, "notes.docx").attachments()).containsExactly(larger);
         assertThat(management.detachFile(id, "unknown.txt").attachments()).containsExactly(larger);

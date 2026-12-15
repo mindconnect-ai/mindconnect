@@ -14,7 +14,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The loop's model port over the LLM gateway's chat, so every provider the gateway speaks to sits behind
- * the one model port. Without stored configurations the gateway knows a model by its name alone.
+ * the one model port. Without stored configurations the gateway knows a model by its name alone. The port is a
+ * default: a plugin that provides its own {@link ModelGateway}, such as a scripted model, replaces it.
  */
 public final class ModelGatewayPlugin implements Plugin {
 
@@ -32,7 +33,7 @@ public final class ModelGatewayPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         // Decided when the port is first wanted, once every plugin is installed: whether there are
         // configurations to resolve a model by, who hears the calls, who reads the files.
-        registry.provide(ModelGateway.class, () -> {
+        registry.provideDefault(ModelGateway.class, () -> {
             Optional<LlmConfigRepository> configs = registry.find(LlmConfigRepository.class);
             return new LlmChatModelGateway(registry.get(LlmChatGateway.class), null,
                     registry.find(LlmCallTraceListener.class).orElse(LlmCallTraceListener.NONE),

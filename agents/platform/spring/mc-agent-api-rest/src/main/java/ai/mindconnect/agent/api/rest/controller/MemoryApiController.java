@@ -1,15 +1,8 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.AgentId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
-import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
-import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Autowired;
+import java.util.List;
+import java.util.Map;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,13 +14,19 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
-import java.util.Map;
-import ai.mindconnect.plugin.PluginRegistry;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
+import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
 
 /**
  * What agents remember about the caller across chats — read and delete, for
- * the caller's own entries only. Writing stays with the agents' memory tools.
+ * the caller's own entries only, as the runtime's {@link OwnMemoryService}
+ * hands them out. Writing stays with the agents' memory tools.
  * {@code agent} names an agent's own memory; left out, the call is about the
  * memory every agent of the caller shares.
  */
@@ -38,16 +37,10 @@ import ai.mindconnect.plugin.PluginRegistry;
 @RequestMapping("/api/memories")
 public class MemoryApiController {
 
-    /** Null on a runtime without the memory: every call answers 404. */
-    private final UserMemoryService memory;
+    private final ManagementRuntime runtime;
 
-    @Autowired
-    public MemoryApiController(ObjectProvider<PluginRegistry> registry) {
-        this(registry.stream().findFirst().flatMap(found -> found.find(UserMemoryService.class)).orElse(null));
-    }
-
-    MemoryApiController(UserMemoryService memory) {
-        this.memory = memory;
+    public MemoryApiController(ManagementRuntime runtime) {
+        this.runtime = runtime;
     }
 
     @Operation(summary = "List your memory entries",
@@ -55,10 +48,9 @@ public class MemoryApiController {
                     + "(`agentId` set) — most recently changed first. `agent` narrows to one agent's own "
                     + "entries; `agent=shared` to the shared memory.")
     @GetMapping
-    public List<MemoryEntry> list(@CurrentUser UserId caller,
-                                  @Parameter(description = "An agent id, or `shared`")
+    public List<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
                                   @RequestParam(value = "agent", required = false) String agent) {
-        List<MemoryEntry> entries = service().list(caller);
+        List<MemoryEntry> entries = service().getEntries();
         if (agent == null || agent.isBlank()) return entries;
         AgentId only = agentOf(agent);
         return entries.stream()
@@ -70,10 +62,10 @@ public class MemoryApiController {
             description = "By name, in the shared memory or, with `agent`, in that agent's own. 404 when "
                     + "there is none.")
     @GetMapping("/{name}")
-    public ResponseEntity<MemoryEntry> get(@CurrentUser UserId caller, @PathVariable("name") String name,
+    public ResponseEntity<MemoryEntry> get(@PathVariable("name") String name,
                                            @Parameter(description = "An agent id; leave out for the shared memory")
                                            @RequestParam(value = "agent", required = false) String agent) {
-        return service().read(caller, agentOf(agent), name)
+        return service().findEntry(agentOf(agent), name)
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());
     }
@@ -82,10 +74,10 @@ public class MemoryApiController {
             description = "By name, in the shared memory or, with `agent`, in that agent's own. The agents "
                     + "no longer know it from their next round on. 404 when there is none.")
     @DeleteMapping("/{name}")
-    public ResponseEntity<Void> delete(@CurrentUser UserId caller, @PathVariable("name") String name,
+    public ResponseEntity<Void> delete(@PathVariable("name") String name,
                                        @Parameter(description = "An agent id; leave out for the shared memory")
                                        @RequestParam(value = "agent", required = false) String agent) {
-        return service().delete(caller, agentOf(agent), name)
+        return service().delete(agentOf(agent), name)
                 ? ResponseEntity.noContent().build()
                 : ResponseEntity.notFound().build();
     }
@@ -96,9 +88,10 @@ public class MemoryApiController {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
     }
 
-    private UserMemoryService service() {
-        if (memory == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory");
-        return memory;
+    /** The runtime's memory; on a runtime without it every call answers 404. */
+    private OwnMemoryService service() {
+        return runtime.find(OwnMemoryService.class)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "This runtime keeps no memory"));
     }
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */

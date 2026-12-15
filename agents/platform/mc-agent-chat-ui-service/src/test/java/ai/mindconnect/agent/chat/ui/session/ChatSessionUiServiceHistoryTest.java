@@ -1,9 +1,8 @@
 package ai.mindconnect.agent.chat.ui.session;
 
+import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.SessionStarter;
-import ai.mindconnect.agent.api.service.SessionTurnService;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
@@ -19,7 +18,7 @@ import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Scope;
@@ -29,6 +28,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
@@ -76,7 +76,7 @@ class ChatSessionUiServiceHistoryTest {
         public void cancel(TurnId requestId) {
         }
     };
-    private ManagementRuntime runtime;
+    private LocalManagementRuntime runtime;
     private SessionManagement sessionManagement;
     private ManagedAgent builderAgent;
     private ChatUiFixture fixture;
@@ -84,20 +84,21 @@ class ChatSessionUiServiceHistoryTest {
     @BeforeEach
     void setUp() {
         PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(FileStore.class, () -> mock(FileStore.class));
         runtime = new ManagementRuntimeBuilder().modelGateway(model).registry(registry)
+                .plugin(new SessionAttachmentPlugin())
                 .dataDirectory(dir).without(SessionTitleGeneratorPlugin.class).build();
         sessionManagement = runtime.in(Scope.local()).sessionManagement();
         builderAgent = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                 AgentDefinition.of("agent-builder", "cheap").withDescription("Builds.").withInstructions("You build.")));
         LlmConfigService configs = mock(LlmConfigService.class);
         when(configs.getConfigs()).thenReturn(List.of(LlmConfig.of("cheap", StandardLlmModelProvider.OPENAI, "gpt-cheap")));
-        fixture = new ChatUiFixture(registry, new SessionTurnService(registry), new SessionStarter(registry),
-                sessionManagement, new JsonMapperFactory(List.of(new IdJsonModule())).create(),
-                new ChatStreamBusRegistry(), configs);
+        fixture = new ChatUiFixture(runtime, registry, configs);
     }
 
     @AfterEach
     void close() {
+        fixture.chatUi.close();
         runtime.close();
     }
 

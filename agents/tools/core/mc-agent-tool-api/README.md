@@ -12,6 +12,7 @@ Decision: [0004 core/adapter module pairs](../../../../doc/decisions/0004-core-a
 domain    ToolBindingId · ToolCallScope · ToolSettings
           ConnectionSpec · ConnectionParam · ConnectionTest · ToolConnection
           BoundConnections · Acquisition · FileRoots · WorkspaceEntry
+port.in   ToolSettingsService
 port.out  ToolFactory · MultiToolProvider · ConnectedTool · ToolRegistry
           ToolRepository · ToolAdvisor · ToolEnvironment · UserToolSource
           ConnectionResolver · ConnectionTester · UserTimeZone

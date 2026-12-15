@@ -8,6 +8,9 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -16,6 +19,9 @@ import ai.mindconnect.plugin.setting.Setting;
  * source names a token variable of the process, so one namespace must not edit another's.
  */
 public final class FileRegistrySourcePlugin implements Plugin {
+
+    /** The store this plugin keeps on files, where its {@link PersistenceSetting} says {@code file}. */
+    static final String STORE = "registries";
 
     @Override
     public String name() {
@@ -29,6 +35,9 @@ public final class FileRegistrySourcePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
+        if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
+            return;
+        }
         registry.provide(RegistrySourceRepository.class, () -> new FileRegistrySourceRepository(
                 registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class), registry.get(JsonMapperFactory.class)));
     }

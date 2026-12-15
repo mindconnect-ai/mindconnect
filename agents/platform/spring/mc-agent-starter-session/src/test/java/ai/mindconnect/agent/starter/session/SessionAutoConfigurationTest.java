@@ -4,6 +4,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.plugin.Plugin;
 import java.nio.file.Files;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -24,8 +25,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.directory.UserHome;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.management.port.in.ScopedManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -47,7 +48,7 @@ import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 /** The beans an application brings, and a turn through the services the starter hands out. */
 class SessionAutoConfigurationTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final AgentDefinition HELPER = AgentDefinition.of("helper", "any")
             .withDescription("Helps.")
             .withInstructions("You help.")
@@ -78,8 +79,8 @@ class SessionAutoConfigurationTest {
                     }
                 })
                 .run(context -> {
-                    SessionService sessions = context.getBean(SessionService.class);
-                    TurnService turns = context.getBean(TurnService.class);
+                    SessionService sessions = context.getBean(PluginRegistry.class).get(SessionService.class);
+                    TurnService turns = context.getBean(PluginRegistry.class).get(TurnService.class);
                     Session session = sessions.createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
                     TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Hi"), TurnListener.NOBODY);
@@ -89,15 +90,15 @@ class SessionAutoConfigurationTest {
                     assertThat(context.getBean(PluginRegistry.class).get(SessionStore.class).findMessages(session.id()))
                             .extracting(TurnMessage::text).containsExactly("Hi", "Hello.");
                     // The same messages, as the management API reads them.
-                    assertThat(context.getBean(SessionManagement.class).getMessages(session.id()))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionManagement.class).getMessages(session.id()))
                             .extracting(managed -> managed.message().text()).containsExactly("Hi", "Hello.");
                     // An agent kept in the management is one the runtime finds by name.
-                    context.getBean(AgentManagement.class).create(ManagedAgent.of(HELPER));
+                    context.getBean(PluginRegistry.class).get(AgentManagement.class).create(ManagedAgent.of(HELPER));
                     assertThat(context.getBean(PluginRegistry.class).all(SessionAgentResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("helper").stream())
                             .map(AgentDefinition::name)).contains("helper");
                     // The same session, as the management API lists it.
-                    assertThat(context.getBean(SessionManagement.class).getSessions(UserId.of("ada")))
+                    assertThat(context.getBean(PluginRegistry.class).get(SessionManagement.class).getSessions(UserId.of("ada")))
                             .extracting(listed -> listed.id()).containsExactly(session.id());
                     assertThat(dataDirectory.resolve("test/sessions/" + session.id().value() + "/runtime-session.json"))
                             .exists();
@@ -131,14 +132,14 @@ class SessionAutoConfigurationTest {
                     }
                 })
                 .run(context -> {
-                    Session session = context.getBean(SessionService.class)
+                    Session session = context.getBean(PluginRegistry.class).get(SessionService.class)
                             .createSession(SessionSpec.of(UserId.of("ada"), HELPER));
                     directory[0] = context.getBean(PluginRegistry.class).get(UserHome.class)
                             .sessionDirOf("ada", session.id().value()).orElseThrow();
                     Files.createDirectories(directory[0]);
                     Files.writeString(directory[0].resolve("notes.md"), "kept");
 
-                    context.getBean(SessionManagement.class).delete(session.id());
+                    context.getBean(PluginRegistry.class).get(SessionManagement.class).delete(session.id());
                 });
         return directory[0];
     }
@@ -162,18 +163,18 @@ class SessionAutoConfigurationTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
-                    }
-
-                    @Override
-                    public void close() {
-                        closed.incrementAndGet();
+                        registry.after(RegistryHook.CLOSE, (closing, none) -> {
+                            closed.incrementAndGet();
+                            return none;
+                        });
                     }
                 })
                 .run(context -> {
                     started[0] = context.getSourceApplicationContext();
                     ManagementRuntime runtime = context.getBean(ManagementRuntime.class);
-                    assertThat(runtime).isSameAs(context.getBean(ApplicationRuntime.class).managementRuntime());
-                    assertThat(context.getBean(ScopedManagement.class).scope()).isEqualTo(SCOPE.get());
+                    assertThat(runtime).isSameAs(context.getBean(LocalManagementRuntime.class));
+                    assertThat(context.getBean(PluginRegistry.class)).isSameAs(runtime.get(PluginRegistry.class));
+                    assertThat(context.getBean(LocalManagementRuntime.class).scopeSupplier().get()).isEqualTo(SCOPE.get());
                     assertThat(context.getBeanNamesForType(SessionRuntime.class)).isEmpty();
                     assertThat(closed).hasValue(0);
                 });

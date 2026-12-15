@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.chat;
 
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import java.lang.reflect.Proxy;
 import java.util.Optional;
 
 import java.time.Instant;
@@ -8,6 +10,12 @@ import java.util.Map;
 import java.util.UUID;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.management.port.in.DefaultManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.service.SessionLifecycle;
@@ -51,7 +59,7 @@ public final class ChatFixture {
      * it would say about a session nobody hears.
      */
     public static SessionLifecycle lifecycleWithoutTurns(SessionRepository stored) {
-        return new SessionLifecycle(stored, session -> Optional.empty(), session -> SessionStatus.IDLE,
+        return new SessionLifecycle(stored, ScopeSupplier.local(), session -> Optional.empty(), session -> SessionStatus.IDLE,
                 new SessionEventPublisher() {
                     @Override
                     public void publish(TurnEvent event) {
@@ -61,6 +69,39 @@ public final class ChatFixture {
                     public void publish(SessionLifecycleEvent event) {
                     }
                 }, List.of());
+    }
+
+    /**
+     * A runtime over {@code management} whose guard lets a session's owner write it and nobody else, as the access
+     * plugin does; it opens an existing session as a handle on itself and offers nothing more.
+     */
+    public static ManagementRuntime ownerOnlyRuntime(SessionManagement management) {
+        AccessGuard ownerWrites = new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return false;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return what instanceof AccessResource.Session session && user != null && user.equals(session.owner());
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        ManagementRuntime[] self = new ManagementRuntime[1];
+        self[0] = (ManagementRuntime) Proxy.newProxyInstance(ChatFixture.class.getClassLoader(),
+                new Class<?>[] {ManagementRuntime.class}, (proxy, method, args) -> switch (method.getName()) {
+                    case "sessionManagement" -> management;
+                    case "accessGuard" -> ownerWrites;
+                    case "openExistingSession" -> management.findSession((SessionId) args[0])
+                            .map(session -> new DefaultManagedSessionHandle(self[0], session.id()));
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        return self[0];
     }
 
     /** A chat of {@code user} on {@code agent}, in those directories. */

@@ -1,4 +1,3 @@
-ai.mindconnect.agent.admin.service.UserStream has 3 constructors
 ai.mindconnect.agent.admin.ui.session.SessionTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.agent.ToolTableComponent has 2 constructors
 ai.mindconnect.agent.admin.ui.session.TraceTableComponent has 2 constructors
@@ -38,7 +37,6 @@ ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens has 3 constructors
 ai.mindconnect.agent.tools.virtualenv.RemoteWorkspaceFiles has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvClientException has 2 constructors
 ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider has 2 constructors
-ai.mindconnect.agent.api.rest.controller.MemoryApiController has 2 constructors
 ai.mindconnect.agent.tools.calendar.CalendarAccounts has 2 constructors
 ai.mindconnect.calendar.domain.CalendarEvent has 2 constructors
 ai.mindconnect.calendar.domain.CalendarStoreException has 2 constructors

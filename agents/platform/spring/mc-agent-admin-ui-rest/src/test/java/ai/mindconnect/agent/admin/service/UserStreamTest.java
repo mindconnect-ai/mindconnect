@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.api.service.TaskMonitor;
+import ai.mindconnect.agent.admin.task.TaskMonitor;
+import ai.mindconnect.agent.admin.ui.shell.UserStream;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
@@ -97,10 +98,8 @@ class UserStreamTest {
             }
             return TaskOutcome.done("ok");
         });
-        monitor = new TaskMonitor(queue, TaskMonitorTest.runtimeWithAlicesSession(ALICE_SESSION,
-                ai.mindconnect.agent.scope.ScopeSupplier.fixed(new ai.mindconnect.agent.scope.Namespace("test"))),
-                TaskMonitorTest.provider(null), TaskMonitorTest.provider(null), TaskMonitorTest.OVERSEES_ALL,
-                TaskMonitorTest.caller("root"));
+        monitor = new TaskMonitor(queue, TaskMonitorTest.runtime(TaskMonitorTest.alicesSession(ALICE_SESSION,
+                ScopeSupplier.withHome(new ai.mindconnect.agent.scope.Namespace("test"))), TaskMonitorTest.AS_ROOT));
         var stored = new InMemorySessionRepository(ScopeSupplier.local());
         var messages = new InMemorySessionMessageRepository(ScopeSupplier.local(), java.time.Clock.systemUTC());
         sessions = new ai.mindconnect.agent.management.service.RepositorySessionManagement(stored,
@@ -108,13 +107,13 @@ class UserStreamTest {
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(stored), ScopeSupplier.local());
-        stream = new UserStream(Optional.of(monitor), sessions, new ObjectMapper());
+        stream = new UserStream(monitor, sessions, new ObjectMapper(), user -> Optional.empty());
     }
 
     @AfterEach
     void tearDown() {
         release.countDown();
-        stream.shutdown();
+        stream.close();
         monitor.shutdown();
         queue.close();
     }
@@ -153,7 +152,7 @@ class UserStreamTest {
     void theBoardFollowsTheNamespaceTheViewerMayStillWorkIn() throws Exception {
         var remembered = new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.scope.Namespace(
                 "acme")));
-        var namespaced = new UserStream(Optional.of(monitor), sessions, new ObjectMapper(), user -> remembered.get());
+        var namespaced = new UserStream(monitor, sessions, new ObjectMapper(), user -> remembered.get());
         try {
             var emitter = new CapturingEmitter();
             namespaced.attach(emitter, "alice", ai.mindconnect.agent.scope.Namespace.DEFAULT);
@@ -176,7 +175,7 @@ class UserStreamTest {
             String next = emitter.frames.stream().filter(f -> f.contains("event: patch")).reduce((a, b) -> b).orElseThrow();
             assertThat(next).doesNotContain("task-" + acme).doesNotContain("task-" + other);
         } finally {
-            namespaced.shutdown();
+            namespaced.close();
         }
     }
 

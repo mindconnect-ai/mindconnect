@@ -26,7 +26,7 @@ class AccessFilterCompositionTest {
 
     private static final Namespace ACME = new Namespace("acme");
     private static final UserId ANNA = UserId.of("anna");
-    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.of(ACME));
+    private static final AccessPrincipal SYSTEM = AccessPrincipal.of(Scope.system(ACME));
     private static final AccessPrincipal USER = AccessPrincipal.of(Scope.of(ACME, ANNA));
     private static final AccessPrincipal OVERSEER = AccessPrincipal.of(Scope.of(ACME, UserId.of("olga")),
             Set.of(AccessPrincipal.NAMESPACE_OVERSEER));
@@ -121,7 +121,7 @@ class AccessFilterCompositionTest {
         assertThat(filter.filterFor(AccessAction.READ, AccessResource.Session.class)).isEqualTo(AccessFilter.ownedBy(ANNA));
         assertThat(resolved).as("an equal scope bound anew is another request").hasValue(2);
 
-        bound.set(Scope.of(ACME));
+        bound.set(Scope.system(ACME));
         assertThat(filter.filterFor(AccessAction.READ, AccessResource.Session.class)).isEqualTo(AccessFilter.all());
     }
 

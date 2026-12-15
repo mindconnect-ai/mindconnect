@@ -11,19 +11,25 @@ import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.port.out.ApprovalMemory;
 import ai.mindconnect.agent.session.port.out.InputGuard;
 import ai.mindconnect.agent.session.port.out.OutputGuard;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.session.directory.SkillFilePlugin;
+import ai.mindconnect.agent.session.directory.UserAgentPlugin;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
  * Puts one installation together in this process: sessions, stored agents, stored skills, users,
@@ -31,10 +37,11 @@ import ai.mindconnect.plugin.setting.Setting;
  * {@link #dataDirectory data directory} unless a {@code PersistenceSetting} keeps a store in memory or in
  * Postgres; the management API over them; the tool registry with the
  * tools of the class path and the program's own; and the built-in tools — bash, files — working in
- * each session's working directory. The model is said as {@link SessionRuntimeBuilder} says it.
+ * each session's working directory; the uploads, the files attached to a session, the workflows and
+ * transcription. The model is said as {@link SessionRuntimeBuilder} says it.
  *
  * <pre>{@code
- * try (ManagementRuntime runtime = new ManagementRuntimeBuilder()
+ * try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
  *         .model(config)
  *         .dataDirectory(Path.of("/var/lib/agents"))
  *         .build()) {
@@ -45,8 +52,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * }
  * }</pre>
  *
- * <p>One runtime serves many namespaces: {@link ManagementRuntime#in} says which one the work is
- * done in. A session handle keeps the namespace it was opened in.
+ * <p>One runtime serves many namespaces: {@link LocalManagementRuntime#in} says which one the work is
+ * done in, and for whom. A session handle keeps acting for whoever it was opened for.
  *
  * <p>On the files under the data directory a later runtime over the same directory goes on where
  * this one stopped, a turn that waits for an approval or an answer included. The files are one
@@ -69,12 +76,14 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#model}; needs {@code mc-llm-model-standard} on the class path. */
     public ManagementRuntimeBuilder model(LlmConfig... config) {
         sessionRuntimeBuilder.model(config);
+        part.modelGiven = true;
         return this;
     }
 
     /** As {@link SessionRuntimeBuilder#chatGateway}. */
     public ManagementRuntimeBuilder chatGateway(LlmChatGateway gateway) {
         sessionRuntimeBuilder.chatGateway(gateway);
+        part.modelGiven = true;
         return this;
     }
 
@@ -87,6 +96,7 @@ public final class ManagementRuntimeBuilder {
     /** As {@link SessionRuntimeBuilder#modelGateway}. */
     public ManagementRuntimeBuilder modelGateway(ModelGateway gateway) {
         sessionRuntimeBuilder.modelGateway(gateway);
+        part.modelGiven = true;
         return this;
     }
 
@@ -106,6 +116,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder instructionFiles(Path userDirectory) {
         part.instructionDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, userDirectory.toString());
         return this;
     }
 
@@ -115,6 +126,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder skillFiles(Path userDirectory) {
         part.skillDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(SkillFilePlugin.USER_SKILLS, userDirectory.toString());
         return this;
     }
 
@@ -127,6 +139,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder settingsFiles(Path userDirectory) {
         part.settingsDirectory = userDirectory;
+        sessionRuntimeBuilder.setting(SettingsFilePlugin.USER_SETTINGS, userDirectory.toString());
         return this;
     }
 
@@ -146,6 +159,7 @@ public final class ManagementRuntimeBuilder {
      */
     public ManagementRuntimeBuilder userAgents(Path directory) {
         part.userAgentDirectory = directory;
+        sessionRuntimeBuilder.setting(UserAgentPlugin.USER_AGENTS, directory.toString());
         return this;
     }
 
@@ -247,26 +261,39 @@ public final class ManagementRuntimeBuilder {
     /**
      * The registry the installation is installed in, for a host that asks it for more than the
      * management API. Whatever the host installed into it before comes before the installation's
-     * plugins. The runtime starts it and closes it with itself.
+     * plugins; where it provides an {@code LlmModelBundle} and no model is named here, the models are
+     * those of the stored LLM configs. The runtime starts it, hands it out as {@code get(PluginRegistry.class)}
+     * and closes it with itself.
      */
     public ManagementRuntimeBuilder registry(PluginRegistry registry) {
-        part.registry = registry;
+        sessionRuntimeBuilder.registry(registry);
         return this;
     }
 
-    /** As {@link SessionRuntimeBuilder#workLater}. */
-    public ManagementRuntimeBuilder workLater() {
-        sessionRuntimeBuilder.workLater();
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public ManagementRuntimeBuilder preferPlugin(String name, String implementation) {
+        sessionRuntimeBuilder.preferPlugin(name, implementation);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
+    public ManagementRuntimeBuilder settingSource(SettingSource source) {
+        sessionRuntimeBuilder.settingSource(source);
         return this;
     }
 
     /**
-     * Where a call works, in place of the calling thread's scope with the namespace {@code local} where
-     * none is bound: a strict {@code ThreadBoundScopeSupplier} that refuses an unbound thread, or a
-     * scope fixed to one namespace. The build runs in the namespace of the setting {@code namespace}.
+     * The runtime's scope supplier, in place of {@code ScopeSupplier.withHome(Scope.local())}, which works
+     * in any namespace a call names: a {@linkplain ScopeSupplier#strict() strict} one for a server, which
+     * refuses an unbound thread and works in any namespace, or one with a {@linkplain ScopeSupplier#withHome
+     * home}, which fixes the runtime to the home's namespace. The build runs in the home's namespace, else
+     * in that of the setting {@code namespace}.
      */
     public ManagementRuntimeBuilder scope(ScopeSupplier scope) {
-        part.scope = scope;
+        if (!(scope instanceof ThreadBoundScopeSupplier one)) {
+            throw new IllegalArgumentException("A runtime's scope is ScopeSupplier.withHome(…) or ScopeSupplier.strict()");
+        }
+        part.scope = one;
         return this;
     }
 
@@ -301,15 +328,29 @@ public final class ManagementRuntimeBuilder {
      * {@code setting("llm-traces", PersistenceSetting.of(Persistence.POSTGRES).withDatasource("traces"))}.
      */
     public ManagementRuntimeBuilder setting(String name, Object setting) {
-        part.typedSettings.add(new ManagementPart.TypedSetting(name, setting));
+        sessionRuntimeBuilder.setting(name, setting);
         return this;
     }
 
     /**
+     * As {@link SessionRuntimeBuilder#install}: the installation with every plugin installed and none
+     * started, until {@link LocalManagementRuntime#start()}.
+     *
+     * @throws IllegalStateException without a data directory, or when nothing provides a model
+     */
+    public LocalManagementRuntime install() {
+        return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
+    }
+
+    /**
+     * {@link #install()}, then {@link LocalManagementRuntime#start()}.
+     *
      * @throws IllegalStateException without a data directory, or when nothing provides a model
      * @throws IllegalArgumentException when a {@link #tool} has the name of a tool of the class path
      */
-    public ManagementRuntime build() {
-        return ManagementRuntimeFactory.create(sessionRuntimeBuilder, part);
+    public LocalManagementRuntime build() {
+        LocalManagementRuntime runtime = install();
+        runtime.start();
+        return runtime;
     }
 }

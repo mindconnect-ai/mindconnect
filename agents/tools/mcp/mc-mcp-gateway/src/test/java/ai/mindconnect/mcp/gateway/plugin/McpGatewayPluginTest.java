@@ -30,7 +30,7 @@ class McpGatewayPluginTest {
     @Test
     void a_server_saved_through_the_admin_is_one_the_gateway_offers() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
 
             registry.get(McpRegistryAdmin.class).save(registration("orders"));
@@ -43,12 +43,12 @@ class McpGatewayPluginTest {
     @Test
     void without_a_store_plugin_the_registrations_are_gone_with_the_registry() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             registry.get(McpRegistryAdmin.class).save(registration("orders"));
         }
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             assertThat(registry.get(McpRegistryAdmin.class).all()).isEmpty();
         }
@@ -72,7 +72,7 @@ class McpGatewayPluginTest {
     @Test
     void process_and_docker_targets_stay_off_until_the_program_allows_them() {
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
-            registry.install(new McpGatewayPlugin());
+            registry.add(new McpGatewayPlugin());
             registry.start();
             assertThat(registry.setting(McpGatewayPlugin.ALLOW_PROCESS)).isFalse();
             assertThat(registry.setting(McpGatewayPlugin.ALLOW_DOCKER)).isFalse();
@@ -83,8 +83,8 @@ class McpGatewayPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(SharedSetting.DATA_DIRECTORY, data);
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
-        registry.install(new McpGatewayPlugin());
-        registry.install(new FileMcpStorePlugin());
+        registry.add(new McpGatewayPlugin());
+        registry.add(new FileMcpStorePlugin());
         registry.start();
         return registry;
     }

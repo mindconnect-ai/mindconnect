@@ -52,7 +52,7 @@ class AccessCheckedVectorStoreServiceTest {
     private static final VectorStoreTemplate TEMPLATE = VectorStoreTemplate.of("default", "embeddings");
     private static final SessionId ALICES_CHAT = SessionId.of("alices-chat");
 
-    private final ScopeSupplier scope = ScopeSupplier.fixed(TEST);
+    private final ScopeSupplier scope = ScopeSupplier.withHome(TEST);
     private VectorStoreService stores;
 
     /**
@@ -93,7 +93,7 @@ class AccessCheckedVectorStoreServiceTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         if (guard != null) {
             registry.provide(AccessGuard.class, () -> guard);
             AccessCheck.install(registry);

@@ -1,27 +1,5 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.ui.endpoint.UiPath;
-import ai.mindconnect.ui.endpoint.UiResponse;
-import ai.mindconnect.ui.endpoint.UiQuery;
-import ai.mindconnect.ui.endpoint.UiPost;
-import ai.mindconnect.ui.endpoint.UiGet;
-import ai.mindconnect.ui.endpoint.UiEndpoint;
-import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.service.auth.CurrentCaller;
-import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.management.directory.SessionFileBrowser;
-import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
-import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.agent.ui.shared.DirectoryLabel;
-import ai.mindconnect.common.DomainException;
-import ai.mindconnect.ui.model.UiPatch;
-import ai.mindconnect.ui.model.UiToast;
-
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -29,7 +7,28 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.directory.SessionFileBrowser;
+import ai.mindconnect.agent.management.directory.UserHome;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
+import ai.mindconnect.agent.ui.shared.DirectoryLabel;
+import ai.mindconnect.agent.ui.shared.SessionOwnership;
+import ai.mindconnect.common.DomainException;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPath;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiToast;
 
 /**
  * Session Files dialog: browses the session's directories and views, downloads, edits, zips or
@@ -64,16 +63,13 @@ public class SessionFileUiService {
     }
 
     private final SessionOwnership ownership;
-    private final CurrentCaller currentCaller;
     private final UserHome userHome;
-    private final Supplier<Optional<WorkspaceProvider>> environmentServerWorkspaces;
+    private final ManagementRuntime runtime;
 
-    public SessionFileUiService(SessionOwnership ownership, CurrentCaller currentCaller, UserHome userHome,
-                                Supplier<Optional<WorkspaceProvider>> environmentServerWorkspaces) {
+    public SessionFileUiService(SessionOwnership ownership, UserHome userHome, ManagementRuntime runtime) {
         this.ownership = ownership;
-        this.currentCaller = currentCaller;
         this.userHome = userHome;
-        this.environmentServerWorkspaces = environmentServerWorkspaces;
+        this.runtime = runtime;
     }
 
     @UiGet
@@ -164,11 +160,11 @@ public class SessionFileUiService {
     }
 
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {
-        UserId asking = currentCaller.current().orElse(null);
+        UserId asking = runtime.scope().user();
         if (asking == null) return Optional.empty();
-        return ownership.owned(sessionId, asking)
+        return ownership.findForWriting(sessionId, asking)
                 .map(session -> {
-                    WorkspaceProvider provider = environmentServerWorkspaces.get().orElse(null);
+                    WorkspaceProvider provider = environmentServerWorkspaces().orElse(null);
                     if (provider == null) return SessionFileBrowser.of(session, userHome);
                     var files = provider.files(scope(session), ToolBinding.of("file_read"));
                     return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
@@ -185,5 +181,9 @@ public class SessionFileUiService {
     private static String extension(String name) {
         int dot = name.lastIndexOf('.');
         return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
+    }
+
+    private Optional<WorkspaceProvider> environmentServerWorkspaces() {
+        return runtime.find(WorkspaceProvider.class);
     }
 }

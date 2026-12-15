@@ -12,15 +12,20 @@ import java.util.Optional;
 
 /**
  * The models given to the builder as the one bundle the gateway takes: each provider's chat model, the
- * embedding, the transcription and the speech model. It closes nothing: the bundles the models came from are the
+ * embedding, the transcription and the speech model — one for every provider, and those of a single provider. It closes nothing: the bundles the models came from are the
  * gateway bundle's to close, which reports a failing one where the plugin registry would only log it.
  */
 record GivenModelBundle(Map<LlmModelProviderId, LlmChatModel> chatModel, LlmEmbeddingModel embeddingModel,
-                        LlmTranscriptionModel transcriptionModel, LlmSpeechModel speechModel)
+                        LlmTranscriptionModel transcriptionModel,
+                        Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider,
+                        LlmSpeechModel speechModel,
+                        Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider)
         implements LlmModelBundle {
 
     GivenModelBundle {
         chatModel = Map.copyOf(chatModel);
+        transcriptionModelByProvider = Map.copyOf(transcriptionModelByProvider);
+        speechModelByProvider = Map.copyOf(speechModelByProvider);
     }
 
     @Override

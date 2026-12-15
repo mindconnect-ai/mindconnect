@@ -49,11 +49,11 @@ class PgMcpImportTest {
 
     @Test
     void a_namespaces_files_are_imported_on_first_use_and_kept() {
-        FileMcpServerRepository files = new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of()));
+        FileMcpServerRepository files = new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of()));
         files.save(registration("gmail", "Gmail"));
         files.save(registration("files", "Files"));
 
-        McpServerRepository imported = stores.serverRepository(ScopeSupplier.fixed(ACME));
+        McpServerRepository imported = stores.serverRepository(ScopeSupplier.withHome(ACME));
 
         assertThat(imported.findAll()).isEqualTo(files.findAll());
         assertThat(files.findAll()).as("the files stay where they were").hasSize(2);
@@ -62,34 +62,34 @@ class PgMcpImportTest {
 
     @Test
     void the_import_happens_once() {
-        FileMcpServerRepository files = new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of()));
+        FileMcpServerRepository files = new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of()));
         files.save(registration("gmail", "Gmail"));
-        McpServerRepository first = stores.serverRepository(ScopeSupplier.fixed(ACME));
+        McpServerRepository first = stores.serverRepository(ScopeSupplier.withHome(ACME));
 
         // Deleted in Postgres, the file still there: a restart must not bring it back.
         first.deleteById(McpServerId.of("gmail"));
         files.save(registration("later", "Later"));
 
-        assertThat(new PgMcpStoreFactory(sql, dataDir, new FileMcpStoreFactory(dataDir, new JsonMapperFactory(List.of())), new JsonMapperFactory(List.of())).serverRepository(ScopeSupplier.fixed(ACME)).findAll()).isEmpty();
+        assertThat(new PgMcpStoreFactory(sql, dataDir, new FileMcpStoreFactory(dataDir, new JsonMapperFactory(List.of())), new JsonMapperFactory(List.of())).serverRepository(ScopeSupplier.withHome(ACME)).findAll()).isEmpty();
     }
 
     @Test
     void a_namespace_already_in_postgres_imports_nothing() {
-        new PgMcpServerRepository(sql, ScopeSupplier.fixed(ACME)).initSchema().save(registration("remote", "Remote"));
-        new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "Gmail"));
+        new PgMcpServerRepository(sql, ScopeSupplier.withHome(ACME)).initSchema().save(registration("remote", "Remote"));
+        new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "Gmail"));
 
-        assertThat(stores.serverRepository(ScopeSupplier.fixed(ACME)).findAll())
+        assertThat(stores.serverRepository(ScopeSupplier.withHome(ACME)).findAll())
                 .extracting(McpServerRegistration::id).containsExactly(McpServerId.of("remote"));
     }
 
     @Test
     void a_namespace_imports_its_own_files_only() {
-        new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "Gmail"));
-        new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(OTHER), new JsonMapperFactory(List.of())).save(registration("files", "Files"));
+        new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "Gmail"));
+        new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(OTHER), new JsonMapperFactory(List.of())).save(registration("files", "Files"));
 
-        assertThat(stores.serverRepository(ScopeSupplier.fixed(ACME)).findAll())
+        assertThat(stores.serverRepository(ScopeSupplier.withHome(ACME)).findAll())
                 .extracting(McpServerRegistration::id).containsExactly(McpServerId.of("gmail"));
-        assertThat(stores.serverRepository(ScopeSupplier.fixed(OTHER)).findAll())
+        assertThat(stores.serverRepository(ScopeSupplier.withHome(OTHER)).findAll())
                 .extracting(McpServerRegistration::id).containsExactly(McpServerId.of("files"));
     }
 
@@ -97,9 +97,9 @@ class PgMcpImportTest {
     void the_files_are_imported_before_the_bundled_registrations_are_seeded() {
         // Seeding writes into the table; had it come first, the namespace would
         // have a row and its files would never be imported.
-        new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "My Gmail"));
-        new FileMcpServerRepository(dataDir, ScopeSupplier.fixed(ACME), new JsonMapperFactory(List.of())).save(registration("files", "Files"));
-        McpServerRepository acme = stores.serverRepository(ScopeSupplier.fixed(ACME));
+        new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of())).save(registration("gmail", "My Gmail"));
+        new FileMcpServerRepository(dataDir, ScopeSupplier.withHome(ACME), new JsonMapperFactory(List.of())).save(registration("files", "Files"));
+        McpServerRepository acme = stores.serverRepository(ScopeSupplier.withHome(ACME));
 
         BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
 
@@ -109,12 +109,12 @@ class PgMcpImportTest {
 
     @Test
     void a_namespace_without_files_is_seeded_into_the_table() {
-        McpServerRepository acme = stores.serverRepository(ScopeSupplier.fixed(ACME));
+        McpServerRepository acme = stores.serverRepository(ScopeSupplier.withHome(ACME));
 
         BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
         BundledMcpRegistrations.seed(acme, BUNDLED, new JsonMapperFactory(List.of()));
 
-        assertThat(new PgMcpServerRepository(sql, ScopeSupplier.fixed(ACME)).findAll()).singleElement()
+        assertThat(new PgMcpServerRepository(sql, ScopeSupplier.withHome(ACME)).findAll()).singleElement()
                 .satisfies(r -> {
                     assertThat(r.displayName()).isEqualTo("Bundled Gmail");
                     assertThat(r.enabled()).isFalse();

@@ -1,74 +1,58 @@
 package ai.mindconnect.agent.chat;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
-import ai.mindconnect.agent.api.service.SessionFileService;
-import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
-import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
-import ai.mindconnect.agent.chat.ui.common.ChatComposer;
-import ai.mindconnect.agent.chat.ui.common.ChatSetup;
-import ai.mindconnect.agent.chat.ui.common.ChatToolCatalog;
-import ai.mindconnect.agent.chat.ui.file.ChatFileAccess;
-import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
-import ai.mindconnect.filestore.port.out.FileStore;
-import ai.mindconnect.agent.management.port.in.AgentManagement;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.chat.ui.ChatUi;
+import ai.mindconnect.agent.chat.ui.ChatUiInput;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
-import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
-import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Import;
 
-/** Chat UI: brings the chat up wherever this jar is on the classpath, with its setup, composer and ownership check. */
+import java.util.Optional;
+
+/**
+ * Chat UI: brings the chat up wherever this jar is on the classpath, assembled once from the context's runtime, mounts
+ * it on the router through {@link ChatUi#mountOn} — inside the endpoint filter beans that pick a chat class, with the
+ * toast for an upload above Spring's multipart limits — and gives its @UiEndpoint services the caller of a request
+ * (the admin UI's screens on the same router too).
+ */
 @AutoConfiguration
 @ConditionalOnWebApplication
-@Import({ChatDialogConfig.class, ChatConversationConfig.class, ChatUiEndpointConfig.class})
 public class ChatUiAutoConfiguration {
 
     @Bean
-    ChatStreamBusRegistry streamBusRegistry() {
-        return new ChatStreamBusRegistry();
+    public UiRequestCustomizer callerOfTheRequest(ScopeSupplier scope) {
+        return (http, request) -> request.value(UserId.class, () -> RequestCaller.requireCaller(scope));
     }
 
     @Bean
-    RunningTurnStreamRegistry runningTurnStreamRegistry() {
-        return new RunningTurnStreamRegistry();
+    UiRouterCustomizer chatEndpoints(ChatUi chatUi, ObjectProvider<UiEndpointFilter> endpointFilters,
+                                     MultipartProperties multipart) {
+        return router -> chatUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters),
+                UploadLimitAdvice.message(multipart));
     }
 
     @Bean
-    SessionOwnership sessionOwnership(PluginRegistry registry) {
-        return new SessionOwnership(registry);
-    }
-
-    @Bean
-    ChatSetup chatSetup(LlmConfigService llmConfigService, ObjectProvider<EnvVarResolver> environment,
-                        ObjectProvider<BrowserVoiceEndpoint> voice, WorkingDirPolicy workingDirPolicy,
-                        ObjectProvider<ChatHost> chatHost, ObjectProvider<ChatConnectionSource> connections,
-                        ToolRegistry toolRegistry, PluginRegistry registry) {
-        BrowserVoiceEndpoint endpoint = voice.getIfAvailable();
-        return new ChatSetup(llmConfigService, environment.getIfAvailable(EnvVarResolver::system),
-                endpoint == null ? null : endpoint.path(), workingDirPolicy,
-                chatHost.getIfAvailable(() -> ChatHost.NONE),
-                new ConnectionChipComponent(toolRegistry, connections.getIfAvailable(() -> ChatConnectionSource.NONE)),
-                new ChatToolCatalog(toolRegistry, registry));
-    }
-
-    @Bean
-    ChatFileAccess chatFileAccess(FileStore fileStore, SessionManagement sessionManagement, SessionOwnership ownership) {
-        return new ChatFileAccess(fileStore, sessionManagement, ownership);
-    }
-
-    @Bean
-    ChatComposer chatComposer(SessionManagement sessionManagement, PluginRegistry registry,
-                              SessionFileService sessionFileService, RunningTurnStreamRegistry runningTurnStreamRegistry, ChatSetup setup) {
-        return new ChatComposer(sessionManagement, registry.get(AgentManagement.class), sessionFileService,
-                runningTurnStreamRegistry, setup);
+    ChatUi chatUi(LocalManagementRuntime runtime, PluginRegistry registry, ObjectProvider<ChatHost> chatHost,
+                  ObjectProvider<ChatConnectionSource> connections, ObjectProvider<BrowserVoiceEndpoint> voice) {
+        return new ChatUi(new ChatUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
+                () -> PluginTool.offeredNames(registry), registry.get(EnvVarResolver.class), chatHost.getIfAvailable(),
+                connections.getIfAvailable(),
+                Optional.ofNullable(voice.getIfAvailable()).map(BrowserVoiceEndpoint::path).orElse(null)));
     }
 }

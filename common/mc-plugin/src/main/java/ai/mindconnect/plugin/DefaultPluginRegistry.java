@@ -3,11 +3,9 @@ package ai.mindconnect.plugin;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BiConsumer;
@@ -29,7 +27,7 @@ import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
- * {@link PluginRegistry} in memory, for one process. Installing is one
+ * {@link PluginRegistry} in memory, for one process. Adding and installing are one
  * thread's business while the host comes up; running hooks and looking up
  * services is safe from any thread afterwards.
  */
@@ -39,6 +37,20 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     /** A contribution or a hook with the order it stands at. */
     private record Entry<T>(T value, int order) {
+
+        /**
+         * Puts {@code value} behind every entry of its order or a lower one: the list stays sorted by order,
+         * and of one order by when each came, without a sort that would have to be stable.
+         */
+        static <T> void insert(List<Entry<T>> entries, T value, int order) {
+            synchronized (entries) {
+                int at = entries.size();
+                while (at > 0 && entries.get(at - 1).order() > order) {
+                    at--;
+                }
+                entries.add(at, new Entry<>(value, order));
+            }
+        }
     }
 
     /** What is registered at one hook point, each kind in its order; the listeners in the order registered. */
@@ -51,82 +63,140 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     /** In installation order; replaced by each install and never changed, so it is read without a lock. */
     private volatile Map<String, Plugin> plugins = Map.of();
-    private final Set<Class<? extends Plugin>> required = new LinkedHashSet<>();
     private final ServiceMaker serviceMaker = new ServiceMaker();
-    /** Which plugin provided each service, to say at the start which one a later one replaced. */
-    private final Map<Class<?>, String> providedBy = new ConcurrentHashMap<>();
-    private final List<String> replaced = new CopyOnWriteArrayList<>();
+    /** Who provides each service, and whose the registry makes it with. */
+    private final Providers providers = new Providers();
+    /** The plugins added and not installed yet: of one name, one is installed. */
+    private final Alternatives alternatives = new Alternatives();
+    /** Whether a plugin was added and is not installed yet: read without the lock on every look-up. */
+    private volatile boolean waiting;
     /** The plugin whose install runs now; {@code null} for what the host does around them. */
-    private String installing;
+    private Plugin installing;
+    /** Whether the listeners of {@link RegistryHook#INSTALL} are being told: they only observe. */
+    private boolean observing;
     private final Map<Class<?>, List<Entry<Object>>> contributions = new ConcurrentHashMap<>();
     private final Map<String, Hooks> hooks = new ConcurrentHashMap<>();
-    private final SettingReader settingReader = new SettingReader(() -> find(SettingSource.class));
-    private boolean started;
-    private boolean workStarted;
+    private final SettingReader settingReader = new SettingReader(() -> serviceMaker.find(SettingSource.class));
+    /** Where the registry stands: plugins are installed while it is {@code ADDING}, and nowhere else. */
+    private State state = State.ADDING;
+
+    private enum State { ADDING, STARTING, STARTED, CLOSED }
 
     /** Offers the typed settings on its own values and setting source, unless a host provides others. */
     public DefaultPluginRegistry() {
         serviceMaker.provideDefault(SettingService.class, () -> new RegistrySettingService(this));
     }
 
+    /**
+     * Adds a plugin; it is installed, one of each name, at the first look-up or at the start. One a plugin adds
+     * inside its own install is installed at once.
+     */
     @Override
-    public synchronized PluginRegistry install(Plugin plugin) {
-        if (started) {
-            throw new IllegalStateException("Registry already started; cannot install " + plugin.name());
+    public synchronized PluginRegistry add(Plugin plugin) {
+        requireNotObserving();
+        if (state != State.ADDING) {
+            throw new IllegalStateException("Registry already started; cannot add " + plugin.name());
         }
-        for (Class<? extends Plugin> dependency : plugin.dependsOn()) {
-            if (plugins.values().stream().noneMatch(dependency::isInstance)) {
-                throw new IllegalStateException(
-                        plugin.name() + " needs " + dependency.getSimpleName() + " to be installed first");
-            }
-        }
-        Map<String, Plugin> added = new LinkedHashMap<>(plugins);
-        added.put(plugin.name(), plugin);
-        plugins = added;
-        plugin.settings().forEach(setting -> settingReader.declare(setting, plugin.name()));
-        String outer = installing;
-        installing = plugin.name();
-        try {
-            plugin.install(this);
-        } finally {
-            installing = outer;
+        if (installing == null) {
+            alternatives.add(plugin);
+            waiting = true;
+        } else if (alternatives.installsNow(plugin)) {
+            installNow(plugin);
+        } else {
+            waiting = true;
         }
         return this;
     }
 
     @Override
+    public synchronized void preferPlugin(String name, String implementation) {
+        if (state != State.ADDING) {
+            throw new IllegalStateException("Registry already started; cannot prefer " + name);
+        }
+        alternatives.prefer(name, implementation);
+    }
+
+    private void installNow(Plugin plugin) {
+        Map<String, Plugin> added = new LinkedHashMap<>(plugins);
+        added.put(plugin.name(), plugin);
+        plugins = added;
+        plugin.settings().forEach(setting -> settingReader.declare(setting, plugin.name()));
+        Plugin outer = installing;
+        boolean outerObserving = observing;
+        installing = plugin;
+        try {
+            run(RegistryHook.INSTALL, plugin, installed -> {
+                installed.install(this);
+                // What is told about the install from here on only observes it.
+                observing = true;
+                return null;
+            });
+        } finally {
+            installing = outer;
+            observing = outerObserving;
+        }
+    }
+
+    /** A listener of {@link RegistryHook#INSTALL} observes: it registers nothing. */
+    private void requireNotObserving() {
+        if (observing) {
+            throw new IllegalStateException("A listener of " + RegistryHook.INSTALL.name()
+                    + " only observes: it may not add a plugin, provide, contribute or hook");
+        }
+    }
+
+    /**
+     * A plugin looks up nothing while it installs, but its settings: what another plugin provides may be
+     * installed after it. Its factories and hooks ask, once every plugin is installed.
+     */
+    private void requireNotInstalling(Class<?> type) {
+        if (waiting) {
+            synchronized (this) {
+                // What waits is installed before anything is asked: one of each name, whatever the order added.
+                while (installing == null && alternatives.waiting()) {
+                    alternatives.choose().forEach(this::installNow);
+                }
+                waiting = installing != null && alternatives.waiting();
+            }
+        }
+        if (installing != null && type != SettingService.class && type != SettingSource.class) {
+            throw new IllegalStateException("Plugin " + installing.name() + " looks up " + type.getSimpleName()
+                    + " while it installs; ask for it in a factory or a hook of " + RegistryHook.START.name()
+                    + ", once every plugin is installed");
+        }
+    }
+
+    @Override
     public <P extends Plugin> P plugin(Class<P> type) {
+        requireNotInstalling(type);
         return plugins.values().stream().filter(type::isInstance).map(type::cast).findFirst()
                 .orElseThrow(() -> new IllegalStateException("Plugin not installed: " + type.getSimpleName()));
     }
 
     @Override
-    public synchronized void require(Class<? extends Plugin> type) {
-        required.add(type);
-    }
-
-    @Override
-    public <T> void provide(Class<T> type, Supplier<? extends T> factory) {
-        String by = installing != null ? installing : "the host";
-        String before = providedBy.put(type, by);
-        if (serviceMaker.chosen(type) && before != null && !before.equals(by)) {
-            replaced.add(type.getSimpleName() + " from " + by + " in place of the one from " + before);
-        }
+    public synchronized <T> void provide(Class<T> type, Supplier<? extends T> factory) {
+        requireNotObserving();
+        providers.provide(type, installing != null ? installing.name() : "the host", factory);
         serviceMaker.provide(type, factory);
     }
 
     @Override
-    public <T> void provideDefault(Class<T> type, Supplier<? extends T> factory) {
-        serviceMaker.provideDefault(type, factory);
+    public synchronized <T> void provideDefault(Class<T> type, Supplier<? extends T> factory) {
+        requireNotObserving();
+        if (providers.provideDefault(type, installing != null ? installing.name() : "the host", factory)) {
+            serviceMaker.provideDefault(type, factory);
+        }
     }
 
     @Override
     public <T> void decorate(Class<T> type, UnaryOperator<T> decorator) {
+        requireNotObserving();
         serviceMaker.decorate(type, service -> decorator.apply(type.cast(service)));
     }
 
     @Override
     public boolean provides(Class<?> type) {
+        requireNotInstalling(type);
         return serviceMaker.provides(type);
     }
 
@@ -137,6 +207,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public <T> Optional<T> find(Class<T> type) {
+        requireNotInstalling(type);
         return serviceMaker.find(type);
     }
 
@@ -147,11 +218,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public <T> T setting(Setting<T> setting) {
+        requireNotInstalling(SettingService.class);
         return settingReader.setting(setting);
     }
 
     @Override
     public <T> Optional<T> findSetting(Setting<T> setting) {
+        requireNotInstalling(SettingService.class);
         return settingReader.findSetting(setting);
     }
 
@@ -162,54 +235,51 @@ public final class DefaultPluginRegistry implements PluginRegistry {
 
     @Override
     public List<Setting<?>> settings() {
+        requireNotInstalling(SettingService.class);
         return settingReader.settings();
     }
 
     @Override
     public <T> void contribute(Class<T> type, T contribution, int order) {
-        insert(contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()), contribution, order);
+        requireNotObserving();
+        Entry.insert(contributions.computeIfAbsent(type, key -> new CopyOnWriteArrayList<>()), contribution, order);
     }
 
     @Override
     public <T> List<T> all(Class<T> type) {
+        requireNotInstalling(type);
         return contributions.getOrDefault(type, List.of()).stream().map(entry -> type.cast(entry.value())).toList();
-    }
-
-    /**
-     * Puts {@code value} behind every entry of its order or a lower one: the list stays sorted by order,
-     * and of one order by when each came, without a sort that would have to be stable.
-     */
-    private static <T> void insert(List<Entry<T>> entries, T value, int order) {
-        synchronized (entries) {
-            int at = entries.size();
-            while (at > 0 && entries.get(at - 1).order() > order) {
-                at--;
-            }
-            entries.add(at, new Entry<>(value, order));
-        }
     }
 
     @Override
     public <C, R> void before(HookPoint<C, R> point, BeforeHook<C, R> hook, int order) {
-        insert(hooksAt(point).before, hook, order);
+        Entry.insert(hooksAt(point, true).before, hook, order);
     }
 
     @Override
     public <C, R> void after(HookPoint<C, R> point, AfterHook<C, R> hook, int order) {
-        insert(hooksAt(point).after, hook, order);
+        Entry.insert(hooksAt(point, true).after, hook, order);
     }
 
     @Override
     public <C, R> void around(HookPoint<C, R> point, AroundHook<C, R> hook, int order) {
-        insert(hooksAt(point).around, hook, order);
+        Entry.insert(hooksAt(point, true).around, hook, order);
     }
 
     @Override
     public <C, R> void listen(HookPoint<C, R> point, BiConsumer<C, R> listener) {
-        hooksAt(point).listeners.add(listener);
+        hooksAt(point, false).listeners.add(listener);
     }
 
-    private Hooks hooksAt(HookPoint<?, ?> point) {
+    /**
+     * The hooks of a point, to register one; every point but {@link RegistryHook#INSTALL}, which is only observed,
+     * takes a hook that steps in.
+     */
+    private Hooks hooksAt(HookPoint<?, ?> point, boolean stepsIn) {
+        requireNotObserving();
+        if (stepsIn && point.name().equals(RegistryHook.INSTALL.name())) {
+            throw new IllegalArgumentException(RegistryHook.INSTALL.name() + " is only observed: listen to it");
+        }
         return hooks.computeIfAbsent(point.name(), name -> new Hooks());
     }
 
@@ -221,6 +291,7 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     @Override
     @SuppressWarnings("unchecked")
     public <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work) {
+        requireNotInstalling(SettingService.class);
         Hooks registered = hooks.get(point.name());
         if (registered == null) {
             return work.apply(context);
@@ -268,12 +339,33 @@ public final class DefaultPluginRegistry implements PluginRegistry {
     }
 
     @Override
-    public synchronized void start() {
-        for (Class<? extends Plugin> type : required) {
-            if (plugins.values().stream().noneMatch(type::isInstance)) {
-                throw new IllegalStateException("Required plugin is not installed: " + type.getSimpleName());
+    public void start() {
+        requireNotInstalling(PluginRegistry.class);
+        synchronized (this) {
+            if (state == State.STARTED) {
+                return;
             }
+            if (state != State.ADDING) {
+                throw new IllegalStateException(state == State.CLOSED ? "The registry is closed: it does not start again"
+                        : "The registry is starting: a hook of " + RegistryHook.START.name() + " cannot start it");
+            }
+            state = State.STARTING;
         }
+        try {
+            check();
+            run(RegistryHook.START, this, started -> null);
+        } catch (RuntimeException | Error e) {
+            // What already started stops again: a registry is started whole or closed.
+            close();
+            throw e;
+        }
+        synchronized (this) {
+            state = State.STARTED;
+        }
+    }
+
+    /** That every required service and setting is there, all of them at once. */
+    private void check() {
         // All of them at once: an operator who is told one missing service
         // per start fixes a configuration five times.
         List<String> missing = new ArrayList<>();
@@ -288,8 +380,13 @@ public final class DefaultPluginRegistry implements PluginRegistry {
             throw new IllegalStateException("No plugin provides a required service: "
                     + missing.stream().collect(Collectors.joining("; ")));
         }
-        // Said once, where it is decided: which plugin's service another plugin's took the place of.
-        replaced.forEach(line -> log.info("Service {}", line));
+        // Said once, where it is decided: which plugin of a name was chosen.
+        alternatives.leftOut().forEach(line -> log.info("{}", line));
+        List<String> conflicts = new ArrayList<>(alternatives.conflicts());
+        conflicts.addAll(providers.conflicts());
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException(Providers.joined(conflicts));
+        }
         List<String> problems = settingReader.problems();
         if (!problems.isEmpty()) {
             throw new IllegalStateException("The settings do not let the host start: "
@@ -300,33 +397,37 @@ public final class DefaultPluginRegistry implements PluginRegistry {
         if (!unknown.isEmpty()) {
             log.warn("Settings no installed plugin reads: {}", String.join(", ", unknown));
         }
-        if (!started) {
-            plugins.values().forEach(Plugin::start);
-            started = true;
-        }
     }
 
+    /*
+     * Not run(): one hook that cannot close must not keep the others open. In run's order all the same — the
+     * before-hooks in order, the after-hooks in reverse — and the listeners told.
+     */
     @Override
-    public synchronized void startWork() {
-        if (!started) {
-            throw new IllegalStateException("The registry has not started: its plugins cannot take up their work");
+    @SuppressWarnings("unchecked")
+    public void close() {
+        requireNotInstalling(SettingService.class);
+        synchronized (this) {
+            if (state == State.CLOSED) {
+                return;
+            }
+            state = State.CLOSED;
         }
-        if (!workStarted) {
-            workStarted = true;
-            plugins.values().forEach(Plugin::startWork);
+        Hooks registered = hooks.get(RegistryHook.CLOSE.name());
+        if (registered == null) {
+            return;
         }
-    }
-
-    @Override
-    public synchronized void close() {
-        List<Plugin> reversed = new ArrayList<>(plugins.values());
-        Collections.reverse(reversed);
-        for (Plugin plugin : reversed) {
+        List<Runnable> steps = new ArrayList<>();
+        registered.before.forEach(hook -> steps.add(() -> ((BeforeHook<PluginRegistry, Void>) hook.value()).before(this)));
+        List<Entry<AfterHook<?, ?>>> after = new ArrayList<>(registered.after);
+        Collections.reverse(after);
+        after.forEach(hook -> steps.add(() -> ((AfterHook<PluginRegistry, Void>) hook.value()).after(this, null)));
+        registered.listeners.forEach(listener -> steps.add(() -> ((BiConsumer<PluginRegistry, Void>) listener).accept(this, null)));
+        for (Runnable step : steps) {
             try {
-                plugin.close();
+                step.run();
             } catch (RuntimeException e) {
-                // One plugin that cannot close must not keep the others open.
-                log.warn("Closing plugin {} failed: {}", plugin.name(), e.toString());
+                log.warn("Closing failed at {}: {}", RegistryHook.CLOSE.name(), e.toString());
             }
         }
     }

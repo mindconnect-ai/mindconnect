@@ -21,7 +21,7 @@ class TemplateVersioningTest {
     @Test
     void a_save_against_a_stale_version_is_refused(@TempDir Path dir) {
         VectorStoreTemplateRepository templates = new FileVectorStorePersistence(dir,
-                ScopeSupplier.fixed(new Namespace("acme")), new JsonMapperFactory(List.of())).templates();
+                ScopeSupplier.withHome(new Namespace("acme")), new JsonMapperFactory(List.of())).templates();
         VectorStoreTemplate template = VectorStoreTemplate.of("knowledge", "embeddings");
 
         VectorStoreTemplate first = templates.save(template.withVersion(0L));

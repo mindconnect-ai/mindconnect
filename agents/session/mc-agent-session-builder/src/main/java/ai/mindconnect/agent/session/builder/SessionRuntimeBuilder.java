@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.nio.file.Path;
 import java.util.function.Supplier;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.adapter.tool.BuiltInTools;
@@ -63,7 +64,6 @@ public final class SessionRuntimeBuilder {
      * unless a plugin of the program provides an {@code LlmModelBundle}.
      */
     public SessionRuntimeBuilder model(LlmConfig... config) {
-        SessionAdapterFactory.requireLlmModel(part.registry);
         part.configs.addAll(List.of(config));
         return this;
     }
@@ -280,8 +280,8 @@ public final class SessionRuntimeBuilder {
      * memory unless a {@code PersistenceSetting} says otherwise; with it each store follows its
      * {@code PersistenceSetting}, on files unless set. The turns' task queue stays in
      * memory — a turn underway or waiting for an answer when the program ends does not outlive it —
-     * unless a plugin provides another, such as {@code FileTaskQueuePlugin} of
-     * {@code mc-agent-session-taskqueue-file}, which keeps it on files under the same directory.
+     * unless {@code task-queue.persistence} says {@code file} and {@code FileTaskQueuePlugin} of
+     * {@code mc-agent-session-taskqueue-file} is added, which keeps it on files under the same directory.
      */
     public SessionRuntimeBuilder dataDirectory(Path directory) {
         part.dataDirectory = directory;
@@ -301,10 +301,36 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
+     * Where the plugins' settings come from that the program does not give in code — an application's
+     * properties, say: {@code key -> Optional.ofNullable(properties.getProperty("mindconnect." + key))}.
+     * Read before any plugin is installed, so one may read its settings while it installs.
+     */
+    public SessionRuntimeBuilder settingSource(SettingSource source) {
+        part.settingSource = source;
+        return this;
+    }
+
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public SessionRuntimeBuilder preferPlugin(String name, String implementation) {
+        part.registry.preferPlugin(name, implementation);
+        return this;
+    }
+
+    /**
+     * The registry the runtime will be installed in, with every setting given — in code, by the
+     * {@link #settingSource}, the data directory — and no plugin installed yet; the same registry each
+     * time. For a builder that builds on this one and installs plugins of its own first.
+     */
+    public PluginRegistry registryWithSettings() {
+        return SessionRuntimeFactory.registryWithSettings(part);
+    }
+
+    /**
      * The registry the runtime's plugins are installed in, for a host that asks it for more than
      * the runtime offers — the {@code SessionService} and the {@code TurnService} behind it, the
      * services its own plugins provide, an application's beans. The runtime starts it and closes it
-     * with itself. A program that only runs sessions leaves it out.
+     * with itself. A program that only runs sessions leaves it out. Given before {@link #preferPlugin}, which goes
+     * to the registry at once.
      */
     public SessionRuntimeBuilder registry(PluginRegistry registry) {
         part.registry = registry;
@@ -312,17 +338,24 @@ public final class SessionRuntimeBuilder {
     }
 
     /**
-     * Builds the runtime with its work not begun: no turn runs until the host calls
-     * {@link PluginRegistry#startWork()} on the {@link #registry} it gave. For a host whose own services,
-     * which the tools use, are not ready yet while the runtime is built.
+     * The runtime with every plugin installed and none started: nothing migrated, no tool bound, no turn
+     * run until {@link SessionRuntime#start()}. For a host that starts it once its own services are up.
+     *
+     * @throws IllegalStateException when nothing provides a model, or it was given more than one way
      */
-    public SessionRuntimeBuilder workLater() {
-        part.workLater = true;
-        return this;
+    public SessionRuntime install() {
+        return SessionRuntimeFactory.create(part);
     }
 
-    /** @throws IllegalStateException when nothing provides a model, or it was given more than one way */
+    /**
+     * The runtime installed and started: {@link #install()}, then {@link SessionRuntime#start()}.
+     *
+     * @throws IllegalStateException when nothing provides a model, or it was given more than one way, or the
+     *                               runtime cannot start
+     */
     public SessionRuntime build() {
-        return SessionRuntimeFactory.create(part);
+        SessionRuntime runtime = install();
+        runtime.start();
+        return runtime;
     }
 }

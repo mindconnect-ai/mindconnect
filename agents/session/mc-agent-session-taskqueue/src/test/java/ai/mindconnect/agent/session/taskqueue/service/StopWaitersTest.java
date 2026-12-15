@@ -45,7 +45,7 @@ import ai.mindconnect.taskqueue.memory.InMemoryTaskStore;
 @Timeout(20)
 class StopWaitersTest {
 
-    private static final ScopeSupplier SCOPE = ScopeSupplier.fixed(new Namespace("test"));
+    private static final ScopeSupplier SCOPE = ScopeSupplier.withHome(new Namespace("test"));
     private static final SessionId SESSION = SessionId.of("s1");
     private static final TurnId TURN = TurnId.of("t1");
     private static final AgentDefinition AGENT = AgentDefinition.of("assistant", "any")

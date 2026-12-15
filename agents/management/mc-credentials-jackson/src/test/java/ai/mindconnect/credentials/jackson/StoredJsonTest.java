@@ -35,9 +35,9 @@ class StoredJsonTest {
     /** The mapper of a runtime: the one every store of an installation writes with. */
     private static ObjectMapper runtimeMapper() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new JacksonPlugin());
-        registry.install(new IdJsonPlugin());
-        registry.install(new CredentialsJsonPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new IdJsonPlugin());
+        registry.add(new CredentialsJsonPlugin());
         registry.start();
         return registry.get(ObjectMapper.class);
     }

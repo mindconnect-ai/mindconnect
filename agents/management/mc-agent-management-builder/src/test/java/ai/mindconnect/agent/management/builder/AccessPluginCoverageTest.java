@@ -22,6 +22,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
+import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
@@ -31,12 +33,18 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedAgentResolver;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
+import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
@@ -48,6 +56,8 @@ import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.user.domain.NewUserTool;
+import ai.mindconnect.user.port.in.UserToolService;
 import ai.mindconnect.vectorstore.domain.StoreScope;
 import ai.mindconnect.vectorstore.domain.VectorStoreDefinition;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
@@ -73,29 +83,39 @@ class AccessPluginCoverageTest {
 
     /** Decorated by the access plugin, each single write checked against the policy. */
     private static final Set<Class<?>> PROTECTED = Set.of(AgentManagement.class, SessionManagement.class,
+            SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
-            LlmPriceRepository.class, WorkflowDataRepository.class);
+            LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class,
+            SessionAttachmentService.class, TranscriptionService.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
+            Map.entry("ai.mindconnect.agent.management.agent.AgentEditingService",
+                    "made on the decorated AgentManagement"),
+            Map.entry("ai.mindconnect.agent.management.skill.SkillEditingService",
+                    "made on the decorated SkillRepository; a user's own files are read for that user alone"),
+            Map.entry("ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService",
+                    "made on the decorated VectorStoreService and FileStore"),
             Map.entry("ai.mindconnect.agent.management.port.out.AgentRepository",
                     "the store below AgentManagement: lists filtered in the query, writes through the management"),
             Map.entry("ai.mindconnect.agent.session.port.out.SessionRepository",
                     "the store below SessionManagement: lists filtered in the query, writes through the management"),
             Map.entry("ai.mindconnect.agent.session.port.out.SessionMessageRepository",
                     "what was said in a session, read and written by its turns and through SessionManagement"),
-            Map.entry("ai.mindconnect.agent.session.port.in.SessionService",
-                    "the session runtime under SessionManagement; its turns run as the session's user"),
-            Map.entry("ai.mindconnect.agent.session.port.in.TurnService",
-                    "runs a session's turns; tool calls checked by the tool access hook"),
             Map.entry("ai.mindconnect.agent.tool.port.out.ToolRepository",
-                    "the installation's tools; using one is checked by the tool access hook"),
+                    "the store below ToolSettingsService, read by the turns; using a tool is checked by the tool "
+                            + "access hook"),
             Map.entry("ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository",
                     "the runtime's own record of model calls"),
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListRepository", "a session's own todo list"),
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListService", "a session's own todo list"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryRepository", "kept per user, by the user"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryService", "kept per user, by the user"),
+            Map.entry("ai.mindconnect.agent.tools.usermemory.OwnMemoryService", "the scope's user's own memory alone"),
+            Map.entry("ai.mindconnect.credentials.port.out.ConnectionRepository",
+                    "the store below ConnectionService; OAuth and the tools act for the connection's user"),
+            Map.entry("ai.mindconnect.credentials.port.out.OAuthProviderRepository",
+                    "the OAuth apps of the installation, which users connect through"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmConfigService",
                     "made on the decorated LlmConfigRepository and LlmPriceRepository"),
             Map.entry("ai.mindconnect.llm.management.port.in.LlmPriceService",
@@ -111,7 +131,6 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.user.port.out.NotificationRepository", "a user's own notifications"),
             Map.entry("ai.mindconnect.user.port.in.UserService", "the users, each signed in as themselves"),
             Map.entry("ai.mindconnect.user.port.out.UserRepository", "the store below UserService"),
-            Map.entry("ai.mindconnect.user.port.in.UserToolService", "a user's own tools"),
             Map.entry("ai.mindconnect.user.port.out.UserToolRepository", "a user's own tools"),
             Map.entry("ai.mindconnect.user.port.out.PreferenceRepository", "a user's own preferences"),
             Map.entry("ai.mindconnect.user.service.PreferenceService", "a user's own preferences"),
@@ -174,6 +193,8 @@ class AccessPluginCoverageTest {
         as(BOB, () -> {
             denied(() -> registry.get(AgentManagement.class).create(ManagedAgent.of(AgentDefinition.of("mine", "any"))));
             denied(() -> registry.get(SessionManagement.class).createSession(SessionSpec.of(CAROL, helper)));
+            denied(() -> registry.get(SessionService.class).createSession(SessionSpec.of(CAROL, helper)));
+            denied(() -> registry.get(UserToolService.class).create(CAROL, NewUserTool.of("group:mcp/orders")));
             denied(() -> registry.get(SkillRepository.class).save(Skill.create("release", "Use when releasing",
                     "Do it.", List.of())));
             denied(() -> registry.get(VectorStoreService.class).saveDefinition(
@@ -182,6 +203,9 @@ class AccessPluginCoverageTest {
                     StandardLlmModelProvider.ANTHROPIC, "claude-mine")));
             denied(() -> registry.get(LlmPriceRepository.class).save(price));
             denied(() -> registry.get(WorkflowDataRepository.class).save("payroll", new WorkflowData()));
+            denied(() -> registry.get(ToolSettingsService.class).updateToolSettings("bash",
+                    ToolSettings.none().withUsersMayAdd(true)));
+            denied(() -> registry.get(ConnectionService.class).add(CAROL, "mail", "Carol's", Map.of(), Set.of()));
             return null;
         });
     }
@@ -206,7 +230,7 @@ class AccessPluginCoverageTest {
 
     private <T> T as(UserId user, Callable<T> body) {
         try {
-            return registry.get(ScopeSupplier.class).callIn(Scope.of(ACME, user), body);
+            return registry.get(ScopeSupplier.class).callIn(user == null ? Scope.system(ACME) : Scope.of(ACME, user), body);
         } catch (Exception e) {
             throw e instanceof RuntimeException runtime ? runtime : new IllegalStateException(e);
         }
@@ -225,10 +249,16 @@ class AccessPluginCoverageTest {
     @SuppressWarnings("unchecked")
     private static Set<String> provided(PluginRegistry registry) throws ReflectiveOperationException {
         Set<String> names = new TreeSet<>();
-        ((Map<Class<?>, ?>) field(registry, "providedBy")).keySet().forEach(type -> names.add(type.getName()));
+        ((Map<Class<?>, ?>) answer(field(registry, "providers"), "providedBy")).keySet().forEach(type -> names.add(type.getName()));
         ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet()
                 .forEach(type -> names.add(type.getName()));
         return names;
+    }
+
+    private static Object answer(Object owner, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method asked = owner.getClass().getDeclaredMethod(method);
+        asked.setAccessible(true);
+        return asked.invoke(owner);
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {

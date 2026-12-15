@@ -35,7 +35,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -84,7 +84,7 @@ class CliRunnerTest {
         InputStream in = System.in;
         PrintStream out = System.out;
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
-        try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
+        try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).tool(deploy).without(SessionTitleGeneratorPlugin.class).build()) {
             runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));
             System.setIn(new ByteArrayInputStream(("1\n" + String.join("\n", lines) + "\n/quit\n")

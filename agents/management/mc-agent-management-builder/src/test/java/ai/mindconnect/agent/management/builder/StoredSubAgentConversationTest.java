@@ -27,7 +27,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
-import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -60,7 +60,7 @@ class StoredSubAgentConversationTest {
 
     @Test
     void a_message_steered_into_the_running_turn_comes_after_the_brief_and_the_search() throws InterruptedException {
-        try (ManagementRuntime runtime = runtime(5)) {
+        try (LocalManagementRuntime runtime = runtime(5)) {
             SessionRuntime sessions = SessionRuntimeUnderneath.of(runtime);
             ManagedSession lead = leadSession(runtime);
             List<Turn> waits = new CopyOnWriteArrayList<>();
@@ -101,7 +101,7 @@ class StoredSubAgentConversationTest {
 
     @Test
     void a_follow_up_after_the_turn_ended_sees_the_earlier_turn() {
-        try (ManagementRuntime runtime = runtime(5)) {
+        try (LocalManagementRuntime runtime = runtime(5)) {
             SessionRuntime sessions = SessionRuntimeUnderneath.of(runtime);
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
@@ -121,7 +121,7 @@ class StoredSubAgentConversationTest {
 
     @Test
     void a_sub_agent_continued_after_its_round_cap_sees_the_turn_the_cap_ended() {
-        try (ManagementRuntime runtime = runtime(1)) {
+        try (LocalManagementRuntime runtime = runtime(1)) {
             SessionRuntime sessions = SessionRuntimeUnderneath.of(runtime);
             ManagedSession lead = leadSession(runtime);
             model.callTool("run_agent", Map.of("name", "researcher", "message", "Research the weather."))
@@ -141,8 +141,8 @@ class StoredSubAgentConversationTest {
         }
     }
 
-    private ManagementRuntime runtime(int maxRounds) {
-        ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
+    private LocalManagementRuntime runtime(int maxRounds) {
+        LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .tool(Tool.of(new ToolDefinition("web_search", "Searches.", Map.of("type", "object")),
                         call -> "search result"))
                 .tool(Tool.of(new ToolDefinition("web_page", "Reads a page.", Map.of("type", "object")),
@@ -159,7 +159,7 @@ class StoredSubAgentConversationTest {
         return runtime;
     }
 
-    private static ManagedSession leadSession(ManagementRuntime runtime) {
+    private static ManagedSession leadSession(LocalManagementRuntime runtime) {
         ManagedAgent lead = runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(
                 AgentDefinition.of("lead", "any")
                         .withDescription("Leads.")

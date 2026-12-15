@@ -16,7 +16,7 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * Guards around an agent: an input guard looks at what the user sends before any model sees it and
  * refuses a rude message with a reason, before a turn exists; an output guard looks at the final answer
  * and adds the disclaimer the agent must always give, keeping the answer's id and metadata. What a guard
- * returns is what the session stores; a refusal reaches the caller as a {@link TurnRefusedException}.
+ * returns is what the session stores; a refusal reaches the program as a {@link TurnRefusedException}.
  *
  * <p>Run with {@code OPENAI_API_KEY} set (paid calls):
  * {@code mvn -q -f agents/demo/mc-agent-session-demo/pom.xml compile exec:java -Dexec.mainClass=ai.mindconnect.demo.session.GuardDemo}

@@ -301,7 +301,7 @@ class TurnRunAndResumeTest {
 
         try (SessionRuntime runtime = runtime();
              SessionHandle handle = runtime.openSession(SessionSpec.of(ASSISTANT))) {
-            TurnId turnId = handle.submit(SessionTurnRequest.text("Run it"), heard);
+            TurnId turnId = handle.submit(SessionTurnRequest.text("Run it"), heard).turnId();
 
             assertThat(heard.waits.poll(10, TimeUnit.SECONDS).id()).isEqualTo(turnId);
             assertThat(handle.submitResume(List.of(InterruptionAnswer.approve("c1"))).turns()).contains(turnId);

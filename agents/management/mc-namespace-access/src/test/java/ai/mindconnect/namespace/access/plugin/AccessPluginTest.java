@@ -34,9 +34,9 @@ class AccessPluginTest {
 
     private static PluginRegistry registry(Plugin... plugins) {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         for (Plugin plugin : plugins) {
-            registry.install(plugin);
+            registry.add(plugin);
         }
         registry.start();
         return registry;
@@ -80,7 +80,7 @@ class AccessPluginTest {
     void the_installation_admins_setting_names_them() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(AccessPlugin.INSTALLATION_ADMINS, "sam");
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
 
         assertThat(registry.get(PrincipalResolver.class).principalOf(SAM).groups())
@@ -91,7 +91,7 @@ class AccessPluginTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(AccessPlugin.NAMESPACE_CREATORS, creators);
         registry.set(AccessPlugin.INSTALLATION_ADMINS, "ida");
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
         return allows(registry, scope, AccessAction.MANAGE, AccessResource.Namespace.toBeCreated());
     }
@@ -106,14 +106,15 @@ class AccessPluginTest {
         assertThat(mayCreateANamespace("sam", SAM)).isTrue();
         assertThat(mayCreateANamespace("sam", anna)).isFalse();
         assertThat(mayCreateANamespace(" * ", anna)).isTrue();
-        assertThat(mayCreateANamespace("*", Scope.of(Namespace.DEFAULT))).as("the system").isTrue();
+        assertThat(mayCreateANamespace("*", Scope.system(Namespace.DEFAULT))).as("the system").isTrue();
+        assertThat(mayCreateANamespace("*", Scope.of(Namespace.DEFAULT))).as("nobody").isFalse();
     }
 
     @Test
     void a_creator_manages_no_namespace_they_are_not_admin_of() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.set(AccessPlugin.NAMESPACE_CREATORS, "*");
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
 
         assertThat(allows(registry, SAM, AccessAction.MANAGE, AccessResource.Namespace.of("globex"))).isFalse();

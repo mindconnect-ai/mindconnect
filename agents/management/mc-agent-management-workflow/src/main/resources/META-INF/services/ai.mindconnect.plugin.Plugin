@@ -1,0 +1,3 @@
+ai.mindconnect.agent.management.workflow.ProjectWorkflowPlugin
+ai.mindconnect.agent.management.workflow.IngestionWorkflowPlugin
+ai.mindconnect.agent.management.workflow.WorkflowStepInvokerPlugin

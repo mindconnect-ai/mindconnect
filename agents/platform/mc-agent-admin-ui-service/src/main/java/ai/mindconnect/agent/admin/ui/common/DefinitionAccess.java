@@ -4,12 +4,11 @@ import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
-import ai.mindconnect.agent.api.service.AccessService;
-import ai.mindconnect.agent.api.service.GrantEdit;
-import ai.mindconnect.agent.api.service.Group;
+import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.namespace.domain.AccessGrant;
+import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -18,6 +17,7 @@ import ai.mindconnect.ui.model.UiPage;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -35,22 +35,22 @@ public class DefinitionAccess {
     static final String EVERYONE = "EVERYONE";
     public static final String SELECTED = "SELECTED";
 
-    private final AccessService access;
+    private final AccessManagement access;
     private final NamespaceService namespaceService;
     private final ScopeSupplier scope;
 
-    public DefinitionAccess(AccessService access, NamespaceService namespaceService, ScopeSupplier scope) {
+    public DefinitionAccess(AccessManagement access, NamespaceService namespaceService, ScopeSupplier scope) {
         this.access = access;
         this.namespaceService = namespaceService;
         this.scope = scope;
     }
 
     public boolean addTo(UiPage page, String kind, String name) {
-        return addTo(page, name == null ? null : AccessService.resource(kind, name));
+        return addTo(page, name == null ? null : AccessResource.ofKind(kind, name));
     }
 
     public void save(String kind, String name, FormBody body) {
-        save(AccessService.resource(kind, name), body);
+        save(AccessResource.ofKind(kind, name), body);
     }
 
     public boolean addTo(UiPage page, AccessResource what) {
@@ -65,7 +65,7 @@ public class DefinitionAccess {
         if (openToEveryone()) {
             return List.of();
         }
-        List<Group> groups;
+        Map<String, Set<Email>> groups;
         List<AccessGrant> grants;
         try {
             groups = access.getGroups();
@@ -123,23 +123,23 @@ public class DefinitionAccess {
         String mode = body.str(MODE);
         if (mode == null) return;
         if (SELECTED.equals(mode)) {
-            access.putGrant(what, new GrantEdit(new LinkedHashSet<>(body.strList(WHO)), AccessAction.USE));
+            access.setGrants(what, new LinkedHashSet<>(body.strList(WHO)), AccessAction.USE);
         } else {
-            access.deleteGrants(what);
+            access.clearGrants(what);
         }
     }
 
-    private UiField whoField(String mode, List<String> picked, List<Group> groups) {
+    private UiField whoField(String mode, List<String> picked, Map<String, Set<Email>> groups) {
         List<String> ticked = picked == null ? List.of() : picked;
         List<UiField.Option> options = new ArrayList<>();
-        groups.forEach(group -> options.add(UiField.Option.of(AccessGrant.group(group.name()),
-                "Group " + group.name() + " (" + group.members().size() + ")")));
+        new TreeSet<>(groups.keySet()).forEach(group -> options.add(UiField.Option.of(AccessGrant.group(group),
+                "Group " + group + " (" + groups.get(group).size() + ")")));
         Set<String> people = new TreeSet<>();
         namespaceService.findNamespace(scope.namespace()).ifPresent(ns -> {
             ns.admins().forEach(email -> people.add(email.value()));
             ns.users().forEach(email -> people.add(email.value()));
         });
-        groups.forEach(group -> people.addAll(group.members()));
+        groups.values().forEach(members -> members.forEach(member -> people.add(member.value())));
         people.forEach(email -> options.add(UiField.Option.of(AccessGrant.USER + email, email)));
         Set<String> offered = options.stream().map(UiField.Option::getValue).collect(Collectors.toSet());
         ticked.stream().filter(entry -> !offered.contains(entry))

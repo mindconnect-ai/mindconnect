@@ -77,8 +77,8 @@ class StartupMigrationPluginTest {
                 }));
         try (ManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry)
                 .modelGateway(new ScriptedModel().alwaysAnswer("Answered.")).dataDirectory(data)
-                .scope(ai.mindconnect.agent.scope.ScopeSupplier.fixed(annas)).plugin(migration).build()) {
-            assertThat(seen.get()).isEqualTo(annas.withUser(null));
+                .scope(ai.mindconnect.agent.scope.ScopeSupplier.withHome(annas)).plugin(migration).build()) {
+            assertThat(seen.get()).isEqualTo(ai.mindconnect.agent.scope.Scope.system(annas.namespace()).withAttributes(annas.attributes()));
         }
     }
 }
