@@ -31,6 +31,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop</artifactId>
         </dependency>
+        <!-- The scope the warm-up is started in, handed to its threads. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-scope</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>

@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -36,6 +39,8 @@ public final class WarmUpProviders {
     /** Sessions {@link Fast} was asked to release, in order. */
     static final java.util.List<ai.mindconnect.agent.SessionId> fastReleases =
             new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** The scope {@link Fast} was bound in; empty where its thread had none. */
+    static volatile Optional<Scope> fastBindScope = Optional.empty();
     /** How often {@link Fast} was closed. */
     static final AtomicInteger fastCloses = new AtomicInteger();
 
@@ -47,6 +52,7 @@ public final class WarmUpProviders {
         flakyBinds.set(0);
         fastReleases.clear();
         fastCloses.set(0);
+        fastBindScope = Optional.empty();
     }
 
     /** Ready, but not at once — like an MCP server that has to be spawned. */
@@ -89,7 +95,14 @@ public final class WarmUpProviders {
             fastReleases.add(sessionId);
         }
 
-        @Override public void bind(ToolEnvironment env) { bound = true; }
+        @Override
+        public void bind(ToolEnvironment env) {
+            // Like a provider that lists a namespace's store while it binds: the scope of the binding thread.
+            fastBindScope = env.find(ScopeSupplier.class).filter(ThreadBoundScopeSupplier.class::isInstance)
+                    .map(ThreadBoundScopeSupplier.class::cast).filter(ThreadBoundScopeSupplier::isBound)
+                    .map(ScopeSupplier::get);
+            bound = true;
+        }
 
         @Override public boolean isAvailable() { return bound; }
 
