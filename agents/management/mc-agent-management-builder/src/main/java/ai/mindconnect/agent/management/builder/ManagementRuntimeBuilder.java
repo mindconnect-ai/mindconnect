@@ -270,6 +270,12 @@ public final class ManagementRuntimeBuilder {
         return this;
     }
 
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public ManagementRuntimeBuilder preferPlugin(String name, String implementation) {
+        sessionRuntimeBuilder.preferPlugin(name, implementation);
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
     public ManagementRuntimeBuilder settingSource(SettingSource source) {
         sessionRuntimeBuilder.settingSource(source);

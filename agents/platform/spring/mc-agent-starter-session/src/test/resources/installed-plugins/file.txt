@@ -139,7 +139,6 @@ ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory <- credentials-fi
 ai.mindconnect.credentials.port.in.ConnectionService <- credentials
 ai.mindconnect.credentials.port.out.ConnectionRepository <- credentials
 ai.mindconnect.credentials.port.out.OAuthProviderRepository <- credentials
-ai.mindconnect.filestore.port.out.FileStore <- files
 ai.mindconnect.jackson.JsonMapperFactory <- jackson
 ai.mindconnect.llm.gateway.configtest.LlmConfigTestService <- llm-gateway
 ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
@@ -210,6 +209,7 @@ ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
+ai.mindconnect.filestore.port.out.FileStore
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
 ai.mindconnect.llm.management.port.out.SecretResolver

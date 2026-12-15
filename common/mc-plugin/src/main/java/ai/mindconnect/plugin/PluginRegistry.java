@@ -27,19 +27,31 @@ import ai.mindconnect.plugin.setting.SettingSource;
 public interface PluginRegistry extends AutoCloseable {
 
     /**
-     * Installs the plugin, inside {@link RegistryHook#INSTALL}: what it registers counts from now on; it may
-     * read settings, and looks up no service while it installs.
+     * Adds the host's plugin. Of the plugins of one {@linkplain Plugin#name() name} one is installed — the same
+     * plugin, or one of the same name and implementation, is installed once — inside {@link RegistryHook#INSTALL},
+     * before anything is asked of the registry or it starts: what it registers counts from then on; it may read
+     * settings, and looks up no service while it installs. One a plugin installs inside its own install is
+     * installed at once.
      *
      * @throws IllegalStateException once the registry starts
      */
     PluginRegistry install(Plugin plugin);
 
+    /**
+     * Adds a plugin of the runtime's own, or one found on the class path, as {@link #install} adds the host's: the
+     * host's plugin of the same name is installed in its place, and what the host's plugins provide wins over what
+     * this one provides. For a builder; a plugin that installs another inside its own install passes on whose it is.
+     */
+    PluginRegistry installBuiltIn(Plugin plugin);
+
     /** The installed plugin of the given class. */
     <P extends Plugin> P plugin(Class<P> type);
 
     /**
-     * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
-     * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
+     * Offers a service as a lazy singleton. A service has no {@linkplain Ordered order}: what the host provides
+     * wins over what the runtime's own plugins and those found provide; two plugins of different names that
+     * nothing tells apart fail the start, all such doubles named at once — give them one name, as alternatives,
+     * or leave one out. A plugin that provides a type again changes its own answer.
      *
      * @param factory makes the service, once, on the thread that first asks for it; any other thread
      *                that asks for a service not made yet waits meanwhile; {@code null} says the service
@@ -51,9 +63,17 @@ public interface PluginRegistry extends AutoCloseable {
     /**
      * Offers a service unless somebody provides the type otherwise, whether before or after:
      * what an area brings when nobody chose — sessions in memory until a plugin keeps them
-     * elsewhere. Of two defaults for one type the first stays.
+     * elsewhere. Two defaults for one type that nobody provides fail the start.
      */
     <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
+
+    /**
+     * Which of the plugins added under one name is installed: the one of this implementation. Without it, the one
+     * added alone, else the one the host added; where that does not decide, the start fails. Given while plugins
+     * are added, refused once the registry starts; the start fails where no plugin of that name and implementation
+     * was added.
+     */
+    void preferPlugin(String name, String implementation);
 
     /**
      * Wraps the service of {@code type} the registry hands out, whoever provides it — {@link #provide} or

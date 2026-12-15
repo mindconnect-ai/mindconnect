@@ -310,6 +310,22 @@ public final class SessionRuntimeBuilder {
         return this;
     }
 
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public SessionRuntimeBuilder preferPlugin(String name, String implementation) {
+        part.registry.preferPlugin(name, implementation);
+        return this;
+    }
+
+    /**
+     * A plugin of the runtime itself, for a builder that builds on this one: installed where {@link #plugin}
+     * puts it, but what the host's own plugins provide wins over its services.
+     */
+    public SessionRuntimeBuilder runtimePlugin(Plugin... plugin) {
+        plugin(plugin);
+        part.runtimePlugins.addAll(List.of(plugin));
+        return this;
+    }
+
     /**
      * The registry the runtime will be installed in, with every setting given — in code, by the
      * {@link #settingSource}, the data directory — and no plugin installed yet; the same registry each
@@ -323,7 +339,8 @@ public final class SessionRuntimeBuilder {
      * The registry the runtime's plugins are installed in, for a host that asks it for more than
      * the runtime offers — the {@code SessionService} and the {@code TurnService} behind it, the
      * services its own plugins provide, an application's beans. The runtime starts it and closes it
-     * with itself. A program that only runs sessions leaves it out.
+     * with itself. A program that only runs sessions leaves it out. Given before {@link #preferPlugin}, which goes
+     * to the registry at once.
      */
     public SessionRuntimeBuilder registry(PluginRegistry registry) {
         part.registry = registry;

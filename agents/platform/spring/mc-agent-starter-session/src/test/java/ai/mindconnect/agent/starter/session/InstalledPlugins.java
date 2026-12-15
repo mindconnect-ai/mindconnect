@@ -27,11 +27,11 @@ final class InstalledPlugins {
         StringBuilder out = new StringBuilder("== plugins\n");
         ((Map<String, Plugin>) field(registry, "plugins")).forEach((name, plugin) -> out.append(name).append(' ')
                 .append(plugin.getClass().isAnonymousClass() ? "(anonymous)" : plugin.getClass().getName()).append('\n'));
-        section(out, "provided by", ((Map<Class<?>, String>) field(registry, "providedBy")).entrySet().stream()
+        section(out, "provided by", ((Map<Class<?>, String>) answer(field(registry, "providers"), "providedBy")).entrySet().stream()
                 .map(entry -> entry.getKey().getName() + " <- " + entry.getValue()).toList());
         // What the start log says, in the order it says it.
         out.append("== in place of\n");
-        ((List<String>) field(registry, "replaced")).forEach(line -> out.append(line).append('\n'));
+        ((List<String>) answer(field(registry, "providers"), "replaced")).forEach(line -> out.append(line).append('\n'));
         section(out, "defaults", ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet().stream()
                 .map(Class::getName).toList());
         List<String> contributions = new ArrayList<>();
@@ -97,6 +97,12 @@ final class InstalledPlugins {
         }
         int lambda = name.indexOf("$$Lambda");
         return (lambda >= 0 ? name.substring(0, lambda) : name).replaceAll("\\$[0-9]+", "\\$anonymous");
+    }
+
+    private static Object answer(Object owner, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method asked = owner.getClass().getDeclaredMethod(method);
+        asked.setAccessible(true);
+        return asked.invoke(owner);
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {

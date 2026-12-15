@@ -64,11 +64,9 @@ A service has exactly one answer per type: the model gateway, the session store.
 - `provide(type, factory)` offers a **lazy singleton**. The factory runs once, on the thread that
   first asks for it; another thread asking meanwhile waits. It may ask for other services; a factory
   that needs its own service is an error that names the chain.
-- **The later `provide` wins.** Providing a type again replaces the earlier answer, whatever order
-  either states. When the host starts, the registry logs which plugin's service replaced which.
 - `provideDefault(type, factory)` offers a service only for the case that nobody provides the type,
-  before or after: sessions in memory until a store plugin keeps them elsewhere. Of two defaults the
-  first stays.
+  before or after: sessions in memory until a store plugin keeps them elsewhere.
+- Who wins where two plugins provide one type is below; the order they are installed in decides none.
 - `get(type)` returns the service and fails if none is provided; `find(type)` returns an `Optional`.
   `provides(type)` asks without making it; `supplier(type)` looks it up only when called, for a class
   built before its service is provided or one whose service may be replaced later.
@@ -84,6 +82,38 @@ registry.decorate(LlmCallTraceRepository.class, traces -> new CountingTraceRepos
 A plugin **looks up nothing while it installs** — no `get`, `find`, `all`, `provides` — only its
 settings: who provides a service may be installed after it. It asks in the factories and hooks it
 registers, which run once every plugin is installed; the registry refuses a look-up during an install.
+
+## Alternatives: one name, several implementations
+
+Plugins of one `name()` are alternatives of each other, each with its own `implementation()` — a short
+stable text such as `file`, `postgres` or `acme`; a plugin that is no alternative keeps the default,
+`default`. Of one name exactly one is installed, the others not at all: none of their services, hooks
+or settings. Which one does not depend on the order they were added in:
+
+1. the only one added;
+2. else the one the host added itself — `plugin(…)` on the builder, a `Plugin` bean in Spring — over
+   the runtime's own and those found on the class path;
+3. else the one the host names: `registry.preferPlugin("vector-stores", "acme")`, or the same verb on
+   the builder;
+4. else the start fails, naming every such name at once:
+   `Plugin vector-stores comes as postgres and as acme. Choose one with preferPlugin("vector-stores", "acme"), or leave one out.`
+
+The same plugin, or two of one name and implementation, is installed once. The registry installs what
+was added once something is asked of it or it starts; the start log says which implementation was
+chosen and which left out.
+
+## When two plugins provide the same service
+
+Plugins of different names that provide one type are not alternatives:
+
+- what the host's plugin provides wins over what the runtime's own and found plugins provide; the
+  start log says `X from A in place of the one from B`;
+- every other double — two of the runtime's or found plugins, two of the host's, two `provideDefault`
+  with no `provide` — fails the start, all in one message:
+  `VectorStore is provided twice: by vector-stores-pg and by acme-vector. Give them one name, as alternatives of each other, or leave one out.`
+- a `provideDefault` loses to any `provide`.
+
+The stores of one kind — on files, in Postgres — still choose themselves by their setting.
 
 ## Contributions: one of many
 
@@ -118,7 +148,7 @@ constants of `SessionHook`; the table and how hooks of several plugins compose a
 
 ## Install order
 
-The builder installs the plugins in one list, each name once (the first of a name stays). For
+The builder adds the plugins in one list, each name once ([alternatives](#alternatives-one-name-several-implementations) aside). For
 `SessionRuntimeBuilder` the order is (from `SessionPluginList`):
 
 1. the host's task queue default, the JSON mappers, `SessionPlugin`, the data directory;
@@ -132,9 +162,9 @@ The builder installs the plugins in one list, each name once (the first of a nam
 
 A program's plugin **of a class the builder installs itself takes that one's place**, in the same
 position: `.plugin(new SubAgentPlugin())` configures the sub-agents instead of adding a second set.
-`without(Class)` leaves a default out. Since the program's plugins come after the stores, their
-services win over the stores'. Order matters only where one plugin replaces another's service or adds
-to the prompt after it; what a plugin needs of another it asks the registry for on first use.
+`without(Class)` leaves a default out. The program's plugins are the host's, so their services win over
+the stores' and the defaults'. Order matters only where plugins add to the prompt or a hook point one
+after another; what a plugin needs of another it asks the registry for on first use.
 
 `ManagementRuntimeBuilder` builds on the same list and adds the installation's plugins; their order
 is on [Architecture](./architecture.md#what-an-installation-adds).

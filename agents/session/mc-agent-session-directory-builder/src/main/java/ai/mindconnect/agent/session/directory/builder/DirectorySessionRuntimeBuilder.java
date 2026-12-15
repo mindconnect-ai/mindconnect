@@ -30,6 +30,7 @@ import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.plugin.setting.SettingSource;
 
@@ -204,6 +205,12 @@ public final class DirectorySessionRuntimeBuilder {
         return this;
     }
 
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public DirectorySessionRuntimeBuilder preferPlugin(String name, String implementation) {
+        sessionRuntimeBuilder.preferPlugin(name, implementation);
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
     public DirectorySessionRuntimeBuilder settingSource(SettingSource source) {
         sessionRuntimeBuilder.settingSource(source);
@@ -271,15 +278,15 @@ public final class DirectorySessionRuntimeBuilder {
         sessionRuntimeBuilder.dataDirectory(home.resolve("data"))
                 // In a session, the tools work in the session's working directory.
                 .builtInTools(BuiltInTools.all())
-                .plugin(new DirectoryPromptPlugin())
+                .runtimePlugin(new DirectoryPromptPlugin())
                 .setting(DirectoryPromptPlugin.USER_INSTRUCTIONS, home.toString())
-                .plugin(new SkillFilePlugin())
+                .runtimePlugin(new SkillFilePlugin())
                 .setting(SkillFilePlugin.USER_SKILLS, home.resolve("skills").toString())
-                .plugin(new SettingsFilePlugin())
+                .runtimePlugin(new SettingsFilePlugin())
                 .setting(SettingsFilePlugin.USER_SETTINGS, home.toString())
-                .plugin(new ProjectAgentPlugin())
+                .runtimePlugin(new ProjectAgentPlugin())
                 // After the project's: a project's agent of the same name stands in for the user's.
-                .plugin(new UserAgentPlugin())
+                .runtimePlugin(new UserAgentPlugin())
                 .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
         plugins.forEach(sessionRuntimeBuilder::plugin);
         return sessionRuntimeBuilder.install();

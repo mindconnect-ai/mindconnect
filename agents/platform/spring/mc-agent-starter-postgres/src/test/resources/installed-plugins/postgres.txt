@@ -193,7 +193,6 @@ ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-r
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- test-data-source
 == in place of
-FileStore from files-pg in place of the one from files
 LlmChatGateway from test-model in place of the one from llm-gateway
 == defaults
 ai.mindconnect.agent.access.port.in.AccessFilterSupplier
@@ -222,6 +221,7 @@ ai.mindconnect.agent.tools.todo.TodoListRepository
 ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
 ai.mindconnect.common.env.EnvVarResolver
 ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
+ai.mindconnect.filestore.port.out.FileStore
 ai.mindconnect.jdbc.Sql
 ai.mindconnect.jdbc.plugin.DataSourceService
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory

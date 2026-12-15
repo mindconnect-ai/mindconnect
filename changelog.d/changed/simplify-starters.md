@@ -29,3 +29,10 @@
   to the admin UI with an `AdminEndpointContribution` bean, as the registry and MCP gateway screens do.
 - **spring:** `CurrentUserWebConfig` is now the plain class `RequestCaller` (same `requireCaller`, `Resolver`, `SignedIn`); `@Import` it no more, `ApiRestAutoConfiguration` registers it.
 - **spring:** a host hands its own services to the runtime through `Plugin` beans; a `DataSource`/`EnvVarResolver`/model provider bean alone is no longer picked up.
+- **plugins:** **the start and the close are hooks of the registry** (`RegistryHook.START`, `CLOSE`): `Plugin.start()`,
+  `startWork()`, `close()`, `dependsOn()`, `PluginRegistry.require()`/`startWork()` and the builders' `workLater()` are
+  gone; `build()` is `install()` and `runtime.start()`. In Spring the runtime starts before the web server opens.
+  Builders take `settingSource(…)`. A plugin looks up no service while it installs; `decorate` wraps another's.
+- **plugins:** **plugins of one name are alternatives** (`Plugin.implementation()`): one is installed — the only one,
+  the host's, or the one `preferPlugin(name, implementation)` names — else the start fails. Two plugins of different
+  names that provide one service fail the start unless one is the host's; two `provideDefault` for one type do too.

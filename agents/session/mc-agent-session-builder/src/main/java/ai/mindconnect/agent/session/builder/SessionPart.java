@@ -2,6 +2,8 @@ package ai.mindconnect.agent.session.builder;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.function.Function;
@@ -33,6 +35,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.UnavailableToolWarning;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -67,9 +70,12 @@ final class SessionPart {
     /** Null: a plugin may provide one, else instructions are read as written. */
     PromptRenderer promptRenderer;
     ApprovalMemory approvalMemory;
-    PluginRegistry registry;
+    /** The registry the runtime is installed in: the host's, or one of the runtime's own. */
+    PluginRegistry registry = new DefaultPluginRegistry();
     /** Where the settings not given in code come from; none: every such setting has its default. */
     SettingSource settingSource;
+    /** Of {@link #plugins}, those a builder that builds on this one adds as the runtime's own, not the host's. */
+    final Set<Plugin> runtimePlugins = Collections.newSetFromMap(new IdentityHashMap<>());
     /** The registry with every setting given, once it is made: the one the runtime is installed in. */
     PluginRegistry settled;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */

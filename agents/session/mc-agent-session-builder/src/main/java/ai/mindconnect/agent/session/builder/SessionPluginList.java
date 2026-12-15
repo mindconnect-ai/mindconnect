@@ -3,8 +3,6 @@ package ai.mindconnect.agent.session.builder;
 import org.slf4j.LoggerFactory;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -52,7 +50,7 @@ import ai.mindconnect.taskqueue.TaskQueue;
  * The plugins a runtime is installed from, in their order: the host's scope and queue, the
  * mappers, the session store, the model, the turn service, what the program handed over in code,
  * the default plugins; the plugins found on the class path where the stores go, unless the program
- * hands over one of the same name; each name once. A plugin of the program of a kind installed here takes that one's
+ * hands over one of the same name; of one name the registry installs one. A plugin of the program of a kind installed here takes that one's
  * place, so what the plugins add to a prompt keeps its order; every other one comes after.
  */
 final class SessionPluginList {
@@ -130,7 +128,7 @@ final class SessionPluginList {
         // Where the stores were: before every plugin of the program, whose own services win over theirs.
         Set<String> named = plugins.stream().map(Plugin::name).collect(Collectors.toSet());
         plugins.addAll(storesAt, found().stream().filter(plugin -> !named.contains(plugin.name())).toList());
-        return once(plugins).stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
+        return plugins.stream().filter(plugin -> !part.left.contains(plugin.getClass())).toList();
     }
 
     /**
@@ -141,12 +139,5 @@ final class SessionPluginList {
     private static List<Plugin> found() {
         return ServiceLoader.load(Plugin.class).stream().map(ServiceLoader.Provider::get)
                 .sorted(Comparator.comparing(Plugin::name)).toList();
-    }
-
-    /** Each plugin once, by name: the first of a name stays. */
-    private static List<Plugin> once(List<Plugin> plugins) {
-        Map<String, Plugin> byName = new LinkedHashMap<>();
-        plugins.forEach(plugin -> byName.putIfAbsent(plugin.name(), plugin));
-        return List.copyOf(byName.values());
     }
 }

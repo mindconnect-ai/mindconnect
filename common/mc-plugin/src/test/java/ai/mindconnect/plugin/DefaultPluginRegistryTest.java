@@ -195,7 +195,9 @@ class DefaultPluginRegistryTest {
         registry.listen(RegistryHook.INSTALL, (plugin, none) -> registry.provide(Clock.class, () -> () -> 12L));
 
         registry.install(plugin("one", r -> { })).install(plugin("two", r -> { }));
+        assertThat(installed).as("added, installed once something is asked").isEmpty();
 
+        assertThat(registry.find(Clock.class)).isEmpty();
         assertThat(installed).containsExactly("one", "two");
         assertThat(registry.find(Clock.class)).isEmpty();
         assertThatThrownBy(() -> registry.before(RegistryHook.INSTALL, plugin -> BeforeOutcome.proceed(plugin)))
@@ -206,8 +208,9 @@ class DefaultPluginRegistryTest {
     void a_plugin_looks_up_nothing_while_it_installs_but_its_settings() {
         registry.install(plugin("greeter", r -> r.provide(Greeter.class, () -> name -> "Hi " + name)));
 
-        assertThatThrownBy(() -> registry.install(plugin("eager", r -> r.get(Greeter.class))))
-                .isInstanceOf(IllegalStateException.class).hasMessageContaining("eager looks up Greeter");
+        DefaultPluginRegistry eager = new DefaultPluginRegistry();
+        eager.install(plugin("eager", r -> r.get(Greeter.class)));
+        assertThatThrownBy(eager::start).isInstanceOf(IllegalStateException.class).hasMessageContaining("eager looks up Greeter");
         registry.install(plugin("lazy", r -> {
             r.setting(PERSISTENCE);
             r.provide(Clock.class, () -> () -> r.get(Greeter.class).greet("noon").length());
@@ -671,12 +674,228 @@ class DefaultPluginRegistryTest {
     }
 
     @Test
-    void of_two_defaults_the_first_stays_and_alone_it_is_the_service() {
+    void two_defaults_nobody_provides_over_fail_the_start_and_alone_one_is_the_service() {
         registry.install(plugin("core", r -> r.provideDefault(Greeter.class, () -> name -> "Hi " + name)));
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
         registry.install(plugin("other", r -> r.provideDefault(Greeter.class, () -> name -> "Moin " + name)));
 
-        assertThat(registry.provides(Greeter.class)).isTrue();
-        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Hi Ada");
+        assertThatThrownBy(registry::start).hasMessage("Greeter is provided twice: by core and by other. "
+                + "Give them one name, as alternatives of each other, or leave one out.");
+    }
+
+    // ── who wins where two plugins provide one service ──────────────────────
+
+    /** A plugin of a class of its own, as {@code prefer} names it. */
+    private static class Hello implements Plugin {
+        private final String greeting;
+
+        Hello(String greeting) {
+            this.greeting = greeting;
+        }
+
+        @Override public String name() {
+            return getClass().getSimpleName().toLowerCase();
+        }
+
+        @Override public void install(PluginRegistry registry) {
+            registry.provide(Greeter.class, () -> name -> greeting + " " + name);
+        }
+    }
+
+    private static final class Moin extends Hello {
+        Moin() {
+            super("Moin");
+        }
+    }
+
+    private static final class Hi extends Hello {
+        Hi() {
+            super("Hi");
+        }
+    }
+
+    @Test
+    void what_the_host_adds_wins_over_what_the_runtime_brings_in_either_order() {
+        registry.installBuiltIn(new Hi());
+        registry.install(new Moin());
+        DefaultPluginRegistry hostFirst = new DefaultPluginRegistry();
+        hostFirst.install(new Moin());
+        hostFirst.installBuiltIn(new Hi());
+
+        registry.start();
+        hostFirst.start();
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+        assertThat(hostFirst.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void a_plugin_one_of_the_runtime_installs_inside_its_own_is_the_runtimes_too() {
+        registry.installBuiltIn(plugin("outer", r -> r.install(new Hi())));
+        registry.install(new Moin());
+
+        registry.start();
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("Moin Ada");
+    }
+
+    @Test
+    void two_of_the_runtime_or_two_of_the_host_fail_the_start_naming_both() {
+        registry.installBuiltIn(new Hi());
+        registry.installBuiltIn(new Moin());
+        DefaultPluginRegistry hosts = new DefaultPluginRegistry();
+        hosts.install(new Hi());
+        hosts.install(new Moin());
+
+        assertThatThrownBy(registry::start).hasMessage("Greeter is provided twice: by hi and by moin. "
+                + "Give them one name, as alternatives of each other, or leave one out.");
+        assertThatThrownBy(hosts::start).hasMessageContaining("Greeter is provided twice: by hi and by moin.");
+    }
+
+    @Test
+    void every_double_is_named_at_once() {
+        registry.install(new Hi());
+        registry.install(new Moin());
+        registry.install(plugin("clock-a", r -> r.provide(Clock.class, () -> () -> 1)));
+        registry.install(plugin("clock-b", r -> r.provide(Clock.class, () -> () -> 2)));
+
+        assertThatThrownBy(registry::start).hasMessageContaining("Greeter is provided twice")
+                .hasMessageContaining("Clock is provided twice: by clock-a and by clock-b.");
+    }
+
+    // ── alternatives: one name, several implementations ─────────────────────
+
+    /** A plugin of the name "greeter" in one implementation, which provides, hooks and declares a setting. */
+    private static Plugin greeter(String implementation, List<String> installed) {
+        return new Plugin() {
+            @Override public String name() {
+                return "greeter";
+            }
+
+            @Override public String implementation() {
+                return implementation;
+            }
+
+            @Override public List<Setting<?>> settings() {
+                return List.of(Setting.text("greeter." + implementation + ".style", "how it greets").defaultsTo("plain"));
+            }
+
+            @Override public void install(PluginRegistry registry) {
+                installed.add(implementation);
+                registry.provide(Greeter.class, () -> name -> implementation + " " + name);
+                registry.before(GREET, input -> BeforeOutcome.proceed(input + "@" + implementation));
+            }
+        };
+    }
+
+    @Test
+    void of_one_name_added_once_that_one_is_installed() {
+        List<String> installed = new ArrayList<>();
+        registry.installBuiltIn(greeter("file", installed));
+
+        registry.start();
+
+        assertThat(installed).containsExactly("file");
+    }
+
+    @Test
+    void the_hosts_alternative_is_installed_in_place_of_the_runtimes_whatever_the_order() {
+        List<String> installed = new ArrayList<>();
+        registry.installBuiltIn(greeter("file", installed));
+        registry.install(greeter("acme", installed));
+        DefaultPluginRegistry hostFirst = new DefaultPluginRegistry();
+        hostFirst.install(greeter("acme", installed));
+        hostFirst.installBuiltIn(greeter("file", installed));
+
+        registry.start();
+        hostFirst.start();
+
+        assertThat(installed).containsExactly("acme", "acme");
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("acme Ada");
+    }
+
+    @Test
+    void the_alternative_left_out_brings_no_service_hook_or_setting() {
+        List<String> installed = new ArrayList<>();
+        registry.installBuiltIn(greeter("file", installed));
+        registry.installBuiltIn(greeter("postgres", installed));
+        registry.preferPlugin("greeter", "postgres");
+
+        registry.start();
+
+        assertThat(installed).containsExactly("postgres");
+        assertThat(greet("Ada")).isEqualTo("Hello Ada@postgres");
+        assertThat(registry.settings()).extracting(Setting::key).contains("greeter.postgres.style")
+                .doesNotContain("greeter.file.style");
+    }
+
+    @Test
+    void the_preferred_alternative_wins_also_over_the_hosts() {
+        List<String> installed = new ArrayList<>();
+        registry.preferPlugin("greeter", "file");
+        registry.installBuiltIn(greeter("file", installed));
+        registry.install(greeter("acme", installed));
+
+        registry.start();
+
+        assertThat(registry.get(Greeter.class).greet("Ada")).isEqualTo("file Ada");
+    }
+
+    @Test
+    void alternatives_nothing_decides_fail_the_start_naming_both() {
+        registry.installBuiltIn(greeter("file", new ArrayList<>()));
+        registry.installBuiltIn(greeter("postgres", new ArrayList<>()));
+        DefaultPluginRegistry hosts = new DefaultPluginRegistry();
+        hosts.install(greeter("file", new ArrayList<>()));
+        hosts.install(greeter("acme", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessage("Plugin greeter comes as file and as postgres. "
+                + "Choose one with preferPlugin(\"greeter\", \"postgres\"), or leave one out.");
+        assertThatThrownBy(hosts::start).hasMessageContaining("Plugin greeter comes as file and as acme.");
+    }
+
+    @Test
+    void preferring_an_alternative_nobody_added_fails_the_start() {
+        registry.preferPlugin("greeter", "acme");
+        registry.install(greeter("file", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessage("preferPlugin(\"greeter\", \"acme\") names no plugin added");
+    }
+
+    @Test
+    void a_plugin_added_twice_or_twice_in_one_implementation_is_installed_once() {
+        List<String> installed = new ArrayList<>();
+        Plugin file = greeter("file", installed);
+        registry.install(file);
+        registry.install(file);
+        registry.installBuiltIn(greeter("file", installed));
+
+        registry.start();
+
+        assertThat(installed).containsExactly("file");
+    }
+
+    @Test
+    void the_chosen_alternative_that_misses_a_service_fails_as_any_plugin_does() {
+        registry.install(new Plugin() {
+            @Override public String name() {
+                return "greeter";
+            }
+
+            @Override public String implementation() {
+                return "needy";
+            }
+
+            @Override public Set<Class<?>> requires() {
+                return Set.of(Clock.class);
+            }
+
+            @Override public void install(PluginRegistry r) {
+            }
+        });
+        registry.installBuiltIn(greeter("file", new ArrayList<>()));
+
+        assertThatThrownBy(registry::start).hasMessageContaining("greeter needs Clock");
     }
 
     @Test

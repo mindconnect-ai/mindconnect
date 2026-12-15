@@ -20,7 +20,6 @@ import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
 import ai.mindconnect.common.assembly.CloseableGroup;
-import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -51,7 +50,14 @@ final class SessionRuntimeFactory {
         PluginRegistry registry = registryWithSettings(part);
         Supplier<TaskQueue> queue = () -> local.updateAndGet(made -> made != null ? made
                 : TaskQueuePlugin.localQueue(new InMemoryTaskStore(), registry));
-        SessionPluginList.of(part, model, queue).forEach(registry::install);
+        // What the host handed over itself wins over what the runtime and the class path bring.
+        SessionPluginList.of(part, model, queue).forEach(plugin -> {
+            if (part.plugins.contains(plugin) && !part.runtimePlugins.contains(plugin)) {
+                registry.install(plugin);
+            } else {
+                registry.installBuiltIn(plugin);
+            }
+        });
 
         // The default model — defaultModel's, else the first of model(LlmConfig...): the config a new agent is
         // given when its creator names none, and what work without an agent of its own runs on, named in its
@@ -111,7 +117,7 @@ final class SessionRuntimeFactory {
         if (part.settled != null) {
             return part.settled;
         }
-        PluginRegistry registry = part.registry != null ? part.registry : new DefaultPluginRegistry();
+        PluginRegistry registry = part.registry;
         if (part.settingSource != null) {
             SettingSource source = part.settingSource;
             registry.provide(SettingSource.class, () -> source);

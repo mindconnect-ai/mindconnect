@@ -76,8 +76,19 @@ public interface Plugin {
         return new HookPlugin("after", point, registry -> registry.after(point, hook, order));
     }
 
-    /** Stable name; installing a second plugin under the same name replaces the first. */
+    /** The implementation a plugin that is no alternative of another has. */
+    String DEFAULT_IMPLEMENTATION = "default";
+
+    /**
+     * Stable name. Plugins of one name are alternatives of each other, one {@link #implementation()} each: one of
+     * them is installed — see {@link PluginRegistry#preferPlugin}.
+     */
     String name();
+
+    /** Which of the alternatives under its {@link #name()} this is: a short stable text, such as {@code "postgres"}. */
+    default String implementation() {
+        return DEFAULT_IMPLEMENTATION;
+    }
 
     /**
      * The services this plugin cannot work without. Whoever provides them

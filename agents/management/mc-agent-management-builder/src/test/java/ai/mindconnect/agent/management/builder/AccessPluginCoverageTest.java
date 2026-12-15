@@ -249,10 +249,16 @@ class AccessPluginCoverageTest {
     @SuppressWarnings("unchecked")
     private static Set<String> provided(PluginRegistry registry) throws ReflectiveOperationException {
         Set<String> names = new TreeSet<>();
-        ((Map<Class<?>, ?>) field(registry, "providedBy")).keySet().forEach(type -> names.add(type.getName()));
+        ((Map<Class<?>, ?>) answer(field(registry, "providers"), "providedBy")).keySet().forEach(type -> names.add(type.getName()));
         ((Map<Class<?>, ?>) field(field(registry, "serviceMaker"), "defaults")).keySet()
                 .forEach(type -> names.add(type.getName()));
         return names;
+    }
+
+    private static Object answer(Object owner, String method) throws ReflectiveOperationException {
+        java.lang.reflect.Method asked = owner.getClass().getDeclaredMethod(method);
+        asked.setAccessible(true);
+        return asked.invoke(owner);
     }
 
     private static Object field(Object owner, String name) throws ReflectiveOperationException {

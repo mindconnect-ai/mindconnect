@@ -47,14 +47,14 @@ final class ManagementRuntimeFactory {
             POSTGRES_STORES.require("persistence.kind=postgres");
         }
         // First, after what the host installed itself: the areas beside the agents, which the agents' plugins use.
-        AreaPlugins.of(part).forEach(registry::install);
+        AreaPlugins.of(part).forEach(registry::installBuiltIn);
         if (!part.userHomes) {
             // In a session, the tools work in the session's working directory; in the users' homes the
             // tools are the registry's alone, switched on by whoever runs the installation.
             sessionRuntimeBuilder.builtInTools(BuiltInTools.all());
         }
         part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
-        InstallationPlugins.of(registry, part).forEach(sessionRuntimeBuilder::plugin);
+        InstallationPlugins.of(registry, part).forEach(sessionRuntimeBuilder::runtimePlugin);
         part.plugins.forEach(sessionRuntimeBuilder::plugin);
         // A kind left out goes for the sessions' default plugins too, but not for a plugin of that
         // kind the program hands over itself: the session builder would leave that one out as well.
@@ -64,9 +64,9 @@ final class ManagementRuntimeFactory {
         // else the setting's, where a strict scope would otherwise refuse the unbound thread.
         Namespace configured = new Namespace(registry.setting(SharedSetting.NAMESPACE));
         Namespace startup = scope.home().map(Scope::namespace).orElse(configured);
-        sessionRuntimeBuilder.plugin(new StartupMigrationPlugin(scope, startup));
-        sessionRuntimeBuilder.plugin(StoredSecretRewrite.plugin(scope, startup));
-        sessionRuntimeBuilder.plugin(new SessionRetentionSchedule(scope, startup));
+        sessionRuntimeBuilder.runtimePlugin(new StartupMigrationPlugin(scope, startup));
+        sessionRuntimeBuilder.runtimePlugin(StoredSecretRewrite.plugin(scope, startup));
+        sessionRuntimeBuilder.runtimePlugin(new SessionRetentionSchedule(scope, startup));
         SessionRuntime runtime = StartupScope.call(scope, startup, sessionRuntimeBuilder::install);
         // A home the program gave fixes the runtime to the home's namespace; the runtime's own home does not.
         Namespace only = part.scope == null ? null : scope.home().map(Scope::namespace).orElse(null);
