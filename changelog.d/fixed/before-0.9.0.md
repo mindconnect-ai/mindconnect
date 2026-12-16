@@ -32,3 +32,8 @@
   not only after `virtual-env.client.idle-timeout`; deleting a sub-agent's
   session frees nothing, as it works in its chat's. `VirtualEnvWorkspaceProvider`
   is a `SessionCleanup`; its `forget(String)`, which nothing called, is gone.
+- **admin UI:** the live stream no longer goes silent at the first task-board
+  change on a server ("Connection lost" about a minute after a turn starts,
+  badges stuck on "running"): `TaskMonitor.subscribe` delivers in the
+  subscriber's scope, as session listeners do. A stream that fails for another
+  reason than a gone client is now logged and closed, so the browser reconnects.

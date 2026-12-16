@@ -308,6 +308,52 @@ class TaskMonitorTest {
         }
     }
 
+    @Test
+    void onAStrictServerTheLiveBoardDecidesAsTheRequestThatSubscribed() throws Exception {
+        var namespaces = new DefaultNamespaceService(new InMemoryNamespaceRepository(), Namespace.DEFAULT);
+        Namespace acme = namespaces.create("acme", null, UserId.of("root")).id();
+        Namespace foreign = namespaces.create("foreign", null, UserId.of("carol")).id();
+        ThreadBoundScopeSupplier scope = ScopeSupplier.strict();
+        TaskMonitor board = new TaskMonitor(queue, runtime(alicesSession(ALICE_SESSION, ScopeSupplier.withHome(acme)),
+                registry -> {
+                    registry.provide(NamespaceService.class, () -> namespaces);
+                    registry.provide(ScopeSupplier.class, () -> scope);
+                    registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+                }));
+        var seen = new java.util.concurrent.ConcurrentHashMap<String, Snapshot>();
+        var subscriptions = new CopyOnWriteArrayList<ai.mindconnect.channel.Subscription>();
+        try {
+            String alices = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),
+                    "agent", SCOUT, "namespace", acme.value(), "user", "alice")));
+            String foreigns = queue.submit(TaskSubmission.of(TURN, Map.of("sessionId", ALICE_SESSION.value(),
+                    "agent", SCOUT, "namespace", foreign.value(), "user", "alice")));
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            for (var viewer : List.of(Map.entry("bob", acme), Map.entry("alice", acme), Map.entry("root", acme),
+                    Map.entry("root", foreign))) {
+                UserId user = UserId.of(viewer.getKey());
+                scope.runIn(Scope.of(viewer.getValue(), user), () -> subscriptions.add(board.subscribe(event ->
+                        seen.put(user.value() + "@" + viewer.getValue().value(),
+                                board.seenBy(event.value(), user, viewer.getValue())))));
+            }
+            board.onStateChanged(queue.get(alices).orElseThrow());
+            long deadline = System.currentTimeMillis() + 5000;
+            while (seen.size() < 4 && System.currentTimeMillis() < deadline) {
+                Thread.sleep(20);
+            }
+
+            assertThat(seen).hasSize(4);
+            assertThat(seen.get("bob@acme").active()).as("a member who owns nothing").isEmpty();
+            assertThat(seen.get("alice@acme").active()).extracting(TaskEntry::id).containsExactly(alices);
+            assertThat(seen.get("root@acme").active()).as("who oversees acme").extracting(TaskEntry::id)
+                    .containsExactly(alices);
+            assertThat(seen.get("root@foreign").active()).as("a namespace root does not oversee")
+                    .extracting(TaskEntry::id).doesNotContain(foreigns, alices);
+        } finally {
+            subscriptions.forEach(ai.mindconnect.channel.Subscription::close);
+            board.shutdown();
+        }
+    }
+
     /** The scope of {@code user} in {@code namespace}, or the scope work is run in, as a server binds it. */
     static ScopeSupplier asking(Namespace namespace, Supplier<UserId> user) {
         ThreadLocal<Scope> runIn = new ThreadLocal<>();

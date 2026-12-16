@@ -139,7 +139,7 @@ public class ChatStreamBusRegistry implements AutoCloseable {
             try {
                 bus.ping();
             } catch (RuntimeException e) {
-                log.warn("Heartbeat failed for {}: {}", channelId, e.toString());
+                log.warn("Heartbeat failed for {}: {}", channelId, e.toString(), e);
             }
             if (bus.subscriberCount() == 0 && !busy.contains(channelId) && buses.remove(channelId, bus)) {
                 closeWatch(channelId);
@@ -154,7 +154,7 @@ public class ChatStreamBusRegistry implements AutoCloseable {
         try {
             watch.close();
         } catch (RuntimeException e) {
-            log.warn("Closing the watch of {} failed: {}", channelId, e.toString());
+            log.warn("Closing the watch of {} failed: {}", channelId, e.toString(), e);
         }
     }
 
