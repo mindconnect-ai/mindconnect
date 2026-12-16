@@ -199,6 +199,24 @@ class StreamBusTest {
         bus.ping();
 
         assertThat(bus.subscriberCount()).isZero();
+        assertThat(broken.isClosed()).as("closed, so the browser sees the stream end").isTrue();
+    }
+
+    @Test
+    void aSendThatThrowsEndsThatPagesStream() throws Exception {
+        StreamBus bus = new StreamBus();
+        var broken = new RecordingSink() {
+            @Override
+            public void send(String event, long id, Object data) {
+                throw new IllegalStateException("cannot write");
+            }
+        };
+        bus.attach(broken, 0);
+
+        bus.publish("patch", "x");
+
+        eventually(broken::isClosed);
+        assertThat(bus.subscriberCount()).isZero();
     }
 
     @Test

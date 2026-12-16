@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.domain.FileId;
@@ -29,6 +30,9 @@ final class TranscriptionWorker {
 
     private static final Logger log = LoggerFactory.getLogger(TranscriptionWorker.class);
 
+    /** The payload key of the namespace the job was submitted in. */
+    static final String NAMESPACE = "namespace";
+
     private final FileStore fileStore;
     private final PluginRegistry registry;
     private final TranscriptionChannel channel;
@@ -45,7 +49,7 @@ final class TranscriptionWorker {
     TaskOutcome run(TaskContext ctx) throws Exception {
         String taskId = ctx.task().id();
         try {
-            return transcribe(ctx);
+            return scope().callIn(Scope.system(namespaceOf(ctx)), () -> transcribe(ctx));
         } catch (Exception e) {
             String reason = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             channel.publish(taskId, TranscriptionEvent.failed(reason));
@@ -63,7 +67,7 @@ final class TranscriptionWorker {
 
         LlmTranscriptionGateway speech = transcriptionGateway()
                 .orElseThrow(() -> new IllegalStateException("This server has no speech-to-text gateway"));
-        byte[] audio = scope().callIn(Scope.system(scope().namespace()), () -> recording(fileId));
+        byte[] audio = recording(fileId);
         String configName = payload.get("configName") == null
                 ? TranscriptionService.DEFAULT_CONFIG_NAME : string(payload, "configName");
         LlmTranscriptionGatewayRequest request = new LlmTranscriptionGatewayRequest(configName, audio,
@@ -79,7 +83,18 @@ final class TranscriptionWorker {
         return TaskOutcome.done(objectMapper.writeValueAsString(result));
     }
 
-    /** Read as the system: the queue runs the job for nobody, and who asked was checked when it was queued. */
+    /**
+     * The namespace the job was submitted in. The whole job runs there as the system: the queue runs it for nobody,
+     * and who asked was checked when it was queued.
+     */
+    private static Namespace namespaceOf(TaskContext ctx) {
+        if (!(ctx.task().payload().get(NAMESPACE) instanceof String namespace)) {
+            throw new IllegalStateException("Transcription job " + ctx.task().id() + " carries no namespace");
+        }
+        return new Namespace(namespace);
+    }
+
+
     private byte[] recording(FileId fileId) throws Exception {
         if (fileStore.find(fileId).isEmpty()) {
             throw new IllegalStateException("The recording is gone from the file store: " + fileId);

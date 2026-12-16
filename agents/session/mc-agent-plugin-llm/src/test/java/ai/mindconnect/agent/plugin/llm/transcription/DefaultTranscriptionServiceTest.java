@@ -194,6 +194,37 @@ class DefaultTranscriptionServiceTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void onAStrictServerTheJobReadsTheRecordingInTheNamespaceItWasSubmittedIn() throws Exception {
+        ThreadBoundScopeSupplier strict = ScopeSupplier.strict();
+        AtomicReference<Scope> readIn = new AtomicReference<>();
+        StubFileStore watched = new StubFileStore() {
+            @Override
+            public InputStream content(FileId id) {
+                readIn.set(strict.get());
+                return super.content(id);
+            }
+        };
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(LlmTranscriptionGateway.class, () -> request -> gateway.transcribe(request));
+        registry.provide(ScopeSupplier.class, () -> strict);
+        LocalTaskQueue strictQueue = new LocalTaskQueue(new InMemoryTaskStore());
+        try {
+            var onStrict = new DefaultTranscriptionService(strictQueue, watched, strict, new ObjectMapper(), registry);
+            onStrict.registerWorker();
+            Namespace acme = new Namespace("acme");
+            String taskId = strict.callIn(Scope.of(acme, UserId.of("alice")), () -> onStrict.submit(
+                    TranscriptionSubmission.of(AUDIO, "speech.webm").withContentType("audio/webm")).id());
+
+            TaskRecord done = strictQueue.await(taskId, Duration.ofSeconds(10));
+
+            assertThat(done.status()).isEqualTo(TaskStatus.COMPLETED);
+            assertThat(readIn.get()).isEqualTo(Scope.system(acme));
+        } finally {
+            strictQueue.close();
+        }
+    }
+
     private Transcription submit() throws IOException {
         return service.submit(TranscriptionSubmission.of(AUDIO, "speech.webm").withContentType("audio/webm"));
     }
@@ -201,7 +232,7 @@ class DefaultTranscriptionServiceTest {
     // ── Stubs ──────────────────────────────────────────────────────────────
 
     /** Enough of a file store to hold bytes and hand them back. */
-    private static final class StubFileStore implements FileStore {
+    private static class StubFileStore implements FileStore {
         private final Map<FileId, byte[]> stored = new LinkedHashMap<>();
         private final Map<FileId, StoredFile> meta = new LinkedHashMap<>();
 

@@ -197,7 +197,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
 
     /**
      * {@code body} handed the scope bound on the calling thread — the start-up scope where the runtime starts
-     * the warm-up — since a thread does not inherit it: a provider that lists a namespace's store while it binds
+     * the warm-up — handed over explicitly, not left to what a thread inherits: a provider that lists a namespace's store while it binds
      * lists the one the start works in. Where the caller has no binding, the threads have none either: the
      * home scope on a host with one, and on a strict host no namespace at all, so what needs one fails rather
      * than picking one.

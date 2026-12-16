@@ -15,6 +15,8 @@ import org.slf4j.LoggerFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.filestore.domain.StoredFile;
@@ -68,7 +70,8 @@ public final class DefaultTranscriptionService implements TranscriptionService {
 
     @Override
     public Transcription submit(TranscriptionSubmission submission) throws IOException {
-        UserId requester = scope.get().userIfAny()
+        Scope submitter = scope.get();
+        UserId requester = submitter.userIfAny()
                 .orElseThrow(() -> new IllegalStateException("A transcription needs a user to store the recording for"));
         StoredFile stored;
         try (InputStream content = new ByteArrayInputStream(submission.audio())) {
@@ -77,7 +80,7 @@ public final class DefaultTranscriptionService implements TranscriptionService {
         // The id is ours before the queue has it, so "queued" is on the channel before a worker can publish "running".
         String taskId = "task_" + UUID.randomUUID();
         channel.publish(taskId, TranscriptionEvent.status("queued"));
-        queue.submit(TaskSubmission.of(TYPE, payloadOf(submission, stored, requester)).withId(taskId)
+        queue.submit(TaskSubmission.of(TYPE, payloadOf(submission, stored, requester, submitter.namespace())).withId(taskId)
                 .withMaxAttempts(MAX_ATTEMPTS));
         log.info("Transcription job {} queued ({} bytes, file {})", taskId, submission.audio().length, stored.id());
         return Transcription.queued(taskId, stored.id().value(), requester);
@@ -85,7 +88,7 @@ public final class DefaultTranscriptionService implements TranscriptionService {
 
     /** What the worker reads: a config only where one was named, so the worker's default applies otherwise. */
     private static Map<String, Object> payloadOf(TranscriptionSubmission submission, StoredFile stored,
-                                                 UserId requester) {
+                                                 UserId requester, Namespace namespace) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("fileId", stored.id().value());
         payload.put("filename", submission.filename());
@@ -94,6 +97,7 @@ public final class DefaultTranscriptionService implements TranscriptionService {
         if (submission.language() != null) payload.put("language", submission.language());
         if (submission.prompt() != null) payload.put("prompt", submission.prompt());
         payload.put("userId", requester.value());
+        payload.put(TranscriptionWorker.NAMESPACE, namespace.value());
         return payload;
     }
 
