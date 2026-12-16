@@ -21,10 +21,12 @@ import org.springframework.web.socket.WebSocketExtension;
 import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.AbstractWebSocketHandler;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
+import org.springframework.web.socket.handler.SessionLimitExceededException;
 
 import java.io.IOException;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The WebSocket side of a voice conversation: decodes the client's commands,
@@ -97,17 +99,21 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         try {
             handle(session, connection.conversation, json.readValue(command, VoiceCommand.class));
         } catch (JsonProcessingException e) {
-            reply.send(new VoiceEvent.Error(Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage()));
+            refuse(session, reply, Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage());
         } catch (IllegalArgumentException e) {
-            reply.send(new VoiceEvent.Error(Code.BAD_REQUEST, e.getMessage()));
+            refuse(session, reply, Code.BAD_REQUEST, e.getMessage());
         } catch (AccessDeniedException e) {
-            reply.send(new VoiceEvent.Error(Code.FORBIDDEN, e.getMessage()));
+            refuse(session, reply, Code.FORBIDDEN, e.getMessage());
         } catch (RequestRefusedException e) {
             // The REST API's refusal of a session: what the caller may not see is not found, as there.
-            reply.send(new VoiceEvent.Error(
-                    e.reason() == RequestRefusedException.Reason.NOT_FOUND ? Code.NOT_FOUND : Code.FORBIDDEN,
-                    e.getMessage()));
+            refuse(session, reply, e.reason() == RequestRefusedException.Reason.NOT_FOUND ? Code.NOT_FOUND
+                    : Code.FORBIDDEN, e.getMessage());
         }
+    }
+
+    private static void refuse(WebSocketSession session, VoiceOutput reply, Code code, String message) {
+        log.warn("Voice connection {}: a command was refused with {}", session.getId(), code);
+        reply.send(new VoiceEvent.Error(code, message));
     }
 
     private static void handle(WebSocketSession session, VoiceConversation conversation, VoiceCommand command)
@@ -120,6 +126,7 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
             case VoiceCommand.Bye bye -> {
+                log.info("Voice connection {}: client sent bye ({})", session.getId(), bye.why());
                 session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());
                 session.close(CloseStatus.NORMAL);
             }
@@ -138,6 +145,7 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     public void afterConnectionClosed(WebSocketSession session, CloseStatus status) {
         Connection connection = connections.remove(session.getId());
         if (connection == null) return;
+        connection.output.tellDropped();
         connection.conversation.close("code " + status.getCode()
                 + (status.getReason() == null || status.getReason().isBlank() ? "" : " " + status.getReason())
                 + (session.getAttributes().containsKey(SAID_BYE)
@@ -151,11 +159,11 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
     private static final class Connection {
 
         private final VoiceConversation conversation;
-        private final VoiceOutput output;
+        private final SessionOutput output;
         private final StringBuilder command = new StringBuilder();
         private boolean tooLong;
 
-        Connection(VoiceConversation conversation, VoiceOutput output) {
+        Connection(VoiceConversation conversation, SessionOutput output) {
             this.conversation = conversation;
             this.output = output;
         }
@@ -180,10 +188,15 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         }
     }
 
-    /** The conversation's events as frames on the decorated session. */
+    /**
+     * The conversation's events as frames on the decorated session. A frame that cannot go out is told in
+     * the log: the first one dropped on a closed socket, and how many followed it when the connection ends.
+     */
     private final class SessionOutput implements VoiceOutput {
 
         private final WebSocketSession session;
+        private volatile String sessionId;
+        private final AtomicInteger droppedOnClosedSocket = new AtomicInteger();
 
         SessionOutput(WebSocketSession session) {
             this.session = session;
@@ -191,19 +204,42 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
         @Override
         public void send(VoiceEvent event) {
+            if (event instanceof VoiceEvent.Ready ready) sessionId = ready.sessionId();
             try {
-                if (session.isOpen()) session.sendMessage(new TextMessage(json.writeValueAsString(event)));
-            } catch (IOException e) {
-                log.debug("Could not send {} to voice connection {}: {}", event.type(), session.getId(), e.getMessage());
+                if (open(event.type())) session.sendMessage(new TextMessage(json.writeValueAsString(event)));
+            } catch (IOException | SessionLimitExceededException e) {
+                tellNotSent(event.type(), e);
             }
         }
 
         @Override
         public void sendAudio(byte[] audio) {
             try {
-                if (session.isOpen()) session.sendMessage(new BinaryMessage(audio));
-            } catch (IOException e) {
-                log.debug("Could not send audio to voice connection {}: {}", session.getId(), e.getMessage());
+                if (open("audio")) session.sendMessage(new BinaryMessage(audio));
+            } catch (IOException | SessionLimitExceededException e) {
+                tellNotSent("audio", e);
+            }
+        }
+
+        private boolean open(String frameType) {
+            if (session.isOpen()) return true;
+            if (droppedOnClosedSocket.getAndIncrement() == 0) {
+                log.warn("Voice connection {} (session {}): {} frame dropped, the socket is closed; later frames are"
+                        + " counted", session.getId(), sessionId, frameType);
+            }
+            return false;
+        }
+
+        private void tellNotSent(String frameType, Exception e) {
+            log.warn("Voice connection {} (session {}): could not send {} frame: {}", session.getId(), sessionId,
+                    frameType, e.toString());
+        }
+
+        void tellDropped() {
+            int dropped = droppedOnClosedSocket.get();
+            if (dropped > 1) {
+                log.warn("Voice connection {} (session {}): {} frames dropped in all because the socket was closed",
+                        session.getId(), sessionId, dropped);
             }
         }
     }

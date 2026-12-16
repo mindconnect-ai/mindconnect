@@ -33,15 +33,18 @@ final class Speaker {
     static final int AHEAD = 3;
     /** Put into the queue once the turn is done; the sending stops there. */
     private static final Sentence END = new Sentence("", new CompletableFuture<>(), -1);
+    /** A speech call slower than this is worth a warning: the caller hears silence meanwhile. */
+    private static final long SLOW_SYNTHESIS_MILLIS = 3_000;
 
     /** A sentence to be spoken and its speech, once it is there; of the hushes so far, the how-manieth. */
     private record Sentence(String text, CompletableFuture<LlmSpeechResult> speech, int hushes) {}
 
     private final VoiceContext context;
     private final SessionId sessionId;
+    private final String turnLabel;
     private final String voice;
     private final String textToSpeechConfig;
-    private final VoiceOutput output;
+    private final VoiceTurnTally output;
     private final BlockingQueue<Sentence> inOrder = new LinkedBlockingQueue<>();
     private final Deque<Sentence> notAsked = new ArrayDeque<>();
     private final Set<Thread> asking = new HashSet<>();
@@ -53,10 +56,14 @@ final class Speaker {
     private volatile int hushes;
     private int seq;
 
-    /** @param textToSpeechConfig the LLM config (or alias) that speaks the sentences */
-    Speaker(VoiceContext context, SessionId sessionId, String voice, String textToSpeechConfig, VoiceOutput output) {
+    /**
+     * @param textToSpeechConfig the LLM config (or alias) that speaks the sentences
+     * @param output             the way out of the turn the speaker speaks for
+     */
+    Speaker(VoiceContext context, SessionId sessionId, String voice, String textToSpeechConfig, VoiceTurnTally output) {
         this.context = context;
         this.sessionId = sessionId;
+        this.turnLabel = output.label();
         this.voice = voice;
         this.textToSpeechConfig = textToSpeechConfig;
         this.output = output;
@@ -82,13 +89,19 @@ final class Speaker {
         inOrder.add(END);
     }
 
-    /** Drops what is still to come: nothing added so far is sent, and nothing more is added until {@link #resume}. */
-    synchronized void hush() {
+    /**
+     * Drops what is still to come: nothing added so far is sent, and nothing more is added until {@link #resume}.
+     *
+     * @return how many sentences were dropped before they went out
+     */
+    synchronized long hush() {
+        long dropped = inOrder.stream().filter(sentence -> sentence != END).count();
         hushed = true;
         hushes++;
         notAsked.forEach(sentence -> sentence.speech().cancel(true));
         notAsked.clear();
         asking.forEach(Thread::interrupt);
+        return dropped;
     }
 
     /** Takes sentences again after a {@link #hush}. */
@@ -126,7 +139,6 @@ final class Speaker {
         } catch (ExecutionException e) {
             if (cancelled || sentence.hushes() != hushes) return;
             Throwable cause = e.getCause();
-            log.warn("Could not speak a sentence in session {}: {}", sessionId, cause.getMessage(), cause);
             output.send(new VoiceEvent.Error(Code.SPEECH_FAILED,
                     "Could not speak \"" + sentence.text() + "\": " + cause.getMessage()));
             return;
@@ -145,16 +157,42 @@ final class Speaker {
     }
 
     private void ask(Sentence sentence) {
+        long startedAt = System.nanoTime();
         try {
-            sentence.speech().complete(context.scope().callIn(scope, () -> context.speech().synthesize(
-                    new LlmSpeechGatewayRequest(textToSpeechConfig, sentence.text(), voice, null))));
+            LlmSpeechResult speech = context.scope().callIn(scope, () -> context.speech().synthesize(
+                    new LlmSpeechGatewayRequest(textToSpeechConfig, sentence.text(), voice, null)));
+            tellSynthesized(sentence, speech, (System.nanoTime() - startedAt) / 1_000_000);
+            sentence.speech().complete(speech);
         } catch (Exception | Error e) {
+            if (!cancelled && sentence.hushes() == hushes) {
+                log.warn("Voice conversation in session {} turn {}: text-to-speech '{}' failed after {} ms for a"
+                                + " sentence of {} characters: {}", sessionId, turnLabel, textToSpeechConfig,
+                        (System.nanoTime() - startedAt) / 1_000_000, sentence.text().length(), e.toString(), e);
+            }
             sentence.speech().completeExceptionally(e);
         } finally {
             synchronized (this) {
                 asking.remove(Thread.currentThread());
                 askWhatFits();
             }
+        }
+    }
+
+    private void tellSynthesized(Sentence sentence, LlmSpeechResult speech, long millis) {
+        output.synthesized(millis);
+        int bytes = speech == null || speech.audio() == null ? 0 : speech.audio().length;
+        String contentType = speech == null ? null : speech.contentType();
+        if (bytes == 0) {
+            log.warn("Voice conversation in session {} turn {}: text-to-speech '{}' returned no audio for a sentence"
+                    + " of {} characters after {} ms", sessionId, turnLabel, textToSpeechConfig,
+                    sentence.text().length(), millis);
+        } else if (millis > SLOW_SYNTHESIS_MILLIS) {
+            log.warn("Voice conversation in session {} turn {}: text-to-speech '{}' took {} ms for a sentence of {}"
+                    + " characters ({} bytes {})", sessionId, turnLabel, textToSpeechConfig, millis,
+                    sentence.text().length(), bytes, contentType);
+        } else {
+            log.debug("Voice conversation in session {} turn {}: sentence of {} characters synthesized in {} ms"
+                    + " ({} bytes {})", sessionId, turnLabel, sentence.text().length(), millis, bytes, contentType);
         }
     }
 }
