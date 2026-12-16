@@ -37,3 +37,6 @@
   badges stuck on "running"): `TaskMonitor.subscribe` delivers in the
   subscriber's scope, as session listeners do. A stream that fails for another
   reason than a gone client is now logged and closed, so the browser reconnects.
+- **llm:** a transcription job runs on a server again: it carries the namespace
+  it was submitted in and runs there as the system, instead of reading a scope
+  its queue thread does not have.
