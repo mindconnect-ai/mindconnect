@@ -46,10 +46,12 @@ final class VoiceTurn implements Runnable {
     private final VoiceContext context;
     private final SessionHandle session;
     private final SessionId sessionId;
+    private final String label;
     private final VoiceInput input;
     private final String language;
     private final boolean speak;
-    private final VoiceOutput output;
+    private final VoiceTurnTally output;
+    private final long startedAt = System.nanoTime();
     private final SentenceSplitter splitter = new SentenceSplitter();
     private final String voice;
     private final AgentVoiceSetting voiceSetting;
@@ -67,16 +69,23 @@ final class VoiceTurn implements Runnable {
     /** What the turn asked aloud and waits for an answer to by voice; {@code null} while it asks nothing. */
     private volatile Interruption asking;
     private volatile AnswerQuestionByVoice answering;
+    /** How far the turn has got, for the log. */
+    private volatile String stage = "starting";
+    private volatile int answerCharacters;
+    /** Set when {@link #run} is through: a cancel then cuts off nothing. */
+    private volatile boolean over;
 
     /**
      * @param voiceSetting the configs the turn transcribes and speaks with (its greeting is not the turn's);
      *                     without a text-to-speech one the answer is not spoken
+     * @param output       the turn's way out to the client, which names it in the log
      */
     VoiceTurn(VoiceContext context, SessionHandle session, VoiceInput input, String language, String voice,
-              AgentVoiceSetting voiceSetting, VoiceOutput output) {
+              AgentVoiceSetting voiceSetting, VoiceTurnTally output) {
         this.context = context;
         this.session = session;
         this.sessionId = session.sessionId();
+        this.label = output.label();
         this.input = input;
         this.language = language;
         this.speak = voiceSetting.textToSpeech() != null;
@@ -88,16 +97,21 @@ final class VoiceTurn implements Runnable {
 
     @Override
     public void run() {
+        log.info("Voice conversation in session {} turn {}: started by {}", sessionId, label, startedBy());
         try {
             speaker.speakIn(context.scope().get());
             if (input.answer() != null && goOn()) return;
+            stage = input.text() != null ? "submitting" : "transcribing";
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
                 output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
                 output.send(new VoiceEvent.TurnDone());
+                ended = true;
+                tellEnded("with nothing heard, no turn submitted");
                 return;
             }
+            stage = "submitting";
             SessionTurnRequest request = request(message);
             following = context.frameStream().stream(listener -> submitted = session.submit(request, listener),
                     new Sink());
@@ -106,6 +120,7 @@ final class VoiceTurn implements Runnable {
                 stopTurn();
                 return;
             }
+            tellSubmitted();
             tellIfQueued();
             speaker.send();
             if (cancelled) return;
@@ -114,10 +129,46 @@ final class VoiceTurn implements Runnable {
             Thread.currentThread().interrupt();
         } catch (RuntimeException e) {
             if (cancelled) return;
-            log.warn("Voice turn in session {} failed: {}", sessionId, e.getMessage(), e);
+            log.warn("Voice conversation in session {} turn {} failed at stage {}: {}", sessionId, label, stage,
+                    e.getMessage(), e);
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
             output.send(new VoiceEvent.TurnDone());
+            tellEnded("failed: " + e.getClass().getSimpleName());
+        } finally {
+            over = true;
         }
+    }
+
+    String label() {
+        return label;
+    }
+
+    private String startedBy() {
+        if (input.answer() != null) return "an answer of " + input.text().length() + " characters to the question"
+                + " of session turn " + shortly(input.waitingTurn());
+        if (input.text() != null) return "a text of " + input.text().length() + " characters";
+        return "an utterance of " + input.audio().length + " bytes of " + input.contentType();
+    }
+
+    private void tellSubmitted() {
+        stage = "submitted";
+        log.info("Voice conversation in session {} turn {}: submitted as session turn {}", sessionId, label,
+                shortly(turnId()));
+    }
+
+    private void tellEnded(String how) {
+        log.info("Voice conversation in session {} turn {}: ended {} after {} ms: {} characters of answer, {}",
+                sessionId, label, how, millisSoFar(), answerCharacters, output.summary());
+    }
+
+    private long millisSoFar() {
+        return (System.nanoTime() - startedAt) / 1_000_000;
+    }
+
+    /** The first characters of a session turn's id: enough to find its other lines in the log. */
+    static String shortly(TurnId turnId) {
+        if (turnId == null) return "-";
+        return turnId.value().length() <= 8 ? turnId.value() : turnId.value().substring(0, 8);
     }
 
     /**
@@ -131,8 +182,11 @@ final class VoiceTurn implements Runnable {
         if (submitted == null) {
             following.close();
             following = null;
+            log.info("Voice conversation in session {} turn {}: the answer reached no waiting question, it runs as"
+                    + " a turn of its own", sessionId, label);
             return false;
         }
+        tellSubmitted();
         output.send(new VoiceEvent.Answered());
         speaker.send();
         if (!cancelled) finish();
@@ -176,13 +230,13 @@ final class VoiceTurn implements Runnable {
     }
 
     /**
-     * Says {@code content} into the turn, as the typed chat steers a running turn; its answer to it is
+     * Says {@code said} into the turn, as the typed chat steers a running turn; its answer to it is
      * spoken as it follows. {@link Steering#TURN_NOT_RUNNING} once the turn no longer runs.
      */
-    Steering steer(List<ContentPart> content) {
+    Steering steer(String said) {
         TurnHandle running = submitted;
         if (!running()) return Steering.TURN_NOT_RUNNING;
-        return running.steer(content);
+        return running.steer(List.of(new ContentPart.Text(said)));
     }
 
     /**
@@ -190,7 +244,9 @@ final class VoiceTurn implements Runnable {
      * What the agent writes after it took up what was said meanwhile is spoken again ({@link #resume}).
      */
     void hush() {
-        speaker.hush();
+        long dropped = speaker.hush();
+        log.info("Voice conversation in session {} turn {}: hushed at stage {}, {} sentences not yet spoken dropped",
+                sessionId, label, stage, dropped);
     }
 
     /**
@@ -198,12 +254,22 @@ final class VoiceTurn implements Runnable {
      * text that arrives now. What the hush dropped, and what the splitter held meanwhile, stays unspoken.
      */
     void resume() {
+        log.info("Voice conversation in session {} turn {}: speaks again at stage {}", sessionId, label, stage);
         dropPending = true;
         speaker.resume();
     }
 
-    /** Stops the agent and the speaking; nothing more goes out for this turn. */
-    void cancel() {
+    /**
+     * Stops the agent and the speaking; nothing more goes out for this turn.
+     *
+     * @param why what cancels it, for the log
+     */
+    void cancel(String why) {
+        if (!cancelled && !over) {
+            log.info("Voice conversation in session {} turn {}: cancelled ({}) at stage {} after {} ms: {}"
+                            + " characters of answer, {}", sessionId, label, why, stage, millisSoFar(),
+                    answerCharacters, output.summary());
+        }
         cancelled = true;
         if (following != null) stopTurn();
         speaker.cancel();
@@ -240,7 +306,7 @@ final class VoiceTurn implements Runnable {
     }
 
     private String transcribe() {
-        String text = input.transcribed(context, sessionId, language, voiceSetting.speechToText());
+        String text = input.transcribed(context, sessionId, label, language, voiceSetting.speechToText());
         if (!cancelled && text != null && !text.isBlank()) {
             output.send(new VoiceEvent.Transcript(text.strip()));
         }
@@ -248,19 +314,27 @@ final class VoiceTurn implements Runnable {
     }
 
     private void finish() throws InterruptedException {
+        String how;
         if (failure != null) {
+            how = "with the failure of the session turn";
             output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
         } else if (asked) {
             List<Interruption> open = session.getOpenInterruptions();
             boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
             AnswerQuestionByVoice setting = answerable ? AnswerQuestionByVoice.ofSession(context.registry(), sessionId) : AnswerQuestionByVoice.of();
             boolean byVoice = setting.enabled();
+            how = "waiting for " + open.size() + " answers" + (byVoice ? ", asked aloud" : " in the chat");
             output.send(new VoiceEvent.Incomplete(submitted.turnId().value(), open, byVoice));
             if (byVoice) ask(open.getFirst(), setting);
         } else if (done != null) {
+            how = "as " + done.status() + (done.incompleteReason() == null ? "" : " (" + done.incompleteReason() + ")");
+            if (done.text() != null) answerCharacters = done.text().length();
             output.send(new VoiceEvent.Done(done.text(), done.status(), done.incompleteReason(), done.roundCap()));
+        } else {
+            how = "without a done frame";
         }
         output.send(new VoiceEvent.TurnDone());
+        tellEnded(how);
     }
 
     /** Asks {@code question} aloud; the next utterance of the conversation is its answer. */
@@ -288,6 +362,8 @@ final class VoiceTurn implements Runnable {
         public void frame(TurnFrame frame) {
             if (cancelled) return;
             if ("token".equals(frame.type()) && frame.text() != null) {
+                stage = "writing";
+                answerCharacters += frame.text().length();
                 output.send(new VoiceEvent.Token(frame.text()));
                 if (dropPending) {
                     dropPending = false;
@@ -297,6 +373,7 @@ final class VoiceTurn implements Runnable {
             } else if ("done".equals(frame.type())) {
                 done = frame;
             } else if (PAUSES.contains(frame.type())) {
+                stage = frame.type();
                 speakPending();
             } else if ("steered".equals(frame.type()) && speaker.hushed()) {
                 // What it wrote before it took up what was said belongs to what the caller talked over.
@@ -307,11 +384,13 @@ final class VoiceTurn implements Runnable {
 
         @Override
         public void asked(TurnId waiting) {
+            stage = "asking";
             asked = true;
         }
 
         @Override
         public void ended(String error) {
+            if (!asked) stage = "speaking what is left";
             failure = error;
             ended = !asked;
             speakPending();

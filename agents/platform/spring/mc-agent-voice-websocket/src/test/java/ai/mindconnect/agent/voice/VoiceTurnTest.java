@@ -177,7 +177,7 @@ class VoiceTurnTest {
         Thread running = Thread.ofVirtual().start(turn);
 
         assertThat(await(firstAsked)).isTrue();
-        turn.cancel();
+        turn.cancel("test");
         release.countDown();
         running.join(5000);
         Thread.sleep(100);
@@ -295,7 +295,7 @@ class VoiceTurnTest {
         turn.run();
         current = stood(TurnStatus.INTERRUPTED);
 
-        turn.cancel();
+        turn.cancel("test");
 
         assertThat(cancelledTurns).containsExactly(TURN);
     }
@@ -308,7 +308,7 @@ class VoiceTurnTest {
         });
         turn.run();
 
-        turn.cancel();
+        turn.cancel("test");
 
         assertThat(cancelledTurns).as("another client's turn in the session is not ours to stop").isEmpty();
     }
@@ -322,7 +322,7 @@ class VoiceTurnTest {
         Thread running = Thread.ofVirtual().start(turn);
         awaitEvent("queued: t1");
 
-        turn.cancel();
+        turn.cancel("test");
         running.join(5_000);
 
         assertThat(running.isAlive()).isFalse();
@@ -337,7 +337,7 @@ class VoiceTurnTest {
         turn.run();
         current = stood(TurnStatus.RUNNING);
 
-        turn.cancel();
+        turn.cancel("test");
 
         assertThat(cancelledTurns).as("the turn goes on as the typed chat's").isEmpty();
     }
@@ -373,6 +373,18 @@ class VoiceTurnTest {
 
         assertThat(submitted).isEmpty();
         assertThat(events).containsExactly("error: NOTHING_HEARD Nothing was heard in the recording", "turn_done: ");
+    }
+
+    @Test
+    void a_turn_that_heard_nothing_has_ended_so_the_next_utterance_replaces_no_running_turn() {
+        confidence = 0.1;
+        VoiceTurn turn = turn(VoiceInput.ofAudio("noise".getBytes(StandardCharsets.UTF_8), "wav"), false,
+                listener -> listener.ended(stood(TurnStatus.COMPLETED)));
+
+        turn.run();
+
+        assertThat(turn.unfinished()).isFalse();
+        assertThat(turn.running()).isFalse();
     }
 
     @Test
@@ -430,7 +442,8 @@ class VoiceTurnTest {
                 new TurnFrameStream(registry), transcription, speech, null, ScopeSupplier.local(),
                 new VoiceConfig("speech-to-text", "text-to-speech", "de", 1024, VoiceConfig.MIN_CONFIDENCE));
         return new VoiceTurn(context, TestSessionHandles.handle(registry, SESSION), input, "de", null,
-                new AgentVoiceSetting("speech-to-text", speak ? "text-to-speech" : null, null), output);
+                new AgentVoiceSetting("speech-to-text", speak ? "text-to-speech" : null, null),
+                new VoiceTurnTally("#1", output));
     }
 
     /**
