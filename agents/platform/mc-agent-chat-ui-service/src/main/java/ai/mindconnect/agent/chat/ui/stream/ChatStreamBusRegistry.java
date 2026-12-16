@@ -32,11 +32,8 @@ public class ChatStreamBusRegistry implements AutoCloseable {
 
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
 
-    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "chat-stream-heartbeat");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("chat-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public ChatStreamBusRegistry() {
         pulse.scheduleWithFixedDelay(this::beat,

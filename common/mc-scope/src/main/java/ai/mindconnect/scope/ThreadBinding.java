@@ -10,7 +10,11 @@ import java.util.function.Supplier;
  * it; everything underneath merely asks {@link #current()}.
  *
  * <p>A thread started while bound inherits the binding, so the virtual threads a call fans out to work
- * where their parent did. A binding nests: the previous one is back when the body ends.
+ * where their parent did. Hence the rule: work split off for one call runs on a thread started for it
+ * (a fresh virtual thread, such as {@code Executors.newVirtualThreadPerTaskExecutor()}), which inherits
+ * exactly that call's binding; a long-lived service thread (a loop, scheduler, dispatcher or sweeper) is
+ * started with {@code inheritInheritableThreadLocals(false)}, so it keeps no caller's binding for the work
+ * of others. A binding nests: the previous one is back when the body ends.
  */
 public final class ThreadBinding<T> {
 

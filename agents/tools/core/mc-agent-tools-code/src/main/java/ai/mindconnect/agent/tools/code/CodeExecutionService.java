@@ -74,11 +74,8 @@ public final class CodeExecutionService implements AutoCloseable {
         this.cli = cli;
         this.settings = settings;
         removeStaleContainers();
-        this.reaper = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "code-exec-reaper");
-            t.setDaemon(true);
-            return t;
-        });
+        this.reaper = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("code-exec-reaper").daemon(true).inheritInheritableThreadLocals(false).factory());
         this.reaper.scheduleAtFixedRate(this::reapIdle, 1, 1, TimeUnit.MINUTES);
     }
 

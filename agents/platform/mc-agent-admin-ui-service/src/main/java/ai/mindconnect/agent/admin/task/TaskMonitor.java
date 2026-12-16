@@ -108,11 +108,8 @@ public class TaskMonitor implements TaskListener {
 
     private final Channel<Snapshot> channel = new ChannelRegistry().channel(CHANNEL_ID);
     private final AtomicBoolean pending = new AtomicBoolean();
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "task-monitor");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("task-monitor").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public TaskMonitor(LocalTaskQueue queue, LocalManagementRuntime runtime) {
         this.queue = queue;

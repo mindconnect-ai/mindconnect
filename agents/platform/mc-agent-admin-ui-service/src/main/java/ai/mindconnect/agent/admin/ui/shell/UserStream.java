@@ -49,11 +49,8 @@ public class UserStream implements AutoCloseable {
     private final ObjectMapper objectMapper;
     private final Map<UiEventSink, Attached> attached = new ConcurrentHashMap<>();
     private final Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer;
-    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "user-stream-heartbeat");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("user-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public UserStream(TaskMonitor taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
                       Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer) {
