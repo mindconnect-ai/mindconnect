@@ -34,4 +34,3 @@
 - **Upgrade — Spring: a tool no longer finds a plain bean of the context.** A bean a tool or plugin asks the runtime for (a `MailAccounts`, a `CalendarAccounts`, …) has to be listed: `new SpringServiceBeanPlugin("office-services", context, MailAccounts.class, CalendarAccounts.class)` as a `Plugin` bean. `HostServiceSource` is gone.
 - **Upgrade — `ManagementRuntimeBuilder`:** `skillFiles(dir)` → `skillDirectory(dir)`, `userAgents(dir)` → `agentDirectory(dir)`.
 - **Upgrade — a plugin reading a setting:** `registry.setting(…)` → `registry.getSetting(…)`, `registry::setting` → `registry::getSetting`. A tool provider reading its setting: `env.setting(…)` → `env.getSetting(…)` (`ToolEnvironment`).
-- **Upgrade — work started on another thread:** a new thread no longer inherits the scope; hand it over with `ThreadBoundScopeSupplier.wrap(…)` or `scope.runIn(scopeReadBefore, …)`, or the work runs in the home scope (a strict server: fails).

@@ -32,11 +32,9 @@
   not only after `virtual-env.client.idle-timeout`; deleting a sub-agent's
   session frees nothing, as it works in its chat's. `VirtualEnvWorkspaceProvider`
   is a `SessionCleanup`; its `forget(String)`, which nothing called, is gone.
-- **admin UI:** the live stream no longer goes silent at the first task-board
-  change on a server ("Connection lost" about a minute after a turn starts,
-  badges stuck on "running"): `TaskMonitor.subscribe` delivers in the
-  subscriber's scope, as session listeners do. A stream that fails for another
-  reason than a gone client is now logged and closed, so the browser reconnects.
-- **llm:** a transcription job runs on a server again: it carries the namespace
-  it was submitted in and runs there as the system, instead of reading a scope
-  its queue thread does not have.
+- **admin UI:** a live stream (the user's, a chat's) that fails for another
+  reason than a gone client is logged and closed, so the browser reconnects,
+  instead of staying open and silent.
+- **llm:** a transcription job runs in the namespace it was submitted in; it
+  ran in whatever namespace its queue thread happened to carry (on a server the
+  start-up one), not the one the recording was saved in.
