@@ -124,8 +124,8 @@ overrides as above:
 
 ```json
 "tools": [
-  { "name": "email_work_list_messages",
-    "overrides": { "tool": "email_list_messages", "fixedParameters": { "account": "arbeit" } } }
+  { "name": "mail_list_work",
+    "overrides": { "tool": "mail_list", "fixedParameters": { "account": "arbeit" } } }
 ]
 ```
 
@@ -154,7 +154,9 @@ description); a tool that needs a user then says so in its result, or its provid
 `Optional.empty()` and it is not offered. Where the zone comes from is in
 [the user's time zone](./prompt-renderer.md#the-users-time-zone). A tool that has to ask a person
 returns `ToolOutput.interrupt(…)` ([Approvals and questions](./approvals.md#tools-that-need-an-approval));
-one that hands the call to other agents returns `ToolOutput.delegate(new AgentTask(agent, task))`.
+one that hands the call to other agents returns `ToolOutput.delegate(new AgentTask(agentName, task, null, false, false))` — the agent, the task,
+the sub-agent session's name (`null`: a made-up one), whether it continues that session, and whether it
+runs in the background.
 
 ## Many tools from one source
 

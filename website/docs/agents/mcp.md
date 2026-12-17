@@ -123,7 +123,7 @@ mcpRegistryAdmin.save(McpServer.process("orders", orderServer).registration());
 System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
         + " under " + dataDirectory);
 
-UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
+UserTool ordersForAda = userToolService.create(ada, NewUserTool.of("group:mcp/orders"));
 ```
 
 ## In Spring
@@ -137,7 +137,7 @@ injects them, and the runtime's tools and plugins ask the registry, `registry.ge
 | Property | Default | What it decides |
 |----------|---------|-----------------|
 | `mindconnect.mcp.enabled` | `true` | Whether the starter sets up the gateway |
-| `mindconnect.mcp.allow-process`, `mindconnect.mcp.allow-docker` | on while `mindconnect.auth.enabled` is false, off once it is true | Whether `process` and `docker` targets start |
+| `mindconnect.mcp.allow-process`, `mindconnect.mcp.allow-docker` | `false`, with sign-in or without | Whether `process` and `docker` targets start |
 | `mindconnect.mcp.container-runtime` | `auto` | The container runtime `docker` targets start with |
 | `mindconnect.mcp.catalog.enabled` | `false` | Suggestions from Docker's MCP catalog; with it `catalog.url` (empty: Docker's catalog), `catalog.ttl` (`PT6H`) and `catalog.timeout` (`PT10S`) |
 

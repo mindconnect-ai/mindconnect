@@ -121,7 +121,7 @@ only again when its version changes:
 EntityRef mail = EntityRef.of(EntityType.MAIL, "email.freemail", "1712345678-42").withContainer("INBOX");
 index.replace(mail, Optional.of(alice), etag, model, chunks); // atomic, serialised per entity
 index.relocate(mail, mail.movedTo("Archive", "1712345699-7")); // moved, not re-embedded
-EntityRef file = EntityRef.file(storedFile.id());            // the same ref in every store that lists it
+EntityRef file = EntityRef.file(storedFile.id().value());    // the same ref in every store that lists it
 ```
 
 `EntityType` is the enum of the kinds this repository indexes (`file`, `document`,

@@ -26,9 +26,10 @@ change. This page lists everything that changed between the tag `v0.8.4` and
    level, or a Spring Boot application's `mc-agent-starter-runtime` by
    `mc-agent-starter-session` (or `mc-agent-starter-bundle`).
 5. Decide about approvals: tools that change things now **ask by default**
-   ([below](#tools-that-change-things-ask-first)).
-6. On a server with several users, check [who may do what](#who-may-do-what)
-   and the [new defaults](#new-defaults-on-a-server).
+   ([below](#tools-that-change-things-ask-first)), and rename the
+   [renamed tools and parameters](#renamed-tools-and-parameters) where you name them yourself.
+6. On a server, check [who may do what](#who-may-do-what)
+   and the [new defaults](#new-defaults-on-a-server): CORS and MCP servers on the host are off unless set.
 7. Rename the [setting keys](#renamed-setting-keys) (the old ones still work
    in @mc.version@ and log a warning).
 8. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
@@ -177,6 +178,8 @@ The types most programs name:
 | `EncryptionHelper` | `ai.mindconnect.common.util.encryption` | `SecretCipher` in `ai.mindconnect.common.crypto` |
 | `SharedLockStore` | `ai.mindconnect.taskqueue` (`mc-task-queue`) | `ai.mindconnect.sharedlock` (`mc-shared-lock`) |
 | `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
+| `ParamFormFields` | `ai.mindconnect.workflow.admin.ui` (`mc-workflow-admin-rest`) | `ai.mindconnect.workflow.step.form` (`mc-workflow-step-form`) |
+| `DomainException.notFound(entity, id)` | `ai.mindconnect.common` | `NotFoundException.of(entity, id)` in `ai.mindconnect.common`, a `DomainException` with the code `NOT_FOUND` |
 
 `ToolFactory` and `MultiToolProvider` are one interface, `ToolProvider`: it names its tools in
 `toolNames()` (was `name()` of a factory) and builds one with `Optional<Tool> create(ToolRequest)`,
@@ -195,6 +198,12 @@ missing, and the `Optional` ones are `find(Class)` and `findString(key)`.
 Rename `get` → `find` and `getString` → `findString` first, then `require` →
 `get` and `requireString` → `getString`. An own `ToolEnvironment` implements
 `find` and `findString`.
+
+An unknown id is one exception, `ai.mindconnect.common.NotFoundException` (REST: `404 not_found`):
+an unknown session or turn throws it where 0.8.4 threw `IllegalArgumentException`
+(`SessionManagement.getSession` and the other session calls, `SessionService`, `TurnService`), and
+`AgentManagement.delete` of an unknown agent throws it too. `PluginRegistry.get` and
+`ToolEnvironment.get` throw `IllegalStateException`: a missing service is a wiring error.
 
 `LlmConfig` is written with `LlmConfig.of(name, provider, model)` and its
 `with…` methods; the static factories `claude(…)`, `lmStudio(…)`, `ollama(…)`,
@@ -242,8 +251,9 @@ bean (`mc-jackson-plugin`) still changes the runtime's mapper.
 
 The runtime's services are no Spring beans. The starter's beans are
 `LocalManagementRuntime` (also injected as `ManagementRuntime`),
-`ThreadBoundScopeSupplier` and `PluginRegistry`, beside `ObjectMapper`,
-`JsonMapperFactory` and, under Postgres, the data source `mindconnectDataSource`.
+`ThreadBoundScopeSupplier` and `PluginRegistry`, beside `JsonMapperFactory`, the
+runtime's `ObjectMapper` under the qualifier `mindconnectObjectMapper` only, and,
+under Postgres, the data source `mindconnectDataSource`.
 Inject the runtime and call its getter or `runtime.get(X.class)` /
 `runtime.find(X.class)`. The other way round, a service of your own reaches the
 runtime through a `Plugin` bean that provides it, or through a
@@ -285,6 +295,28 @@ session" (`approveForSession`, formerly `approveAlways`) is remembered for the
 session everywhere, also in the directory runtime, which no longer writes it into
 `settings.json`. The whole decision: [who may call a tool](./approvals.md#which-calls-ask).
 
+## Renamed tools and parameters
+
+| 0.8.4 | @mc.version@ |
+|---|---|
+| `read_document` | `document_read`; needs only `path`, and reads from the first page on without a range |
+| `read_document_section` | `document_section_read` |
+| `grep_document` | `document_grep`; `context_lines` → `context`, `case_sensitive` → `ignore_case` (the opposite; default `true`) |
+| `web_read`, `web_read_browser`: `createLinkList` | `create_link_list` |
+| `web_search`: `max_results` | `limit` |
+| `vector_search`: `top_k` | `limit` |
+
+`mail_read` requires `id`.
+
+Stored data is renamed for you ([data migrations](#data-migrations), `tools-and-parameters-renamed`):
+the bindings and instructions of stored agents and of the agent copy each session keeps, a session's
+approved and activated tools, stored skills, workflows, the operator's tool settings, users' own
+tools and grants. A session's earlier messages keep the old names, and the tools still accept the
+former parameter names.
+
+Rename by hand what no migration reaches: `mindconnect.tools.disabled`, agent and skill files on
+disk, permission rules in a `settings.json` or in code, and your own code.
+
 ## Who may do what
 
 One access policy now decides who may read, use, change or manage sessions,
@@ -306,10 +338,11 @@ UI; its Java services checked nothing. The rules, groups and settings:
   for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)`,
   `callAsSystem(…)` or `runIn(Scope.system(namespace), …)`.
   `ScopeSupplier.fixed(…)` is gone: `withHome(…)`, `local()` or `strict()`.
-  A thread no longer inherits the scope bound on the thread that started it:
-  hand work for another thread its scope with
-  `ThreadBoundScopeSupplier.wrap(…)`, or bind there with `runIn(scope, …)`
-  ([what crosses threads](./scope.md)).
+  As in 0.8.4, a thread started while a scope is bound inherits it, and a
+  thread created elsewhere — a pool's thread that exists already — does not:
+  hand it work with `ThreadBoundScopeSupplier.wrap(…)`, or bind there with
+  `runIn(scope, …)`
+  ([what crosses threads](./scope.md#running-code-in-another-scope)).
   The checks are an optional plugin: `.without(AccessPlugin.class)` checks
   nothing, as in 0.8.4, and `SessionRuntimeBuilder` and `AgentLoopBuilder` never
   install it.
@@ -333,6 +366,8 @@ UI; its Java services checked nothing. The rules, groups and settings:
 | A `${VAR}` in a config or workflow written in the Admin UI | reads the user's and the namespace's variables, and of the server's only the names the seed configs use ([the list](./environment-variables.md#which-server-variables-a-var-may-read)) | `MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES`: more names, comma-separated, or `*` |
 | A tool a user added to their own chats | stays out unless it only reads (`web_search`, `file_read`, `mail_read`, …) or an admin ticks **Users may add** in its settings ([tools per user](./tools-per-user.md#a-tool-switched-on-for-one-user)) | tick **Users may add** for the tool |
 | A tool's `baseDir` (`mindconnect.tools.namespace-confined`, default `true` in the code; the shipped apps set it to `false` without a profile, for your own machine, and to `true` in their `server` profile) | must lie inside `<data.base-dir>/<namespace>/`; one elsewhere is ignored with a warning | move the files there, or `MC_TOOLS_NAMESPACE_CONFINED=false` |
+| A browser page on another origin calling the REST API (`mindconnect.cors.allowed-origins`) | refused: the default is empty, pages of the server's own origin only (0.8.4: `*`); `GET /api/version` still answers every origin | list the origins, `MINDCONNECT_CORS_ALLOWED_ORIGINS=https://a.example,https://b.example`, or `*` |
+| MCP servers registered as a local process or a container (`mindconnect.mcp.allow-process`, `mindconnect.mcp.allow-docker`) | do not start: both default to `false`, with sign-in or without (0.8.4: on while sign-in was off) | `MINDCONNECT_MCP_ALLOW_PROCESS=true`, `MINDCONNECT_MCP_ALLOW_DOCKER=true` |
 | An extension's route outside `/admin/<id>/`, `/ext/<id>/` and `/api/<id>/`, such as `/api/jobs/**` | ignored and reported on the Extensions page; an extension's REST API moves to `/api/<id>/…` ([route homes](./extensions.md#route-homes)) | none |
 
 ## Renamed setting keys
@@ -395,7 +430,7 @@ config you stored yourself is not changed.
 
 ## REST and SSE
 
-Four rules changed for every endpoint under `/api` of the [REST API](./rest-api.md#conventions)
+Five rules changed for every endpoint under `/api` of the [REST API](./rest-api.md#conventions)
 (not for `/api/workflows` and not for `/v1`):
 
 | | 0.8.4 | @mc.version@ |
@@ -404,6 +439,7 @@ Four rules changed for every endpoint under `/api` of the [REST API](./rest-api.
 | An enum value, written and read | upper case (`ACTIVE`, `SPEECH_TO_TEXT`) | lower case with underscores (`active`, `speech_to_text`), read in that spelling alone: any other is a 400 `invalid` that names the values there are |
 | A refused request | `{"error": …}`, plain text, an empty body, Spring Boot's error body, `{error, maxFileSize, maxRequestSize}` for a 413, `{status, error, message}` for a 401 or 403 of the sign-in | one body, `{error, code}`, with the codes `invalid`, `unauthorized`, `forbidden`, `not_found`, `turn_not_running`, `stale_version`, `name_taken`, `read_only`, `unfinished_turn`, `wrong_kind`, `too_large`, `not_configured`, `failed` ([REST API](./rest-api.md#refusals)) |
 | A field of a stream frame that is not set | sent as `null` | left out |
+| A key a request body does not have | ignored (a `userId` in `POST /api/sessions`) | a 400 `invalid` that names the key |
 
 Stored data keeps its form and needs no migration: session files and stores still hold the enum
 names in upper case, only HTTP bodies and stream frames are spelled anew.
@@ -415,12 +451,22 @@ What was renamed or removed:
 | `GET /api/sessions/{id}/history` | `GET /api/sessions/{id}/messages` |
 | `POST /api/sessions/{id}/chat` with a text body of any content type | JSON alone, `{message, parts?}`; another content type is a 415 `invalid` |
 | `POST /api/llm-configs` creates, or replaces the config of the `id` in the body | `POST /api/llm-configs` always creates and answers the stored config; `PATCH /api/llm-configs/{id}` changes one by merge patch |
-| `GET /api/sessions/{id}/stream?afterSeq=`, `GET /api/transcriptions/{id}/events?afterSeq=` | `?lastSequence=` |
+| `GET /api/sessions/{id}/stream?afterSeq=` | `?lastSequence=` |
+| `GET /api/transcriptions/{id}/events?afterSeq=`, announced as `eventsUrl`; `channelId` in the job | `GET /api/transcriptions/{id}/stream?lastSequence=`, announced as `streamUrl`; no `channelId`; every frame carries its `sequence`; a job waiting on other tasks is `queued`, never `suspended` |
+| `DELETE /api/sessions/{id}/chat` cancels the turn | `POST /api/sessions/{id}/cancel` |
+| `GET /api/sessions/{id}/memory` | `GET /api/sessions/{id}/working-memory` |
+| `GET`, `POST /api/sessions/{id}/files`; `DELETE …/files?file=` with an id or a name | `GET`, `POST /api/sessions/{id}/attachments`; `DELETE …/attachments/{name}`, by name alone |
+| `POST /api/vector-stores/templates` creates or replaces a template | `PUT /api/vector-stores/templates/{name}`; an index likewise, `PUT /api/vector-stores/indexes/{name}` |
 | `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | `?fromSequence=&toSequence=` |
-| session stream frame `seq`; `attached` frame `firstBufferedSeq`, `latestSeq` | `sequence`; `firstBufferedSequence`, `latestSequence` |
+| session stream frame `{seq, turnId, run, event}`; chat stream frame bare, `{type, …}` | both streams `{sequence, turnId, event}`; `run` is gone |
+| `attached` frame bare, with `firstBufferedSeq`, `latestSeq`, `liveRun`; `incomplete` frame bare, with `turnId` | wrapped too: `{event: {type: "attached", firstBufferedSequence, latestSequence, liveTurnId, interruptions}}` and `{turnId, event: {type: "incomplete", interruptions}}`, both without `sequence`; `liveRun` is gone |
+| `error` frame with the message in `text`; `sub_agent_started` with `depth` | `{type: "error", error, code: "failed"}`; no `depth` |
 | `tool_call_result`, `tool_call_failed`: `durationMs` | `durationMillis`, left out where nobody measured it |
 | `sub_agent_done` with `finalText`; `sub_agent_error` for a failed sub-agent | `sub_agent_done` for every sub-agent that is over, with `status` (`completed`, `incomplete`, `cancelled`, `failed`), its answer in `text` and, when it failed, `error` |
-| `POST /api/sessions/{id}/files`: 200 with `status: "failed"` and `error` when attaching failed; 400 for an unknown `fileId` | 500 `failed`; 404 `not_found` |
+| attaching a file: 200 with `status: "failed"` and `error` when it failed; 400 for an unknown `fileId` | 500 `failed`; 404 `not_found`; an attached file answers `{file, store, message}`, without `status` |
+| a file's `contentType`, `size`, `creator` (`/api/files`) | `mediaType`, `sizeBytes`, `userId`, wherever the API answers a file: `id` or `fileId`, `name`, `mediaType`, `sizeBytes`, `createdAt`, `userId` |
+| `GET /api/llm-configs/providers`: `name` | `provider` |
+| `POST /api/llm-configs/{id}/test`: `errorMessage`, `durationMs` | `error`, `durationMillis` |
 | `/v1/responses`: `incomplete_details.reason` `max_tool_calls` for the agent's round cap | `max_rounds` |
 
 New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}/fork` and
@@ -448,7 +494,9 @@ New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}
 - `PUT /api/sessions/{id}/working-dir` is `PUT /api/sessions/{id}/directories`, with
   `workingDirectory` and `additionalDirectories` in the body (they were `workingDir`
   and `additionalDirs`).
-- `DELETE /api/sessions/{id}/files` detaches by `?name=` (was `?file=`, an id or a name).
+- A vector store answers `template` and `userId` (were `templateName`, `owner`); search hits
+  name their entry `id`, `type`, `source`, `container`, as the selector of a search does (were
+  `entityId`, `entityType`).
 - `POST /api/vector-stores/stores/{name}/chunks` is gone: write a text with
   `PUT /api/vector-stores/stores/{name}/documents/{id}`.
 - `GET /api/sessions/{id}/messages` (was `…/history`) answers with the session's messages:
@@ -465,18 +513,19 @@ New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}
   (`completed`, `incomplete`, `cancelled`), for an incomplete one why as `incompleteReason`
   (`max_output_tokens`, `max_rounds`), and the turn's answer as `text`. `GET /api/sessions/{id}/stream` closes a cancelled turn
   with that `done` frame and a failed one with an `error` frame, so a second
-  client attached to the session learns that the turn is over. New frames: `steered`, and for what a tool call asks — an approval, a
+  client attached to the session learns that the turn is over. New frames: `steered` (`text`, `messageId`), and for what a tool call asks — an approval, a
   question of `ask_user` — `interruption_requested` and `interruption_resolved` (`status` `approved`,
   `rejected`, `timed_out`, `answered`) in place of the approval frames. `GET /api/sessions/{id}/interruptions`
   lists the open questions of the whole session tree and `POST …/interruptions/{interruptionId}/answer`
   answers one, in place of `…/approvals` ([REST API](./rest-api.md#interruptions)).
 - An approval is answered with a JSON body, no longer with `?approved=&scope=`:
-  `{"approved": true}`, with `"remember": true` for the rest of the session (was
+  `{"approved": true}`, with `"remember": "session"` for the rest of the session (was
   `scope=session`), `{"approved": false, "text": "…"}` to reject, `{"text": "…"}`
   for a question. The answer is `{turns, notDelivered}`: 200 when delivered, 404
   when nothing waits under that id. `POST …/approvals/{callId}/continue` is gone
   and the answer has no stream: the turn goes on on `GET /api/sessions/{id}/stream`.
-  The `incomplete` frame lists `interruptions` (was `pendingApprovals`).
+  The `incomplete` frame lists `interruptions` (was `pendingApprovals`); each carries its `id`,
+  which the answer names, and the `call` that waits with its `arguments`.
 - `tool_call_started`, `tool_call_result` and `tool_call_failed` carry the call's
   `callId`. The frames
   `reviewing`, `reviewer_decision`, `response_revised` and `sub_agent_error` are no
@@ -505,6 +554,8 @@ recorded in `mc_migration` (Postgres) or `<data>/<namespace>/system/migrations/`
 | `stored-keys-follow-java-names` | renames stored keys to the Java names: in a session's metadata `workingDir`, `additionalDirs`, `attachedFiles` to `workingDirectory`, `additionalDirectories`, `attachments`; in an agent's metadata (stored agents and sessions) `callableByAgents`, `responseReviewers` to `callable`, `reviewers`; in a tool binding `agentToolId` to `toolBindingId` and, in its overrides, `params`, `requiredParams` to `fixedParameters`, `requiredParameters`. Queued tasks are not rewritten; the old keys are still read |
 | `workflow-steps-by-type-id` | rewrites stored workflow definitions so each step names its type by its id in `"type"` (`toolcall`, `foreach`, …) instead of by its Java class in `"@class"`; a step class it does not know, such as one a plugin brings, keeps its class name as its `"type"`. Instances of halted runs hold no steps and stay as they are. The old form is still read, so workflows from a registry package or a file written by hand keep loading |
 | `memory-window-the-agent-form-wrote` | removes the memory setting `{"strategy": "window"}` (that key alone) from stored agents and from the agent copies sessions keep, a chat's own settings and sub-agent sessions included: the admin UI's agent form wrote it for an agent without a setting whenever it was saved, so without it such an agent gets the default, `compact`. A `window` with any other key, such as `maxMessages`, was chosen and stays. Queued turns are not rewritten |
+| `tools-and-parameters-renamed` | the [renamed tools and parameters](#renamed-tools-and-parameters) under their new names in stored agents, the agent copies and tool lists sessions keep, stored skills, workflows and the operator's tool settings; messages already in a session's history keep the old names |
+| `tools-and-parameters-renamed-installation` | the same in the tools users keep in their own account and in a namespace's grants on one tool; a grant on a pattern is left as written |
 | `tool-calls-follow-java-names` | in each tool call of a stored message, `name` becomes `toolName` |
 | `inline-media-follows-java-names` | in an inline media source of stored messages and of messages waiting to steer, `data` becomes `base64Data` |
 | `steering-text-becomes-content` | a message waiting to steer that kept its words in `text` gets them as `content` |

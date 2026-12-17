@@ -45,7 +45,8 @@ public final class PgSessionRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(SessionRepository.class,
-                () -> new PgSessionRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
+                () -> new PgSessionRepository(sql.get(), registry.get(ScopeSupplier.class),
+                        AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))).initSchema());
         // …
     }
 }
@@ -98,8 +99,9 @@ public interface DataSourceService {
 ```
 
 `HikariDataSourcePlugin` provides it. It creates one HikariCP pool per name on first use, configured
-by the `DataSourceSetting` of that name (`url`, `username`, `password`, `poolSize`). In Spring, the
-default is the application's own pool.
+by the `DataSourceSetting` of that name (`url`, `username`, `password`, `poolSize`). In Spring the
+default is the same: a pool of the runtime's own from `mindconnect.datasource.*` (the bean
+`mindconnectDataSource`), not the application's `DataSource`.
 
 ## One adapter, many namespaces
 

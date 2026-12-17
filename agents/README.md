@@ -70,9 +70,7 @@ The loop knows no session and no management, the session and the tools know no
 management, and nothing outside `platform/` knows the platform. Spring lives in
 `platform/spring/` and nowhere else under `agents/`. The rules are held on the
 POMs (`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); their
-known exceptions are `mc-agent-tools-virtual-env` (its own Spring
-auto-configuration, a known gap) and `mc-extension-demo` (an extension compiled
-against the admin app's Spring).
+lists of exceptions are empty, and the demos are left out.
 
 A module's adapters lie beside it: `-api` holds interfaces and values only,
 `-file` keeps the data on files, `-pg` on Postgres. The default stores are on
@@ -94,7 +92,7 @@ operator imports LLM configs, agents, workflows and packages, each entry a
 decision a person makes: [website/docs/agents/registry.md](../website/docs/agents/registry.md),
 worked example: [`doc/registry-example/`](doc/registry-example/).
 
-Decisions: [doc/decisions](../doc/decisions/) (tool identity: 0001).
+Decisions: [doc/decisions](../doc/decisions/) (typed ids: 0001).
 
 ## Skills
 
@@ -132,7 +130,7 @@ ongoing projects, where to find things. An agent that has the `memory_write`
 tool keeps it current itself; one with only `memory_read` reads it. The
 names and one-line descriptions of the entries stand in the system prompt
 of every round, the content is read on demand. `default-chat` has all three
-tools. Entries live in `mc_user_memory` (Postgres) or as Markdown files
+tools (`memory_read`, `memory_write`, `memory_delete`). Entries live in `mc_user_memory` (Postgres) or as Markdown files
 under `<data>/<namespace>/memory/<user>/` (file persistence).
 
 An agent can also keep a memory of its own about each user — a secretary's

@@ -108,7 +108,7 @@ their dependencies.
       attach to / the session service, the store over a session and a message repository, and the
       core plugins: skills, tool search, sub-agents, guards, permissions. `mc-agent-session-taskqueue`
       runs the turns on the task queue (`TaskQueuePlugin`), `mc-agent-session-taskqueue-file` keeps that
-      queue on files (`FileTaskQueuePlugin`, so turns survive a restart); `mc-agent-plugins-standard` holds the
+      queue on files (`FileTaskQueuePlugin`, used where `task-queue.persistence=file`, so turns survive a restart); `mc-agent-plugins-standard` holds the
       plugins a runtime can leave out — memory, prompt, trace, review, title, attachments, tool results
     - `mc-llm-model-api` / `mc-llm-model-standard` / `mc-llm-gateway` (in `llm/`): what a model implements, called with an endpoint and a resolved request, never a config / our chat, embedding and transcription models per provider / the gateways (one per kind), which route by config name and merge the config's defaults with the request's overrides once
     - `mc-llm-model-catalog` (in `llm/`): which models a provider serves, for the config form
@@ -173,8 +173,8 @@ their dependencies.
     modules store domain objects as JSONB documents via `common/mc-jdbc`
   - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-session` builds the runtime
     with `ManagementRuntimeBuilder` and exports its beans; `mc-agent-starter-file` (default) and
-    `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
-    plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
+    `mc-agent-starter-postgres` bring the stores on files or in Postgres onto the class path, with
+    users and tokens (`mindconnect.persistence.kind` picks; the stores choose themselves in the runtime); `mc-agent-starter-namespace` the per-request scope;
     `mc-agent-starter-registry` and `mc-agent-starter-extension` wire the registry and the
     extensions (the libraries under `management/` carry no Spring), and the namespace starter
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
@@ -210,9 +210,8 @@ their dependencies.
   - `platform/` — delivery only: the protocol, REST, the screens, security, the CLI, the starters
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
     `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
-    POMs and `AgentsArchitectureTest` on the bytecode; the known exceptions,
-    `mc-agent-tools-virtual-env` and the Spring extension
-    `mc-extension-demo`, are listed there). Directly under `platform/` lie the
+    POMs and `AgentsArchitectureTest` on the bytecode; the list of exceptions there is empty,
+    the demos are left out). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
     `mc-agent-protocol-runtime`, `mc-agent-seeds` (the bundled initial data)
     and `mc-agent-command-app` (`mc`, the runtime
@@ -330,8 +329,9 @@ the thing to grep for.
   (CalDAV is one), `MailListViewFactory` for a new kind of mail list. Tools name an account
   `provider.key` or `all`; every state-changing action is a tool of its own so a binding
   can require approval.
-- **Persistence picks.** `mindconnect.persistence` selects `mc-agent-starter-file` (default)
-  or `mc-agent-starter-postgres`; both supply the `Persistence` plus users and tokens.
+- **Persistence picks.** `mindconnect.persistence.kind` (`file`, the default, `postgres` or `memory`) says
+  where the stores keep their data; `mc-agent-starter-file` and `mc-agent-starter-postgres` only bring
+  the stores, with users and tokens, onto the class path, where each chooses itself.
 - **One `ObjectMapper` per runtime**, injected; a class does not build its own.
 - **Definition : Instance** names the configured thing and the running thing
   (`AgentDefinition`, `SkillDefinition` for what is configured; `WorkflowInstance`, `StepInstance` for what runs).

@@ -174,15 +174,17 @@ mindconnect:
 ```
 
 Here every store is in Postgres, and the traces are in a second database. The Spring starter's
-default data source is the application's own pool; a named one is a pool of its own.
-`mindconnect.persistence.kind=postgres` without `mc-agent-starter-postgres` on the class path stops
-the start with a message naming it.
+default data source is a pool of the runtime's own, opened from `mindconnect.datasource.*` and handed to the application as the bean
+`mindconnectDataSource` where the application declares no `DataSource`; a `DataSource` bean of the application's
+own stays the application's and is not taken over (a `Plugin` bean that provides a `DataSource` gives the runtime one); a named one is a pool of its own.
+`mindconnect.persistence.kind=postgres` without the Postgres stores on the class path
+(`mc-agent-starter-postgres` in Spring) stops the start with a message naming `mc-agent-postgres-bundle`.
 
 ### In the shipped apps
 
 The shipped apps (the Admin UI, the agent server) read the default from environment variables, in
-the `start.sh` scripts from the git-ignored `mc.env`. Their `application.yaml` binds them to the
-former keys `mindconnect.persistence` and `mindconnect.postgres.*`, which are still read:
+the `start.sh` scripts from the git-ignored `mc.env`. Their `application.yaml` binds `MC_PERSISTENCE` to `mindconnect.persistence.kind` and `MC_POSTGRES_*` to
+`mindconnect.datasource.*`; the former keys `mindconnect.persistence` and `mindconnect.postgres.*` are still read:
 
 ```bash
 MC_PERSISTENCE=postgres                                   # default: file

@@ -21,7 +21,7 @@ An agent can call the agents its sub-agents name (`subAgents()` of its
 definition, set with `withSubAgents(…)`), and no others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them —
 unless its session brings agents of its own, as a project does (below).
-Agents marked `callableByAgents: false` — the runtime's own helpers, like the
+Agents marked `callable: false` in their metadata (formerly `callableByAgents`, still read) — the runtime's own helpers, like the
 title generator — are never callable, whatever an agent's sub-agents say.
 
 The sub-agents are one list on `AgentDefinition`: `withSubAgents(names)` sets the
@@ -97,10 +97,10 @@ lead's turn if one has not ended, otherwise as a new turn of the lead, as a
 `send_to_parent` message is; a turn that failed or was cancelled is reported
 the same way, as an error. A task of the queue waits for the turn and
 delivers the answer, so the delivery survives a restart where the task queue
-does (`FileTaskQueuePlugin`). `send_to_agent` to the session meanwhile is
+does (`FileTaskQueuePlugin` with `task-queue.persistence=file`). `send_to_agent` to the session meanwhile is
 steered into the running turn. An approval the background sub-agent needs is
 asked on its own turn, which waits for it; the lead's turn does not show it,
-but the lead's session does: its `SessionListener` is told `waiting(turn)` with the turn to answer
+but the lead's session does: its `SessionListener` is told `onWaiting(turn)` with the turn to answer
 ([Listening](./streaming.md#listening)),
 `TurnService.getOpenInterruptions(leadSession)` lists it, and
 `TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`

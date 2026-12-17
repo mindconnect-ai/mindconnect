@@ -116,10 +116,15 @@ public interface ToolProvider {
     default boolean isAvailable() { return true; } // disable when config is missing
     default String unavailableBecause() { … }   // why not, shown where the tool is listed
     default Optional<Schema> overridesSchema(String toolName) { return Optional.empty(); } // per-agent config knobs
-    default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); } // see below
+    default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); } // the user's own account
+    default Set<String> connectionProviders(String toolName) { return Set.of(); }  // accounts other providers declare
+    default Optional<ConnectionTester> connectionTester() { return Optional.empty(); } // the test button
+    default void releaseSession(SessionId sessionId) {} // let go of what is held for a session
     Optional<Tool> create(ToolRequest request); // empty: no tool for this request
 }
 ```
+
+The last four are in [Testing a connection](#testing-a-connection-and-more-of-toolprovider).
 
 `group()` decides where the tool appears in the Admin UI catalog and in the
 chat's tool picker. `overridesSchema(toolName)` describes the keys
@@ -130,7 +135,7 @@ UI can render a form for them.
 (`request.binding()`) — the same type an `AgentDefinition` lists in `tools()`
 (`mc-agent-loop-api`) — and whose call it is (`request.caller()`, an `Optional<ToolCallScope>`,
 empty where nobody calls in particular, such as a catalog). Besides `name()`
-and `deferred()` it reads what the agent set for the tool:
+and `deferred()` the binding says what the agent set for the tool:
 `binding.overrides()` (the agent's configuration, an empty map when it set
 none), `binding.description()` (an `Optional` of the agent's own text),
 `binding.needsApproval()` and `binding.maxResultChars()` (an `OptionalInt`).
@@ -262,7 +267,7 @@ needs from the `ToolEnvironment` in `bind(...)`, and reports `isAvailable()`
 based on whether those dependencies are present:
 
 ```java
-public final class TodoReadToolFactory implements ToolProvider {
+public final class TodoReadToolProvider implements ToolProvider {
 
     private TodoListService service;
 
@@ -297,13 +302,31 @@ env.findString("api-key");       // Optional<String>
 env.getString("base-dir");       // throws if missing
 ```
 
+A value the tool declares as a `Setting` constant of its own is read typed, with its default:
+`env.getSetting(Setting<T>)`. A program sets it with the builder's `setting(…)`, a server with the property
+`mindconnect.<key>` ([Settings a plugin declares](./plugins.md#settings-a-plugin-declares)). From
+`WebSearchToolFactory` (excerpt):
+
+```java
+public static final Setting<String> API_KEY = Setting.text("tools.tavily-api-key",
+        "the Tavily API key web_search searches with").defaultsTo("").asSecret();
+
+@Override public void bind(ToolEnvironment env) {
+    this.apiKey = env.getSetting(API_KEY);
+```
+
+For a tool that works on one service, extend `ServiceToolFactory<S>` (`mc-agent-tool-api`) instead of
+writing `bind`, `isAvailable` and `unavailableBecause` as above: it holds these three, and the shipped
+`TodoReadToolFactory` is written that way — `super(TodoListService.class, "TodoPlugin")`, and `service()`
+in `create`.
+
 A provider should request **only** what it uses — there is no shared
 god-context. If a required value is missing, return `false` from
 `isAvailable()` and the tool is quietly left out instead of crashing the agent.
 
-## Testing a connection, and more of `MultiToolProvider`
+## Testing a connection, and more of `ToolProvider`
 
-A factory or provider that declares a [`connectionSpec()`](./tools-per-user.md#running-on-the-users-own-account-connectionspec)
+A provider that declares a [`connectionSpec()`](./tools-per-user.md#running-on-the-users-own-account-connectionspec)
 may offer `connectionTester()`: a way to try a connection out without a tool call, the test button beside
 the form. Without one there is no button. A `ConnectionTester` gets the `ToolConnection` and answers
 `ConnectionTest.ok(message)`, `ok(message, account)` or `failed(reason)`; a refusal is an answer, not an
@@ -318,18 +341,17 @@ public Optional<ConnectionTester> connectionTester() {
 }
 ```
 
-A [`MultiToolProvider`](./tools-per-user.md#many-tools-from-one-source-multitoolprovider) has four more
-members, each with a default:
+Three more members matter mostly to a provider of
+[many tools from one source](./tools-per-user.md#many-tools-from-one-source), each with a default:
 
-- `String subgroup(String toolName)` — a finer rubric within `group()` for a provider that speaks for
-  several sources, such as one per MCP server; `null` (the default) for none. For display only.
+- `Optional<String> subgroup(String toolName)` — a finer rubric within `group()` for a provider that speaks for
+  several sources, such as one per MCP server; empty (the default) for none. For display only.
 - `void releaseSession(SessionId sessionId)` — lets go of what the provider holds for one session, such as
   a pooled connection or a started container. Called when the session is deleted, not at the end of a
   turn; it may be called more than once.
 - `Set<String> connectionProviders(String toolName)` — for a provider without a `connectionSpec()` whose
   tools run on accounts other sources declare, the providers of those accounts, so a screen can say
-  whether the user has one. The calendar tools answer this way.
-- `Optional<ConnectionTester> connectionTester()` — as on `ToolFactory`.
+  whether the user has one. The mail and calendar tools answer this way.
 
 ## Checklist
 

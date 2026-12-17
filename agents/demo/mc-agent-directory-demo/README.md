@@ -53,7 +53,7 @@ opens three sessions for the one user of the machine (`SessionSpec.LOCAL_USER`) 
 (`submit`). One `SessionListener`, given to `session.listen(listener)` of each `SessionHandle`, hears all three;
 each line is prefixed with the first characters of its session's id, so the turns are seen to
 interleave: each session's status as it changes, what its turn does, and its answer when the turn has
-ended (`ended(turn)`). It ends once the listener has heard each turn end.
+ended (`onEnded(turn)`). It ends once the listener has heard each turn end.
 
 ## The company's harness
 

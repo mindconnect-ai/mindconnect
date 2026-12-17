@@ -63,7 +63,7 @@ installation shares. The whole tree, as the file stores write it:
 ```
 
 Every folder a store opens (`system/` and each namespace) holds a `.mc-partition.lock`, held while
-the process runs. `system` is a reserved name, so no namespace can take that folder.
+the process runs. `system` is one of the [reserved names](#the-data-directory), so no namespace can take that folder.
 
 What a setting moves elsewhere:
 

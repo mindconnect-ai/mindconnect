@@ -92,26 +92,27 @@ practice the whole chain happens before the user sees a single token.
 
 ### What a rate limit looks like in the log
 
-Every 429/529 is logged with the config, the model, the provider's
-`Retry-After` hint, what happens next, and the provider's own error body — so
-the log says which of a dozen models was limited and whether anything is
-configured to deal with it:
+Every 429/529 is logged by the model with the provider, the model, the provider's
+`Retry-After` hint and the provider's own error body; the retry and the gateway
+then log what happens next, each naming the config:
 
 ```
-WARN  LLM RATE LIMIT (HTTP 429) from Anthropic — config 'claude-default',
-      model 'claude-sonnet-4-6', Retry-After 20 s; retrying up to 4 attempt(s),
-      then falling back to openai-default → gemini-default
+WARN  LLM RATE LIMIT (HTTP 429) from Anthropic — model 'claude-sonnet-4-6', Retry-After 20 s
       — provider said: {"type":"error","error":{"type":"rate_limit_error",…}}
 WARN  LLM rate limit (HTTP 429) for config 'claude-default'
       (model claude-sonnet-4-6), attempt 1/4 — retrying in 20000 ms (provider Retry-After)
+WARN  LLM rate limit (HTTP 429) exhausted after 4 attempt(s) for config 'claude-default'
+      (model claude-sonnet-4-6) — no attempt left
 WARN  LLM rate limit HTTP 429 on config 'claude-default' (model claude-sonnet-4-6)
       — falling back to 'openai-default' (model gpt-6-luna), fallback 1 of 2
 INFO  LLM fallback succeeded: config 'openai-default' (model gpt-6-luna)
       answered for rate-limited 'claude-default'
 ```
 
-`no fallback models configured` in that first line is the part worth grepping
-for: it is the case an admin can fix from the Admin UI.
+A config with neither retries nor fallbacks logs
+`retry is off and no fallback models are configured; the call fails` instead — the part worth
+grepping for: it is the case an admin can fix from the Admin UI. A 529 reads
+`LLM OVERLOADED (HTTP 529)` in the first line.
 
 ## Implementations
 

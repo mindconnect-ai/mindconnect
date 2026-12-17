@@ -149,7 +149,7 @@ such a session works in `<data.base-dir>/<namespace>/tools`.
 | `web_read` | Fetches and reads the full content of a specific URL as text (HTML converted to text). Public `http` and `https` pages only: loopback, private-network and link-local addresses are refused, redirects included, unless `mindconnect.tools.web.internal-addresses` is `true`. | — |
 
 `web_search` uses [Tavily](https://tavily.com). Provide the key via the
-`TAVILY_API_KEY` environment variable; without it the factory reports the tool
+`TAVILY_API_KEY` environment variable; without it the provider reports the tool
 as unavailable.
 
 ## Browser tool (`mc-agent-tools-web-browser`)
@@ -255,18 +255,19 @@ user has only one, and `all` where a listing spans them.
 | `mail_list` | Lists messages, newest first: headers and the start of the text. Narrowed with `folder`, `from`, `subject`, `text`, `since`, `before` and `unread_only`; paged with `limit` (default 20, at most 200) and `offset`. `everything` searches the whole folder at the provider instead of the newest messages the installation keeps. | no |
 | `mail_read` | Reads one message in full by `id` (and `folder`): sender, recipients, date, attachments and the text, `max_chars` of it (default 8,000, at most 40,000). | no |
 | `mail_attachment_read` | Reads the text of one attachment (`id`, `attachment_id`): text, CSV and HTML as they are, PDF, Word, Excel and other documents converted; `max_chars` (default 20,000, at most 100,000). | no |
-| `mail_attachment_fetch` | Copies one attachment (`id`, `attachment_id`) into the session's working directory, to `path` or `mail/<its name>`, and returns the path for the file and document tools. An existing file there is replaced. | no |
+| `mail_attachment_fetch` | Copies one attachment (`id`, `attachment_id`) into the session's working directory, to `path` or `mail/<its name>`, and returns the path for the file and document tools. An existing file there is replaced. | yes |
 | `mail_mark_read` | Marks the messages `ids` as read, or unread with `read: false`. | yes |
 | `mail_move` | Moves the messages `ids` to the folder `to` of the same mailbox. | yes |
 | `mail_delete` | Deletes the messages `ids`: they go to the mailbox's deleted-items folder. | yes |
-| `mail_send` | Sends an e-mail from a mailbox: `to`, `subject` and `body` (required), `cc`, and `html` for a formatted version. It leaves at once. | yes |
+| `mail_send` | Sends an e-mail from a mailbox: `to`, `subject` and `body` (required), `cc`, `html` for a formatted version, and `attachments`, files from the working directory (at most 20 MB together). It leaves at once. | yes |
+| `mail_draft` | Saves an e-mail in the mailbox's drafts folder without sending it; the parameters of `mail_send`, and `id` to replace an existing draft whole. | yes |
 | `mail_list_add` | Puts `messages` (each as `mail_list` gave it: `id`, `folder`, `account`) into the list on the user's screen, with a `title`. At most 5,000 are kept. | no |
 | `mail_list_remove` | Takes `messages`, or `ids`, out of that list again. | no |
 | `mail_list_show` | Shows the gathered list on the user's screen under a `title`, or another `list` by its id. | no |
 | `mail_view_current` | Says what the user is looking at: which list, its search, the page and the rows they ticked, with the ids. No parameters. | no |
 
 The last four are there only where the host keeps mail views (a `MailListViews` in the tool
-environment); a bare runtime has the first nine. A POP3 mailbox cannot move or delete.
+environment); a bare runtime has the first ten. A POP3 mailbox cannot move or delete.
 
 ## Calendar tools (`mc-agent-tools-calendar`)
 

@@ -92,7 +92,7 @@ turnService.cancel(turnId);                                         // stop it; 
 - `findSession(sessionId)` is empty when there is no such session; a session outlives the
   process only in a durable store (files, Postgres).
 - A turn outlives the process only on a durable queue: with sessions on files
-  (`dataDirectory(...)`), install `FileTaskQueuePlugin` too, and a turn
+  (`dataDirectory(...)`), install `FileTaskQueuePlugin` and set `task-queue.persistence=file` too, and a turn
   waiting for an approval is found by `turnService.findUnfinishedTurn(sessionId)` after a
   restart and answered with `resume` (see [On files](./persistence/files.md#turns-on-files)).
 - `steer` names the turn: the id `submit` returned, or the one
@@ -118,7 +118,8 @@ turnService.cancel(turnId);                                         // stop it; 
 `turnService.getWaitingMessages(sessionId)` lists the steering messages
 and follow-ups that wait, each with its `content` (`text()` joins its text parts);
 `withdrawMessage(sessionId, messageId)` and `withdrawAllMessages(sessionId)` take them back. Withdrawing returns `false` for a
-message already taken up or a follow-up that has started.
+message already taken up or a follow-up that has started. A `SessionHandle` has the same three for its
+session: `getWaitingMessages()`, `withdrawMessage(messageId)`, `withdrawAllMessages()`.
 
 An agent belongs to its session: a turn names the session and runs as the
 session's agent (`sessionService.changeAgent(…)` changes it). What plugins

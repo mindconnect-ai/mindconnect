@@ -56,7 +56,8 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
   sign-in, and a server of 0.8.4 or earlier, which has no such endpoint, counts
   as `1`.
 - **The runnable jars moved.** The Admin UI's and the CLI's `-exec.jar` are
-  assets of the GitHub release; Maven Central has the libraries only.
+  assets of the GitHub release; Maven Central has the libraries and the Admin UI's plain jar
+  (`mc-agent-admin-ui-app`, to build on), not the runnable ones.
 
 ## Security
 

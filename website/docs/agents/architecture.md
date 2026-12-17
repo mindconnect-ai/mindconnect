@@ -80,7 +80,8 @@ outcome says which and lists what the turn asks. A turn that failed is thrown
 as a `TurnFailedException`, whose `failure()` is a `TurnFailure` with a `kind` a
 program can act on — `RATE_LIMITED` (try later), `MODEL_UNAVAILABLE` (the provider
 is overloaded or down, after the config's retries and fallbacks),
-`MODEL_NOT_CONFIGURED`, or `OTHER` for anything the runtime does not tell apart —
+`MODEL_NOT_CONFIGURED`, `ANSWER_NOT_GIVEN` (a turn asked for a typed answer ended without one that fits),
+or `OTHER` for anything the runtime does not tell apart —
 and the `message` the turn keeps as its error. `model(LlmConfig...)` is the model of a program
 that states its configs in code, any provider's, through our models: an agent runs on
 the config its model settings name, one that names none on the first; it needs
@@ -119,9 +120,9 @@ try (LlmGatewayBundle llm = new LlmGatewayBuilder()
 | `promptRenderer(…)` | how instructions written as templates become what the model reads — `new PebblePromptRenderer()` of `mc-agent-loop-pebble`; without one instructions are read as written |
 | `promptVariable(name, value)` | a value the instructions may name, asked whenever they are rendered — the date, the user's name; as on `AgentLoopBuilder` |
 | `approvalMemory(…)` | where "allow for this session" is remembered; in memory by default |
-| `dataDirectory(Path)` / `setting(PersistenceSetting…)` | the sessions on files under the directory, or where the `PersistenceSetting` says — memory, files or Postgres, for every store or one ([Choosing where data is stored](./persistence/index.md)); the turns' task queue stays in memory unless a plugin such as `FileTaskQueuePlugin` provides another |
-| `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`) provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
-| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence/custom-store.md)), or the turns' queue on files (`FileTaskQueuePlugin`): each is a service a plugin provides in place of the in-memory default |
+| `dataDirectory(Path)` / `setting(PersistenceSetting…)` | the sessions on files under the directory, or where the `PersistenceSetting` says — memory, files or Postgres, for every store or one ([Choosing where data is stored](./persistence/index.md)); the turns' task queue stays in memory unless `task-queue.persistence` says otherwise: `file` with `FileTaskQueuePlugin` installed (`setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)`) |
+| `setting(Setting, value)` | a plugin's or tool's setting in code, such as `setting(SubAgentPlugin.MAX_DEPTH, 3)` — what an installation sets in its properties (`mindconnect.agent.sub-agents.max-depth`), ahead of every setting source; `null` leaves it to the sources and the default. Many values at once come from a `SettingSource` (`SettingSource.of(map)`), given with `settingSource(source)` or provided in the registry handed to `registry(…)`; `registry.settings()` lists every setting the plugins declared or the tools read (`SettingsDemo`) |
+| `plugin(…)` | anything else, see below — one hook without a class of its own with `Plugin.around(point, hook)`, `Plugin.before(…)`, `Plugin.after(…)`, and services without one with `Plugin.of(name, registry -> registry.provide(type, factory))`; also the scope of a host that serves several namespaces (a `ScopeSupplier`), a task queue of its own (a `TaskQueue`), sessions on files or in Postgres (`FileSessionRepositoryPlugin`, `PgSessionRepositoryPlugin`) or in a store of the program's own (see [a store of your own](./persistence/custom-store.md)), or the turns' queue on files (`FileTaskQueuePlugin`, used where `task-queue.persistence=file`): each is a service a plugin provides in place of the in-memory default |
 | `registry(PluginRegistry)` | the registry the plugins are installed in, for a host that asks it for what the plugins provide; started and closed by the runtime ([the registry of a runtime](./plugins.md#the-registry-of-a-runtime)) |
 | `without(Class)` | leaves a default capability out |
 
@@ -186,7 +187,7 @@ with `ManagementRuntimeBuilder` ([Many users and namespaces](./many-users.md)): 
 `LlmCallTracePlugin`, `ToolRegistryPlugin`, the directory plugins switched on, `ManagementPlugin`,
 the editing plugins (`AgentEditingPlugin`, `SkillEditingPlugin`, `VectorStoreEditingPlugin`),
 `AccessPlugin`, `SessionRetentionPlugin`, `AttachmentPlugin`, `ToolResultPlugin`, `TodoPlugin`,
-`UserMemoryPlugin`, the turns' task queue `FileTaskQueuePlugin`, the tool settings on files
+`UserMemoryPlugin`, the turns' task queue `FileTaskQueuePlugin` (used where `task-queue.persistence=file`), the tool settings on files
 (`FileToolRepositoryPlugin`, where the persistence is on files), `NamespacePlugin`, `UserPlugin`,
 `CredentialsPlugin` with `CredentialsJsonPlugin`, then the program's own `plugin(…)`. The stores of
 each area (sessions, agents, skills, traces, todo lists, user memories, the migration log,

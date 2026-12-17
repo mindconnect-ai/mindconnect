@@ -93,7 +93,7 @@ In the admin UI, open the agent's edit form. **Skills** is one of three:
 
 Through the REST API, the same setting is `definition.metadata.skills` on the
 agent, a list of names: no key is all skills, `[]` is none
-(see [the stored form](./agent-json.md#the-stored-form)).
+(see [Agent definition JSON](./agent-json.md#definitionmetadata)).
 
 In an agent file of the flat form it is one field — `mode` is
 `ALL`, `SPECIFIC` or `NONE`, and `names` counts for `SPECIFIC` only:

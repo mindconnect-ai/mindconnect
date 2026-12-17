@@ -227,6 +227,7 @@ registry.get(SessionManagement.class).listen(userId, event -> {
         case SessionLifecycleEvent.Renamed renamed -> rename(renamed.sessionId(), renamed.title());
         case SessionLifecycleEvent.StatusChanged changed -> badge(changed.sessionId(), changed.status());
         case SessionLifecycleEvent.Deleted deleted -> removeRow(deleted.sessionId());
+        default -> { }  // the family may grow in a minor release
     }
 });
 ```

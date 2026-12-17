@@ -9,12 +9,11 @@ The format of a file in
 [`initial-data/agent-definitions/`](./initial-data.md), one file per agent, and of an agent you
 write by hand. It is the form the store keeps a managed agent in: the keys are the names of the
 Java records (`ManagedAgent`, `AgentDefinition`, `ToolBinding`), so what an export writes reads
-back as it is. Enum values are written in lower snake case (`active`); any case is read, and a
-value that is none of them is refused with the values there are.
+back as it is (`AgentJson`). Enum values are read in any case: the seeds write `status` in lower case
+(`active`), an export writes it as the store keeps it (`ACTIVE`). A value that is none of them is
+refused with the values there are.
 
-This is the earlier flat form, which the seeds are written in. A file with a `definition` object is
-read as the stored form instead, the `ManagedAgent` as the stores keep it and an export writes it
-(`AgentJson`).
+A file without a `definition` object is read as [the earlier flat form](#the-earlier-flat-form).
 
 ## Example (trimmed)
 
@@ -120,8 +119,10 @@ approvals name the tool, never the alias ([who may call a tool](./approvals.md#w
 ## The earlier flat form
 
 A file without `definition` is read in the flat form the seeds had before @mc.version@: its fields
-side by side, under the names they had then. Every key below is still read; write new files in the
-form above.
+side by side, under the names they had then (`EarlierAgentJson`). Every key below is still read; write
+new files in the form above. Files are read as they are and not rewritten; what the stores keep is
+brought to the current keys by the [data migrations](./migration-from-0.8.4.md#data-migrations) at the
+first start.
 
 | Formerly (flat) | Now |
 |-----------------|-----|

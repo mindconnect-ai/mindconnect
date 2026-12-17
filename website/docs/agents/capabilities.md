@@ -48,7 +48,7 @@ with `plugin(...)` ([What an installation adds](./architecture.md#what-an-instal
 | Tools of the class path (`ToolProvider` by `ServiceLoader`) | through `builtInTools(...)` | same | same | the tool registry (`ToolRegistryPlugin`) | same |
 | MCP servers | `mcpServer(McpServer...)` | same | `toolResolver(McpToolResolver.of(...))` | `plugin(new McpGatewayPlugin())`: registered once, switched on per user | `mc-agent-starter-mcp` (in the bundle) |
 | Tool registry with operator settings | — | with `plugin(new ToolRegistryPlugin())` | not wired by this builder | yes: settings on files, `tools.disabled` | yes; the Admin UI's tool pages |
-| Tools per user | — | with plugins (`ToolRegistryPlugin`, `UserPlugin`; `UserMcpDemo`) | not wired by this builder | `userToolService()` on the runtime, for any user; `in(scope).ownToolService()` for the scope's user | where the application has a `UserToolService` bean; the Admin UI's tool tab |
+| Tools per user | — | with plugins (`ToolRegistryPlugin`, `UserPlugin`; `UserMcpDemo`) | not wired by this builder | `userToolService()` on the runtime, for any user; `in(scope).ownToolService()` for the scope's user | same, on the `ManagementRuntime` bean; the Admin UI's tool tab |
 | How an agent names its tools | `withTools(...)` / `withToolBindings(...)` of `AgentDefinition` for the `turnAgent(...)`; with `instructions(...)` instead, every tool | `withTools(...)` for the agent a session is opened with | same | same, also on stored agents | same |
 | An agent with no tool list gets | none of the program's tools; the skill and sub-agent tools where it has skills or sub-agents | same, and `tool_search` where it has deferred tools | same | same, plus the user's own tools and `view_attachment` once a file is attached | same as management |
 
@@ -86,7 +86,7 @@ What an agent says about one tool (`ToolBinding`), and where it takes effect.
 |---|---|---|---|---|---|
 | Skills in code | `skill(...)` | same | same | same | `SkillDefinition` beans |
 | Skills from directories (`SKILL.md`) | `skillDirectory(path)`, `skillResolver(...)` | same | `<home>/skills`, the project's `.mindconnect/skills`, `skillDirectory(...)` | `skillDirectory(dir)` or `home(dir)` | the user's directory (`agent.skills.user-dir`) and the project's (`userHomes()`) |
-| Stored skills | — | — | — | on files; no method on `ManagementRuntime` | `SkillRepository` bean; the Admin UI |
+| Stored skills | — | — | — | on files; no method on `ManagementRuntime` (`runtime.get(SkillRepository.class)`) | same; the Admin UI |
 
 ## Running a turn
 
@@ -105,7 +105,7 @@ handle comes from `runtime.in(scope).openSession(…)`, and whoever works by id 
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
 | Cancel | `loop.cancel(turnId)` | `cancel(turnId)` | same | same | same |
 | Turn waiting for an answer, same process | `loop.resume(turn, answers)` with the same journal: the question is a message there, the answer is written onto it | `resume(turnId, answers)`, which waits; `submitResume(turnId, answers)` and, for whatever waits in the session tree, `submitResume(sessionId, answers)`, which return what arrived (`AnswerDelivery`) | same | same | same |
-| Turn waiting for an answer, after a restart | with a `TurnJournal` that outlives the process: a loop made anew resumes the turn from it | with `dataDirectory(...)` and `plugin(new FileTaskQueuePlugin())` | — (the queue is in memory) | yes, on files; one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
+| Turn waiting for an answer, after a restart | with a `TurnJournal` that outlives the process: a loop made anew resumes the turn from it | with `dataDirectory(...)`, `plugin(new FileTaskQueuePlugin())` and `setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)`; without the setting the queue stays in memory | — (the queue is in memory) | with `setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)` (the plugin is installed; the queue is in memory unless set); one process per data directory | `mindconnect.task-queue.persistence=file` or `postgres` |
 | Finished turns cleaned up | — | their task-queue records are forgotten after `task-queue.retention`: 1 hour by default, in memory, on files and in Postgres; `0` keeps them | same | same | `mindconnect.task-queue.retention`, same default |
 
 ### The answer as a value
@@ -163,7 +163,7 @@ with an `IllegalArgumentException` that names the part.
 | List | — | `sessionService().getSessions(userId)` | same | `in(scope).sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `session.fork()`, a handle on the copy; `sessionService().createSession(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageWithChildSessions(id)` counts them | same | also `sessionManagement().getChildSessions(id)`, `getDescendantSessions(id)` | same |
-| Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteFrom(id, sequence)`, `deleteFrom(id, messageId)`, `deleteRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
+| Edit and delete | — | — (`getMessages(id)` reads) | — | `deleteMessagesFrom(id, sequence)`, `deleteMessagesFrom(id, messageId)`, `deleteMessagesInRange(id, from, to)` (refused for what a turn that has not ended wrote), `delete(id)` (cancels the session's unfinished turns), `changeAgent(id, agent)` | same |
 | Deleted after a time without activity | — | — (the session level has no delete) | — | `sessions.retention` (`SessionRetentionPlugin.RETENTION`); unset, 24 hours for sessions in memory, never for sessions on files or in Postgres | `mindconnect.sessions.retention`, same defaults |
 | Images and documents | `TurnMessage.user(List<ContentPart>)` | `turnService().run(TurnRequest.of(sessionId, List<ContentPart>))` | same | same, and `attachFile(id, attachment)` for the whole session | same |
 | Usage and cost | `TurnOutcome.usage()`, the `TurnUsage` event | `sessionService().getUsage(id)`, `getUsageWithChildSessions(id)`; cost with `LlmCostService` | same | same | same; the Admin UI shows usage and cost |

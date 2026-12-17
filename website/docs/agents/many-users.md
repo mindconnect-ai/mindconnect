@@ -61,7 +61,8 @@ data directory, `ManagementPlugin` over them, the tool registry with the tools o
 the built-in tools working in each session's working directory. It builds a
 `LocalManagementRuntime`, a `ManagementRuntime` (`mc-agent-management-api`) that stands on its own.
 `ManagementRuntime` is the one interface for every client: `agentManagement()`, `sessionManagement()`,
-`turnService()`, `accessManagement()`, `ownToolService()` (the caller's own tools), the
+`turnService()`, `accessManagement()`, `sessionWorkspaceManagement()` (a session's working memory and own
+directory by session id, as the handle's methods of the same name), `ownToolService()` (the caller's own tools), the
 installation-wide `userService()`, `userToolService()` (any user's own tools, by user id) and
 `namespaceService()`, `openSession(spec)`, `openSession(agentName)`,
 `openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)`, `scope()` (who it acts for) and `close()`. Every service
@@ -87,7 +88,8 @@ does — the directory policy, the default working directory and type, and the m
 apply — and hands out a `ManagedSessionHandle`: a `SessionHandle` that acts for the caller it was
 opened by, on any thread — `ask`, `run`, `submit`, `getMessages`, `listen`,
 and what the management does to a session: `fork()` (a handle on the copy), `rename(title)`,
-`useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Each is one call on a service of the
+`useAgent(agentId)`, `attachFile(attachment)`, `detachFile(fileName)`, `changeDirectories(directories)`,
+`findOwnDirectory()` (the directory the session always keeps), `getWorkingMemory()`, `compress()`, `delete()`. Each is one call on a service of the
 runtime, which refuses what the caller may not do (`AccessDeniedException`); whoever holds the handle
 binds no scope.
 `openSession(agentName)` opens the scope user's session on the stored agent of that name.
@@ -174,8 +176,9 @@ user; how sub-agents work is on [Sub-agents](./sub-agents.md).
 
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
 installed into it first comes before the installation's plugins; `scope(scopeSupplier)` replaces the calling thread's scope
-(a strict one, or one fixed namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
-instead of on files ([Persistence](./persistence/index.md)) (memory: the task queue too); `without(type)` leaves one of the
+(`ScopeSupplier.strict()`, or `ScopeSupplier.withHome(…)` for one namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
+instead of on files ([Persistence](./persistence/index.md)); the task queue is in memory unless
+`setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, …)` says `file` or `postgres`; `without(type)` leaves one of the
 installation's plugins out for a host that installs it itself; `preferPlugin(name, implementation)` chooses
 among plugins of one name ([alternatives](./plugins.md#alternatives-one-name-several-implementations)); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a

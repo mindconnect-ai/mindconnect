@@ -111,7 +111,7 @@ workspace; deleting it forgets nothing). The next call acquires the environment 
 
 `WorkspaceProvider` (`mc-agent-tool-api`) decides where a session's files and commands live. It has
 two methods: `files(scope, binding)` returns the `WorkspaceFiles` of a call, `commands(scope, binding)`
-the `CommandRunner`, or empty when the provider runs no commands. The tool factories ask it per call.
+the `CommandRunner`, or empty when the provider runs no commands. The tool providers ask it per call.
 Without one the tools work on this machine.
 
 The starter makes a `VirtualEnvWorkspaceProvider` bean and lists `WorkspaceProvider` as a service of

@@ -32,7 +32,7 @@ Two LLM configs, found by name:
 - **`speech-to-text`** turns the recording into text. A fresh installation
   is seeded with one (OpenAI's `whisper-1`).
 - **`text-to-speech`** speaks the answer. Also seeded: OpenAI's
-  `gpt-4o-mini-tts` with the voice `nova`. A config of type `TEXT_TO_SPEECH`
+  `gpt-4o-mini-tts` with the voice `nova`. A config of type `text_to_speech`
   takes `voice`, `response_format`, `instructions` (the speaking style) and
   `speed` as provider parameters.
 
@@ -127,7 +127,7 @@ spoken. Closing the connection while it is spoken stops it quietly.
 ### Transcribing and speaking with AssemblyAI {#assemblyai}
 
 Speech-to-text and text-to-speech can also go to
-[AssemblyAI](https://www.assemblyai.com/docs) (provider `ASSEMBLYAI`, both
+[AssemblyAI](https://www.assemblyai.com/docs) (provider `assemblyai`, both
 types only). For speaking see [below](#assemblyai-speaking). For transcribing,
 the config's model picks AssemblyAI's interface:
 
@@ -436,9 +436,9 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   size; a text frame (a command) may carry up to 65,536 characters.
 - **Sessions are the caller's.** `sessionId` must be a session the
   authenticated user may write in, as the access policy decides: by default
-  their own. One they may not see is `NOT_FOUND`, one they may see but not
-  write in `FORBIDDEN`, as the REST API answers them. An agent the policy
-  does not let them use is `FORBIDDEN` too. The connection stays open.
+  their own. One they may not see is `not_found`, one they may see but not
+  write in `forbidden`, as the REST API answers them. An agent the policy
+  does not let them use is `forbidden` too. The connection stays open.
 
 ## Answering by voice {#answering-by-voice}
 

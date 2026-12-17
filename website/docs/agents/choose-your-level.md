@@ -53,7 +53,7 @@ applications on the starter: see [REST API](./rest-api.md) and
 ## When to move up a level
 
 - You store the messages yourself and now want restarts to keep them, or want to list and fork conversations → **session**.
-- A turn waits for an approval and must outlive the process → **session** with `dataDirectory(...)` and `FileTaskQueuePlugin`, or **management**.
+- A turn waits for an approval and must outlive the process → **session** with `dataDirectory(...)`, `FileTaskQueuePlugin` and the setting `task-queue.persistence=file`, or **management** with the same setting.
 - You want a person to steer a running turn, queue a follow-up, or have sub-agents work in the background → **session**.
 - The set-up should come from `AGENTS.md`, skills, agents and `settings.json` in a home and a project, as for a coding agent → **directory**.
 - Several users or tenants, agents edited while sessions run on them, or tools switched on per user → **management**.
@@ -110,8 +110,8 @@ keep across a restart with `dataDirectory(...)`.
 [`mc-agent-management-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-management-demo),
 with the lines that print what the model is offered removed. The agent is
 stored in the installation, the session belongs to a user and runs on the
-stored agent as it was when the session began, and everything is on files under the data directory, a waiting
-turn included. The agent uses the one tool twice, each time under a name of
+stored agent as it was when the session began, and everything is on files under the data directory (a waiting
+turn too once `task-queue.persistence=file` is set; the queue is in memory otherwise). The agent uses the one tool twice, each time under a name of
 its own and with a parameter fixed in advance — what only a level with the
 tool registry applies:
 

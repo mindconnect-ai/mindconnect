@@ -141,7 +141,8 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 
 The `SettingSource` is provided in the registry before the runtime installs its plugins; the
 builder's `setting(…)` counts ahead of it, and `registry.settings()` lists every setting a plugin
-declared or a tool read. With `builtInTools(…)` the same values reach the built-in tools.
+declared or a tool read. With `builtInTools(…)` the same values reach the built-in tools. Without a
+registry of one's own, the builder's `settingSource(source)` hands the source over directly.
 
 Permission rules — which tools may run, ask or are refused — are on
 [Approvals and questions](./approvals.md#which-calls-ask); rules and model settings from

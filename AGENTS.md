@@ -28,8 +28,8 @@ working there. How the areas fit, the seams and the patterns with a name:
 - Everything that lands in the repository is English: code, comments, javadoc,
   docs, commit messages, PR titles and bodies. Conversation can be German.
 - No framework in an `-api` or base module or an engine. In `agents/`, Spring lives
-  under `agents/platform/spring/` and nowhere else (the few known exceptions are
-  listed in `LevelDependencyTest`); elsewhere Spring wiring only in a starter,
+  under `agents/platform/spring/` and nowhere else (held by `LevelDependencyTest`, whose
+  list of exceptions is empty; the demos are left out); elsewhere Spring wiring only in a starter,
   an `-app`, `-rest` or `-ui` module. Controllers are thin.
 - One responsibility per class; a name says what the thing is for (no
   `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,
@@ -68,7 +68,7 @@ a shared module, rebuild it before its dependents. Some tests skip themselves
 without their service (pgvector Postgres on 5433, an LM Studio model): a green
 run may mean "skipped", read the `Tests run:` and `Skipped:` counts. Tests
 that call a real, paid model — the `*LiveTest` classes of
-`mc-llm-model-standard` and `mc-agent-loop`, the OpenAI tests of
+`mc-llm-model-standard`, `mc-agent-loop` and `mc-agent-loop-builder`, the OpenAI tests of
 `mc-agent-protocol-openai` — run only when asked for on the command line,
 `mvn -f <module>/pom.xml test -Dlive.tests=true`, and then only with their
 switch and key in `mc.env` or the environment: `LLM_TEST=true` and the

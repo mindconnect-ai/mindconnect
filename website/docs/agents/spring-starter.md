@@ -300,13 +300,22 @@ Every other service of the runtime is asked of the runtime or the registry, not 
   `LocalManagementRuntime` for `in(scope)` and `scopeSupplier()`;
 - `PluginRegistry`, the registry the runtime's plugins are installed in;
 - the scope supplier, a `ThreadBoundScopeSupplier` (below);
-- JSON: `ObjectMapper`, `JsonMapperFactory`, the runtime's mappers;
+- JSON: `JsonMapperFactory`, and the runtime's `ObjectMapper` under the name `mindconnectObjectMapper`
+  (`SessionAutoConfiguration.OBJECT_MAPPER`), not a default candidate: only an injection point with
+  `@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)` gets it (below);
 - with `mindconnect.persistence.kind=postgres` the runtime's `DataSource` (`mindconnectDataSource`), unless
   the application has a `DataSource` bean.
 
 What a bean works with it gets from these: `runtime.agentManagement()`, `runtime.sessionManagement()`,
 `runtime.turnService()`, `runtime.get(SessionService.class)`, `registry.get(LlmConfigRepository.class)` —
 each acting in the calling thread's scope.
+
+The application's `ObjectMapper` stays the application's: Spring Boot's, made as `spring.jackson.*` says, or
+one of its own. An injection point of type `ObjectMapper` gets that one. The runtime's mapper is built from
+the modules its plugins contribute; neither Spring Boot's mapper nor `spring.jackson.*` change it, and the
+starters' controllers write with it, so what goes over the wire is the same whatever the application sets.
+To change the runtime's mapper, declare a `JsonMapperCustomizer` bean (`ai.mindconnect.jackson.plugin`); the
+starter contributes every such bean to the runtime.
 
 ## Scope, own beans and the start
 
@@ -486,8 +495,9 @@ com.example.audit.AuditAutoConfiguration
   other beans ([above](#the-beans-the-starter-exports)).
 - **Conditions.** `@ConditionalOnPersistence(Persistence.POSTGRES)` (package
   `ai.mindconnect.agent.starter.session.setting`) applies where `mindconnect.persistence.kind` is of that
-  kind; `@Conditional(UserStoreCondition.class)` where the installation keeps users somebody can sign in
-  as. The rest are Spring's: `@ConditionalOnProperty` for a switch, `@ConditionalOnWebApplication` and
+  kind; `@ConditionalOnUserStore` (same package) where the installation keeps users somebody can sign in
+  as — the file or Postgres starter under its kind, never under `memory`; in Java,
+  `PropertySetting.hasUserStore(environment, classLoader)` asks the same. The rest are Spring's: `@ConditionalOnProperty` for a switch, `@ConditionalOnWebApplication` and
   `@ConditionalOnClass(name = …)` for web parts and optional modules. For a value that may come from an
   empty placeholder, the virtual-env starter uses
   `@ConditionalOnExpression("!'${mindconnect.virtual-env.client.url:}'.isBlank()")`, since

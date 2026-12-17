@@ -46,8 +46,8 @@ reads a part depends on the model; the session keeps every part with the message
 returns a `StoredFile` with a generated id; `find`, `content`, `list`,
 `delete` work by id. Which chat or vector store uses a file is somebody else's
 association. Content access is stream-based, so consumers stay
-backend-agnostic — the built-in `filesystem` backend streams from disk
-(default `data/files`); an s3-style backend is a `FileStoreBackend`
+backend-agnostic — the built-in `file` backend (`file-store.persistence=file`; formerly `filesystem`) streams from disk
+(`<data.base-dir>/<namespace>/files`); an s3-style backend is a `FileStoreBackend`
 ServiceLoader drop away.
 
 The Admin UI's chat **file attachments** and the vector-store file upload run

@@ -78,7 +78,7 @@ namespace** button and for the offer of a namespace of one's own
 
 | Who | Sessions | Agents, tools, skills, LLM configs, workflows, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
 |---|---|---|---|---|
-| The system (no user) | everything | everything | everything | everything |
+| The system | everything | everything | everything | everything |
 | The owner | everything with their own sessions | — | — | — |
 | A user of the namespace | nothing of another user's | `READ`, `USE` | `READ`, `USE`, `WRITE` | `READ`, `USE` |
 | A manager (`namespace-manager`) | as a user | everything | everything | `READ`, `USE` |
@@ -259,8 +259,9 @@ and the `WorkflowDataRepository` ask the policy for each object, for the user of
 whoever obtains them, the SDK, the REST API, the Admin UI or a tool. Each write of a definition is
 checked and told to the audit in one step: created, changed, renamed, deleted. A test of the builder
 fails when a store that should be checked is handed out unchecked. The LLM configs and workflows a host
-hands its doors — the Spring beans `llmConfigService` and `workflowDataRepository` — answer, besides, only
-what the caller may `READ` (`ReadCheckedLlmConfigService`, `ReadCheckedWorkflowRepository`); the runtime
+hands its doors — made with `ReadCheckedLlmConfigService.of(registry)` and
+`ReadCheckedWorkflowRepository.of(registry)`, no longer Spring beans — answer, besides, only
+what the caller may `READ`; the runtime
 reads the registry's own, so a running session's model, a workflow tool and an ingestion are not filtered.
 What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
 that needs it "not found".
@@ -299,8 +300,8 @@ templates: an upload needs `WRITE` on the store and no right on the workflow, wh
 system. Its tool steps still run for the chat's user.
 
 What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
-`callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
-namespace of your choice — deleting a chat's store with its chat, for one. Code beside a checked service
+`callAsSystem(…)` run a body as the system of the current scope's namespace, `runIn(Scope.system(namespace), …)` in a
+namespace of your choice (`Scope.of(namespace)` is nobody, and is let do nothing) — deleting a chat's store with its chat, for one. Code beside a checked service
 that must see beyond the caller runs the same way.
 
 Deleting a namespace is its creator's alone, checked once by the `NamespaceService`; the purges that
@@ -401,7 +402,7 @@ What the runtime does for the whole namespace runs as the system and sees every 
 call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
 session, a caller's sub-agent sessions, the usage of a session with those under it, the turns under a
 session that is stopped. Code of your own that must see beyond the user runs with the `ScopeSupplier`'s
-`runAsSystem` or `callAsSystem`, binds `Scope.of(namespace)` around it with `runIn`, or lists through
+`runAsSystem` or `callAsSystem`, binds `Scope.system(namespace)` around it with `runIn`, or lists through
 `SystemSessionRepository.of(…)`.
 
 ## Replacing the policy
@@ -422,7 +423,7 @@ try (LocalManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
 Every decision of the default policy is told to each contributed `AccessAuditListener`, after it
 is made; a listener that fails changes no decision. `AccessDecision.reachesForeignResource()` says
 whether a user was let at what belongs to another user — with the refusals, what an audit trail
-keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
+keeps. A change to a namespace's groups or grants comes to `onChanged(AccessChange)`; a decision to `onDecided(AccessDecision)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
 `INFO`, and every refusal and every look at another user's resource at `DEBUG` (category
 `ai.mindconnect.namespace.access.service.AccessAuditLog`). A listener of your own:
 

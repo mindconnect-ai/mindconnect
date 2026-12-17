@@ -51,7 +51,9 @@ DataSourceSetting.of("jdbc:postgresql://db/app", "app", password)
 ```
 
 `HikariDataSourcePlugin` opens one HikariCP pool per data source on first use, shared by every
-store that works on it. In Spring the default data source is the application's own pool.
+store that works on it. In Spring the default data source is a pool of the runtime's own, opened from `mindconnect.datasource.*` and handed to the application as the bean
+`mindconnectDataSource` where the application declares no `DataSource`; a `DataSource` bean of the application's
+own stays the application's and is not taken over (a `Plugin` bean that provides a `DataSource` gives the runtime one).
 
 A store that names another data source (`persistence.<store>.datasource`) gets a pool of its own.
 A named data source takes what it leaves out from the default — `DataSourceSetting.of(url)` keeps
@@ -66,7 +68,8 @@ filters, sorts or lists by as ordinary columns beside it — the id, a namespace
 number, a timestamp. The document is the truth and the columns are the index; both are written in
 the same statement. The namespace column is part of every primary key and every query, so two
 processes bound to different namespaces can share one database. A document in the database is the
-same JSON the file store would have written, rendered by the runtime's `ObjectMapper`.
+same JSON the file store would have written, rendered by the runtime's `ObjectMapper` (in Spring the bean
+`mindconnectObjectMapper`, not the application's).
 
 | Table | Holds | Created by |
 |-------|-------|------------|
@@ -104,8 +107,8 @@ plugin of this repository creates — a host that builds the store calls its `in
 `mc_mail_view` and `mc_mail_view_import` (`mc-mail-views`). `mc_channel`, `mc_channel_event` and
 `mc_task_schedule` are schemas of `mc-task-queue-jdbc` the agent runtime does not use.
 
-`mc_conversation` and `mc_message`, where sessions were kept before, are no longer written; the
-migrations read them. The small JDBC layer underneath — `Sql`, `Row`, `DocumentTable` — lives in
+`mc_agent_definition`, `mc_agent_session`, `mc_message` and `mc_conversation_summary`, where the earlier
+runtime kept agents and sessions, are no longer written; the migrations read them. The small JDBC layer underneath — `Sql`, `Row`, `DocumentTable` — lives in
 `common/mc-jdbc`; the adapters are the `*-pg` modules beside their core module, the Spring wiring is
 `mc-agent-starter-postgres`.
 

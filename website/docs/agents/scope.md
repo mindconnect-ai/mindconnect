@@ -84,6 +84,9 @@ int sessions = scope.callIn(Scope.system(acme), () -> runtime.sessionManagement(
 
 What crosses threads:
 
+- A thread started while a scope is bound inherits the binding, a platform thread and a virtual one
+  alike. So the threads a call starts for its own work — a fresh virtual thread, a task of
+  `Executors.newVirtualThreadPerTaskExecutor()` — work where the call does.
 - A turn carries its scope in its queued task: namespace, user, the system mark, attributes and the
   token's groups. The worker binds them again, in another process too. A tool call and a
   sub-agent's turn act as the turn that started them.
@@ -91,11 +94,20 @@ What crosses threads:
 - The threads that warm the tools up at the start are handed the scope bound on the thread that starts
   them.
 
-What does not: any other thread. A binding belongs to its thread alone — a thread started while a
-scope is bound does not inherit it, neither a pool's nor a virtual thread. Hand it work with
-`ThreadBoundScopeSupplier.wrap(runnable)` or `wrap(callable)`, which capture the current scope, read
-the scope before the hop and bind it there with `runIn(scope, …)`, or use `in(scope)`. Unbound, the
-work runs in the home scope; with a strict supplier it fails.
+What does not: a thread that was created elsewhere — a pool's thread that exists already, such as
+one made at start-up, or the queue's task threads. A binding made later on the submitting thread does
+not reach it. Hand such a thread work with `ThreadBoundScopeSupplier.wrap(runnable)` or
+`wrap(callable)`, which capture the current scope; or read the scope before the hop and bind it there
+with `runIn(scope, …)`; or use `in(scope)`. Unbound, the work runs in the home scope; with a strict
+supplier it fails.
+
+Two consequences of the inheritance:
+
+- A pool that grows during a bound call keeps that call's scope on the new thread, for the work of
+  others too. Create pools at start-up, or hand them work through `wrap`.
+- A long-lived service thread — a loop, a scheduler, a sweeper — that is started from a bound thread
+  would keep that caller's scope. Start it with `Thread.Builder.inheritInheritableThreadLocals(false)`,
+  as the runtime's own service threads are.
 
 ## Namespaces
 
@@ -111,7 +123,8 @@ it. The record (`NamespaceDefinition`, in `runtime.namespaceService()`) says who
 
 - `create(id, displayName, creator)` makes an empty namespace with the creator as its only admin.
   `ensure(id, displayName, admins)` creates it only if it is missing and never changes one that exists.
-- An id matches `[a-z0-9][a-z0-9_-]{0,63}` and is none of `system`, `ns`, `api`, `admin`, `v1`.
+- An id matches `[a-z0-9][a-z0-9_-]{0,63}` and is none of the reserved ones (`NamespaceService.RESERVED`): `system`, `ns`, `api`, `admin`, `v1`,
+  `task-queue`, `home`, `code-exec`, `tools`. Only creating is refused; a namespace stored under one still loads.
   `new Namespace(…)` itself only refuses a blank name.
 - People are listed by e-mail in two lists, `admins` and `users` (`NamespaceRole.ADMIN`, `USER`).
   `invite`, `promote`, `demote`, `removeMember` and `leave` change them. Only the creator may `delete`.

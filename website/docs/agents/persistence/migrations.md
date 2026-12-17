@@ -56,7 +56,8 @@ it changes anything.
   The messages of a session keep the name a tool was called by, and the setting `tools.disabled` is
   configuration: rename the tools there yourself.
 
-Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
+`earlier-runtime` and `session-conversations` read the old data as it lies, without the classes that
+wrote it, and leave it where it is.
 
 Ten more, all of 0.9.0, rewrite stored documents to the form this version reads:
 

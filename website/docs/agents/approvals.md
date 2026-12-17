@@ -174,7 +174,9 @@ first — `turnService.listen(turnId, listener)`, or to the session — and answ
 given with `submit` is still in place.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
-and the details in its metadata — and the answer is written onto that message. A question is open
+and the details in its metadata (`TurnMessage.interruption(call, kind, details)`; `interruptionCall()` reads
+the call with its arguments, `interruptionKind()`, `interruptionDetails()` and `interruptionAnswer()` the rest) —
+and the answer is written onto that message. A question is open
 while it has no answer and its call still waits, so a restart finds it where it was. The call that
 asks waits by itself: the calls beside it run on, and each writes its result into the session the
 moment it ends. `getMessages` holds the questions; no model is sent one, nor the dispatch markers
@@ -207,9 +209,10 @@ one, which is told to wait as well. `BackgroundApprovalDemo` shows it, and
 [Listening](./streaming.md#listening) says who is told what.
 
 An interruption has one id, `Interruption.id()` — the id of the call that waits — which an answer
-names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. On the
-wire and in the stored events it goes out as `callId`; an event an older version stored under
-`requestId` reads back as well.
+names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. A stored
+event keeps it in its details as `callId`; an event an older version stored under
+`requestId` reads back as well. Over REST an interruption carries it as `id` (and its call as
+`call.callId`), an answer names it as `interruptionId`, and so does the `interruption_resolved` frame.
 
 When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 `REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after

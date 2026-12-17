@@ -7,7 +7,7 @@ sidebar_position: 9
 
 The Admin UI and the CLI ship the same set of agent definitions
 (`initial-data/agent-definitions/` of `agents/platform/mc-agent-seeds`) — the
-Admin UI adds one extra, `summarizer`, in its own resources. They're loaded on first start and you can edit or add to
+Admin UI adds one extra, `Summarizer`, in its own resources. They're loaded on first start and you can edit or add to
 them.
 
 An agent is *system prompt + LLM config + tools*. All of them reference the
@@ -36,15 +36,15 @@ end.
 |-------|--------------|-----------|
 | **web-researcher** | Focused web research; finds pages and delegates reading them to `url-reader`, returns structured findings. | `web_search`; calls `url-reader` |
 | **url-reader** | Reads **one** web page (static or JS-rendered) and returns only the relevant excerpts. | `web_read`, `web_read_browser` |
-| **verifier** | Adversarial check: given a claim and its evidence, tries to **refute** it. | `web_read`, `file_read`, `document_read`, `bash` |
+| **verifier** | Adversarial check: given a claim and its evidence, tries to **refute** it. | `web_read`, `file_read`, `grep`, `document_read`, `document_grep`, `bash` |
 
 ## Code & filesystem sub-agents
 
 | Agent | What it does | Key tools |
 |-------|--------------|-----------|
-| **explorer** | Read-only sweep of the filesystem/codebase to locate files and naming conventions. | `glob`, `file_list`, `file_read`, `bash` |
-| **code-analyst** | Read-only deep analysis: reads code and explains how it works. | `file_read`, `glob`, `file_list`, `bash` |
-| **file-finder** | Locates files by name, type or location hint. | `file_list`, `glob` |
+| **explorer** | Read-only sweep of the filesystem/codebase to locate files and naming conventions. | `glob`, `grep`, `file_list`, `file_read`, `bash` |
+| **code-analyst** | Read-only deep analysis: reads code and explains how it works. | `file_read`, `glob`, `grep`, `file_list`, `bash`, `file_edit` |
+| **file-finder** | Locates files by name, type or location hint. | `file_list`, `glob`, `grep` |
 | **document-analyst** | Answers questions over long documents (PDF, Word) using outline/grep/page-range tools. | `document_outline`, `document_grep`, `document_read` |
 
 ## Office sub-agents
@@ -57,26 +57,27 @@ end.
 
 | Agent | What it does |
 |-------|--------------|
-| **poet** | Crafts poems on any topic. |
+| **Poet** | Crafts poems on any topic. |
 
 ## Internal helpers
 
 Helpers for one text at a time. No agent is offered them as a sub-agent
-(`callableByAgents: false`), and the runtime's own titles and summaries need
+(`"callable": false` in `definition.metadata`), and the runtime's own titles and summaries need
 none of them:
 
 | Agent | What it does |
 |-------|--------------|
 | **conversation-summarizer** | Summarizes older turns of a conversation. |
 | **tool-summarizer** | Compresses a large tool result. |
-| **summarizer** | Writes concise Markdown summaries of any text it is given (Admin UI only). |
+| **Summarizer** | Writes concise Markdown summaries of any text it is given (Admin UI only). |
 | **title-generator** | Generates a short conversation title from the first message. |
-| **answer-relevance-checker** | Reviews a draft answer for relevance; runs where an agent names it in `responseReviewers`. |
+| **answer-relevance-checker** | Reviews a draft answer for relevance; runs where an agent names it in `reviewers` (`definition.metadata`). |
 
 ## Tools that ask first
 
 Of the bundled agents' tools, `bash`, `file_write`, `file_edit`,
-`process_kill`, `code_execute` and the `gmail_*` tools (every MCP tool) change
+`process_kill`, `code_execute`, the mail and calendar tools that send or change something
+(`mail_send`, `calendar_create`, …) and the `gmail_*` tools (every MCP tool) change
 something outside the conversation, so each call waits for your approval
 unless a permission rule allows it ([which tools ask
 first](./built-in-tools.md#which-tools-ask-first)): `coding-assistant`,
@@ -91,9 +92,10 @@ tool run unasked with `mindconnect.agent.tools.permission-mode=ALLOW`
 
 ## Skills
 
-`coding-assistant` and `default-chat` ship with [skills](./skills.md) set to
-all (`"skills": {"mode": "ALL"}`), which means every skill this installation, the user
-and the session's project have. It costs nothing while there are none: the
+`coding-assistant`, `default-chat` and the other agents whose file has no `skills` key in
+`definition.metadata` may load every [skill](./skills.md) this installation, the user
+and the session's project have; the internal helpers carry `"skills": []` (none), and
+`presentation-builder` names its one. It costs nothing while there are none: the
 `skill` tool is only added to an agent that actually has one to load, and the
 prompt's skills section only appears then. The Admin UI and the CLI seed two
 skills: `pull-request-review` as an example, so the screen is not empty on a fresh
