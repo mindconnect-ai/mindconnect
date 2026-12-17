@@ -9,7 +9,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -62,8 +61,8 @@ class SessionApiServiceTest {
                 NotDelivered.Reason.NOT_WAITING)));
         when(turnService.submitResume(any(SessionId.class), any())).thenReturn(taken, late);
 
-        assertThat(running.answerInterruption(session.id(), "c1", Map.of("approved", true))).isEqualTo(taken);
-        assertThat(running.answerInterruption(session.id(), "c1", Map.of("approved", true))).isEqualTo(late);
+        assertThat(running.answerInterruption(session.id(), "c1", new AnswerInterruptionRequest(true, null, null))).isEqualTo(taken);
+        assertThat(running.answerInterruption(session.id(), "c1", new AnswerInterruptionRequest(true, null, null))).isEqualTo(late);
     }
 
     @Test
@@ -73,7 +72,7 @@ class SessionApiServiceTest {
         when(turnService.submitResume(any(SessionId.class), any())).thenReturn(new AnswerDelivery(List.of(),
                 List.of(new NotDelivered(words, NotDelivered.Reason.WRONG_KIND))));
 
-        assertThatThrownBy(() -> running.answerInterruption(session.id(), "b1", Map.of("text", "go ahead")))
+        assertThatThrownBy(() -> running.answerInterruption(session.id(), "b1", new AnswerInterruptionRequest(null, null, "go ahead")))
                 .isInstanceOfSatisfying(ConflictException.class,
                         conflict -> assertThat(conflict.code()).isEqualTo(ApiError.Code.WRONG_KIND))
                 .hasMessage("Call b1 asks for a decision, not for a reply in words");

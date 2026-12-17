@@ -75,7 +75,7 @@ class ApprovalSmokeTest extends RunningApplication {
             turn.awaitClosed();
 
             assertThat(api.answer(session, eventOf(cards.get(0)).path("interruption").path("call").path("callId").asText(),
-                    Map.of("approved", true, "remember", true))).isEqualTo(200);
+                    Map.of("approved", true, "remember", "session"))).isEqualTo(200);
 
             sessionStream.await(type("done"));
             assertThat(sessionStream.types().stream().filter("interruption_requested"::equals))

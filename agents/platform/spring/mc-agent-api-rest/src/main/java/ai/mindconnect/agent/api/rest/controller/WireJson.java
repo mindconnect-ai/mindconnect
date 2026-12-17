@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonPropertyOrder;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.JsonToken;
@@ -15,6 +17,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.BeanDescription;
 import com.fasterxml.jackson.databind.DeserializationConfig;
 import com.fasterxml.jackson.databind.DeserializationContext;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.JsonDeserializer;
 import com.fasterxml.jackson.databind.KeyDeserializer;
@@ -28,7 +31,10 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
+import ai.mindconnect.agent.api.service.session.AnswerInterruptionRequest;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
@@ -39,7 +45,9 @@ import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
  * ({@code needs_approval}) and read in that spelling alone — an upper-case or unknown value is refused, naming
  * the values there are. A message's {@code type} and an image part's {@code detail} are spelled so too, though the
  * session files keep them in upper case. A standard LLM provider ({@code openai}) likewise, while a stored config
- * names it {@code OPENAI}; a provider of the application's own ({@code scripted}) keeps its id. Only what goes over HTTP is written so: the stores keep the host's mapper
+ * names it {@code OPENAI}; a provider of the application's own ({@code scripted}) keeps its id. An interruption
+ * carries its {@code id}, and an answer that holds for the session says {@code remember: "session"}, kept as
+ * {@code true}. A body is read strictly: a key its record does not have is refused. Only what goes over HTTP is written so: the stores keep the host's mapper
  * and their converter, so what they hold — and every installation's data — stays as it is. Here beside the
  * controllers, which read and write with it, so that they need nothing of the auto-configuration that creates them.
  */
@@ -53,9 +61,11 @@ public final class WireJson {
 
     public static ObjectMapper of(ObjectMapper host) {
         if (host instanceof JsonMapper json) {
-            return json.rebuild().enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE).addModule(spelling()).build();
+            return json.rebuild().enable(EnumFeature.WRITE_ENUMS_TO_LOWERCASE)
+                    .enable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).addModule(spelling()).build();
         }
-        return host.copy().configure(EnumFeature.WRITE_ENUMS_TO_LOWERCASE, true).registerModule(spelling());
+        return host.copy().configure(EnumFeature.WRITE_ENUMS_TO_LOWERCASE, true)
+                .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, true).registerModule(spelling());
     }
 
     /** The one spelling of an enum value on the wire: its name in lower case. */
@@ -127,9 +137,25 @@ public final class WireJson {
                 Map<String, Object> json = new LinkedHashMap<>(MESSAGES.toJson(message));
                 json.put("type", wireName(message.type()));
                 json.put("content", wireParts(message.content()));
+                if (message.metadata().get("answer") instanceof Map<?, ?> answer) {
+                    Map<String, Object> metadata = new LinkedHashMap<>(message.metadata());
+                    metadata.put("answer", wireAnswer(answer));
+                    json.put("metadata", metadata);
+                }
                 provider.defaultSerializeValue(json, out);
             }
         });
+        module.addSerializer(InterruptionAnswer.class, new StdSerializer<>(InterruptionAnswer.class) {
+            @Override
+            public void serialize(InterruptionAnswer answer, JsonGenerator out, SerializerProvider provider)
+                    throws IOException {
+                Map<String, Object> json = new LinkedHashMap<>();
+                json.put("interruptionId", answer.interruptionId());
+                json.put("answer", wireAnswer(answer.answer()));
+                provider.defaultSerializeValue(json, out);
+            }
+        });
+        module.setMixInAnnotation(Interruption.class, InterruptionWithId.class);
         module.addSerializer(ContentPart.class, new StdSerializer<>(ContentPart.class) {
             @Override
             public void serialize(ContentPart part, JsonGenerator out, SerializerProvider provider)
@@ -153,6 +179,22 @@ public final class WireJson {
             }
         });
         return module;
+    }
+
+    /** An answer as the wire spells it: {@code remember: true} as {@code "session"}. */
+    private static Map<Object, Object> wireAnswer(Map<?, ?> answer) {
+        Map<Object, Object> wire = new LinkedHashMap<>(answer);
+        if (Boolean.TRUE.equals(wire.get("remember"))) {
+            wire.put("remember", wireName(AnswerInterruptionRequest.Remember.SESSION));
+        }
+        return wire;
+    }
+
+    /** An interruption with its {@link Interruption#id()}, which names it in an answer. */
+    @JsonPropertyOrder({"id"})
+    private abstract static class InterruptionWithId {
+        @JsonProperty(value = "id", access = JsonProperty.Access.READ_ONLY)
+        abstract String id();
     }
 
     private static boolean namedByJava(DeserializationConfig config, BeanDescription description) {

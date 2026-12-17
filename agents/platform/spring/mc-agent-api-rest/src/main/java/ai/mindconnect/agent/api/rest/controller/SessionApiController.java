@@ -30,6 +30,7 @@ import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
+import ai.mindconnect.agent.api.service.session.AnswerInterruptionRequest;
 import ai.mindconnect.agent.api.service.session.StartSessionRequest;
 import ai.mindconnect.agent.api.service.session.SubmitTurnRequest;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -295,7 +296,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Answer an interruption",
             description = "The body is a decision on a tool approval — {approved, remember?, text?}: allow "
-                    + "once, allow the tool for the rest of the session (remember, only with true), or reject "
+                    + "once, allow the tool for the rest of the session (remember: \"session\", only with true), or reject "
                     + "with a note for the model (text, only with false) — or a reply in words to every other "
                     + "kind — {text}, which becomes the call's result. No stream: the turn goes on the moment "
                     + "the answer arrives, seen on the session's event stream. The response says what became "
@@ -307,7 +308,7 @@ public class SessionApiController {
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,
                                                              @PathVariable String interruptionId,
-                                                             @RequestBody Map<String, Object> answer) {
+                                                             @RequestBody AnswerInterruptionRequest answer) {
         AnswerDelivery delivery = runningTurnApiService.answerInterruption(SessionId.of(sessionId), interruptionId, answer);
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);

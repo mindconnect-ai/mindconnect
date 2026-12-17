@@ -183,7 +183,11 @@ Every user-scoped resource — a session and everything under
 `/api/sessions/{id}`, an uploaded file, a workspace, the user stream, a
 transcription job — belongs to the authenticated caller, and a request for
 someone else's answers 404, exactly like one for an id that does not exist.
-No request names its user: a `userId` in a body is ignored.
+No request names its user: a `userId` in a body is refused like any key the body does not have.
+
+Every request body is read strictly: a key the endpoint does not take answers `400` with the code
+`invalid`, naming the key and the keys there are. A field left out and a field sent as `null` mean the
+same, in requests and in responses, which leave out the fields that have no value.
 Agents, LLM configs, knowledge-base vector stores and workflows are shared
 configuration, open to every authenticated caller; a chat's upload store
 (`session-…`) answers only to the chat's user. The Admin UI app, which serves
@@ -514,13 +518,12 @@ the session still reads as `BUSY`, and another of the calls may ask too. The
 `incomplete` frame lists them all:
 
 ```json
-{"type":"interruption_requested",
- "interruption":{"turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
-                 "call":{"callId":"call_1","toolName":"bash","arguments":{},"tool":null},
-                 "details":{"arguments":{"command":"make deploy"},"forSession":true},
-                 "messageId":null,"requestedAt":null}}
-{"type":"incomplete","turnId":"6f1c…",
- "interruptions":[{"turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …}, …}]}
+{"sequence":6,"turnId":"6f1c…","event":{"type":"interruption_requested",
+ "interruption":{"id":"call_1","turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
+                 "call":{"callId":"call_1","toolName":"bash","arguments":{}},
+                 "details":{"arguments":{"command":"make deploy"},"forSession":true}}}}
+{"turnId":"6f1c…","event":{"type":"incomplete",
+ "interruptions":[{"id":"call_1","turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …}, …}]}}
 ```
 
 The questions are also there for a client that connects later:
@@ -530,14 +533,15 @@ curl "http://localhost:8080/api/sessions/$SESSION/interruptions"
 ```
 
 ```json
-[{"turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
-  "call":{"callId":"call_1","toolName":"bash","arguments":{"command":"make deploy"},"tool":null},
+{"data":[{"id":"call_1","turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
+  "call":{"callId":"call_1","toolName":"bash","arguments":{"command":"make deploy"}},
   "details":{"arguments":{"command":"make deploy"},"forSession":true},
   "messageId":"…","requestedAt":"2026-01-01T10:00:00Z"},
- {"turnId":"6f1c…","sessionId":"…","kind":"user_input",
-  "call":{"callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"},"tool":null},
+ {"id":"call_2","turnId":"6f1c…","sessionId":"…","kind":"user_input",
+  "call":{"callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}},
   "details":{"question":"Which stage?"},
-  "messageId":"…","requestedAt":"2026-01-01T10:00:01Z"}]
+  "messageId":"…","requestedAt":"2026-01-01T10:00:01Z"}],
+ "hasMore":false}
 ```
 
 That returns the still-open questions — the ones asked by the agent's own
@@ -547,18 +551,19 @@ the question as the frame carries it — the runtime's own interruption:
 
 | field | |
 |---|---|
-| `call` | the call that waits: `callId` is the identity of the question, which the answer names; `toolName` its tool |
+| `id` | the identity of the question, which the answer names: the `callId` of the call that waits |
+| `call` | the call that waits: `callId`, `toolName` its tool, `arguments` |
 | `kind` | `tool_approval`, `user_input`, or a tool's own |
 | `details` | what whoever answers needs to know: for a `tool_approval` the `arguments` the tool runs with and `forSession` — whether allowing it for the session counts, so a client offers that choice only where it does; for a `user_input` the `question` |
 | `sessionId`, `turnId` | the session and the turn whose call waits — a sub-agent's when one asks |
-| `messageId` | the stored message that asked, `null` on `interruption_requested` |
-| `requestedAt` | when the question was asked; `null` on `interruption_requested`, which is told in that moment |
+| `messageId` | the stored message that asked, absent on `interruption_requested` |
+| `requestedAt` | when the question was asked; absent on `interruption_requested`, which is told in that moment |
 
 The answer is a plain request; it has no stream of its own. Its body is a
 decision on a `tool_approval`, or a reply in words to every other kind:
 
 ```bash
-# allow once; with "remember": true for the rest of the session
+# allow once; with "remember": "session" for the rest of the session
 curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answer" \
   -H 'Content-Type: application/json' -d '{"approved": true}'
 # reject; the text is what the model reads with the refusal
@@ -569,11 +574,13 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/$ID/answ
   -H 'Content-Type: application/json' -d '{"text": "On staging"}'
 ```
 
-`{"approved": true}` allows exactly this call; with `"remember": true` it is
+`{"approved": true}` allows exactly this call; with `"remember": "session"` it is
 a standing rule for that tool in this conversation, which also releases
 sibling calls of the same tool that are already parked — for a question whose
 `forSession` is `false` it allows this call only. `text` goes with a decision only as the
-reason of a rejection, `remember` only with an approval. The response says what became of
+reason of a rejection, `remember` only with an approval; without `remember` nothing is remembered, and
+`session` is its one value so far. The message of an answered question reads its answer back the same way
+(`metadata.answer.remember: "session"`). The response says what became of
 the answer:
 
 ```json

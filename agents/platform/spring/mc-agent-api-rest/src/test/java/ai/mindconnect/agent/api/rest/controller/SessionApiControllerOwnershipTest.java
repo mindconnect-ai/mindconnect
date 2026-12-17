@@ -74,11 +74,16 @@ class SessionApiControllerOwnershipTest {
     }
 
     @Test
-    void aSessionStartsForTheCallerWhateverTheBodySays() throws Exception {
+    void aSessionStartsForTheCallerAndABodyNamingAnotherUserIsRefused() throws Exception {
         api.actAs(ALICE);
 
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + api.helper.id().value() + "\",\"userId\":\"" + BOB.value() + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith("Unknown key \"userId\"")));
+        mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":\"" + api.helper.id().value() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(ALICE.value()));
 

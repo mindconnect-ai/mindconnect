@@ -343,6 +343,7 @@ class SessionApiControllerStreamTest {
         mvc.perform(get("/api/sessions/{id}/interruptions", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value("q1"))
                 .andExpect(jsonPath("$.data[0].call.callId").value("q1"))
                 .andExpect(jsonPath("$.data[0].kind").value("user_input"))
                 .andExpect(jsonPath("$.data[0].call.toolName").value("ask_user"))
@@ -364,6 +365,34 @@ class SessionApiControllerStreamTest {
                 .contains("\"toolName\":\"ask_user\",\"result\":\"Berlin\"")
                 .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void an_approval_for_the_session_is_remember_session_and_reads_back_so() throws Exception {
+        Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it."));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Run it.\"}")).andExpect(request().asyncStarted()).andReturn();
+        await(turn, content -> content.contains("\"type\":\"incomplete\""));
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true,\"remember\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value("\"true\" is no value of \"remember\": one of [session]"));
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true,\"remember\":\"session\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notDelivered.length()").value(0));
+
+        await(stream, content -> content.contains("\"type\":\"done\""));
+        mvc.perform(get("/api/sessions/{id}/messages", id))
+                .andExpect(jsonPath("$.data[?(@.message.type == 'interruption')].message.metadata.answer.remember")
+                        .value("session"));
     }
 
     @Test
