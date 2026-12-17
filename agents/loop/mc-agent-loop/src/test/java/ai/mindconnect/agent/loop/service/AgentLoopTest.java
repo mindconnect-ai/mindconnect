@@ -1076,7 +1076,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         f.log.seed(userMessage("do it"));
         f.log.seed(modelToolCall("c1", "deploy"));
-        f.log.seed(TurnMessage.interruption("c1", "deploy", Interruption.TOOL_APPROVAL, Map.of()));
+        f.log.seed(TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()), Interruption.TOOL_APPROVAL, Map.of()));
 
         assertThatThrownBy(() -> f.loop(10).resume(f.turn(),
                 List.of(InterruptionAnswer.approve("c1"), InterruptionAnswer.reject("c1", "no"))))

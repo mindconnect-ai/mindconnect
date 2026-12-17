@@ -50,7 +50,7 @@ class StoredInterruptionShapeTest {
 
     @Test
     void a_question_and_its_answer_are_stored_in_this_shape() throws Exception {
-        TurnMessage question = TurnMessage.interruption("c1", "bash", Interruption.TOOL_APPROVAL,
+        TurnMessage question = TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of("command", "ls")), Interruption.TOOL_APPROVAL,
                         Map.of("tool", "bash", Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true))
                 .inTurn(TurnId.of("t1")).stored("m3");
         TurnMessage answered = question.withInterruptionAnswer("a1", InterruptionAnswer.approveForSession("c1"),

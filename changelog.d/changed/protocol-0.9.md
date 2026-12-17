@@ -40,7 +40,8 @@
   `error` frame is `{type: "error", error, code: "failed"}` (was `text`).
 - **agents:** **an approval for the session is `remember: "session"`** (was `remember: true`), in the Responses API's `interruption_response` too, also where an
   answered question's message reads its answer back; stored answers keep `true`. Every interruption carries its
-  `id` (the waiting call's id, which an answer names).
+  `id` (the waiting call's id, which an answer names). The `interruption_requested` frame's `call` carries the
+  call's `arguments`, as the interruptions list does (was `{}`).
 - **agents:** **REST request bodies are read strictly:** a key an endpoint does not take answers `400 invalid`
   naming it (a `userId` in `POST /api/sessions` was ignored); a body that cannot be read no longer echoes the
   JSON library's message.

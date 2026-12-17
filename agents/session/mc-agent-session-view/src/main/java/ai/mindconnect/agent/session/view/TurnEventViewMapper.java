@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.session.view;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
@@ -94,7 +92,7 @@ public final class TurnEventViewMapper {
                 .<TurnEventView>map(answer -> new TurnEventView.InterruptionResolved(id.get(), kind.get(),
                         resolution(answer, message.interruptionTimedOut())))
                 .orElseGet(() -> new TurnEventView.InterruptionRequested(new Interruption(message.turnId(), session,
-                        kind.get(), ToolCall.of(id.get(), message.toolName().orElse(null), Map.of()),
+                        kind.get(), message.interruptionCall().orElseThrow(),
                         message.interruptionDetails(), message.id(), null))));
     }
 

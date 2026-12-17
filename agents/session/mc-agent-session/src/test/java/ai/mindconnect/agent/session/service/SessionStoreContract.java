@@ -213,7 +213,7 @@ public abstract class SessionStoreContract {
         Session session = aSession("s1");
         store.insert(session);
         TurnMessage question = store.append(session.id(),
-                List.of(TurnMessage.interruption("c1", "bash", Interruption.TOOL_APPROVAL, Map.of()))).get(0);
+                List.of(TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of()), Interruption.TOOL_APPROVAL, Map.of()))).get(0);
         int writers = 8;
         CountDownLatch together = new CountDownLatch(1);
         ExecutorService threads = Executors.newFixedThreadPool(writers);

@@ -42,7 +42,7 @@ final class StoredToolCallListener implements ToolCallListener {
     /** The question is a message of the session, then told as the request it is. */
     @Override
     public void onAsked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
-        write(turnId, sessionId, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
+        write(turnId, sessionId, TurnMessage.interruption(call, question.kind(), question.details()),
                 (translator, stored) -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
                         call, question.details(), stored.id(), null)));
     }

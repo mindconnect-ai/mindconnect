@@ -14,9 +14,9 @@ tool_call_started t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f
 tool_call_started t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","inner":{"type":"tool_call_started","callId":"c4","toolName":"glob","arguments":{"pattern":"*.java"}}}
 tool_call_result t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","inner":{"type":"tool_call_result","callId":"c3","toolName":"grep","result":"Main.java","durationMillis":340}}
 tool_call_failed t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","inner":{"type":"tool_call_failed","callId":"c4","toolName":"glob","durationMillis":5000,"error":"timed out"}}
-message t2: {"type":"interruption_requested","interruption":{"turnId":"t2","sessionId":"child","kind":"tool_approval","call":{"callId":"c5","toolName":"bash","arguments":{},"tool":"bash"},"details":{"arguments":{"command":"rm x"}}}}
+message t2: {"type":"interruption_requested","interruption":{"turnId":"t2","sessionId":"child","kind":"tool_approval","call":{"callId":"c5","toolName":"bash","arguments":{"command":"rm x"},"tool":"bash"},"details":{"arguments":{"command":"rm x"}}}}
 approval_requested t2: -
-message t1: {"type":"interruption_requested","interruption":{"turnId":"t1","sessionId":"s1","kind":"user_input","call":{"callId":"c7","toolName":"ask_user","arguments":{},"tool":"ask_user"},"details":{"question":"Why?"}}}
+message t1: {"type":"interruption_requested","interruption":{"turnId":"t1","sessionId":"s1","kind":"user_input","call":{"callId":"c7","toolName":"ask_user","arguments":{"question":"Why?"},"tool":"ask_user"},"details":{"question":"Why?"}}}
 input_requested t1: -
 waiting t2: -
 message t2: {"type":"interruption_resolved","status":"timed_out","interruptionId":"c5"}

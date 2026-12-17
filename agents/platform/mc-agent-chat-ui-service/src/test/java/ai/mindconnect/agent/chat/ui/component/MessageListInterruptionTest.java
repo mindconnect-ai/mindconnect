@@ -35,7 +35,7 @@ class MessageListInterruptionTest {
     private final ManagedMessage said = stored(1, TurnMessage.user("Deploy it.").inTurn(TURN));
     private final ManagedMessage call = stored(2,
             TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of("stage", "prod")))).inTurn(TURN));
-    private final TurnMessage question = TurnMessage.interruption("c1", "deploy", Interruption.TOOL_APPROVAL,
+    private final TurnMessage question = TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()), Interruption.TOOL_APPROVAL,
             Map.of(Interruption.ARGUMENTS, Map.of("stage", "prod"))).inTurn(TURN).stored("m-3");
     private final ManagedMessage result = stored(4, TurnMessage.toolResult("c1", "deploy", "deployed", false).inTurn(TURN));
     private final ManagedMessage answer = stored(5, TurnMessage.assistant("It is deployed.").inTurn(TURN));

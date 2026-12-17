@@ -48,3 +48,5 @@
     stable API (use `of` and `with…`).
   - `TranscriptionService.listen(id, afterSeq, Consumer<TranscriptionEvent>)` → `listen(id, afterSeq,
     ObjLongConsumer<TranscriptionEvent>)`: each event comes with its sequence number.
+  - `TurnMessage.interruption(callId, toolName, kind, details)` → `interruption(ToolCall call, kind, details)`; the
+    message keeps the call's arguments (unless the details hold them already) and `interruptionCall()` reads the call.

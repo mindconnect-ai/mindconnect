@@ -63,6 +63,7 @@ public record TurnMessage(
     private static final String CALL_ID = "callId";
     private static final String TOOL_NAME = "toolName";
     private static final String FAILED = "failed";
+    private static final String ARGUMENTS = "arguments";
     private static final String KIND = "kind";
     private static final String DETAILS = "details";
     private static final String ANSWER = "answer";
@@ -154,15 +155,21 @@ public record TurnMessage(
     }
 
     /**
-     * What the call asks somebody outside; the content stays empty, the question is in the metadata.
+     * What the call asks somebody outside; the content stays empty, the question is in the metadata, with the
+     * call's arguments, so the message alone tells the call as the open interruptions do. Arguments the details
+     * hold already, as an approval's do, are not kept twice.
      *
+     * @param call    the call that asks
      * @param kind    what is asked ({@link Interruption#kind()})
      * @param details what whoever answers needs to know ({@link Interruption#details()})
      */
-    public static TurnMessage interruption(String callId, String toolName, String kind, Map<String, Object> details) {
+    public static TurnMessage interruption(ToolCall call, String kind, Map<String, Object> details) {
         Map<String, Object> metadata = new LinkedHashMap<>();
-        metadata.put(CALL_ID, callId);
-        metadata.put(TOOL_NAME, toolName);
+        metadata.put(CALL_ID, call.callId());
+        metadata.put(TOOL_NAME, call.toolName());
+        if (!call.arguments().isEmpty() && !call.arguments().equals(details.get(Interruption.ARGUMENTS))) {
+            metadata.put(ARGUMENTS, new LinkedHashMap<>(call.arguments()));
+        }
         metadata.put(KIND, kind);
         metadata.put(DETAILS, Map.copyOf(details));
         return new TurnMessage(null, null, Type.INTERRUPTION, List.of(), List.of(), metadata);
@@ -195,6 +202,18 @@ public record TurnMessage(
     /** What an {@link Type#INTERRUPTION} asks; empty on other messages. */
     public Optional<String> interruptionKind() {
         return type == Type.INTERRUPTION && metadata.get(KIND) instanceof String kind ? Optional.of(kind) : Optional.empty();
+    }
+
+    /**
+     * The call an {@link Type#INTERRUPTION} is asked by, with its arguments — those the details hold where they
+     * hold them; empty on other messages. A question stored before the arguments were kept with it has none.
+     */
+    @SuppressWarnings("unchecked")
+    public Optional<ToolCall> interruptionCall() {
+        if (type != Type.INTERRUPTION || callId().isEmpty()) return Optional.empty();
+        Object kept = metadata.containsKey(ARGUMENTS) ? metadata.get(ARGUMENTS) : interruptionDetails().get(Interruption.ARGUMENTS);
+        Map<String, Object> arguments = kept instanceof Map<?, ?> given ? (Map<String, Object>) given : Map.of();
+        return Optional.of(ToolCall.of(callId().get(), toolName().orElse(null), arguments));
     }
 
     /** What whoever answers an {@link Type#INTERRUPTION} needs to know; empty on other messages. */

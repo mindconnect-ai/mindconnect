@@ -386,7 +386,7 @@ class ChatSessionTreeWatcherTest {
         tellAsked(question("c1", SUB, SUB_TURN));
         open = List.of();
 
-        tell(event(SUB, SUB_TURN, new TurnStreamEvent.MessageWritten(TurnMessage.interruption("c1", "deploy",
+        tell(event(SUB, SUB_TURN, new TurnStreamEvent.MessageWritten(TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()),
                 Interruption.TOOL_APPROVAL, Map.of()).inTurn(SUB_TURN).withInterruptionAnswer("a1",
                 InterruptionAnswer.reject("c1", null), java.time.Instant.now(), true))));
 
@@ -525,7 +525,7 @@ class ChatSessionTreeWatcherTest {
     private TurnEvent asked(Interruption question) {
         List<TurnMessage> messages = new ArrayList<>(written.getOrDefault(question.turnId(), List.of()));
         messages.add(TurnMessage.toolCalls(List.of(question.call())).inTurn(question.turnId()));
-        messages.add(TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(),
+        messages.add(TurnMessage.interruption(ToolCall.of(question.id(), question.call().toolName(), Map.of()), question.kind(),
                 question.details()).inTurn(question.turnId()).stored("m-" + question.id()));
         written.put(question.turnId(), messages);
         return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(messages.getLast()));
@@ -533,7 +533,7 @@ class ChatSessionTreeWatcherTest {
 
     private static TurnEvent answered(Interruption question, InterruptionAnswer answer) {
         return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(
-                TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(), question.details())
+                TurnMessage.interruption(ToolCall.of(question.id(), question.call().toolName(), Map.of()), question.kind(), question.details())
                         .inTurn(question.turnId()).stored("m-" + question.id())
                         .withInterruptionAnswer("a1", answer, java.time.Instant.now(), false)));
     }

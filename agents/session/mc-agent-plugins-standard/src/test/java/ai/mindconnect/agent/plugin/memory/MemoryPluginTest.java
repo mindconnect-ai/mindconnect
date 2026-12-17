@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 
@@ -261,7 +262,7 @@ class MemoryPluginTest {
     @Test
     void what_a_call_asked_somebody_outside_is_neither_shown_as_working_memory_nor_summarised() {
         List<TurnMessage> withQuestion = new ArrayList<>(HISTORY);
-        withQuestion.add(1, TurnMessage.interruption("c1", "bash", "tool_approval", Map.of("tool", "bash"))
+        withQuestion.add(1, TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of()), "tool_approval", Map.of("tool", "bash"))
                 .inTurn(TurnId.of("turn-m1")).stored("q1"));
         history = withQuestion;
         stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.of("helper", "any")

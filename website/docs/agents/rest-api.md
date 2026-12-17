@@ -532,7 +532,7 @@ the session still reads as `BUSY`, and another of the calls may ask too. The
 ```json
 {"sequence":6,"turnId":"6f1c…","event":{"type":"interruption_requested",
  "interruption":{"id":"call_1","turnId":"6f1c…","sessionId":"…","kind":"tool_approval",
-                 "call":{"callId":"call_1","toolName":"bash","arguments":{}},
+                 "call":{"callId":"call_1","toolName":"bash","arguments":{"command":"make deploy"}},
                  "details":{"arguments":{"command":"make deploy"},"forSession":true}}}}
 {"turnId":"6f1c…","event":{"type":"incomplete",
  "interruptions":[{"id":"call_1","turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …}, …}]}}

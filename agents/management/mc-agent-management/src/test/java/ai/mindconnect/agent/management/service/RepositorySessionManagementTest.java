@@ -12,6 +12,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -438,7 +439,7 @@ class RepositorySessionManagementTest {
                 TurnMessage.user("First question").inTurn(TurnId.of("t1")),
                 TurnMessage.assistant("First answer").inTurn(TurnId.of("t1")),
                 TurnMessage.user("Second question").inTurn(asking),
-                TurnMessage.interruption("c1", "bash", "tool_approval", Map.of()).inTurn(asking)));
+                TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of()), "tool_approval", Map.of()).inTurn(asking)));
         java.util.concurrent.atomic.AtomicReference<Optional<ai.mindconnect.agent.session.domain.Turn>> unfinished =
                 new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.session.domain.Turn(
                         asking, Optional.empty(), id, HELPER, ai.mindconnect.agent.session.domain.TurnStatus.INTERRUPTED,
