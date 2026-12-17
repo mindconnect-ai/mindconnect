@@ -10,7 +10,6 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.OwnToolService;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolChange;
@@ -54,24 +53,25 @@ final class RuntimeOwnToolService implements OwnToolService {
 
     @Override
     public UserTool update(UserToolId id, UserToolChange change) {
-        return call((tools, user) -> tools.update(user, id, change)).orElseThrow(() -> missing(id));
+        return call((tools, user) -> tools.update(user, id, change));
     }
 
     @Override
     public UserTool updateMembers(UserToolId id, Map<String, UserTool.Member> members) {
-        return call((tools, user) -> tools.updateMembers(user, id, members)).orElseThrow(() -> missing(id));
+        return call((tools, user) -> tools.updateMembers(user, id, members));
     }
 
     @Override
     public void delete(UserToolId id) {
-        if (!call((tools, user) -> tools.delete(user, id))) {
-            throw missing(id);
-        }
+        call((tools, user) -> {
+            tools.delete(user, id);
+            return null;
+        });
     }
 
     @Override
     public UserTool setEnabled(UserToolId id, boolean enabled) {
-        return call((tools, user) -> tools.setEnabled(user, id, enabled)).orElseThrow(() -> missing(id));
+        return call((tools, user) -> tools.setEnabled(user, id, enabled));
     }
 
     /**
@@ -84,9 +84,5 @@ final class RuntimeOwnToolService implements OwnToolService {
         UserId user = where.userIfAny().orElseThrow(() ->
                 new IllegalStateException("The scope " + where + " has no user"));
         return runtime.callIn(where, () -> body.apply(runtime.userToolService(), user));
-    }
-
-    private static NotFoundException missing(UserToolId id) {
-        return NotFoundException.of("User tool", id.value());
     }
 }

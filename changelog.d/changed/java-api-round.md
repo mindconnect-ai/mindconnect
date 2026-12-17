@@ -67,3 +67,5 @@
   afterStepExecute/onStepExecuteError` → `onStepStarting/onStepFinished/onStepFailed`.
 - **agents:** the tool provider base classes named like `ToolProvider`: `ServiceToolFactory` → `ServiceToolProvider`,
   `FileRootedToolFactory` → `FileRootedToolProvider`.
+- **agents:** `UserToolService` like `OwnToolService`: `update`, `updateMembers`, `setEnabled` return `UserTool` and
+  `delete` returns nothing; an id that is not the user's throws `NotFoundException` (was `Optional`/`boolean`).

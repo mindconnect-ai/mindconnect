@@ -1,5 +1,6 @@
 package ai.mindconnect.user.service;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.user.port.in.UserToolService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
@@ -70,7 +71,7 @@ public class DefaultUserToolService implements UserToolService {
     }
 
     @Override
-    public Optional<UserTool> update(UserId userId, UserToolId id, UserToolChange change) {
+    public UserTool update(UserId userId, UserToolId id, UserToolChange change) {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(change, "change");
         synchronized (lockFor(userId)) {
@@ -82,39 +83,44 @@ public class DefaultUserToolService implements UserToolService {
                         Optional.ofNullable(tighten(change.needsApproval().orElse(null)))), clock.instant());
                 userToolRepository.save(updated);
                 return updated;
-            });
+            }).orElseThrow(() -> missing(id));
         }
     }
 
     @Override
-    public Optional<UserTool> updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members) {
+    public UserTool updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members) {
         Objects.requireNonNull(userId, "userId");
         synchronized (lockFor(userId)) {
             return findUserTool(userId, id).map(stored -> {
                 UserTool updated = stored.withMembers(members, clock.instant());
                 userToolRepository.save(updated);
                 return updated;
-            });
+            }).orElseThrow(() -> missing(id));
         }
     }
 
     @Override
-    public boolean delete(UserId userId, UserToolId id) {
+    public void delete(UserId userId, UserToolId id) {
         synchronized (lockFor(userId)) {
-            if (findUserTool(userId, id).isEmpty()) return false;
+            if (findUserTool(userId, id).isEmpty()) {
+                throw missing(id);
+            }
             userToolRepository.deleteById(id);
-            return true;
         }
     }
 
+    private static NotFoundException missing(UserToolId id) {
+        return NotFoundException.of("User tool", id.value());
+    }
+
     @Override
-    public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
+    public UserTool setEnabled(UserId userId, UserToolId id, boolean enabled) {
         synchronized (lockFor(userId)) {
             return findUserTool(userId, id).map(stored -> {
                 UserTool updated = stored.with(UserToolChange.of(stored).withEnabled(enabled), clock.instant());
                 userToolRepository.save(updated);
                 return updated;
-            });
+            }).orElseThrow(() -> missing(id));
         }
     }
 

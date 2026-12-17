@@ -140,7 +140,7 @@ class ManagedSessionHandleTest {
             assertThat(renamed.title()).contains("The copy");
             assertThat(switched.agent().orElseThrow().definition().name()).isEqualTo("reviewer");
             assertThat(attached.attachments()).extracting(SessionAttachment::name).containsExactly("notes.txt");
-            assertThatThrownBy(() -> copy.useAgent(AgentId.of("nobody"))).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> copy.useAgent(AgentId.of("nobody"))).isInstanceOf(NotFoundException.class);
 
             copy.listen(new Heard());
             SessionId gone = copy.sessionId();
@@ -258,7 +258,7 @@ class ManagedSessionHandleTest {
             SessionId id = handle.sessionId();
             handle.delete();
             assertThat(handle.sessionId()).isEqualTo(id);
-            assertThatThrownBy(handle::getSession).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(handle::getSession).isInstanceOf(NotFoundException.class);
         }
     }
 

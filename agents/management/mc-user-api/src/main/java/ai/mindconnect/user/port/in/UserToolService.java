@@ -48,19 +48,31 @@ public interface UserToolService {
     UserTool create(UserId userId, NewUserTool tool);
 
     /**
-     * Changes one of {@code userId}'s own, replacing all five values of
-     * {@code change}; empty when the id is not theirs.
+     * Changes one of {@code userId}'s own, replacing all five values of {@code change}.
      *
+     * @throws ai.mindconnect.common.NotFoundException when the id is not theirs
      * @throws IllegalArgumentException when the name it would appear under is already taken
      */
-    Optional<UserTool> update(UserId userId, UserToolId id, UserToolChange change);
+    UserTool update(UserId userId, UserToolId id, UserToolChange change);
 
-    /** Sets a set row's members anew; empty when the id is not theirs. */
-    Optional<UserTool> updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members);
+    /**
+     * Sets a set row's members anew.
+     *
+     * @throws ai.mindconnect.common.NotFoundException when the id is not theirs
+     */
+    UserTool updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members);
 
-    /** Takes it out of the user's account; false when the id is not theirs. */
-    boolean delete(UserId userId, UserToolId id);
+    /**
+     * Takes it out of the user's account.
+     *
+     * @throws ai.mindconnect.common.NotFoundException when the id is not theirs
+     */
+    void delete(UserId userId, UserToolId id);
 
-    /** Switches one of the user's own on or off without touching anything else. */
-    Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled);
+    /**
+     * Switches one of the user's own on or off without touching anything else.
+     *
+     * @throws ai.mindconnect.common.NotFoundException when the id is not theirs
+     */
+    UserTool setEnabled(UserId userId, UserToolId id, boolean enabled);
 }
