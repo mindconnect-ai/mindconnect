@@ -165,9 +165,7 @@ ai.mindconnect.llm.management.port.in.LlmPriceService <- llm-configs
 ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-configs
 ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-configs
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-configs-pg
-ai.mindconnect.llm.model.port.out.LlmEmbeddingModel <- llm-gateway
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- model-bundles
-ai.mindconnect.llm.model.port.out.LlmTranscriptionModel <- llm-gateway
 ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory <- namespaces-pg
 ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
 ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
