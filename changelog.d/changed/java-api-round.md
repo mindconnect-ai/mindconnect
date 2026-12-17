@@ -69,3 +69,6 @@
   `FileRootedToolFactory` → `FileRootedToolProvider`.
 - **agents:** `UserToolService` like `OwnToolService`: `update`, `updateMembers`, `setEnabled` return `UserTool` and
   `delete` returns nothing; an id that is not the user's throws `NotFoundException` (was `Optional`/`boolean`).
+- **agents:** `PreferenceService` is an interface in `ai.mindconnect.user.port.in` (`mc-user-api`); the class is
+  `ai.mindconnect.user.service.DefaultPreferenceService`. Change the import; `new PreferenceService(repo)` →
+  `new DefaultPreferenceService(repo)`.

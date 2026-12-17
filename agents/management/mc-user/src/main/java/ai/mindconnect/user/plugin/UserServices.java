@@ -18,7 +18,8 @@ import ai.mindconnect.user.port.out.UserToolRepository;
 import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultNotificationService;
 import ai.mindconnect.user.service.DefaultUserToolService;
-import ai.mindconnect.user.service.PreferenceService;
+import ai.mindconnect.user.port.in.PreferenceService;
+import ai.mindconnect.user.service.DefaultPreferenceService;
 
 /**
  * The services of the {@link UserPlugin} over the users' other stores: their API tokens, their notices,
@@ -34,7 +35,7 @@ final class UserServices {
         registry.provide(ApiTokenService.class, () -> new DefaultApiTokenService(registry.get(ApiTokenRepository.class)));
         registry.provide(NotificationService.class,
                 () -> new DefaultNotificationService(registry.get(NotificationRepository.class)));
-        registry.provide(PreferenceService.class, () -> new PreferenceService(registry.get(PreferenceRepository.class)));
+        registry.provide(PreferenceService.class, () -> new DefaultPreferenceService(registry.get(PreferenceRepository.class)));
         registry.provide(UserToolService.class, () -> new DefaultUserToolService(registry.get(UserToolRepository.class)));
         // Which tools users may add: the namespace's tool settings, else the readers; a program may provide its own.
         registry.provideDefault(UserToolPolicy.class, () -> UserToolPolicy.of(() -> registry.find(ToolRepository.class)));

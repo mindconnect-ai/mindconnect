@@ -132,7 +132,7 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.user.port.out.UserRepository", "the store below UserService"),
             Map.entry("ai.mindconnect.user.port.out.UserToolRepository", "a user's own tools"),
             Map.entry("ai.mindconnect.user.port.out.PreferenceRepository", "a user's own preferences"),
-            Map.entry("ai.mindconnect.user.service.PreferenceService", "a user's own preferences"),
+            Map.entry("ai.mindconnect.user.port.in.PreferenceService", "a user's own preferences"),
             Map.entry("ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository",
                     "a workflow's runs, not its definition"));
 
