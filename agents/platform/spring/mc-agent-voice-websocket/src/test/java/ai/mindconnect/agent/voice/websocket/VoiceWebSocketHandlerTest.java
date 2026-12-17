@@ -106,7 +106,7 @@ class VoiceWebSocketHandlerTest {
         handler.handleMessage(session, new TextMessage("{\"type\":\"something_new\",\"x\":1}"));
 
         assertThat(events).singleElement()
-                .satisfies(event -> assertThat(event.path("code").asText()).isEqualTo("BAD_MESSAGE"));
+                .satisfies(event -> assertThat(event.path("code").asText()).isEqualTo("bad_message"));
         assertThat(closed).isEmpty();
     }
 
