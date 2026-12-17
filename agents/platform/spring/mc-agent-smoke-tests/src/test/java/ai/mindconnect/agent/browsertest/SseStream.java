@@ -55,7 +55,7 @@ final class SseStream implements AutoCloseable {
         return stream;
     }
 
-    /** What a frame of the turn or the session stream carries, its {@code event}; a user stream's frame itself. */
+    /** What a frame of a stream carries, its {@code event}. */
     static JsonNode eventOf(JsonNode frame) {
         return frame.has("event") && frame.get("event").isObject() ? frame.get("event") : frame;
     }
