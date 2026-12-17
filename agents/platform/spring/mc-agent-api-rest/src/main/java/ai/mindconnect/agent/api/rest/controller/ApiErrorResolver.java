@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.regex.Pattern;
@@ -18,6 +19,7 @@ import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.api.service.ApiError;
@@ -32,7 +34,7 @@ public final class ApiErrorResolver implements HandlerExceptionResolver {
 
     private static final Logger log = LoggerFactory.getLogger(ApiErrorResolver.class);
     private static final Pattern API = Pattern.compile("^(/ns/[^/]+)?/api(/.*)?$");
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private final ObjectMapper json = new JsonMapperFactory(List.of()).create();
 
     @Override
     public ModelAndView resolveException(HttpServletRequest request, HttpServletResponse response, Object handler,
@@ -48,7 +50,7 @@ public final class ApiErrorResolver implements HandlerExceptionResolver {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("error", error.error());
             body.put("code", WireJson.wireName(error.code()));
-            JSON.writeValue(response.getOutputStream(), body);
+            json.writeValue(response.getOutputStream(), body);
         } catch (IOException e) {
             log.debug("Could not answer {} {}: {}", request.getMethod(), path, e.toString());
         }
