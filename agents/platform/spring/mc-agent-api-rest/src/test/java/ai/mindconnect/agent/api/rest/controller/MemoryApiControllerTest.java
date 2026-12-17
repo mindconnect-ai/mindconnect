@@ -55,6 +55,8 @@ class MemoryApiControllerTest {
         assertThat(controller.list(null).data()).extracting(MemoryEntry::description)
                 .containsExactlyInAnyOrder("Buyer", "Egencia");
         assertThat(controller.list("shared").data()).extracting(MemoryEntry::description).containsExactly("Buyer");
+        assertThatThrownBy(() -> controller.list("SHARED")).as("no agent id is upper case: refused, 400")
+                .isInstanceOf(IllegalArgumentException.class);
         assertThat(controller.list("secretary").data()).extracting(MemoryEntry::description).containsExactly("Egencia");
     }
 
