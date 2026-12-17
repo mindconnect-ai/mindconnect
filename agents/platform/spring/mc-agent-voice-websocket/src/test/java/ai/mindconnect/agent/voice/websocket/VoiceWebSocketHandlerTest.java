@@ -92,6 +92,25 @@ class VoiceWebSocketHandlerTest {
     }
 
     @Test
+    void what_the_client_reports_is_read_and_answered_with_nothing_even_before_the_start() throws Exception {
+        handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\"playback_failed\","
+                + "\"sequence\":2,\"reason\":\"NotAllowedError\"}"));
+        handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\"page_hidden\"}"));
+
+        assertThat(events).isEmpty();
+        assertThat(closed).isEmpty();
+    }
+
+    @Test
+    void a_message_of_a_type_the_server_does_not_know_is_a_bad_message_and_the_connection_stays() throws Exception {
+        handler.handleMessage(session, new TextMessage("{\"type\":\"something_new\",\"x\":1}"));
+
+        assertThat(events).singleElement()
+                .satisfies(event -> assertThat(event.path("code").asText()).isEqualTo("BAD_MESSAGE"));
+        assertThat(closed).isEmpty();
+    }
+
+    @Test
     void a_command_in_pieces_is_read_once_its_last_piece_is_in() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"start\",", false));
         assertThat(events).isEmpty();
