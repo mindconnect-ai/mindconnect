@@ -137,14 +137,14 @@ class AgentRuntimeBackendBackgroundTest {
     private static SessionListener tellingWhenAnotherSessionWaits(Session lead, CompletableFuture<Void> waits) {
         return new SessionListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 if (event.is(EventType.WAITING) && !event.sessionId().value().equals(lead.id())) {
                     waits.complete(null);
                 }
             }
 
             @Override
-            public void session(SessionLifecycleEvent event) {
+            public void onEvent(SessionLifecycleEvent event) {
             }
         };
     }

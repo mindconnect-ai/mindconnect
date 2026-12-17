@@ -40,26 +40,26 @@ Guide: [Tools](./tools.md) · reference: [Built-in tools](./built-in-tools.md).
 
 ## Streaming the answer
 
-`StreamingDemo` hears the turn as it runs: `delta` for each piece the model writes, `ended` once
+`StreamingDemo` hears the turn as it runs: `onDelta` for each piece the model writes, `onEnded` once
 with the turn and what it cost.
 
 ```java
 CompletableFuture<Turn> over = new CompletableFuture<>();
 session.submit(SessionTurnRequest.text(question), new TurnListener() {
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         // The whole steps come here: a tool call, its result, the complete message.
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (delta.kind() == TurnDelta.Kind.TEXT) {
             System.out.print(delta.text());
         }
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         over.complete(turn);
     }
 });
@@ -132,11 +132,11 @@ Guide: [Knowledge (vector stores)](./knowledge.md).
 ## Approvals and questions
 
 `ApprovalDemo` lets a person at the console allow or refuse each `bash` call. The turn stands still
-while it waits; `waiting(turn)` lists what it asks:
+while it waits; `onWaiting(turn)` lists what it asks:
 
 ```java
 @Override
-public void waiting(Turn turn) {
+public void onWaiting(Turn turn) {
     List<InterruptionAnswer> answers = new ArrayList<>();
     for (Interruption waiting : turn.interruptions()) {
         System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");

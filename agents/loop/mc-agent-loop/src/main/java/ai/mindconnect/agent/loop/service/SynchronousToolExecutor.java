@@ -87,11 +87,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     private record Execution(TurnId turnId, SessionId sessionId, ToolCall call, ToolCallListener listener) {
 
         void asked(ToolOutput.Interrupted question) {
-            listener.asked(turnId, sessionId, call, question);
+            listener.onAsked(turnId, sessionId, call, question);
         }
 
         void ended(ToolOutput.Completed output, Optional<Duration> ran) {
-            listener.ended(turnId, sessionId, call, output, ran);
+            listener.onEnded(turnId, sessionId, call, output, ran);
         }
     }
 

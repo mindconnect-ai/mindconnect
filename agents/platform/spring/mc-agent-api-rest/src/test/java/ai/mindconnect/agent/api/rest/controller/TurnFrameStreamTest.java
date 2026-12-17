@@ -57,18 +57,18 @@ class TurnFrameStreamTest {
     private ai.mindconnect.agent.session.port.in.Subscription streamFollowingTheTurn() {
         return new TurnFrameStream(new DefaultPluginRegistry()).stream(streamed -> {
             listener.set(streamed);
-            streamed.listening(TURN, () -> listener.set(null));
+            streamed.onListening(TURN, () -> listener.set(null));
         }, sink);
     }
 
     /** The turn says this, and the listener is told it stands still as it says. */
     private void stops(SessionStreamEvent stop, TurnStatus status, Optional<TurnFailure> failure) {
         TurnListener told = listener.get();
-        told.event(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
+        told.onEvent(TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(), stop));
         if (status == TurnStatus.INTERRUPTED) {
-            told.waiting(stood(status, failure));
+            told.onWaiting(stood(status, failure));
         } else {
-            told.ended(stood(status, failure));
+            told.onEnded(stood(status, failure));
         }
     }
 

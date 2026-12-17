@@ -66,11 +66,11 @@ class AccessManagementTest {
                 .plugin(Plugin.of("audit", registry -> registry.contribute(AccessAuditListener.class,
                         new AccessAuditListener() {
                             @Override
-                            public void decided(AccessDecision decision) {
+                            public void onDecided(AccessDecision decision) {
                             }
 
                             @Override
-                            public void changed(AccessChange change) {
+                            public void onChanged(AccessChange change) {
                                 changes.add(change);
                             }
                         })))
@@ -248,7 +248,7 @@ class AccessManagementTest {
             var carol = runtime.in(Scope.of(ACME, CAROL));
             ManagedAgent bankX = carol.agentManagement().findAgentByName("bank_x").orElseThrow();
 
-            carol.agentManagement().update(bankX.id(), bankX.version(), 
+            carol.agentManagement().update(bankX.id(), bankX.version(),
                     stored -> stored.withDefinition(stored.definition().withName("vault")));
 
             assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("vault"))).singleElement()

@@ -257,11 +257,11 @@ class SessionDeleteCleanupTest {
         private final Semaphore told = new Semaphore(0);
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             ends.add(turn.status());
             told.release();
         }

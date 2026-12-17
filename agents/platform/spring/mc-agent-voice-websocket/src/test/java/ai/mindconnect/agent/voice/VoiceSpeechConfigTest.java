@@ -2,7 +2,6 @@ package ai.mindconnect.agent.voice;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -196,7 +195,7 @@ class VoiceSpeechConfigTest {
                     case "submit" -> {
                         TurnId id = TurnId.of("t" + submitted.incrementAndGet());
                         TurnListener listener = (TurnListener) args[1];
-                        listener.listening(id, () -> { });
+                        listener.onListening(id, () -> { });
                         Thread.ofVirtual().start(() -> end(listener, id, "Morgen scheint die Sonne."));
                         yield id;
                     }
@@ -210,10 +209,10 @@ class VoiceSpeechConfigTest {
     }
 
     private void end(TurnListener listener, TurnId id, String text) {
-        listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(), text));
-        listener.event(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+        listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(), text));
+        listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
                 new SessionStreamEvent.Done(TurnStatus.COMPLETED, text, Optional.empty(), Optional.empty())));
-        listener.ended(new Turn(id, Optional.empty(), SESSION, null, TurnStatus.COMPLETED, List.of(), Optional.empty(),
+        listener.onEnded(new Turn(id, Optional.empty(), SESSION, null, TurnStatus.COMPLETED, List.of(), Optional.empty(),
                 Optional.empty()));
     }
 

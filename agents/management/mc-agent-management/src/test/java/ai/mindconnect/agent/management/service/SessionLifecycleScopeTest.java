@@ -102,7 +102,7 @@ class SessionLifecycleScopeTest {
 
                     @Override
                     public void publish(SessionLifecycleEvent event) {
-                        heard.get().session(event);
+                        heard.get().onEvent(event);
                     }
                 }, List.of());
         heard.set(made);

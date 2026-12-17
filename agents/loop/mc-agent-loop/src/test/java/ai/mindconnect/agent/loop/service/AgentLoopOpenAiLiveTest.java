@@ -104,7 +104,7 @@ class AgentLoopOpenAiLiveTest {
                                       ToolCallListener listener) {
             executed.add(call);
             whileExecuting.run();
-            listener.ended(requestId, sessionId, call, new ToolOutput.Completed(
+            listener.onEnded(requestId, sessionId, call, new ToolOutput.Completed(
                     tools.get(call.toolName()).apply(call.arguments()), false), Optional.empty());
         }
 

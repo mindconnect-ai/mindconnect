@@ -42,15 +42,15 @@ package "port.in" {
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnListener.java#TurnListener
   interface TurnListener {
-    +listening(turnId: TurnId, place: Subscription): void
-    +event(event: TurnEvent): void
-    +delta(delta: TurnDelta): void
-    +waiting(turn: Turn): void
-    +ended(turn: Turn): void
+    +onListening(turnId: TurnId, place: Subscription): void
+    +onEvent(event: TurnEvent): void
+    +onDelta(delta: TurnDelta): void
+    +onWaiting(turn: Turn): void
+    +onEnded(turn: Turn): void
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionLifecycleListener.java#SessionLifecycleListener
   interface SessionLifecycleListener {
-    +session(event: SessionLifecycleEvent): void
+    +onEvent(event: SessionLifecycleEvent): void
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionListener.java#SessionListener
   interface SessionListener

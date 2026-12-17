@@ -80,7 +80,7 @@ final class UserSessionListening implements Subscription {
         if (!sessions.containsKey(event.sessionId())) {
             return;
         }
-        listener.session(event);
+        listener.onEvent(event);
         if (event instanceof SessionLifecycleEvent.Deleted) {
             detach(event.sessionId());
         }
@@ -124,27 +124,27 @@ final class UserSessionListening implements Subscription {
     private final class TurnsOnly implements SessionListener {
 
         @Override
-        public void event(TurnEvent event) {
-            listener.event(event);
+        public void onEvent(TurnEvent event) {
+            listener.onEvent(event);
         }
 
         @Override
-        public void delta(TurnDelta delta) {
-            listener.delta(delta);
+        public void onDelta(TurnDelta delta) {
+            listener.onDelta(delta);
         }
 
         @Override
-        public void waiting(Turn turn) {
-            listener.waiting(turn);
+        public void onWaiting(Turn turn) {
+            listener.onWaiting(turn);
         }
 
         @Override
-        public void ended(Turn turn) {
-            listener.ended(turn);
+        public void onEnded(Turn turn) {
+            listener.onEnded(turn);
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
             // told once, from the user's lifecycle
         }
     }

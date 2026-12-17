@@ -61,12 +61,12 @@ public final class ApprovalDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     print(event);
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT) {
                         System.out.print(delta.text());
                     }
@@ -74,7 +74,7 @@ public final class ApprovalDemo {
 
                 // Told after everything the turn said up to its stop; the answers set it going again.
                 @Override
-                public void waiting(Turn turn) {
+                public void onWaiting(Turn turn) {
                     List<InterruptionAnswer> answers = new ArrayList<>();
                     for (Interruption waiting : turn.interruptions()) {
                         System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
@@ -86,7 +86,7 @@ public final class ApprovalDemo {
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     over.complete(turn);
                 }
             });

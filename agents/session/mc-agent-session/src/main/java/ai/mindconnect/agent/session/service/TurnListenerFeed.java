@@ -45,25 +45,25 @@ final class TurnListenerFeed {
         if (closed) {
             return;
         }
-        tell(() -> listener.event(event));
+        tell(() -> listener.onEvent(event));
         for (Turn stopped : event.stoppedTurns()) {
             if (closed || !stopsHeard.test(stopped.id())) {
                 continue;
             }
             if (stopped.waitsForAnswer()) {
                 if (!stopped.interruptions().equals(asked.put(stopped.id(), stopped.interruptions()))) {
-                    tell(() -> listener.waiting(stopped));
+                    tell(() -> listener.onWaiting(stopped));
                 }
             } else if (event.endsTurn() && event.turnId().filter(stopped.id()::equals).isPresent()) {
                 asked.remove(stopped.id());
-                tell(() -> listener.ended(stopped));
+                tell(() -> listener.onEnded(stopped));
             }
         }
     }
 
     void delta(TurnDelta delta) {
         if (!closed) {
-            tell(() -> listener.delta(delta));
+            tell(() -> listener.onDelta(delta));
         }
     }
 

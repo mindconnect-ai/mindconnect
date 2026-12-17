@@ -37,10 +37,10 @@ class TurnViewListenerTest {
             }
         };
 
-        listener.listening(TURN, () -> { });
-        listener.event(event(TURN, new TurnStreamEvent.AskingLlm()));
-        listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, TURN, Optional.empty(), "Hi"));
-        listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, SUB_TURN, Optional.of(TURN), "Ho"));
+        listener.onListening(TURN, () -> { });
+        listener.onEvent(event(TURN, new TurnStreamEvent.AskingLlm()));
+        listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, TURN, Optional.empty(), "Hi"));
+        listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, SUB_TURN, Optional.of(TURN), "Ho"));
 
         String task = UUID.nameUUIDFromBytes("t2".getBytes(StandardCharsets.UTF_8)).toString();
         assertThat(shown).containsExactly(new TurnEventView.AskingLlm(), new TurnEventView.TextDelta("Hi"),
@@ -56,8 +56,8 @@ class TurnViewListenerTest {
             }
         };
 
-        listener.listening(TURN, () -> { });
-        listener.event(event(TURN, new SessionStreamEvent.Waiting()));
+        listener.onListening(TURN, () -> { });
+        listener.onEvent(event(TURN, new SessionStreamEvent.Waiting()));
 
         assertThat(shown).isEmpty();
     }
@@ -68,8 +68,8 @@ class TurnViewListenerTest {
         Subscription place = () -> { };
         TurnViewListener listener = new TurnViewListener() {
             @Override
-            public void listening(TurnId turnId, Subscription place) {
-                super.listening(turnId, place);
+            public void onListening(TurnId turnId, Subscription place) {
+                super.onListening(turnId, place);
                 given.addAll(List.of(turnId, place));
             }
 
@@ -79,8 +79,8 @@ class TurnViewListenerTest {
             }
         };
 
-        listener.listening(TURN, place);
-        listener.event(event(TURN, new TurnStreamEvent.AskingLlm()));
+        listener.onListening(TURN, place);
+        listener.onEvent(event(TURN, new TurnStreamEvent.AskingLlm()));
 
         assertThat(given).containsExactly(TURN, place);
         assertThat(shown).containsExactly(new TurnEventView.AskingLlm());

@@ -304,17 +304,17 @@ class ManagedSessionHandleTest {
         final List<SessionLifecycleEvent> lifecycle = new CopyOnWriteArrayList<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             events.add(event);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             ended.add(turn);
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
             lifecycle.add(event);
         }
     }

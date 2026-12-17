@@ -50,13 +50,13 @@ class SessionEventHubTest {
 
         Subscription place = hub.follow(SESSION.id(), TURN, new TurnListener() {
             @Override
-            public void listening(TurnId turnId, Subscription place) {
+            public void onListening(TurnId turnId, Subscription place) {
                 publish(new TurnStreamEvent.AskingLlm());
                 told.add("listening " + turnId);
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
         });
@@ -74,12 +74,12 @@ class SessionEventHubTest {
         BlockingQueue<Scope> heardIn = new LinkedBlockingQueue<>();
         Subscription place = SCOPE.callIn(adas, () -> hub.listen(SESSION.id(), new SessionListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 heardIn.add(SCOPE.get());
             }
 
             @Override
-            public void session(ai.mindconnect.agent.session.domain.SessionLifecycleEvent event) {
+            public void onEvent(ai.mindconnect.agent.session.domain.SessionLifecycleEvent event) {
             }
         }));
 

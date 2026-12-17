@@ -6,11 +6,8 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -31,9 +28,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
-import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -206,19 +201,19 @@ class VoiceConversationSteeringTest {
                     case "submit" -> {
                         submitted.incrementAndGet();
                         TurnListener listener = (TurnListener) args[1];
-                        listener.listening(id, () -> { });
+                        listener.onListening(id, () -> { });
                         Thread.ofVirtual().start(() -> {
-                            listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
+                            listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
                                     "Es war einmal"));
                             try {
                                 finish.await(10, TimeUnit.SECONDS);
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
                             }
-                            listener.event(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+                            listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
                                     new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Es war einmal",
                                             Optional.empty(), Optional.empty())));
-                            listener.ended(running);
+                            listener.onEnded(running);
                         });
                         yield id;
                     }

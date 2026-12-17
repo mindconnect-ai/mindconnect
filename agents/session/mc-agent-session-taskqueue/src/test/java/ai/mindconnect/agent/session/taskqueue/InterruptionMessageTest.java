@@ -851,17 +851,17 @@ class InterruptionMessageTest {
 
         Subscription following = turns.listen(turnId, new TurnListener() {
             @Override
-            public void listening(TurnId listened, Subscription place) {
+            public void onListening(TurnId listened, Subscription place) {
                 told.add("listening " + listened.equals(turnId));
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ends.add(turn);
             }
         });

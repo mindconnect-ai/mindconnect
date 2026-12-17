@@ -315,12 +315,12 @@ class SessionListenerTest {
         CompletableFuture<Turn> over = new CompletableFuture<>();
         TurnListener withoutPieces = new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 coarse.add(event);
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 over.complete(turn);
             }
         };

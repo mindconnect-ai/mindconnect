@@ -51,17 +51,17 @@ class SessionEventTranslatorTest {
     private final List<TurnDelta> pieces = new CopyOnWriteArrayList<>();
     private final SessionListener contributed = new SessionListener() {
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             told.add(event);
         }
 
         @Override
-        public void delta(TurnDelta delta) {
+        public void onDelta(TurnDelta delta) {
             pieces.add(delta);
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
         }
     };
     private final SessionEventHub hub = new SessionEventHub(store, SCOPE,

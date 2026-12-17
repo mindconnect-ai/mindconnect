@@ -81,8 +81,8 @@ public class TurnFrameStream {
         }
 
         @Override
-        public void listening(TurnId turnId, Subscription place) {
-            super.listening(turnId, place);
+        public void onListening(TurnId turnId, Subscription place) {
+            super.onListening(turnId, place);
             this.place = place;
         }
 
@@ -94,7 +94,7 @@ public class TurnFrameStream {
         }
 
         @Override
-        public void waiting(Turn turn) {
+        public void onWaiting(Turn turn) {
             if (stood.compareAndSet(false, true)) {
                 place.close();
                 sink.asked(turn.id());
@@ -103,7 +103,7 @@ public class TurnFrameStream {
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             if (stood.compareAndSet(false, true)) {
                 place.close();
                 // A cancelled turn ends as one that came to its end: no failure, what was asked for.

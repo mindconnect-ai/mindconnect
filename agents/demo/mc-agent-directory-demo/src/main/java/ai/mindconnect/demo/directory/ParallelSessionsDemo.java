@@ -43,7 +43,7 @@ public final class ParallelSessionsDemo {
         CountDownLatch answered = new CountDownLatch(questions.size());
         SessionListener listener = new SessionListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 switch (event.event()) {
                     case TurnStreamEvent.AskingLlm asking -> System.out.println(in(event.sessionId()) + "asks the model");
                     case TurnStreamEvent.ToolCallStarted call ->
@@ -53,13 +53,13 @@ public final class ParallelSessionsDemo {
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 System.out.println(in(turn.sessionId()) + turn.status() + ": " + turn.text().strip().replace('\n', ' '));
                 answered.countDown();
             }
 
             @Override
-            public void session(SessionLifecycleEvent event) {
+            public void onEvent(SessionLifecycleEvent event) {
                 if (event instanceof SessionLifecycleEvent.StatusChanged changed) {
                     System.out.println(in(changed.sessionId()) + "is " + changed.status());
                 }

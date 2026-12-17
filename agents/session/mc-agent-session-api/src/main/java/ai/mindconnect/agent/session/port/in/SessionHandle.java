@@ -56,7 +56,7 @@ public interface SessionHandle extends AutoCloseable {
 
     /**
      * As {@link TurnService#submit}, in this session: the turn is set going and {@code listener} hears
-     * it as it happens, its {@link TurnListener#delta pieces} included; returns at once with the handle
+     * it as it happens, its {@link TurnListener#onDelta pieces} included; returns at once with the handle
      * on the turn.
      */
     TurnHandle submit(SessionTurnRequest request, TurnListener listener);

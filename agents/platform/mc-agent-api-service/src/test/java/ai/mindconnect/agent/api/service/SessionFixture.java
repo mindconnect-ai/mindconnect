@@ -18,7 +18,6 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -67,7 +66,7 @@ public final class SessionFixture {
 
                     @Override
                     public void publish(SessionLifecycleEvent event) {
-                        heard.get().session(event);
+                        heard.get().onEvent(event);
                     }
                 }, List.of());
         heard.set(lifecycle);

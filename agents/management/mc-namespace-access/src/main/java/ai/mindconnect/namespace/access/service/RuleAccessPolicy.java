@@ -41,13 +41,13 @@ public final class RuleAccessPolicy implements AccessPolicy {
     public boolean allows(AccessPrincipal who, AccessAction action, AccessResource what) {
         boolean allowed = decide(who, action, what);
         AccessDecision decision = AccessDecision.of(who, action, what, allowed);
-        tell(decision, listener -> listener.decided(decision));
+        tell(decision, listener -> listener.onDecided(decision));
         return allowed;
     }
 
     @Override
     public void changed(AccessChange change) {
-        tell(change, listener -> listener.changed(change));
+        tell(change, listener -> listener.onChanged(change));
     }
 
     private void tell(Object what, Consumer<AccessAuditListener> told) {

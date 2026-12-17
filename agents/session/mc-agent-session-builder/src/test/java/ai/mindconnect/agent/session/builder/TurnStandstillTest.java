@@ -92,14 +92,14 @@ class TurnStandstillTest {
         final List<List<String>> waiting = new CopyOnWriteArrayList<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             if (event.event() instanceof TurnInterruptionEvent) {
                 asked.countDown();
             }
         }
 
         @Override
-        public void waiting(Turn turn) {
+        public void onWaiting(Turn turn) {
             waiting.add(turn.interruptions().stream().map(Interruption::id).toList());
         }
     }

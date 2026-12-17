@@ -152,7 +152,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
         synchronized (channelRegistry) {
             var channel = channelRegistry.<SessionLifecycleEvent>channel(channelId);
             subscribed = channel.subscribe(channel.lastSeq(),
-                    event -> scope.runIn(listening, () -> listener.session(event.value())))::close;
+                    event -> scope.runIn(listening, () -> listener.onEvent(event.value())))::close;
         }
         AtomicBoolean open = new AtomicBoolean(true);
         return () -> {
@@ -176,7 +176,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         switch (event) {
             case SessionLifecycleEvent.Opened opened -> tell(opened.session(), event);
             case SessionLifecycleEvent.StatusChanged changed -> sessionRepository.findById(changed.sessionId())

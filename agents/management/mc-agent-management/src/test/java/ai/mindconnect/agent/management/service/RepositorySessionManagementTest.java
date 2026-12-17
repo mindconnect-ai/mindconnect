@@ -542,14 +542,14 @@ class RepositorySessionManagementTest {
         watched.listen(ADA, told::add);
 
         for (SessionStatus status : List.of(SessionStatus.NEEDS_APPROVAL, SessionStatus.BUSY, SessionStatus.NEEDS_INPUT)) {
-            lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, status));
+            lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, status));
 
             assertThat(kept(sessions, top)).isEqualTo(status.name());
             assertThat(watched.getSessions(ADA)).singleElement().extracting(ManagedSession::status).isEqualTo(status);
         }
         // Told again what is kept already: nothing changes, and the user is not told twice.
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
         assertThat(sessions.findById(top).orElseThrow().metadata()).doesNotContainKey(ManagedSession.STATUS);
         assertThat(kept(sessions, SessionId.of("below"))).isNull();
 
@@ -592,12 +592,12 @@ class RepositorySessionManagementTest {
         telling.rename(below, "Mice");
         telling.rename(id, "Owls");
         // What the turns of its tree do reaches the list as the status the runtime tells for the session at the top.
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE));
         // A title was found for it: the runtime's title plugin says so.
-        lifecycle.session(new SessionLifecycleEvent.Renamed(id, "Owls at night"));
+        lifecycle.onEvent(new SessionLifecycleEvent.Renamed(id, "Owls at night"));
         telling.delete(id);
 
         for (int i = 0; i < 200 && ada.size() < 8; i++) {

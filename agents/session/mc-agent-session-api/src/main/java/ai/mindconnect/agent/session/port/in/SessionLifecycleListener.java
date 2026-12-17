@@ -14,5 +14,5 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 @FunctionalInterface
 public interface SessionLifecycleListener {
 
-    void session(SessionLifecycleEvent event);
+    void onEvent(SessionLifecycleEvent event);
 }

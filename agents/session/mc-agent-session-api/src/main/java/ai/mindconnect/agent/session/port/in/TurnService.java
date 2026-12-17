@@ -143,9 +143,9 @@ public interface TurnService {
      *
      * <p>The listener is in place before the turn is set going and hears it, and the turns under
      * it, to its end, where it is let go, as it is when the runtime is closed: each standstill with a question as
-     * {@link TurnListener#waiting}, the end once as {@link TurnListener#ended}, on a thread of its
+     * {@link TurnListener#onWaiting}, the end once as {@link TurnListener#onEnded}, on a thread of its
      * own after everything the turn said up to that stop. It is told its turn and its place first
-     * ({@link TurnListener#listening}). Listening is of this process: of a turn another process
+     * ({@link TurnListener#onListening}). Listening is of this process: of a turn another process
      * runs a listener hears nothing, its stops included, and a listener does not outlive the
      * process; how such a turn stands is asked with {@link #findTurn} and waited for with
      * {@link #awaitStandstill}, and a session is listened to with {@link SessionService#listen}.
@@ -166,10 +166,10 @@ public interface TurnService {
 
     /**
      * Hears a turn that exists, as the listener given with {@link #submit} hears the turn it sets
-     * going: in place from the moment this returns, told {@link TurnListener#listening} first, on
-     * the caller's thread, then every {@link TurnListener#event} and {@link TurnListener#delta} of
-     * the turn and of the turns under it, each {@link TurnListener#waiting} of the turn and its
-     * {@link TurnListener#ended}, where it is let go. Nothing said before is told: whoever answers
+     * going: in place from the moment this returns, told {@link TurnListener#onListening} first, on
+     * the caller's thread, then every {@link TurnListener#onEvent} and {@link TurnListener#onDelta} of
+     * the turn and of the turns under it, each {@link TurnListener#onWaiting} of the turn and its
+     * {@link TurnListener#onEnded}, where it is let go. Nothing said before is told: whoever answers
      * what a turn asks listens first, and misses nothing of how it goes on. Of a turn that has ended
      * nothing more is heard. Listening is of this process, as with {@link #submit}.
      *

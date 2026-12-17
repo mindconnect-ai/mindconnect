@@ -27,7 +27,7 @@ public interface ToolCallListener {
      * @param turnId    the turn that made the call
      * @param sessionId the session of that turn
      */
-    void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question);
+    void onAsked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question);
 
     /**
      * The call is over.
@@ -39,5 +39,5 @@ public interface ToolCallListener {
      * @param ran       how long the call ran ({@link TurnMessage#withDuration}); empty for a call that
      *                  never began to run or ended while it waited for an answer
      */
-    void ended(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output, Optional<Duration> ran);
+    void onEnded(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output, Optional<Duration> ran);
 }

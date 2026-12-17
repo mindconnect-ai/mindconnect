@@ -36,11 +36,11 @@ class ScopedAccessGrantFollowerTest {
     private final List<AccessChange> changes = new ArrayList<>();
     private final AccessAuditListener audit = new AccessAuditListener() {
         @Override
-        public void decided(ai.mindconnect.agent.access.domain.AccessDecision decision) {
+        public void onDecided(ai.mindconnect.agent.access.domain.AccessDecision decision) {
         }
 
         @Override
-        public void changed(AccessChange change) {
+        public void onChanged(AccessChange change) {
             changes.add(change);
         }
     };

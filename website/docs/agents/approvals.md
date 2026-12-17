@@ -25,12 +25,12 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 ```
 
 The turn stands still while it waits, holding no thread. The listener of `submit` is told
-`waiting(turn)` with everything the turn asks; the program reads `y` or `n` per call and sets the turn
+`onWaiting(turn)` with everything the turn asks; the program reads `y` or `n` per call and sets the turn
 going again:
 
 ```java
 @Override
-public void waiting(Turn turn) {
+public void onWaiting(Turn turn) {
     List<InterruptionAnswer> answers = new ArrayList<>();
     for (Interruption waiting : turn.interruptions()) {
         System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
@@ -194,11 +194,11 @@ your own does it in `updateMessageMetadata`, a session store in the message repo
 An answered turn goes on where it stood — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
 raises reaches the turn you ran. A listener is told the moment a call asks: an
-`approval_requested` event for that call, once, then `waiting(turn)` once the turn stands still —
+`approval_requested` event for that call, once, then `onWaiting(turn)` once the turn stands still —
 nothing of it works any more, so a turn two calls of which ask side by side tells it once, with
-both — and `waiting(turn)` again when it stands still anew after an answer let it work on.
+both — and `onWaiting(turn)` again when it stands still anew after an answer let it work on.
 
-A session's listener is told `waiting(turn)` for every turn of its tree — a
+A session's listener is told `onWaiting(turn)` for every turn of its tree — a
 sub-agent's too, also one that runs in the background and belongs to no turn you
 ran. The turn carries what the answer needs, so a program answers without
 searching: `turnService.submitResume(turn.id(), …)` for a turn without a parent
@@ -235,7 +235,7 @@ answers it on the lead's session, which finds the turn in the tree:
 
 ```java
 @Override
-public void waiting(Turn turn) {
+public void onWaiting(Turn turn) {
     if (turn.parentId().isPresent()) {
         return;
     }

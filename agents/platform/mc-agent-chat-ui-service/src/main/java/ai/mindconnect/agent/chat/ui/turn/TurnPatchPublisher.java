@@ -122,7 +122,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         boolean own = event.sessionId().equals(chat);
         switch (event.event()) {
             case SessionStreamEvent.Resumed resumed -> resumed();
@@ -136,7 +136,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (delta.sessionId().equals(chat)) {
             ownDelta(delta);
         } else {
@@ -185,7 +185,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void waiting(Turn stood) {
+    public void onWaiting(Turn stood) {
         waiting = true;
         if (!replying) {
             publish(view.streamWaiting(typingId));
@@ -257,7 +257,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void ended(Turn ended) {
+    public void onEnded(Turn ended) {
         streamPublisher.release(handle);
         try {
             for (LiveThinking open : thinkings.values()) closeThinking(open, false);

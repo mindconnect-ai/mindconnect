@@ -92,7 +92,7 @@ final class TurnCloseWorker implements TaskWorker {
             List<TurnMessage> written = sessionStore.findMessages(sessionId, turn.get().id());
             ToolOutput.Completed closed = new ToolOutput.Completed(reasonOf(turn.get()), true);
             for (ToolCall call : TurnHistory.openToolCalls(written)) {
-                toolCallListener.ended(turn.get().id(), sessionId, call, closed, calls.stream()
+                toolCallListener.onEnded(turn.get().id(), sessionId, call, closed, calls.stream()
                         .filter(task -> call.callId().equals(task.payload().get(ToolCallWorker.CALL_ID))).findFirst()
                         .flatMap(task -> ToolCallWorker.ran(task.startedAt(), task.state(), task.endedAt())));
             }

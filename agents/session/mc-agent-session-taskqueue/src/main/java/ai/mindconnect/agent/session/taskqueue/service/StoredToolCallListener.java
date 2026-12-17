@@ -41,7 +41,7 @@ final class StoredToolCallListener implements ToolCallListener {
 
     /** The question is a message of the session, then told as the request it is. */
     @Override
-    public void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
+    public void onAsked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
         write(turnId, sessionId, TurnMessage.interruption(call.callId(), call.toolName(), question.kind(), question.details()),
                 (translator, stored) -> translator.interrupted(new Interruption(turnId, sessionId, question.kind(),
                         call, question.details(), stored.id(), null)));
@@ -49,8 +49,8 @@ final class StoredToolCallListener implements ToolCallListener {
 
     /** The result is a message of the session, with how long the call ran. */
     @Override
-    public void ended(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
-                      Optional<Duration> ran) {
+    public void onEnded(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
+                        Optional<Duration> ran) {
         TurnMessage result = TurnMessage.toolResult(call.callId(), call.toolName(), output.text(), output.failed());
         write(turnId, sessionId, ran.map(result::withDuration).orElse(result), (translator, stored) -> { });
     }

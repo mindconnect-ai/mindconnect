@@ -76,7 +76,7 @@ public final class BashGuardDemo {
             CompletableFuture<Turn> over = new CompletableFuture<>();
             session.submit(SessionTurnRequest.text(task), new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call ->
                             System.out.println("  bash " + call.arguments().get("command"));
@@ -90,14 +90,14 @@ public final class BashGuardDemo {
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT) {
                         System.out.print(delta.text());
                     }
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     over.complete(turn);
                 }
             });

@@ -232,7 +232,7 @@ class SessionApiControllerStreamTest {
         assertThat(isClosed(stream)).as("still open after all of it").isFalse();
         assertThat(isClosed(late)).isFalse();
 
-        lifecycle.forEach(listener -> listener.session(new SessionLifecycleEvent.Deleted(session.id())));
+        lifecycle.forEach(listener -> listener.onEvent(new SessionLifecycleEvent.Deleted(session.id())));
         awaitClosed(stream);
         awaitClosed(late);
         assertThat(lifecycle).as("a closed stream listens no more").isEmpty();

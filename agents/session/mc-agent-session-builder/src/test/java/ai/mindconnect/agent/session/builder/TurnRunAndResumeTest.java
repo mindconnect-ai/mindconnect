@@ -373,18 +373,18 @@ class TurnRunAndResumeTest {
         private final BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             kinds.add(event.kind());
         }
 
         @Override
-        public void waiting(Turn turn) {
+        public void onWaiting(Turn turn) {
             kindsAtStop.add(List.copyOf(kinds));
             waits.add(turn);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             kindsAtStop.add(List.copyOf(kinds));
             ends.add(turn);
         }

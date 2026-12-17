@@ -291,12 +291,12 @@ class SessionIdleTest {
         CompletableFuture<Turn> over = new CompletableFuture<>();
         runtime.turnService().submit(TurnRequest.text(session.id(), "Have it run."), new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 heard.add(event);
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 over.complete(turn);
             }
         });

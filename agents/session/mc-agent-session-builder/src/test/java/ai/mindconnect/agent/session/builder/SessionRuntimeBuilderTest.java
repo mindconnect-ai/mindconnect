@@ -282,12 +282,12 @@ class SessionRuntimeBuilderTest {
             CompletableFuture<Turn> ended = new CompletableFuture<>();
             runtime.turnService().submit(TurnRequest.text(session.id(), "Weather?"), new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     said.add(event.event().toString());
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     ended.complete(turn);
                 }
             });

@@ -183,7 +183,7 @@ class AgentLoopTest {
         @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call, ToolCallState.GoesOn state,
                                       ToolCallListener listener) {
             executed.add(call.callId());
-            underway.put(call.callId(), output -> listener.ended(requestId, sessionId, call,
+            underway.put(call.callId(), output -> listener.onEnded(requestId, sessionId, call,
                     new ToolOutput.Completed(output, false), Optional.empty()));
             whileStarting.run();
             if (finishing.containsKey(call.callId())) {

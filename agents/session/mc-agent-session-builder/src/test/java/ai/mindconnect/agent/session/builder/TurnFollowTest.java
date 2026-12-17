@@ -193,8 +193,8 @@ class TurnFollowTest {
         });
         SessionRecording tree = new SessionRecording() {
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 operatorAsked.complete(null);
             }
         };
@@ -265,17 +265,17 @@ class TurnFollowTest {
 
         TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
-            public void listening(TurnId heard, Subscription place) {
+            public void onListening(TurnId heard, Subscription place) {
                 told.add("listening " + heard.value());
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 endTold.add(turn);
             }
         });
@@ -289,11 +289,11 @@ class TurnFollowTest {
     private static TurnListener waitsTo(BlockingQueue<Turn> waits) {
         return new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
             }
 
             @Override
-            public void waiting(Turn turn) {
+            public void onWaiting(Turn turn) {
                 waits.add(turn);
             }
         };
@@ -467,14 +467,14 @@ class TurnFollowTest {
         BlockingQueue<Turn> endTold = new LinkedBlockingQueue<>();
         SessionRecording heard = new SessionRecording() {
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 waitTold.add(turn);
             }
 
             @Override
-            public void ended(Turn turn) {
-                super.ended(turn);
+            public void onEnded(Turn turn) {
+                super.onEnded(turn);
                 endTold.add(turn);
             }
         };
@@ -504,13 +504,13 @@ class TurnFollowTest {
         AtomicReference<Subscription> place = new AtomicReference<>();
         SessionRecording heard = new SessionRecording() {
             @Override
-            public void listening(TurnId turnId, Subscription given) {
+            public void onListening(TurnId turnId, Subscription given) {
                 place.set(given);
             }
 
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 waitTold.add(turn);
             }
         };
@@ -539,12 +539,12 @@ class TurnFollowTest {
         BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
         runtime.turnService().submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 heard.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ends.add(turn);
             }
         });
