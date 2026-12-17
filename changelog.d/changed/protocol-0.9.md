@@ -68,3 +68,4 @@
 - **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
   `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
   `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.
+- **agents:** the LLM config test answers `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), and leaves it out where there is none (was `STOP`, `""`).
