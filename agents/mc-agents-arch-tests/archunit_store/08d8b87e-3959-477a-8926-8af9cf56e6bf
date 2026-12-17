@@ -79,7 +79,7 @@ ai.mindconnect.user.adapter.tool.StoredUserToolSource has 2 constructors
 ai.mindconnect.user.domain.User has 4 constructors
 ai.mindconnect.user.service.DefaultApiTokenService has 2 constructors
 ai.mindconnect.user.service.DefaultNotificationService has 2 constructors
-ai.mindconnect.user.service.PreferenceService has 2 constructors
+ai.mindconnect.user.service.DefaultPreferenceService has 2 constructors
 ai.mindconnect.user.service.DefaultUserService has 2 constructors
 ai.mindconnect.user.service.UserTimeZones has 3 constructors
 ai.mindconnect.user.service.DefaultUserToolService has 2 constructors
