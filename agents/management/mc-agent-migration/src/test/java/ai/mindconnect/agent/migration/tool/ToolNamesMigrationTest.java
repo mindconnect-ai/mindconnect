@@ -45,7 +45,7 @@ class ToolNamesMigrationTest {
     }
 
     private ToolNamesMigration migration(FileToolRepository settings) {
-        return new ToolNamesMigration(new FileStoredDocuments(data, json, SCOPE), () -> Optional.of(settings));
+        return new ToolNamesMigration(new FileStoredDocuments(data, json, SCOPE), () -> Optional.of(settings), json);
     }
 
     private InstallationToolNamesMigration installationMigration() {
@@ -186,7 +186,7 @@ class ToolNamesMigrationTest {
 
     @Test
     void where_nothing_is_stored_there_is_nothing_to_do() {
-        assertThat(new ToolNamesMigration(StoredDocuments.none(), Optional::empty).migrate()).contains("0 session(s)");
+        assertThat(new ToolNamesMigration(StoredDocuments.none(), Optional::empty, json).migrate()).contains("0 session(s)");
         assertThat(new InstallationToolNamesMigration(StoredDocuments.none(), NamespaceDocuments.none()).migrate())
                 .contains("0 user tool(s)");
     }

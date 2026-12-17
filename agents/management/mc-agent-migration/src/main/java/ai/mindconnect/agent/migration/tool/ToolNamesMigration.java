@@ -10,6 +10,7 @@ import ai.mindconnect.agent.migration.keys.StoredDocuments.Kind;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
@@ -29,11 +30,16 @@ public final class ToolNamesMigration implements Migration {
 
     private final StoredDocuments documents;
     private final Supplier<Optional<ToolRepository>> settings;
+    private final ObjectMapper json;
 
-    /** @param settings the operator's tool settings of the namespace, where the installation keeps any */
-    public ToolNamesMigration(StoredDocuments documents, Supplier<Optional<ToolRepository>> settings) {
+    /**
+     * @param settings the operator's tool settings of the namespace, where the installation keeps any
+     * @param json     reads and writes the arguments a workflow step keeps as JSON text
+     */
+    public ToolNamesMigration(StoredDocuments documents, Supplier<Optional<ToolRepository>> settings, ObjectMapper json) {
         this.documents = documents;
         this.settings = settings;
+        this.json = json;
     }
 
     @Override
@@ -51,7 +57,7 @@ public final class ToolNamesMigration implements Migration {
         int sessions = documents.rewrite(Kind.SESSION, ToolRenames.formerNames(), ToolNamesMigration::session);
         int agents = documents.rewrite(Kind.MANAGED_AGENT, ToolRenames.formerNames(), ToolNamesMigration::managedAgent);
         int skills = documents.rewrite(Kind.SKILL, ToolRenames.formerNames(), ToolNamesMigration::skill);
-        int workflows = documents.rewrite(Kind.WORKFLOW, ToolRenames.formerNames(), ToolNamesMigration::workflow);
+        int workflows = documents.rewrite(Kind.WORKFLOW, ToolRenames.formerNames(), this::workflow);
         int tools = settings.get().map(ToolNamesMigration::settings).orElse(0);
         return "Renamed tools and parameters in " + sessions + " session(s), " + agents + " managed agent(s), " + skills
                 + " skill(s), " + workflows + " workflow(s) and the settings of " + tools + " tool(s)";
@@ -75,14 +81,14 @@ public final class ToolNamesMigration implements Migration {
     }
 
     /** Every tool call step and every inline agent, wherever it lies in the workflow. */
-    static boolean workflow(JsonNode node) {
+    private boolean workflow(JsonNode node) {
         boolean changed = false;
         if (node instanceof ObjectNode object) {
             if ("toolcall".equals(object.path("type").asText())) {
                 changed = ToolRenames.renamed(object, "tool");
                 String tool = object.path("tool").asText();
                 changed |= ToolRenames.parameterValues(tool, object.get("argumentValues"));
-                changed |= ToolRenames.parameterText(tool, object, "arguments");
+                changed |= ToolRenames.parameterText(json, tool, object, "arguments");
             }
             changed |= ToolRenames.agent(object.get("agentSpec"), "systemPrompt");
         }

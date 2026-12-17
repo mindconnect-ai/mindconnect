@@ -39,7 +39,6 @@ final class ToolRenames {
     private static final Set<String> INVERTED = Set.of("case_sensitive");
 
     /** Reads and writes arguments kept as JSON text. */
-    private static final ObjectMapper TEXT = new ObjectMapper();
 
     /** A former name as a word of its own: {@code read_document} is not found inside {@code read_document_section}. */
     private static final Pattern MENTION = Pattern.compile("\\b(" + String.join("|", TOOLS.keySet()) + ")\\b");
@@ -171,16 +170,16 @@ final class ToolRenames {
      * The arguments of a call of {@code tool} written as JSON text, keyed by the new parameter names; a text that
      * is no JSON object, such as one with a {@code ${variable}} where a value goes, stays as it is.
      */
-    static boolean parameterText(String tool, ObjectNode node, String field) {
+    static boolean parameterText(ObjectMapper json, String tool, ObjectNode node, String field) {
         if (!node.path(field).isTextual()) {
             return false;
         }
         try {
-            JsonNode arguments = TEXT.readTree(node.get(field).asText());
+            JsonNode arguments = json.readTree(node.get(field).asText());
             if (!parameterValues(tool, arguments)) {
                 return false;
             }
-            node.put(field, TEXT.writeValueAsString(arguments));
+            node.put(field, json.writeValueAsString(arguments));
             return true;
         } catch (JsonProcessingException notJson) {
             return false;

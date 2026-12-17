@@ -58,7 +58,7 @@ public final class MigrationPlugin implements Plugin {
             StoredDocuments stored = registry.find(StoredDocuments.class).orElseGet(StoredDocuments::none);
             migrations.add(new NamespaceCreatorAndUsersMigration(namespaces));
             migrations.addAll(StoredDocumentMigrations.of(stored));
-            migrations.add(new ToolNamesMigration(stored, () -> registry.find(ToolRepository.class)));
+            migrations.add(new ToolNamesMigration(stored, () -> registry.find(ToolRepository.class), json));
             migrations.add(new InstallationToolNamesMigration(stored, namespaces));
             return new MigrationRunner(migrations, registry.find(MigrationLog.class)
                     .orElseGet(() -> new InMemoryMigrationLog(registry.get(ScopeSupplier.class))), Clock.systemUTC());

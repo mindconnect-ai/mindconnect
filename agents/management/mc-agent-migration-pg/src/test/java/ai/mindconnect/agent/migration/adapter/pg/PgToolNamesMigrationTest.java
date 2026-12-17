@@ -2,12 +2,14 @@ package ai.mindconnect.agent.migration.adapter.pg;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
 import java.util.Optional;
 
 import ai.mindconnect.agent.migration.tool.InstallationToolNamesMigration;
 import ai.mindconnect.agent.migration.tool.ToolNamesMigration;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.jdbc.Sql;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,7 +40,7 @@ class PgToolNamesMigrationTest {
 
     private ToolNamesMigration migration(String namespace) {
         return new ToolNamesMigration(new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace(namespace))),
-                Optional::empty);
+                Optional::empty, new JsonMapperFactory(List.of()).create());
     }
 
     private boolean holds(String sqlText, String document, Object... key) {
