@@ -41,3 +41,5 @@
   - Spring starter: `@Conditional(UserStoreCondition.class)` → `@ConditionalOnUserStore`;
     `UserStoreCondition.present(environment, classLoader)` → `PropertySetting.hasUserStore(environment, classLoader)`;
     the condition class itself is no longer public.
+  - `ai.mindconnect.workflow.admin.ui.ParamFormFields` (`mc-workflow-step-form`) →
+    `ai.mindconnect.workflow.step.form.ParamFormFields`, the package of its module.

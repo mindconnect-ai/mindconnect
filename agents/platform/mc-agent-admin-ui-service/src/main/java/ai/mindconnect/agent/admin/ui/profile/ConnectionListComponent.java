@@ -17,7 +17,7 @@ import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiStack;
 import ai.mindconnect.ui.model.UiTable;
 import ai.mindconnect.ui.model.UiText;
-import ai.mindconnect.workflow.admin.ui.ParamFormFields;
+import ai.mindconnect.workflow.step.form.ParamFormFields;
 
 import java.util.LinkedHashMap;
 import java.util.List;
