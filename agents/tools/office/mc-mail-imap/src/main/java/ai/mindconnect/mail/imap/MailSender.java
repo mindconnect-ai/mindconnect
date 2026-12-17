@@ -43,18 +43,12 @@ public final class MailSender {
      * @throws MailAccessException        when the server refused it
      */
     public static String send(MailAccount account, MailDraft mail) {
-        List<String> to = mail.to();
-        List<String> cc = mail.cc();
-        String subject = mail.subject();
-        boolean html = mail.isHtml();
-        String body = html ? mail.html() : mail.body();
-        List<MailFile> attachments = mail.attachments();
         if (!account.canSend()) {
             throw new MailConfigurationException("That mailbox is read-only: it has no SMTP server, so "
                     + "nothing can be sent from it. Add one to the connection under Connections in your "
                     + "profile.");
         }
-        if (to.isEmpty()) {
+        if (mail.to().isEmpty()) {
             throw new MailConfigurationException("A message needs at least one recipient in \"to\".");
         }
         Session session = Session.getInstance(account.smtpProperties(), new Authenticator() {
@@ -63,27 +57,47 @@ public final class MailSender {
                 return new PasswordAuthentication(account.smtpUser(), account.smtpPassword());
             }
         });
+        MimeMessage message = message(session, account, mail);
+        try {
+            Transport.send(message);
+        } catch (MessagingException e) {
+            throw new MailAccessException(explain(account, e), e);
+        }
+        keepCopy(account, message);
+        return account.from();
+    }
+
+    /**
+     * The draft as the MIME message that goes out — or, unsent, into the
+     * drafts folder: from the account, with its recipients, text and files.
+     *
+     * @throws MailConfigurationException when an address is malformed
+     */
+    static MimeMessage message(Session session, MailAccount account, MailDraft mail) {
+        boolean html = mail.isHtml();
+        String body = html ? mail.html() : mail.body();
+        List<MailFile> attachments = mail.attachments();
         try {
             MimeMessage message = new MimeMessage(session);
             message.setFrom(new InternetAddress(account.from()));
-            message.setRecipients(Message.RecipientType.TO, parse(to));
-            if (!cc.isEmpty()) {
-                message.setRecipients(Message.RecipientType.CC, parse(cc));
+            if (!mail.to().isEmpty()) {
+                message.setRecipients(Message.RecipientType.TO, parse(mail.to()));
             }
-            message.setSubject(subject == null ? "" : subject, StandardCharsets.UTF_8.name());
+            if (!mail.cc().isEmpty()) {
+                message.setRecipients(Message.RecipientType.CC, parse(mail.cc()));
+            }
+            message.setSubject(mail.subject(), StandardCharsets.UTF_8.name());
             if (attachments.isEmpty()) {
                 if (html) {
-                    message.setContent(body == null ? "" : body, "text/html; charset=UTF-8");
+                    message.setContent(body, "text/html; charset=UTF-8");
                 } else {
-                    message.setText(body == null ? "" : body, StandardCharsets.UTF_8.name());
+                    message.setText(body, StandardCharsets.UTF_8.name());
                 }
             } else {
                 message.setContent(mixed(body, html, attachments));
             }
             message.setSentDate(new java.util.Date());
-            Transport.send(message);
-            keepCopy(account, message);
-            return account.from();
+            return message;
         } catch (AddressException e) {
             throw new MailConfigurationException("\"" + e.getRef() + "\" is not an e-mail address.");
         } catch (MessagingException e) {

@@ -187,6 +187,28 @@ public interface MailStore extends AutoCloseable {
      */
     String send(MailDraft draft);
 
+    /**
+     * Keeps the message in the mailbox's drafts folder, flagged as a draft,
+     * without sending it — the user finishes and sends it from their own
+     * client. Nothing leaves the mailbox.
+     *
+     * <p>With {@code replacedDraftId} the message takes the place of that
+     * draft: whole, not as a patch. Only a message of the drafts folder can be
+     * replaced, and a failure leaves the old draft where it was.
+     *
+     * <p>The default refuses, as {@link #attachment} does, for a store that
+     * cannot keep drafts yet.
+     *
+     * @param replacedDraftId the id of a draft in the drafts folder, or null for a new one
+     * @return where the draft is now — the folder, and its id there, which a
+     *         replaced draft does not keep; the id is null when the provider
+     *         did not say
+     * @throws MailStoreException when the mailbox has no drafts folder, or no draft {@code replacedDraftId}
+     */
+    default MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+        throw new MailStoreException("This mailbox cannot keep drafts.");
+    }
+
     @Override
     void close();
 }

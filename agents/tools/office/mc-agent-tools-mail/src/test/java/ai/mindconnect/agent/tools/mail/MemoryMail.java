@@ -45,6 +45,10 @@ final class MemoryMail {
         final Map<String, List<MailFile>> files = new LinkedHashMap<>();
         /** The sizes the store claims, by message id — may differ from the bytes, to test a limit. */
         final Map<String, List<Long>> sizes = new LinkedHashMap<>();
+        /** What was sent from this box; nothing leaves memory, but a test can see whether anything tried. */
+        final List<MailDraft> sent = new ArrayList<>();
+        /** True to have the next draft refused, after the old one was found and before anything changed. */
+        boolean draftsFail;
         int next = 1;
 
         Box() {
@@ -58,6 +62,13 @@ final class MemoryMail {
 
     MemoryMail box(String key) {
         boxes.computeIfAbsent(key, k -> new Box());
+        return this;
+    }
+
+    /** A box that has a drafts folder. */
+    MemoryMail boxWithDrafts(String key) {
+        box(key);
+        boxes.get(key).folders.putIfAbsent("Drafts", new ArrayList<>());
         return this;
     }
 
@@ -221,7 +232,28 @@ final class MemoryMail {
         }
 
         @Override public boolean canSend() { return false; }
-        @Override public String send(MailDraft draft) { throw new MailStoreException("Memory mail cannot send."); }
+        @Override public String send(MailDraft draft) {
+            box.sent.add(draft);
+            throw new MailStoreException("Memory mail cannot send.");
+        }
+
+        /**
+         * Into a folder called Drafts, when the box has one; a replaced draft is looked up there
+         * first and taken out after the new one is in, as at IMAP.
+         */
+        @Override public MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+            List<MailMessage> drafts = box.folders.get("Drafts");
+            if (drafts == null) throw new MailStoreException("This mailbox has no drafts folder.");
+            if (replacedDraftId != null) read("Drafts", replacedDraftId);
+            if (box.draftsFail) throw new MailStoreException("The server refused the draft.");
+            String id = String.valueOf(box.next++);
+            Location there = new Location(account, "Drafts");
+            drafts.add(new MailMessage(id, there, draft.subject(), "me@example.com", draft.to(), Instant.now(),
+                    true, false, List.of(), draft.body(), false));
+            if (replacedDraftId != null) drafts.removeIf(m -> m.id().equals(replacedDraftId));
+            return new MailMessage.Ref(there, id);
+        }
+
         @Override public void close() { }
     }
 }

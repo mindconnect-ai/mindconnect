@@ -144,7 +144,7 @@ class MailToolsTest {
         assertThat(provider.group()).isEqualTo("office");
         assertThat(provider.subgroup("mail_list")).isEqualTo("Mail");
         assertThat(provider.toolNames()).containsExactlyInAnyOrder("mail_folders", "mail_list", "mail_read",
-                        "mail_mark_read", "mail_move", "mail_delete", "mail_send",
+                        "mail_mark_read", "mail_move", "mail_delete", "mail_send", "mail_draft",
                         "mail_attachment_read", "mail_attachment_fetch")
                 // No provider in a name any more: one set for every kind of mailbox.
                 .noneMatch(n -> n.startsWith("outlook_") || n.startsWith("gmail_") || n.startsWith("imap_"));

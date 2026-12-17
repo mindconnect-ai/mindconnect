@@ -266,6 +266,11 @@ public final class ImapMailStore implements MailStore {
     }
 
     @Override
+    public MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+        return Mailbox.saveDraft(account, draft, replacedDraftId);
+    }
+
+    @Override
     public void close() {
         // Nothing is held: every call above opens and closes its own.
     }

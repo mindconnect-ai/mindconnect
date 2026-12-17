@@ -27,7 +27,7 @@ class MailToolApprovalTest {
         provider.bind(MapToolEnvironment.builder().service(MailAccounts.class, new MemoryMail().box("work").accounts())
                 .build());
 
-        for (String name : List.of("mail_mark_read", "mail_move", "mail_delete", "mail_send")) {
+        for (String name : List.of("mail_mark_read", "mail_move", "mail_delete", "mail_send", "mail_draft")) {
             assertThat(provider.create(name, null, Optional.of(ToolCallScope.detached(ALICE))).orElseThrow()
                     .needsApproval()).as(name).isTrue();
         }

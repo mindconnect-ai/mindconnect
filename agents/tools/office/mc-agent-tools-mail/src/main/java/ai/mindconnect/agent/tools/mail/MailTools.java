@@ -33,8 +33,8 @@ import static ai.mindconnect.agent.tools.mail.OfficeTool.*;
  * Outlook, Gmail — named by account, or {@code all} for the listing.
  *
  * <p>Reading and changing are separate tools on purpose. Approval is set per
- * tool name on an agent's binding, so {@code mail_send}, {@code mail_delete},
- * {@code mail_move} and {@code mail_mark_read} can each be bound to ask first
+ * tool name on an agent's binding, so {@code mail_send}, {@code mail_draft},
+ * {@code mail_delete}, {@code mail_move} and {@code mail_mark_read} can each be bound to ask first
  * while listing and reading run freely.
  */
 final class MailTools {
@@ -46,8 +46,9 @@ final class MailTools {
     static final String MOVE = "mail_move";
     static final String DELETE = "mail_delete";
     static final String SEND = "mail_send";
+    static final String DRAFT = "mail_draft";
 
-    static final Set<String> NAMES = Set.of(FOLDERS, LIST, READ, MARK_READ, MOVE, DELETE, SEND);
+    static final Set<String> NAMES = Set.of(FOLDERS, LIST, READ, MARK_READ, MOVE, DELETE, SEND, DRAFT);
 
     static final int DEFAULT_LIMIT = 20;
     static final int MAX_LIMIT = 200;
@@ -98,6 +99,7 @@ final class MailTools {
             case MOVE -> move(user, accounts);
             case DELETE -> delete(user, accounts);
             case SEND -> send(user, accounts);
+            case DRAFT -> draft(user, accounts);
             default -> null;
         });
     }
@@ -445,26 +447,70 @@ final class MailTools {
         return new OfficeTool(SEND,
                 "Send an e-mail from one of the user's mailboxes. It leaves at once and cannot be called "
                         + "back — write exactly what the user asked for.",
-                object(props(
-                        "account", account(accounts, false),
-                        "to", strings("Recipient addresses."),
-                        "cc", strings("Addresses in copy."),
-                        "subject", string("The subject line."),
-                        "body", string("The text of the message."),
-                        "html", string("The same message as simple HTML, when it should be formatted.")),
-                        "to", "subject", "body"),
+                outgoingMessageParameters(accounts),
                 args -> {
                     ConnectedMailbox box = accounts.one(args);
-                    List<String> to = list(args, "to");
-                    if (to.isEmpty()) throw new Refused("\"to\" needs at least one address.");
-                    MailDraft draft = new MailDraft(to, list(args, "cc"), required(args, "subject"),
-                            required(args, "body"), str(args, "html"));
+                    MailDraft draft = outgoingMessage(args);
                     try (MailStore store = mail.open(user, box.id())) {
                         if (!store.canSend()) throw new Refused(box.id() + " cannot send mail.");
                         store.send(draft);
                     }
-                    return "Sent from " + box.id() + " to " + String.join(", ", to) + ".";
+                    return "Sent from " + box.id() + " to " + draft.toLine() + ".";
                 });
+    }
+
+    private Tool draft(UserId user, Accounts<ConnectedMailbox> accounts) {
+        return new OfficeTool(DRAFT,
+                "Save an e-mail as a draft in the drafts folder of one of the user's mailboxes, without "
+                        + "sending it. The user reads, changes and sends it from their own mail client. With "
+                        + "\"id\" the new draft replaces that one whole: what is not given here is gone, so "
+                        + READ + " the draft first when only part of it should change. A replaced "
+                        + "draft gets a new id.",
+                outgoingMessageParameters(accounts, "id", string("The id of a draft in the drafts folder, as "
+                        + LIST + " lists it there, to replace it. Omit it for a new draft.")),
+                args -> {
+                    ConnectedMailbox box = accounts.one(args);
+                    MailDraft draft = outgoingMessage(args);
+                    String replaced = str(args, "id");
+                    MailMessage.Ref saved;
+                    try (MailStore store = mail.open(user, box.id())) {
+                        saved = store.saveDraft(draft, replaced);
+                    } catch (MailStoreException e) {
+                        throw new Refused(box.id() + ": " + e.getMessage()
+                                + (replaced == null ? "" : " The draft " + replaced + " is unchanged."));
+                    }
+                    String folder = saved.location().folderId();
+                    // The window would go on listing a replaced draft, and not list the new one.
+                    Location draftFolder = new Location(box.id(), folder);
+                    if (index != null) writeThrough(user, draftFolder, () -> index.forget(user, draftFolder));
+                    return (replaced == null ? "Saved as a draft" : "Draft " + replaced + " replaced")
+                            + " in " + folder + " of " + box.id() + ", to " + draft.toLine() + ". Not sent. "
+                            + (saved.id() == null ? "Its id: list " + folder + " to find it."
+                                    : "Its id now: " + saved.id() + ".");
+                });
+    }
+
+    /**
+     * The parameters of {@code mail_send} and {@code mail_draft}: one message, as the user would
+     * write it, and {@code more} after it.
+     */
+    private static Map<String, Object> outgoingMessageParameters(Accounts<ConnectedMailbox> accounts, Object... more) {
+        Map<String, Object> properties = props(
+                "account", account(accounts, false),
+                "to", strings("Recipient addresses."),
+                "cc", strings("Addresses in copy."),
+                "subject", string("The subject line."),
+                "body", string("The text of the message."),
+                "html", string("The same message as simple HTML, when it should be formatted."));
+        properties.putAll(props(more));
+        return object(properties, "to", "subject", "body");
+    }
+
+    private static MailDraft outgoingMessage(Map<String, Object> args) {
+        List<String> to = list(args, "to");
+        if (to.isEmpty()) throw new Refused("\"to\" needs at least one address.");
+        return new MailDraft(to, list(args, "cc"), required(args, "subject"), required(args, "body"),
+                str(args, "html"));
     }
 
     /**

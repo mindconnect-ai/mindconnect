@@ -1,6 +1,7 @@
 package ai.mindconnect.mail.imap;
 
 import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailDraft;
 import ai.mindconnect.mail.domain.MailFile;
 import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
@@ -17,6 +18,7 @@ import jakarta.mail.Session;
 import jakarta.mail.Store;
 import jakarta.mail.UIDFolder;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import jakarta.mail.search.AndTerm;
 import jakarta.mail.search.ComparisonTerm;
 import jakarta.mail.search.FlagTerm;
@@ -161,6 +163,10 @@ public final class Mailbox implements AutoCloseable {
     private static final List<String> SENT_NAMES = List.of("sent", "sent messages", "sent items",
             "sent mail", "gesendet", "gesendete objekte", "gesendete elemente", "envoyés", "enviados");
 
+    /** Names a drafts folder goes by when the server does not mark one. */
+    private static final List<String> DRAFTS_NAMES = List.of("drafts", "draft", "entwürfe", "entwurf",
+            "brouillons", "borradores");
+
     /**
      * The mailbox's wastebasket: the folder the server marks {@code \\Trash}
      * (RFC 6154), or else the one whose name says so. Null when there is
@@ -173,6 +179,11 @@ public final class Mailbox implements AutoCloseable {
     /** The mailbox's sent folder, found the way {@link #trash} finds the wastebasket. */
     public static String sent(MailAccount account) {
         return specialFolder(account, "\\Sent", SENT_NAMES);
+    }
+
+    /** The mailbox's drafts folder, found the way {@link #trash} finds the wastebasket. */
+    public static String drafts(MailAccount account) {
+        return specialFolder(account, "\\Drafts", DRAFTS_NAMES);
     }
 
     /**
@@ -231,6 +242,62 @@ public final class Mailbox implements AutoCloseable {
             throw new MailAccessException("Could not keep a copy in " + sent + ": " + e.getMessage(), e);
         } finally {
             closeQuietly(store);
+        }
+    }
+
+    /**
+     * Puts an unsent message into the drafts folder, flagged {@code \\Draft},
+     * for the user to finish and send from their own client — in place of the
+     * draft {@code replacedDraftId} names, when it names one.
+     *
+     * <p>IMAP cannot change a message, so a replaced draft is a new message:
+     * the new one is appended first and the old one expunged after, so a
+     * failure leaves the old draft rather than none. Only a message of the
+     * drafts folder can be replaced — the id is looked up there and nowhere
+     * else, so this removes no other mail.
+     *
+     * @param replacedDraftId the id of a draft in the drafts folder, or null for a new draft
+     * @return where the draft is now; its id is null when the server did not say and it could not be found
+     * @throws MailConfigurationException when the mailbox has no drafts folder
+     * @throws NoSuchMessageException     when the drafts folder has no message {@code replacedDraftId}
+     */
+    public static MailMessage.Ref saveDraft(MailAccount account, MailDraft draft, String replacedDraftId) {
+        String drafts = drafts(account);
+        if (drafts == null) {
+            throw new MailConfigurationException("This mailbox has no drafts folder, so the draft was not "
+                    + "saved. Nothing was sent.");
+        }
+        try (Mailbox mailbox = open(account, drafts, true)) {
+            if (replacedDraftId != null) mailbox.find(replacedDraftId);
+            MimeMessage message = MailSender.message(Session.getInstance(account.storeProperties()), account, draft);
+            String newId = mailbox.appendDraft(message);
+            if (replacedDraftId != null) mailbox.delete(replacedDraftId);
+            return new MailMessage.Ref(mailbox.here(), newId);
+        }
+    }
+
+    /**
+     * Appends {@code message} to this folder flagged {@code \\Draft}, and
+     * says the id it has here: from the server's {@code APPENDUID} with
+     * UIDPLUS, else found again by its {@code Message-ID}.
+     */
+    private String appendDraft(MimeMessage message) {
+        try {
+            message.setFlag(Flags.Flag.DRAFT, true);
+            if (folder instanceof org.eclipse.angus.mail.imap.IMAPFolder imap && hasCapability("UIDPLUS")) {
+                org.eclipse.angus.mail.imap.AppendUID[] answered = imap.appendUIDMessages(new Message[] {message});
+                if (answered.length == 1 && answered[0] != null) {
+                    return uidRef(answered[0].uidvalidity, answered[0].uid);
+                }
+            } else {
+                folder.appendMessages(new Message[] {message});
+            }
+            String header = message.getMessageID();
+            if (header == null) return null;
+            Message[] found = folder.search(new jakarta.mail.search.MessageIDTerm(header));
+            return found.length == 0 ? null : idOf(found[found.length - 1]);
+        } catch (MessagingException e) {
+            throw new MailAccessException("Could not save the draft in " + folderName() + ": " + e.getMessage(), e);
         }
     }
 

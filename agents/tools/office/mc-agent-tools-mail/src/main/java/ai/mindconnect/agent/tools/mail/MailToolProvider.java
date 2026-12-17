@@ -25,7 +25,7 @@ import java.util.Set;
  * The mail tools: one set for every mailbox a user connected, whatever kind
  * it is — {@code mail_folders}, {@code mail_list}, {@code mail_read},
  * {@code mail_mark_read}, {@code mail_move}, {@code mail_delete},
- * {@code mail_send}, and for attachments {@code mail_attachment_read} and
+ * {@code mail_send}, {@code mail_draft}, and for attachments {@code mail_attachment_read} and
  * {@code mail_attachment_fetch}.
  *
  * <p>A call names its mailbox as {@code provider.key} ({@code email.work}),
@@ -47,7 +47,8 @@ import java.util.Set;
 public class MailToolProvider implements MultiToolProvider {
 
     /** The tools that change a mailbox or send from it. */
-    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND);
+    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND,
+            MailTools.DRAFT);
 
     private MailTools mail;
     /** The attachment tools, beside the mail tools whenever those are there. */
