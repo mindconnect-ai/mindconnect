@@ -52,7 +52,7 @@ public class ConnectionUiService {
 
     @UiGet("/{provider}/new")
     public UiPatch newConnection(String provider) {
-        return connectionSpecOf(provider)
+        return connectionSpec(provider)
                 .map(spec -> DialogPatch.open(DIALOG_ID, "Connect " + spec.title(),
                         ConnectionListComponent.form(spec, null, null)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(provider)));
@@ -61,7 +61,7 @@ public class ConnectionUiService {
     @UiGet("/{id}/edit")
     public UiPatch edit(@UiValue UserId me, String id) {
         return found(me, id)
-                .map(connection -> connectionSpecOf(connection.provider())
+                .map(connection -> connectionSpec(connection.provider())
                         .map(spec -> DialogPatch.open(DIALOG_ID, "Edit " + connection.label(),
                                 ConnectionListComponent.form(spec, connection, null)))
                         .orElseGet(() -> UiPatch.of().toast(unknownProvider(connection.provider()))))
@@ -78,7 +78,7 @@ public class ConnectionUiService {
             return UiPatch.of().toast(UiToast.info("\"" + stored.label() + "\" was not made by signing in at "
                     + "the provider. Edit it to change its password.").title("Nothing to reconnect"));
         }
-        return connectionSpecOf(stored.provider())
+        return connectionSpec(stored.provider())
                 .map(spec -> DialogPatch.open(DIALOG_ID, "Reconnect " + stored.label(),
                         ConnectionListComponent.reconnect(spec, stored)))
                 .orElseGet(() -> UiPatch.of().toast(unknownProvider(stored.provider())));
@@ -87,7 +87,7 @@ public class ConnectionUiService {
     @UiPost("/add/{provider}")
     public UiPatch add(@UiValue UserId me, String provider,
                        Map<String, Object> raw) {
-        ConnectionSpec spec = connectionSpecOf(provider).orElse(null);
+        ConnectionSpec spec = connectionSpec(provider).orElse(null);
         if (spec == null) {
             return UiPatch.of().toast(unknownProvider(provider));
         }
@@ -118,7 +118,7 @@ public class ConnectionUiService {
         if (stored == null) {
             return UiPatch.of().toast(gone());
         }
-        ConnectionSpec spec = connectionSpecOf(stored.provider()).orElse(null);
+        ConnectionSpec spec = connectionSpec(stored.provider()).orElse(null);
         if (spec == null) {
             return UiPatch.of().toast(unknownProvider(stored.provider()));
         }
@@ -151,7 +151,7 @@ public class ConnectionUiService {
             return UiPatch.of().toast(gone());
         }
         ConnectionTest result = connectionService().orElseThrow().test(me, stored.id()).orElse(null);
-        ConnectionSpec spec = connectionSpecOf(stored.provider()).orElse(null);
+        ConnectionSpec spec = connectionSpec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         if (result == null) {
             return patch.toast(UiToast.info("The " + (spec == null ? stored.provider() : spec.title())
@@ -167,7 +167,7 @@ public class ConnectionUiService {
             return UiPatch.of().toast(gone());
         }
         connectionService().orElseThrow().setDefault(me, stored.id());
-        ConnectionSpec spec = connectionSpecOf(stored.provider()).orElse(null);
+        ConnectionSpec spec = connectionSpec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         return patch.toast(UiToast.success("\"" + stored.label() + "\" is now used when a call names none.")
                 .title("Default set"));
@@ -180,7 +180,7 @@ public class ConnectionUiService {
             return UiPatch.of().toast(gone());
         }
         connectionService().orElseThrow().remove(me, stored.id());
-        ConnectionSpec spec = connectionSpecOf(stored.provider()).orElse(null);
+        ConnectionSpec spec = connectionSpec(stored.provider()).orElse(null);
         UiPatch patch = spec == null ? UiPatch.of() : refreshed(me, spec);
         return patch.toast(UiToast.success("\"" + stored.label() + "\" is no longer connected.")
                 .title("Removed"));
@@ -215,7 +215,7 @@ public class ConnectionUiService {
         return connectionService().flatMap(service -> service.find(user, ConnectionId.of(id)));
     }
 
-    private Optional<ConnectionSpec> connectionSpecOf(String provider) {
+    private Optional<ConnectionSpec> connectionSpec(String provider) {
         return connectionService().flatMap(service -> service.findConnectionSpec(provider));
     }
 

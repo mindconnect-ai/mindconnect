@@ -227,7 +227,7 @@ public class DefaultConnectionService implements ConnectionService {
 
     @Override
     public Optional<ConnectionTester> findConnectionTester(String provider) {
-        return tools.toolRegistry().get().flatMap(registry -> registry.connectionTesterOf(provider));
+        return tools.toolRegistry().get().flatMap(registry -> registry.connectionTester(provider));
     }
 
     @Override

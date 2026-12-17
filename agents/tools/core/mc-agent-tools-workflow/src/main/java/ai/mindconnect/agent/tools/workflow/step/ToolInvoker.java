@@ -25,7 +25,7 @@ public interface ToolInvoker {
     String call(ToolBinding binding, Map<String, Object> arguments, ToolCallScope scope);
 
     /** The registry's current tool names — used by editors for a picker. */
-    default Set<String> knownToolNames() {
+    default Set<String> toolNames() {
         return Set.of();
     }
 }

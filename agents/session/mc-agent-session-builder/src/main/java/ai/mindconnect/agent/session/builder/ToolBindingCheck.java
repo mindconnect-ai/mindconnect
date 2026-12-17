@@ -84,7 +84,7 @@ final class ToolBindingCheck {
         if (registry.root().unavailableBecause(toolName).isPresent() || !told.add(List.of(agent.name(), toolName))) {
             return;
         }
-        if (registry.root().knownToolNames().contains(toolName)) {
+        if (registry.root().toolNames().contains(toolName)) {
             log.info("The agent '{}' goes without the tool '{}': the installation does not offer it here",
                     agent.name(), toolName);
         } else {

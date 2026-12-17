@@ -91,7 +91,7 @@ class SpringAgentBeanPluginTest {
                 .withBean(AgentCount.class)
                 .run(context -> {
                     assertThat(context).hasNotFailed();
-                    assertThat(context.getBean(PluginRegistry.class).get(ToolRegistry.class).knownToolNames())
+                    assertThat(context.getBean(PluginRegistry.class).get(ToolRegistry.class).toolNames())
                             .contains("agent_count");
                     assertThat(context.getBean(AgentCount.class).agentCount()).isZero();
                 });
@@ -117,7 +117,7 @@ class SpringAgentBeanPluginTest {
                     PluginRegistry registry = context.getBean(PluginRegistry.class);
                     Session session = context.getBean(PluginRegistry.class).get(SessionService.class).createSession(SessionSpec.of(UserId.of("ada"), HELPER));
 
-                    assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("in_stock", "echo");
+                    assertThat(registry.get(ToolRegistry.class).toolNames()).contains("in_stock", "echo");
                     assertThat(registry.all(PermissionRuleSource.class).stream()
                             .flatMap(source -> source.rules(session).stream())).contains(rule);
                     assertThat(registry.all(SessionSkillResolver.class).stream()

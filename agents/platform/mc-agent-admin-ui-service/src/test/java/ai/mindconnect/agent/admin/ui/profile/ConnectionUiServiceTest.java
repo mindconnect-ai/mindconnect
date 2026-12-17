@@ -1,16 +1,15 @@
 package ai.mindconnect.agent.admin.ui.profile;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.domain.Acquisition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
@@ -191,11 +190,11 @@ class ConnectionUiServiceTest {
     private static ToolRegistry registry(ConnectionTester tester, ConnectionSpec... specs) {
         List<ConnectionSpec> declared = List.of(specs);
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return declared; }
-            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+            @Override public Optional<ConnectionTester> connectionTester(String provider) {
                 return Optional.ofNullable(tester);
             }
         };

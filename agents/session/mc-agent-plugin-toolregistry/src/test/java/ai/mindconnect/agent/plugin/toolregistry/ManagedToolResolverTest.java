@@ -41,7 +41,9 @@ class ManagedToolResolverTest {
             HELPER, Map.of(), Instant.EPOCH);
 
     /** Every tool there is resolves; a tool is what its entry names. */
-    private final ToolRegistry everything = (entry, scope) -> Optional.of(new Tool() {
+    private final ToolRegistry everything = request -> Optional.of(new Tool() {
+
+        private final ToolBinding entry = request.binding();
 
         @Override public ToolDefinition definition() {
             return new ToolDefinition(entry.name(), "Does " + entry.name() + ".", Map.of());

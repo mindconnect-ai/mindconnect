@@ -5,6 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource.Account;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource.State;
@@ -32,7 +33,7 @@ class ConnectionChipComponentTest {
     /** Mail on any mailbox, ssh on its own server, web on nothing at all. */
     private final ToolRegistry tools = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        public Optional<Tool> resolve(ToolRequest request) {
             return Optional.empty();
         }
 
@@ -47,7 +48,7 @@ class ConnectionChipComponentTest {
         }
 
         @Override
-        public Set<String> connectionProvidersOf(String toolName) {
+        public Set<String> connectionProviders(String toolName) {
             return switch (toolName) {
                 case "mail_list" -> Set.of("email", "microsoft");
                 case "ssh_run" -> Set.of("ssh");

@@ -61,8 +61,8 @@ class SpiToolRegistryUnavailableTest {
             assertThat(lines("WARN")).isEmpty();
             assertThat(lines("ERROR")).isEmpty();
 
-            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
-            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")))).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")))).isEmpty();
 
             assertThat(lines("WARN")).singleElement().asString()
                     .contains("keyless_search").contains("'searchKey' is not set");
@@ -78,15 +78,15 @@ class SpiToolRegistryUnavailableTest {
         MapToolEnvironment environment = MapToolEnvironment.builder()
                 .service(UnavailableToolWarning.class, runtimes).build();
         try (SpiToolRegistry builtIn = keyless(environment); SpiToolRegistry toolRegistry = keyless(environment)) {
-            builtIn.resolve(ToolBinding.of("keyless_search"), Optional.empty());
-            toolRegistry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+            builtIn.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
+            toolRegistry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
 
             assertThat(lines("WARN")).as("one runtime").hasSize(1);
         }
         MapToolEnvironment another = MapToolEnvironment.builder()
                 .service(UnavailableToolWarning.class, new UnavailableToolWarning()).build();
         try (SpiToolRegistry registry = keyless(another)) {
-            registry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+            registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
 
             assertThat(lines("WARN")).as("another runtime").hasSize(2);
         }
@@ -101,11 +101,10 @@ class SpiToolRegistryUnavailableTest {
     void a_tool_that_needs_a_user_is_made_for_none_without_an_error_and_a_provider_that_fails_one_is_an_error() {
         try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
                 ToolProvider.class.getName(), UsersMail.class.getName()))) {
-            assertThat(registry.resolve(ToolBinding.of("users_mail"), Optional.of(ToolCallScope.NONE))).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("users_mail")).withCaller(ToolCallScope.NONE))).isEmpty();
             assertThat(lines("ERROR")).isEmpty();
 
-            assertThat(registry.resolve(ToolBinding.of("users_mail"),
-                    Optional.of(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("users_mail")).withCaller(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
             assertThat(lines("ERROR")).singleElement().asString().contains("users_mail");
         }
     }

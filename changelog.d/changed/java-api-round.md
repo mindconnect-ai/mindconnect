@@ -72,3 +72,8 @@
 - **agents:** `PreferenceService` is an interface in `ai.mindconnect.user.port.in` (`mc-user-api`); the class is
   `ai.mindconnect.user.service.DefaultPreferenceService`. Change the import; `new PreferenceService(repo)` →
   `new DefaultPreferenceService(repo)`.
+- **agents:** `ToolRegistry` in the form of `ToolProvider`: `resolve(binding, caller)` → `resolve(ToolRequest)`
+  (`new ToolRequest(binding, caller)`, `ToolRequest.of(binding)`), `resolveAll` is gone, `knownToolNames()` →
+  `toolNames()`, `overridesSchema(name)` → `Optional<Schema>`, `subgroupOf(name)` → `Optional<String> subgroup(name)`,
+  `connectionSpecOf/connectionProvidersOf/connectionTesterOf` → `connectionSpec/connectionProviders/connectionTester`.
+  The workflow `ToolInvoker.knownToolNames()` is `toolNames()` too.

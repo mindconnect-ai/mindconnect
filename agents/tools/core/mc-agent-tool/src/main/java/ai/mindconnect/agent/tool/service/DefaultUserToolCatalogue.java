@@ -68,10 +68,10 @@ public final class DefaultUserToolCatalogue implements UserToolCatalogue {
     public Optional<ConnectionSpec> findConnectionSpec(String toolName) {
         ToolRegistry registry = toolRegistry.get().orElse(null);
         if (registry == null) return Optional.empty();
-        if (!ToolBundles.isSet(toolName)) return registry.connectionSpecOf(toolName);
+        if (!ToolBundles.isSet(toolName)) return registry.connectionSpec(toolName);
         Optional<ConnectionSpec> shared = Optional.empty();
         for (String member : getMembers(toolName)) {
-            Optional<ConnectionSpec> spec = registry.connectionSpecOf(member);
+            Optional<ConnectionSpec> spec = registry.connectionSpec(member);
             if (spec.isEmpty()) return Optional.empty();
             if (shared.isEmpty()) shared = spec;
             else if (!shared.get().provider().equals(spec.get().provider())) return Optional.empty();

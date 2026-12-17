@@ -98,7 +98,7 @@ class AgentUiServiceTest {
                                         TenantScope.local())), json,
                 runtime,
                 new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime),
-                        new JsonMapperFactory(List.of()), (binding, owner) -> Optional.empty(),
+                        new JsonMapperFactory(List.of()), request -> Optional.empty(),
                         new SessionOwnership(runtime)),
                 TestAccess.definitionAccess(namespaces,
                         () -> ai.mindconnect.agent.scope.Scope.of(new Namespace("test"), caller)));

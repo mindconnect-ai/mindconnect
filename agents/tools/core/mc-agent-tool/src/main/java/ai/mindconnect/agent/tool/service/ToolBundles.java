@@ -72,9 +72,8 @@ public final class ToolBundles {
             // server's set would repeat its group — and found by its key always.
             Map<String, List<String>> bySubgroup = new LinkedHashMap<>();
             for (String name : all) {
-                String sub = registry.subgroupOf(name);
-                if (sub != null) bySubgroup.computeIfAbsent(sub, s -> new ArrayList<>()).add(name);
-                registry.connectionSpecOf(name).ifPresent(spec -> {
+                registry.subgroup(name).ifPresent(sub -> bySubgroup.computeIfAbsent(sub, s -> new ArrayList<>()).add(name));
+                registry.connectionSpec(name).ifPresent(spec -> {
                     specs.putIfAbsent(spec.provider(), spec);
                     byProvider.computeIfAbsent(spec.provider(), p -> new ArrayList<>()).add(name);
                     groupsOfProvider.computeIfAbsent(spec.provider(), p -> new LinkedHashSet<>()).add(group);

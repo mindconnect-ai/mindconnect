@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui.tool;
 
 import ai.mindconnect.agent.admin.tool.ToolTestService;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.UiComponent;
@@ -17,7 +18,6 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Tool catalog and agent tool screens: the "Test tool" dialog with input schema, arguments and
@@ -55,7 +55,7 @@ public final class ToolTestComponent implements UiComponent {
 
     @Override
     public UiNode render() {
-        Map<String, Object> schemaMap = toolRegistry.resolve(tool, Optional.empty())
+        Map<String, Object> schemaMap = toolRegistry.resolve(ToolRequest.of(tool))
                 .map(resolved -> resolved.definition().parametersSchema()).orElse(null);
         String schema = prettySchema(schemaMap);
         String initialJson = previousJson != null && !previousJson.isBlank()

@@ -72,8 +72,10 @@ class ToolRegistryPluginTest {
             registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolRegistryPlugin.Layer.class, tools -> new ToolRegistry() {
                 @Override
-                public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-                    return tools.resolve(binding, caller);
+                public Optional<Tool> resolve(ToolRequest request) {
+                    ToolBinding binding = request.binding();
+                    Optional<ToolCallScope> caller = request.caller();
+                    return tools.resolve(new ToolRequest(binding, caller));
                 }
 
                 @Override
@@ -102,7 +104,7 @@ class ToolRegistryPluginTest {
             registry.add(new ToolRegistryPlugin());
             registry.contribute(ToolProvider.class, tool);
             registry.start();
-            assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");
+            assertThat(registry.get(ToolRegistry.class).toolNames()).contains("closing");
         }
 
         assertThat(tool.closed).isTrue();
@@ -123,8 +125,8 @@ class ToolRegistryPluginTest {
             registry.start();
             assertThat(asked).isEmpty();
 
-            assertThat(registry.get(ToolRegistry.class).knownToolNames()).containsSubsequence("early", "late");
-            registry.get(ToolRegistry.class).knownToolNames();
+            assertThat(registry.get(ToolRegistry.class).toolNames()).containsSubsequence("early", "late");
+            registry.get(ToolRegistry.class).toolNames();
             assertThat(asked).containsExactly("source");
         }
     }

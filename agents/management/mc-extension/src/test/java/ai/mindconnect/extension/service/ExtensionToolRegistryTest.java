@@ -5,7 +5,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.extension.adapter.memory.InMemoryExtensionActivationRepository;
 import ai.mindconnect.extension.domain.Extension;
@@ -34,10 +34,11 @@ class ExtensionToolRegistryTest {
 
     /** A registry that knows two tools of Acme and one of the host. */
     private static final class Delegate implements ToolRegistry {
-        @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> resolve(ToolRequest request) {
+            ToolBinding binding = request.binding();
             return Optional.of(new Stub(binding.name()));
         }
-        @Override public Set<String> knownToolNames() { return Set.of("acme_contacts", "acme_leads", "bash"); }
+        @Override public Set<String> toolNames() { return Set.of("acme_contacts", "acme_leads", "bash"); }
         @Override public Map<String, Set<String>> toolNamesByGroup() {
             return Map.of("crm", Set.of("acme_contacts", "acme_leads"), "system", Set.of("bash"));
         }
@@ -55,8 +56,8 @@ class ExtensionToolRegistryTest {
 
     @Test
     void while_the_extension_is_on_nothing_changes() {
-        assertThat(registry.knownToolNames()).containsExactlyInAnyOrder("acme_contacts", "acme_leads", "bash");
-        assertThat(registry.resolve(ToolBinding.of("acme_contacts"), Optional.empty())).isPresent();
+        assertThat(registry.toolNames()).containsExactlyInAnyOrder("acme_contacts", "acme_leads", "bash");
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("acme_contacts")))).isPresent();
         assertThat(registry.toolNamesByGroup()).containsOnlyKeys("crm", "system");
         assertThat(registry.source()).as("the registry it decorates").isInstanceOf(Delegate.class);
     }
@@ -65,10 +66,10 @@ class ExtensionToolRegistryTest {
     void a_switched_off_extension_s_tools_are_gone() {
         extensions.disable(ACME, null);
 
-        assertThat(registry.knownToolNames()).containsExactly("bash");
+        assertThat(registry.toolNames()).containsExactly("bash");
         assertThat(registry.toolNamesByGroup()).containsOnlyKeys("system");
-        assertThat(registry.resolve(ToolBinding.of("acme_contacts"), Optional.empty())).isEmpty();
-        assertThat(registry.resolve(ToolBinding.of("bash"), Optional.empty())).isPresent();
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("acme_contacts")))).isEmpty();
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("bash")))).isPresent();
     }
 
     @Test
@@ -79,8 +80,8 @@ class ExtensionToolRegistryTest {
             }
         };
 
-        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).knownToolNames()).hasSize(3);
-        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).resolve(ToolBinding.of("acme_leads"), Optional.empty()))
+        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).toolNames()).hasSize(3);
+        assertThat(new ExtensionToolRegistry(new Delegate(), unbound).resolve(ToolRequest.of(ToolBinding.of("acme_leads"))))
                 .isPresent();
     }
 }

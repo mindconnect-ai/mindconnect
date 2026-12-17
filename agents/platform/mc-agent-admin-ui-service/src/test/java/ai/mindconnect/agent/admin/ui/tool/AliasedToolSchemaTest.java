@@ -27,7 +27,7 @@ class AliasedToolSchemaTest {
     private static final ToolBinding DELEGATE = ToolBinding.of("delegate").forTool("run_agent");
 
     /** Knows no tool: the sub-agent tools are the sub-agent plugin's, not the registry's. */
-    private static final ToolRegistry NO_TOOLS = (binding, caller) -> Optional.empty();
+    private static final ToolRegistry NO_TOOLS = request -> Optional.empty();
 
     private static ManagedAgent agent() {
         return new ManagedAgent(AgentId.of("11111111-2222-3333-4444-555555555555"),

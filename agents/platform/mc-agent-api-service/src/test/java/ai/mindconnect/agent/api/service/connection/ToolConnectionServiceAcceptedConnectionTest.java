@@ -1,17 +1,16 @@
 package ai.mindconnect.agent.api.service.connection;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.domain.Connection;
@@ -182,9 +181,9 @@ class ToolConnectionServiceAcceptedConnectionTest {
 
     private ToolRegistry registry() {
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(ToolRequest request) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(MICROSOFT); }
-            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+            @Override public Optional<ConnectionTester> connectionTester(String provider) {
                 return "microsoft".equals(provider) ? Optional.ofNullable(tester.get()) : Optional.empty();
             }
         };

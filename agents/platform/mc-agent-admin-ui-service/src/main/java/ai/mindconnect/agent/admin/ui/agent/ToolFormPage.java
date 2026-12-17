@@ -9,7 +9,9 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
@@ -20,7 +22,6 @@ import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import java.util.Optional;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -97,7 +98,7 @@ public final class ToolFormPage {
         Object schema = null;
         boolean asksByDefault = false;
         if (!isNew) {
-            var resolved = toolRegistry.resolve(tool, Optional.empty());
+            var resolved = toolRegistry.resolve(ToolRequest.of(tool));
             if (resolved.isPresent()) {
                 schema = resolved.get().definition().parametersSchema();
                 asksByDefault = resolved.get().needsApproval();
@@ -162,7 +163,7 @@ public final class ToolFormPage {
 
         UiNode schemaTable = ToolSchemaTableComponent.render(id() + "-schema", schema);
         UiNode overridesTable = isNew ? null : ToolSchemaTableComponent.render(id() + "-ov-schema",
-                toolRegistry.overridesSchema(tool.name()), "Config Overrides");
+                toolRegistry.overridesSchema(tool.name()).map(Schema::toMap).orElse(Map.of()), "Config Overrides");
         if (schemaTable == null && overridesTable == null) {
             return form;
         }

@@ -104,7 +104,7 @@ class AgentUiEndpointTest {
                         new InMemoryLlmPriceRepository(TenantScope.local())),
                 json, runtime,
                 new AgentDetailLoader(runtime, List::of, new UserMemoryAdminUiService(runtime),
-                        new JsonMapperFactory(List.of()), (binding, owner) -> Optional.empty(),
+                        new JsonMapperFactory(List.of()), request -> Optional.empty(),
                         new SessionOwnership(runtime)),
                 TestAccess.none());
         // The tools screen on an agent that is gone by the time its tools are saved: found once, then no more.
@@ -115,7 +115,7 @@ class AgentUiEndpointTest {
         vanishing.provide(AccessGuard.class, RegistryRuntime::ownerWrites);
         vanishing.start();
         LocalManagementRuntime vanishingRuntime = RegistryRuntime.over(vanishing);
-        ToolRegistry noTools = (binding, owner) -> Optional.empty();
+        ToolRegistry noTools = request -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
         var tools = new AgentToolUiService(new DefaultAgentEditingService(vanishing), noTools, json,
                 new AgentDetailLoader(vanishingRuntime, List::of, new UserMemoryAdminUiService(vanishingRuntime), mappers,

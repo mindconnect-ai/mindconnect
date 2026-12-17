@@ -15,11 +15,11 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.domain.AccessVote;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -29,7 +29,6 @@ import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -63,7 +62,7 @@ class ToolAccessHookTest {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(ToolRegistry.class, () -> new ToolRegistry() {
             @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+            public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
 
@@ -74,8 +73,8 @@ class ToolAccessHookTest {
             }
 
             @Override
-            public String subgroupOf(String toolName) {
-                return toolName.equals("wiki_read") ? "Secret wiki" : null;
+            public Optional<String> subgroup(String toolName) {
+                return toolName.equals("wiki_read") ? Optional.of("Secret wiki") : Optional.empty();
             }
         });
         registry.contribute(GroupProvider.class, (user, namespace) -> user.equals(ADA) ? Set.of("trading") : Set.of());

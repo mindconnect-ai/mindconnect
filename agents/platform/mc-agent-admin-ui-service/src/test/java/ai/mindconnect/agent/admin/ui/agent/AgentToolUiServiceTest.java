@@ -47,7 +47,7 @@ class AgentToolUiServiceTest {
         registry.provide(SessionManagement.class, NoSessionManagement::new);
         registry.provide(ToolPathConfinement.class, () -> new ToolPathConfinement(() -> AREA));
         registry.start();
-        ToolRegistry noTools = (binding, owner) -> Optional.empty();
+        ToolRegistry noTools = request -> Optional.empty();
         var mappers = new JsonMapperFactory(List.of());
         LocalManagementRuntime runtime = RegistryRuntime.over(registry);
         service = new AgentToolUiService(new DefaultAgentEditingService(registry), noTools, json,

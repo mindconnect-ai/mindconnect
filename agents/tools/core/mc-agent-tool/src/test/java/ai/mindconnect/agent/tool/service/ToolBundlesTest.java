@@ -4,6 +4,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.schema.Schema;
 import org.junit.jupiter.api.DisplayName;
@@ -23,8 +24,8 @@ class ToolBundlesTest {
 
     /** Two Microsoft groups on one connection, an MCP group with two servers, one loose tool. */
     private static final ToolRegistry REGISTRY = new ToolRegistry() {
-        @Override public Optional<Tool> resolve(ToolBinding tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
-        @Override public Set<String> knownToolNames() {
+        @Override public Optional<Tool> resolve(ToolRequest request) { return Optional.empty(); }
+        @Override public Set<String> toolNames() {
             Set<String> all = new LinkedHashSet<>();
             toolNamesByGroup().values().forEach(all::addAll);
             return all;
@@ -37,10 +38,10 @@ class ToolBundlesTest {
             groups.put("general", new LinkedHashSet<>(List.of("bash", "run_agent")));
             return groups;
         }
-        @Override public String subgroupOf(String name) {
-            return name.startsWith("gh_") ? "github" : name.startsWith("jira_") ? "jira" : null;
+        @Override public Optional<String> subgroup(String name) {
+            return Optional.ofNullable(name.startsWith("gh_") ? "github" : name.startsWith("jira_") ? "jira" : null);
         }
-        @Override public Optional<ConnectionSpec> connectionSpecOf(String name) {
+        @Override public Optional<ConnectionSpec> connectionSpec(String name) {
             return name.startsWith("outlook_") || name.startsWith("calendar_")
                     ? Optional.of(ConnectionSpec.form("microsoft", "Microsoft account", Schema.object()))
                     : Optional.empty();
@@ -100,12 +101,12 @@ class ToolBundlesTest {
     @DisplayName("a lone server's set is not listed beside its group, and its key still names its tools")
     void a_lone_subgroup_resolves_by_its_key() {
         ToolRegistry oneServer = new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding tool, Optional<ToolCallScope> scope) { return Optional.empty(); }
-            @Override public Set<String> knownToolNames() { return Set.of("orders_status", "orders_cancel"); }
+            @Override public Optional<Tool> resolve(ToolRequest request) { return Optional.empty(); }
+            @Override public Set<String> toolNames() { return Set.of("orders_status", "orders_cancel"); }
             @Override public Map<String, Set<String>> toolNamesByGroup() {
                 return Map.of("mcp", new LinkedHashSet<>(List.of("orders_status", "orders_cancel")));
             }
-            @Override public String subgroupOf(String name) { return "orders"; }
+            @Override public Optional<String> subgroup(String name) { return Optional.of("orders"); }
         };
         ToolBundles lone = ToolBundles.of(oneServer, name -> true);
 

@@ -181,7 +181,7 @@ class AgentFormUntouchedTest {
 
     @Test
     void a_tool_saved_untouched_keeps_every_entry_of_its_binding() {
-        ToolRegistry registry = (binding, caller) -> Optional.empty();
+        ToolRegistry registry = request -> Optional.empty();
         ToolBinding stored = ToolBinding.of("web_search").withMetadata(ToolBindingId.METADATA_KEY, "t1")
                 .withOverrides(Map.of("params", Map.of("count", 3))).withDescription("Search.\nThe web.")
                 .withMetadata("note", "kept although no field shows it").withNeedsApproval(true);
@@ -195,7 +195,7 @@ class AgentFormUntouchedTest {
 
     @Test
     void overrides_that_are_no_json_are_refused_with_a_message_instead_of_emptied() {
-        ToolRegistry registry = (binding, caller) -> Optional.empty();
+        ToolRegistry registry = request -> Optional.empty();
         ToolBinding stored = ToolBinding.of("web_search").withOverrides(Map.of("params", Map.of("count", 3)));
         ManagedAgent agent = agent(ModelSettings.of("default"), Map.of());
         UiNode toolForm = new ToolFormPage(agent, stored, registry, Set.of(), json).render().getNode();

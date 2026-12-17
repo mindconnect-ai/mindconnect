@@ -24,6 +24,7 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.project.ProjectWorkflowFiles;
 import ai.mindconnect.plugin.Ordered;
@@ -97,7 +98,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
         for (ToolBinding binding : agent.tools()) {
             if (pluginTools.contains(binding.toolName())) continue;
             ToolPermission.Decision decision = ToolPermission.decide(rules, mode, binding,
-                    () -> toolRegistry.get().resolve(binding, caller).map(Tool::needsApproval).orElse(false));
+                    () -> toolRegistry.get().resolve(new ToolRequest(binding, caller)).map(Tool::needsApproval).orElse(false));
             if (decision == ToolPermission.Decision.DENY) continue;
             // A step has nobody to ask: the binding it gets says whether a call would ask, and the step refuses it then.
             callerTools.add(ProjectWorkflowFiles.callerTool(
@@ -106,7 +107,7 @@ public final class ProjectWorkflowPlugin implements Plugin {
         Map<String, Object> overrides = new LinkedHashMap<>();
         overrides.put(ProjectWorkflowFiles.CALLER_TOOLS, List.copyOf(callerTools));
         overrides.put(ProjectWorkflowFiles.CALLER_AGENTS, List.copyOf(agent.subAgents()));
-        return toolRegistry.get().resolve(ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(overrides), caller);
+        return toolRegistry.get().resolve(new ToolRequest(ToolBinding.of(ProjectWorkflowFiles.TOOL).withOverrides(overrides), caller));
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {

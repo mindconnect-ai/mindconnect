@@ -4,6 +4,7 @@ import ai.mindconnect.agent.management.agent.DefaultAgentEditingService;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.admin.ui.memory.UserMemoryAdminUiService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.UserId;
@@ -17,7 +18,6 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
 import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
@@ -63,7 +63,7 @@ class AgentToolPickerUiServiceTest {
         registry.start();
         ToolRegistry tools = new ToolRegistry() {
             @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+            public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
 
@@ -73,8 +73,8 @@ class AgentToolPickerUiServiceTest {
             }
 
             @Override
-            public String subgroupOf(String toolName) {
-                return toolName.equals("web_search") ? "brave" : null;
+            public Optional<String> subgroup(String toolName) {
+                return toolName.equals("web_search") ? Optional.of("brave") : Optional.empty();
             }
         };
         var mappers = new JsonMapperFactory(List.of());

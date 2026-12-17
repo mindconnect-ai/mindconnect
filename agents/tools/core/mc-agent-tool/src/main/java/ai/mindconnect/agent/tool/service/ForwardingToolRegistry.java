@@ -10,12 +10,12 @@ import java.util.TreeSet;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.schema.Schema;
 
 /**
  * Base for a {@link ToolRegistry} that decorates another: everything is forwarded, less the tools
@@ -37,14 +37,14 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
 
     /** By the name the registry knows, so an agent's alias does not bring a hidden tool back. */
     @Override
-    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return hidden().test(binding.toolName()) ? Optional.empty() : delegate.resolve(binding, caller);
+    public Optional<Tool> resolve(ToolRequest request) {
+        return hidden().test(request.toolName()) ? Optional.empty() : delegate.resolve(request);
     }
 
     @Override
-    public Set<String> knownToolNames() {
+    public Set<String> toolNames() {
         Predicate<String> hidden = hidden();
-        Set<String> kept = new LinkedHashSet<>(delegate.knownToolNames());
+        Set<String> kept = new LinkedHashSet<>(delegate.toolNames());
         kept.removeIf(hidden);
         return kept;
     }
@@ -64,13 +64,13 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Map<String, Object> overridesSchema(String toolName) {
+    public Optional<Schema> overridesSchema(String toolName) {
         return delegate.overridesSchema(toolName);
     }
 
     @Override
-    public String subgroupOf(String toolName) {
-        return delegate.subgroupOf(toolName);
+    public Optional<String> subgroup(String toolName) {
+        return delegate.subgroup(toolName);
     }
 
     @Override
@@ -79,18 +79,18 @@ public abstract class ForwardingToolRegistry implements ToolRegistry {
     }
 
     @Override
-    public Optional<ConnectionSpec> connectionSpecOf(String toolName) {
-        return delegate.connectionSpecOf(toolName);
+    public Optional<ConnectionSpec> connectionSpec(String toolName) {
+        return delegate.connectionSpec(toolName);
     }
 
     @Override
-    public Set<String> connectionProvidersOf(String toolName) {
-        return delegate.connectionProvidersOf(toolName);
+    public Set<String> connectionProviders(String toolName) {
+        return delegate.connectionProviders(toolName);
     }
 
     @Override
-    public Optional<ConnectionTester> connectionTesterOf(String provider) {
-        return delegate.connectionTesterOf(provider);
+    public Optional<ConnectionTester> connectionTester(String provider) {
+        return delegate.connectionTester(provider);
     }
 
     @Override
