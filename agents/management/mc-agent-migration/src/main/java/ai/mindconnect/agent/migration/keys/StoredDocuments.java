@@ -5,12 +5,13 @@ import java.util.Set;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, their messages and steering, managed agents and workflow definitions of the namespace
- * the current call works in, and the tasks of the installation's queue, read and written as they lie, without
+ * The stored sessions, their messages and steering, managed agents, skills and workflow definitions of the namespace
+ * the current call works in, and the tasks of the installation's queue and the tools its users keep, read and written as they lie, without
  * their records: a migration rewrites keys the records no longer read.
  *
- * <p>Tasks are no namespace's: a run reaches all of them, whichever namespace it runs in. A migration that
- * rewrites them is {@linkplain ai.mindconnect.agent.migration.Migration#installationWide() installation-wide}.
+ * <p>Tasks and the tools users keep are no namespace's: a run reaches all of them, whichever namespace it runs
+ * in. A migration that rewrites them is
+ * {@linkplain ai.mindconnect.agent.migration.Migration#installationWide() installation-wide}.
  */
 public interface StoredDocuments {
 
@@ -26,6 +27,10 @@ public interface StoredDocuments {
         WORKFLOW,
         /** The messages waiting to steer a session: its {@code waiting}, each with its content. */
         STEERING,
+        /** A stored skill: its instructions and the tools it names. */
+        SKILL,
+        /** A tool a user keeps in their own account, of any namespace: the tool it names and its parameters. */
+        USER_TOOL,
         /**
          * A task of the installation's queue, of any namespace: its {@code id}, {@code type}, {@code payload}
          * and {@code state}; only the payload and the state are written back.

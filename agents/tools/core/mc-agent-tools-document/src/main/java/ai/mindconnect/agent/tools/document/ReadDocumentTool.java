@@ -20,7 +20,7 @@ import java.util.Map;
  * knows where a quoted passage came from.
  */
 public class ReadDocumentTool implements Tool {
-    public static final String NAME = "read_document";
+    public static final String NAME = "document_read";
 
 
     private static final Logger log = LoggerFactory.getLogger(ReadDocumentTool.class);
@@ -109,7 +109,7 @@ public class ReadDocumentTool implements Tool {
         try {
             model = reader.load(files, baseDir, target);
         } catch (IOException | RuntimeException e) {
-            log.warn("read_document: failed to parse {}: {}", relative, e.getMessage());
+            log.warn("document_read: failed to parse {}: {}", relative, e.getMessage());
             return "Error parsing document: " + e.getMessage();
         }
 

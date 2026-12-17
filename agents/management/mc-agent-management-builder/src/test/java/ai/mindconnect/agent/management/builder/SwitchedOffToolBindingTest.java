@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -57,6 +58,8 @@ class SwitchedOffToolBindingTest {
             .withToolBindings(ToolBinding.of("lookup"), shaping("bash"));
 
     private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
+    /** What the model answers first, before it answers "Done.". */
+    private final java.util.Queue<TurnMessage> script = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final Tool lookup = Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found");
 
     @Test
@@ -112,6 +115,26 @@ class SwitchedOffToolBindingTest {
         }
     }
 
+    @Test
+    void a_call_in_the_history_of_a_tool_that_was_renamed_since_leaves_the_next_turns_running() {
+        AgentDefinition analyst = AgentDefinition.of("document-analyst", "any")
+                .withDescription("Reads.")
+                .withInstructions("You read.")
+                .withToolBindings(ToolBinding.of("lookup"), ToolBinding.of("read_document"));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "read_document", java.util.Map.of("path", "a.pdf")))));
+        try (SessionRuntime runtime = runtime(registry(lookup), analyst)) {
+            Session session = runtime.sessionService().createSession(SessionSpec.of(analyst));
+
+            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Read it.")).failure()).isEmpty();
+            Turn next = runtime.turnService().run(TurnRequest.text(session.id(), "And now?"));
+
+            assertThat(next.failure()).isEmpty();
+            assertThat(next.outcome().orElseThrow().text()).isEqualTo("Done.");
+            assertThat(prompts.getLast().history()).anySatisfy(message -> assertThat(message.toolCalls())
+                    .extracting(ToolCall::toolName).containsExactly("read_document"));
+        }
+    }
+
     private static PluginRegistry registry(Tool... tools) {
         PluginRegistry registry = new DefaultPluginRegistry();
         for (Tool tool : tools) {
@@ -143,7 +166,8 @@ class SwitchedOffToolBindingTest {
         public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
                              BooleanSupplier cancelRequested) {
             prompts.add(prompt);
-            return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
+            TurnMessage scripted = script.poll();
+            return LlmAnswer.of(List.of(scripted == null ? TurnMessage.assistant("Done.") : scripted), Usage.of(1, 1));
         }
 
         @Override

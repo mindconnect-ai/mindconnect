@@ -55,8 +55,8 @@ public class DocumentOutlineTool implements Tool {
                "page ranges. Use this FIRST when asked about a long document so you can decide " +
                "which section to read or search.\n" +
                "Path is relative to the base directory.\n" +
-               "After this, use `read_document` to fetch a specific page range, or " +
-               "`grep_document` to search the full text for a regex.", Map.of(
+               "After this, use `document_read` to fetch a specific page range, or " +
+               "`document_grep` to search the full text for a regex.", Map.of(
                 "type", "object",
                 "properties", Map.of(
                         "path", Map.of(
@@ -111,7 +111,7 @@ public class DocumentOutlineTool implements Tool {
         sb.append("Outline:\n");
         if (model.outline().isEmpty()) {
             sb.append("  (no outline — document has no bookmarks/headings)\n");
-            sb.append("  Use grep_document for keyword search or read_document with explicit page ranges.\n");
+            sb.append("  Use document_grep for keyword search or document_read with explicit page ranges.\n");
         } else {
             for (DocumentModel.OutlineEntry e : model.outline()) {
                 String indent = "  ".repeat(Math.max(1, e.level()));

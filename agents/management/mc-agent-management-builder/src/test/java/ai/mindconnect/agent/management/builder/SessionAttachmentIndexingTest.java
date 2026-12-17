@@ -87,7 +87,7 @@ class SessionAttachmentIndexingTest {
         SessionAttachment attached = attachedOf(session);
         assertThat(attached.indexed()).isFalse();
         assertThat(Path.of(attached.path().orElseThrow())).exists();
-        assertThat(activated(session)).contains("file_read", "read_document", "document_outline", "view_attachment")
+        assertThat(activated(session)).contains("file_read", "document_read", "document_outline", "view_attachment")
                 .doesNotContain("vector_search");
     }
 
@@ -104,7 +104,7 @@ class SessionAttachmentIndexingTest {
         assertThat(result.message()).isEqualTo("notes.md attached — the agent can now search it.");
         assertThat(result.store()).isEqualTo(as(() -> stores().chatStoreName(session)));
         assertThat(attachedOf(session).indexed()).isTrue();
-        assertThat(activated(session)).contains("vector_search", "read_document");
+        assertThat(activated(session)).contains("vector_search", "document_read");
     }
 
     @Test

@@ -22,7 +22,7 @@ final class AttachmentToolActivationService {
 
     /** The document tools the prompt names for a PDF or Word file on disk. */
     private static final List<String> DOCUMENT_TOOLS =
-            List.of("document_outline", "document_sections", "read_document", "grep_document");
+            List.of("document_outline", "document_sections", "document_read", "document_grep");
 
     private final PluginRegistry registry;
 

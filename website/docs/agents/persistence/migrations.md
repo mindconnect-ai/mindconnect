@@ -39,6 +39,15 @@ it changes anything.
   summary.
 - `session-conversations` moves the messages of sessions this runtime kept as conversations before
   sessions had a repository of their own.
+- `tools-and-parameters-renamed` (0.9.0) writes the renamed tools (`read_document` → `document_read`,
+  `read_document_section` → `document_section_read`, `grep_document` → `document_grep`) wherever a
+  namespace names them: the tool bindings and instructions of managed agents and of each session's copy
+  of its agent, a session's approved and switched-on tools, a skill's tools, a workflow's tool call
+  steps and inline agents, and the tool settings (`system/tool-settings.json`).
+  `tools-and-parameters-renamed-installation` does the same for the tools users keep (`mc_user_tool`,
+  `system/user-tools/`) and for namespace grants on one tool; a grant on a pattern is left as written.
+  The messages of a session keep the name a tool was called by, and the setting `tools.disabled` is
+  configuration: rename the tools there yourself.
 
 Both read the old data as it lies, without the classes that wrote it, and leave it where it is.
 

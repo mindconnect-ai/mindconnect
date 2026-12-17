@@ -19,7 +19,7 @@ bundled agent follows.
 
 | Agent | What it does | Key tools |
 |-------|--------------|-----------|
-| **default-chat** | What a chat runs on when it was not started from an agent: runs commands, reads and writes files, searches the web, reads documents, remembers the user. | `bash`, `file_*`, `web_search`, `read_document`, `code_execute`, `memory_*`, `todo_write`, `gmail_*`; calls `url-reader`, `explorer`, `presentation-builder` |
+| **default-chat** | What a chat runs on when it was not started from an agent: runs commands, reads and writes files, searches the web, reads documents, remembers the user. | `bash`, `file_*`, `web_search`, `document_read`, `code_execute`, `memory_*`, `todo_write`, `gmail_*`; calls `url-reader`, `explorer`, `presentation-builder` |
 | **coding-assistant** | Works in a code project: finds its way around, edits files, runs builds and tests. | `grep`, `glob`, `file_*`, `bash`, `process_*`, `todo_write`; calls `explorer` |
 | **planner** | Orchestrator: decomposes a large task into sub-tasks and delegates each to a specialized sub-agent. | `todo_*`; calls `explorer`, `code-analyst`, `document-analyst`, `web-researcher`, `verifier` |
 | **research-lead** | Research orchestrator: splits a question into sub-topics, dispatches them to `web-researcher` **in parallel**, then verifies and writes a report. | `todo_*`; calls `web-researcher`, `verifier` |
@@ -36,7 +36,7 @@ end.
 |-------|--------------|-----------|
 | **web-researcher** | Focused web research; finds pages and delegates reading them to `url-reader`, returns structured findings. | `web_search`; calls `url-reader` |
 | **url-reader** | Reads **one** web page (static or JS-rendered) and returns only the relevant excerpts. | `web_read`, `web_read_browser` |
-| **verifier** | Adversarial check: given a claim and its evidence, tries to **refute** it. | `web_read`, `file_read`, `read_document`, `bash` |
+| **verifier** | Adversarial check: given a claim and its evidence, tries to **refute** it. | `web_read`, `file_read`, `document_read`, `bash` |
 
 ## Code & filesystem sub-agents
 
@@ -45,7 +45,7 @@ end.
 | **explorer** | Read-only sweep of the filesystem/codebase to locate files and naming conventions. | `glob`, `file_list`, `file_read`, `bash` |
 | **code-analyst** | Read-only deep analysis: reads code and explains how it works. | `file_read`, `glob`, `file_list`, `bash` |
 | **file-finder** | Locates files by name, type or location hint. | `file_list`, `glob` |
-| **document-analyst** | Answers questions over long documents (PDF, Word) using outline/grep/page-range tools. | `document_outline`, `grep_document`, `read_document` |
+| **document-analyst** | Answers questions over long documents (PDF, Word) using outline/grep/page-range tools. | `document_outline`, `document_grep`, `document_read` |
 
 ## Office sub-agents
 

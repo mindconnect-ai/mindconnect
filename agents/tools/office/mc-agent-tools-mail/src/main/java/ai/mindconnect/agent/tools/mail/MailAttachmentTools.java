@@ -104,14 +104,14 @@ final class MailAttachmentTools {
 
     /**
      * An attachment into the working directory, where the file and document tools work on
-     * it: document_outline, read_document and grep_document on a long PDF or Word file,
+     * it: document_outline, document_read and document_grep on a long PDF or Word file,
      * file_read on text.
      */
     private Tool fetch(UserId user, Accounts<ConnectedMailbox> accounts, ToolBinding binding,
                        Optional<ToolCallScope> caller) {
         return new OfficeTool(FETCH,
                 "Copy one attachment of a message into your working directory, so the file and document tools "
-                        + "can open it: document_outline, read_document and grep_document for a long PDF or Word "
+                        + "can open it: document_outline, document_read and document_grep for a long PDF or Word "
                         + "file, file_read for text. Returns the path to pass them.",
                 object(props(
                         "account", MailTools.account(accounts, false),
@@ -133,8 +133,8 @@ final class MailAttachmentTools {
                         throw new Refused("Could not write \"" + wanted + "\": " + e.getMessage());
                     }
                     return "Fetched \"" + file.name() + "\" (" + bytes(file.size()) + ") to "
-                            + here.roots().display(path) + " — pass that path to document_outline, read_document, "
-                            + "grep_document or file_read.";
+                            + here.roots().display(path) + " — pass that path to document_outline, document_read, "
+                            + "document_grep or file_read.";
                 });
     }
 

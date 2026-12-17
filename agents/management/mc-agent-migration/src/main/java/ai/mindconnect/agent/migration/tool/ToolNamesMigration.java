@@ -1,0 +1,105 @@
+package ai.mindconnect.agent.migration.tool;
+
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+import ai.mindconnect.agent.migration.Migration;
+import ai.mindconnect.agent.migration.keys.StoredDocuments;
+import ai.mindconnect.agent.migration.keys.StoredDocuments.Kind;
+import ai.mindconnect.agent.tool.domain.ToolSettings;
+import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+/**
+ * The renamed tools under their new names wherever a namespace names them: the bindings and instructions of
+ * managed agents and of the agent copy each session keeps, the tools a session's user approved or switched on,
+ * the tools of a stored skill, the tool call steps and inline agents of a workflow, and the operator's tool
+ * settings.
+ *
+ * <p>Messages already in a session's history keep the name the tool was called by: they record what happened.
+ * A tool that is renamed already is left as it is, so a run that broke off runs again without harm.
+ */
+public final class ToolNamesMigration implements Migration {
+
+    /** The lists of tool names a session keeps in its metadata. */
+    private static final String[] SESSION_LISTS = {"approvedTools", "activatedTools"};
+
+    private final StoredDocuments documents;
+    private final Supplier<Optional<ToolRepository>> settings;
+
+    /** @param settings the operator's tool settings of the namespace, where the installation keeps any */
+    public ToolNamesMigration(StoredDocuments documents, Supplier<Optional<ToolRepository>> settings) {
+        this.documents = documents;
+        this.settings = settings;
+    }
+
+    @Override
+    public String id() {
+        return "tools-and-parameters-renamed";
+    }
+
+    @Override
+    public String version() {
+        return "0.9.0";
+    }
+
+    @Override
+    public String migrate() {
+        int sessions = documents.rewrite(Kind.SESSION, ToolRenames.formerNames(), ToolNamesMigration::session);
+        int agents = documents.rewrite(Kind.MANAGED_AGENT, ToolRenames.formerNames(), ToolNamesMigration::managedAgent);
+        int skills = documents.rewrite(Kind.SKILL, ToolRenames.formerNames(), ToolNamesMigration::skill);
+        int workflows = documents.rewrite(Kind.WORKFLOW, ToolRenames.formerNames(), ToolNamesMigration::workflow);
+        int tools = settings.get().map(ToolNamesMigration::settings).orElse(0);
+        return "Renamed tools in " + sessions + " session(s), " + agents + " managed agent(s), " + skills
+                + " skill(s), " + workflows + " workflow(s) and the settings of " + tools + " tool(s)";
+    }
+
+    static boolean session(ObjectNode session) {
+        boolean changed = ToolRenames.agent(session.get("agent"), "instructions");
+        for (String list : SESSION_LISTS) {
+            changed |= ToolRenames.names(session.path("metadata").get(list));
+        }
+        return changed;
+    }
+
+    static boolean managedAgent(ObjectNode agent) {
+        return ToolRenames.agent(agent.get("definition"), "instructions");
+    }
+
+    static boolean skill(ObjectNode skill) {
+        boolean changed = ToolRenames.names(skill.get("tools"));
+        return ToolRenames.mentions(skill, "instructions") | changed;
+    }
+
+    /** Every tool call step and every inline agent, wherever it lies in the workflow. */
+    static boolean workflow(JsonNode node) {
+        boolean changed = false;
+        if (node instanceof ObjectNode object) {
+            if ("toolcall".equals(object.path("type").asText())) {
+                changed = ToolRenames.renamed(object, "tool");
+            }
+            changed |= ToolRenames.agent(object.get("agentSpec"), "systemPrompt");
+        }
+        for (JsonNode child : node) {
+            changed |= workflow(child);
+        }
+        return changed;
+    }
+
+    /** The settings of each renamed tool moved to its new name, where the new name has none yet. */
+    static int settings(ToolRepository repository) {
+        int moved = 0;
+        for (Map.Entry<String, ToolSettings> stored : repository.getAllSettings().entrySet()) {
+            String renamed = ToolRenames.TOOLS.get(stored.getKey());
+            if (renamed == null) continue;
+            if (repository.getSettings(renamed).isEmpty()) {
+                repository.save(renamed, stored.getValue());
+            }
+            repository.delete(stored.getKey());
+            moved++;
+        }
+        return moved;
+    }
+}

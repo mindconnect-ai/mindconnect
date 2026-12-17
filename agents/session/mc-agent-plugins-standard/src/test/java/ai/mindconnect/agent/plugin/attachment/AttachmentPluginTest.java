@@ -225,7 +225,7 @@ class AttachmentPluginTest {
                 new AgentContext(session(report, notesOnDisk), HELPER, TurnId.of("t1")), context -> "You help.");
 
         assertThat(onlyUnindexed).contains("report.pdf (PDF) — on disk at `/home/ada/uploads/report.pdf`")
-                .contains("`read_document`").doesNotContain("vector_search");
+                .contains("`document_read`").doesNotContain("vector_search");
         assertThat(mixed).as("an entry that says nothing was indexed, as every document was before the choice")
                 .contains("The content of notes.docx is also indexed for semantic search")
                 .contains("The others are not indexed");

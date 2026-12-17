@@ -22,7 +22,7 @@ import java.util.regex.PatternSyntaxException;
  * so the model finds a clause without reading the whole document.
  */
 public class GrepDocumentTool implements Tool {
-    public static final String NAME = "grep_document";
+    public static final String NAME = "document_grep";
 
 
     private static final Logger log = LoggerFactory.getLogger(GrepDocumentTool.class);
@@ -61,7 +61,7 @@ public class GrepDocumentTool implements Tool {
                "specific clauses or terms without reading the whole file.\n" +
                "Use this when the user asks about a specific term (e.g. 'liability clause', " +
                "'termination', a specific date or amount). For exploring the document's structure, " +
-               "use `document_outline`. To read a contiguous page range, use `read_document`.\n" +
+               "use `document_outline`. To read a contiguous page range, use `document_read`.\n" +
                "Pattern is a Java regex. Matching is case-insensitive by default.", Map.of(
                 "type", "object",
                 "properties", Map.of(
@@ -118,7 +118,7 @@ public class GrepDocumentTool implements Tool {
         try {
             model = reader.load(files, baseDir, target);
         } catch (IOException | RuntimeException e) {
-            log.warn("grep_document: failed to parse {}: {}", relative, e.getMessage());
+            log.warn("document_grep: failed to parse {}: {}", relative, e.getMessage());
             return "Error parsing document: " + e.getMessage();
         }
 

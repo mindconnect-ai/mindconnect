@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The deterministic document split: heading-exact sections for Word, markdown
  * headings for text — and the two tools on top ({@code document_sections} as
- * strict JSON, {@code read_document_section} by index or title).
+ * strict JSON, {@code document_section_read} by index or title).
  */
 class DocumentSectionToolsTest {
 
