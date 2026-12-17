@@ -177,7 +177,7 @@ You don't compose them by hand: `DefaultLlmChatGateway` wraps every call as
 
 ## Configuration
 
-A chat model is selected per agent through its `llmConfigName`, which points at an
+A chat model is selected per agent through its `modelSettings.model`, which points at an
 [LLM config](./llm-config-json.md). Switching model or provider — Claude to
 GPT to a local LM Studio model — is a config change, never a code change. See
 the [LLM configs reference](./llm-configs-reference.md) for every field.

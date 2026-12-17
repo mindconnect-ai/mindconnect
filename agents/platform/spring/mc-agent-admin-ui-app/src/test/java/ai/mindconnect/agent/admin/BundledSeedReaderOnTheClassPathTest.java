@@ -61,11 +61,24 @@ class BundledSeedReaderOnTheClassPathTest {
     void the_default_chat_prompt_names_none_of_its_callable_agents() throws IOException {
         Resource file = new PathMatchingResourcePatternResolver()
                 .getResource("classpath:initial-data/agent-definitions/default-chat.json");
-        JsonNode agent = mapper.readTree(file.getInputStream());
-        String prompt = agent.path("systemPrompt").asText();
+        JsonNode agent = mapper.readTree(file.getInputStream()).path("definition");
+        String prompt = agent.path("instructions").asText();
 
-        assertThat(agent.path("callableAgents")).isNotEmpty();
-        agent.path("callableAgents").forEach(name -> assertThat(prompt).doesNotContain(name.asText()));
+        assertThat(agent.path("metadata").path("subAgents")).isNotEmpty();
+        agent.path("metadata").path("subAgents").forEach(name -> assertThat(prompt).doesNotContain(name.asText()));
+    }
+
+    @Test
+    void every_shipped_agent_file_is_written_in_the_documented_form() throws IOException {
+        Resource[] files = new PathMatchingResourcePatternResolver()
+                .getResources("classpath*:initial-data/agent-definitions/*.json");
+
+        assertThat(files).isNotEmpty();
+        for (Resource file : files) {
+            JsonNode agent = mapper.readTree(file.getInputStream());
+            assertThat(agent.has("definition")).as(file.getFilename()).isTrue();
+            assertThat(agent.path("status").asText()).as(file.getFilename()).isEqualTo("active");
+        }
     }
 
     /** The part after {@code initial-data/}, the same for a file in a folder and in a jar. */

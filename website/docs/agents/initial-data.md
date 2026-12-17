@@ -89,7 +89,7 @@ shows up as a missing agent, not as a startup error.
 ## Adding your own
 
 Drop a new `*.json` into the matching folder, give it a unique `name`, and
-restart: every namespace gets it on its next use. Reference a new LLM config from an agent's `llmConfigName`, and a new
+restart: every namespace gets it on its next use. Reference a new LLM config from an agent's `modelSettings.model`, and a new
 agent from an orchestrator via `run_agent("<name>", "…")`.
 
 ## Format references

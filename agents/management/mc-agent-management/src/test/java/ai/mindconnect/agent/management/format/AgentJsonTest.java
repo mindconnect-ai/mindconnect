@@ -153,6 +153,72 @@ class AgentJsonTest {
     }
 
     @Test
+    void the_enum_values_of_an_earlier_file_are_read_in_any_case_lower_case_as_documented() {
+        ManagedAgent read = files.read("""
+                {"name": "owl", "llmConfigName": "any", "status": "draft",
+                 "skills": {"mode": "specific", "names": ["hooting"]},
+                 "memoryConfig": {"kind": "AUTO_COMPACT", "summaryPlacement": "user_message"}}""");
+
+        assertThat(read.status()).isEqualTo(ManagedAgent.Status.DRAFT);
+        assertThat(read.definition().metadata()).containsEntry("skills", List.of("hooting"))
+                .containsEntry("memory", Map.of("strategy", "compact", "summaryPlacement", "user_message"));
+        assertThat(files.read("{\"name\": \"owl\", \"llmConfigName\": \"any\", \"skills\": {\"mode\": \"None\"}}")
+                .definition().metadata()).containsEntry("skills", List.of());
+    }
+
+    @Test
+    void an_enum_value_that_is_none_is_refused_naming_the_ones_there_are() {
+        assertThatThrownBy(() -> files.read("""
+                {"name": "owl", "llmConfigName": "any", "skills": {"mode": "some", "names": ["hooting"]}}"""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'some' is no skills mode")
+                .hasMessageContaining("all, none, specific");
+        assertThatThrownBy(() -> files.read("{\"name\": \"owl\", \"llmConfigName\": \"any\", \"status\": \"live\"}"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("draft, active, deprecated");
+        assertThatThrownBy(() -> files.read("""
+                {"name": "owl", "llmConfigName": "any", "memoryConfig": {"kind": "rolling"}}"""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("auto_compact");
+        assertThatThrownBy(() -> files.read("""
+                {"name": "owl", "llmConfigName": "any", "memoryConfig": {"kind": "auto_compact", "summaryPlacement": "top"}}"""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("user_message, system_prompt");
+        assertThatThrownBy(() -> files.read("""
+                {"definition": {"name": "owl", "modelSettings": {"model": "any"}, "maxRounds": 5,
+                 "metadata": {"memory": {"strategy": "rolling"}}}, "status": "active"}"""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("compact");
+        assertThatThrownBy(() -> files.read("""
+                {"definition": {"name": "owl", "modelSettings": {"model": "any"}, "maxRounds": 5}, "status": "live"}"""))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("draft, active, deprecated");
+    }
+
+    @Test
+    void a_file_in_the_stored_form_is_read_with_lower_case_enums_and_without_what_the_store_adds() {
+        ManagedAgent read = files.read("""
+                {"id": "a1",
+                 "definition": {"name": "owl", "description": "Knows owls.", "instructions": "You know owls.",
+                   "modelSettings": {"model": "agent-default"}, "maxRounds": 7, "source": "managed",
+                   "tools": [{"name": "file_read", "metadata": {"toolBindingId": "t1", "needsApproval": true}}],
+                   "metadata": {"subAgents": ["mouse"], "skills": ["hooting"],
+                                "memory": {"strategy": "compact", "summaryPlacement": "user_message"}}},
+                 "group": "birds", "status": "active"}""");
+
+        assertThat(read.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
+        assertThat(read.definition().instructions()).isEqualTo("You know owls.");
+        assertThat(read.definition().subAgents()).containsExactly("mouse");
+        assertThat(read.definition().tools().getFirst().name()).isEqualTo("file_read");
+        assertThat(files.read(files.write(read))).as("what the store writes reads back the same").isEqualTo(read);
+    }
+
+    @Test
+    void a_file_in_the_stored_form_that_says_little_gets_the_defaults() {
+        ManagedAgent read = files.read("""
+                {"definition": {"name": "plain", "modelSettings": {"model": "any"}}}""");
+
+        assertThat(read.status()).isEqualTo(ManagedAgent.Status.ACTIVE);
+        assertThat(read.definition().maxRounds()).isEqualTo(10);
+        assertThat(read.definition().tools()).isEmpty();
+        assertThat(read.definition().modelSettings()).isEqualTo(ModelSettings.of("any"));
+    }
+
+    @Test
     void textThatIsNoAgentIsRefused() {
         assertThatThrownBy(() -> files.read("[]")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> files.read("{\"description\": \"nameless\"}"))

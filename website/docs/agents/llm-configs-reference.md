@@ -6,12 +6,12 @@ sidebar_position: 8
 # LLM configuration reference
 
 An **LLM config** tells an agent which model to call and how to authenticate.
-Each agent references one by name (`llmConfigName`). The same configs ship with
+Each agent references one by name (`modelSettings.model` of its definition, formerly `llmConfigName`). The same configs ship with
 both the Admin UI and the CLI, under `initial-data/llm-configs/` of
 `agents/platform/mc-agent-seeds`; the Admin UI adds `embeddings`,
 `openai-embeddings` and `speech-to-text` in its own resources.
 
-You select a model per agent by setting its `llmConfigName` to one of these.
+You select a model per agent by setting its `modelSettings.model` to one of these.
 
 :::tip
 For *managing* configs in the Admin UI (create / edit / test, and how API keys
@@ -46,7 +46,7 @@ so the agents work as soon as `OPENAI_API_KEY` is set. To move all of them to
 another provider at once, repoint the alias — edit `delegatesTo` in
 `agent-default.json` or in the Admin UI (for example to `claude-default`, or
 to `lm-studio-default` for a fully local setup). To move a single agent,
-change its `llmConfigName` instead.
+change its `modelSettings.model` instead.
 :::
 
 ## Anatomy of a config
@@ -138,7 +138,7 @@ endpoint applies.
 ## Adding your own
 
 Drop a new JSON file into `initial-data/llm-configs/`, give it a unique `name`,
-and reference that name from an agent's `llmConfigName`. In the Admin UI you can
+and reference that name from an agent's `modelSettings.model`. In the Admin UI you can
 also create and edit configs from the **LLM Configs** screen.
 
 ## In a Spring Boot application

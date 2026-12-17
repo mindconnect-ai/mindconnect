@@ -102,6 +102,6 @@ install.
 ## Customizing
 
 Edit any JSON file under `initial-data/agent-definitions/` to change a prompt,
-swap the `llmConfigName`, or adjust the tool list. In the Admin UI you can do
+swap the `modelSettings.model`, or adjust the tool list. In the Admin UI you can do
 all of this from the agent screens. Add a new file to register a new agent;
 reference it from an orchestrator via `run_agent("<name>", "<task>")`.
