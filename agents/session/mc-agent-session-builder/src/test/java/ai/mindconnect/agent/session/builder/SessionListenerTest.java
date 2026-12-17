@@ -15,20 +15,18 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.EventType;
 import ai.mindconnect.agent.session.domain.Session;
@@ -298,10 +296,9 @@ class SessionListenerTest {
         // Thinks aloud before it writes its answer, as a model that streams both does.
         ModelGateway thinking = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                events.onEvent(new TurnStreamEvent.Thinking("Greet back."));
-                return model.ask(requestId, sessionId, prompt, events, cancelRequested);
+            public LlmAnswer ask(ModelRequest request) {
+                request.listener().onEvent(new TurnStreamEvent.Thinking("Greet back."));
+                return model.ask(request);
             }
 
             @Override

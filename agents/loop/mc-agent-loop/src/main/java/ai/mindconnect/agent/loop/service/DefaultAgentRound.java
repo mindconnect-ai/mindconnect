@@ -25,6 +25,7 @@ import ai.mindconnect.agent.loop.port.in.AgentRound;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
@@ -113,8 +114,8 @@ public final class DefaultAgentRound implements AgentRound {
         List<TurnMessage> turn = TurnHistory.currentTurn(history);
         // A call that may call no tool cannot call the answer tool either: its text is the answer.
         Optional<AnswerTool> answerTool = toolChoice.type() == ToolChoice.Type.NONE ? Optional.empty() : AnswerTool.of(turn);
-        LlmAnswer answer = withTools(llm.ask(turnId, sessionId, prompt(history, answerTool, toolChoice),
-                turnEventListener, cancelRequested));
+        LlmAnswer answer = withTools(llm.ask(new ModelRequest(turnId, sessionId,
+                prompt(history, answerTool, toolChoice), turnEventListener, cancelRequested)));
         RoundOutcome.Outcome outcome = outcomeOf(answer);
         return answerTool.map(tool -> tool.roundOutcome(answer, outcome, turn))
                 .orElseGet(() -> new RoundOutcome(answer.messages(), outcome, answer.usage(), List.of()));

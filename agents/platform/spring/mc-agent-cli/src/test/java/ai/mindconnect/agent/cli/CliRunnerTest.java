@@ -14,25 +14,22 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
@@ -53,9 +50,8 @@ class CliRunnerTest {
         private final List<String> lastSaid = new CopyOnWriteArrayList<>();
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events, BooleanSupplier cancelRequested) {
-            lastSaid.add(request.history().getLast().text());
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            lastSaid.add(request.prompt().history().getLast().text());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()), Usage.of(10, 1));
         }
 

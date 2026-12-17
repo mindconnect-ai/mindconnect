@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +27,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -87,9 +86,8 @@ class MemoryPluginTest {
         });
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                summaryRequests.add(request);
+            public LlmAnswer ask(ModelRequest request) {
+                summaryRequests.add(request.prompt());
                 if (failing) {
                     throw new IllegalStateException("provider unavailable");
                 }

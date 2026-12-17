@@ -7,15 +7,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Random;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnId;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -30,8 +27,7 @@ class WhoProvidesTest {
 
     private static final ModelGateway MODEL = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             throw new UnsupportedOperationException("no turn runs here");
         }
 

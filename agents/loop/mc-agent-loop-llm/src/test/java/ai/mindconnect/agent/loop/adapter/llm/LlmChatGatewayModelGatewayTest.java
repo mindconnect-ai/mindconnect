@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.llm.model.domain.LlmCallEvent;
 import ai.mindconnect.llm.model.domain.LlmMessage;
 import ai.mindconnect.llm.model.domain.MessageRole;
@@ -48,8 +49,8 @@ class LlmChatGatewayModelGatewayTest {
                 (requestId, event) -> heard.add(requestId + " " + event.requestJson()),
                 model -> java.util.Optional.empty(), MediaReader.none());
 
-        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"),
-                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { }, () -> false);
+        LlmAnswer answer = gateway.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"),
+                "You help.", List.of(), null, List.of(TurnMessage.user(List.of(new ContentPart.Text("Hi"))))), event -> { }, () -> false));
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("Hello.");
         assertThat(heard).containsExactly("t1 {\"input\":\"Hi\"}");
@@ -96,7 +97,7 @@ class LlmChatGatewayModelGatewayTest {
         }, null);
         List<Object> heard = new ArrayList<>();
 
-        LlmAnswer answer = gateway.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), heard::add, () -> true);
+        LlmAnswer answer = gateway.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), prompt(), heard::add, () -> true));
 
         assertThat(asked).isEmpty();
         assertThat(heard).isEmpty();
@@ -112,10 +113,10 @@ class LlmChatGatewayModelGatewayTest {
                 cancelledAsTheModelIsAsked.add(cancellation.isCancelled()), null));
 
         // The state still reads "go on", and the stop comes right behind that read.
-        LlmAnswer answer = self.get().ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> {
+        LlmAnswer answer = self.get().ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> {
             self.get().cancel(TurnId.of("t1"));
             return false;
-        });
+        }));
 
         assertThat(cancelledAsTheModelIsAsked).containsExactly(true);
         assertThat(answer.truncated()).isTrue();
@@ -170,8 +171,8 @@ class LlmChatGatewayModelGatewayTest {
                 TurnMessage.user(List.of(new ContentPart.Text("Hi"))),
                 TurnMessage.toolResult("cut-off", "search", "from a summarised part", false));
 
-        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "",
-                List.of(), null, history), event -> { }, () -> false);
+        gateway.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "",
+                List.of(), null, history), event -> { }, () -> false));
 
         assertThat(sent).extracting(LlmMessage::role).containsExactly(MessageRole.USER, MessageRole.ASSISTANT,
                 MessageRole.TOOL, MessageRole.USER);
@@ -197,9 +198,9 @@ class LlmChatGatewayModelGatewayTest {
             sent.addAll(request.messages());
             handler.accept(new LlmChatStreamChunk.TextDelta("Sunny."));
         }, null);
-        next.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
+        next.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
                 List.of(TurnMessage.user("Weather?"), message, TurnMessage.toolResult("c1", "web_search", "sunny", false))),
-                event -> { }, () -> false);
+                event -> { }, () -> false));
 
         assertThat(sent.get(1).role()).isEqualTo(MessageRole.ASSISTANT);
         assertThat(sent.get(1).content()).isEqualTo("Let me look that up.");
@@ -214,15 +215,15 @@ class LlmChatGatewayModelGatewayTest {
             handler.accept(new LlmChatStreamChunk.TextDelta("Done."));
         }, null);
 
-        gateway.ask(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
+        gateway.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("model"), "", List.of(), null,
                 List.of(TurnMessage.user("Go"), TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))),
-                        TurnMessage.toolResult("c1", "bash", "ok", false))), event -> { }, () -> false);
+                        TurnMessage.toolResult("c1", "bash", "ok", false))), event -> { }, () -> false));
 
         assertThat(sent.get(1).content()).isNull();
     }
 
     private static LlmAnswer ask(LlmChatModelGateway gateway) {
-        return gateway.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> false);
+        return gateway.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), prompt(), event -> { }, () -> false));
     }
 
     private static LlmPrompt prompt() {

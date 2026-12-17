@@ -19,17 +19,14 @@ import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
-import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 
 /**
  * {@link ModelGateway} over the real OpenAI Responses API, as small as a test
@@ -64,20 +61,19 @@ final class OpenAiResponsesModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                         BooleanSupplier cancelRequested) {
+    public LlmAnswer ask(ModelRequest request) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", model);
         body.put("instructions", instructions);
-        body.put("input", inputItems(prompt.history()));
+        body.put("input", inputItems(request.prompt().history()));
         body.put("tools", tools);
         body.put("store", false);
         // Without a stored response the reasoning can only be replayed from its encrypted form.
         body.put("include", List.of("reasoning.encrypted_content"));
         try {
-            return answerOf(post(requestId, body));
+            return answerOf(post(request.turnId(), body));
         } catch (CancellationException e) {
-            aborted.remove(requestId);
+            aborted.remove(request.turnId());
             // Aborted before anything arrived: a blocking call has no partial answer.
             return new LlmAnswer(List.of(), Usage.ZERO, false);
         }

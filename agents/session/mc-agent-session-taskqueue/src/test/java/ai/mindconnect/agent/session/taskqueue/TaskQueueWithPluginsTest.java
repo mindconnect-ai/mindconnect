@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -14,7 +14,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,7 +42,6 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.guard.InputGuardPlugin;
 import ai.mindconnect.agent.plugin.guard.OutputGuardPlugin;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
@@ -111,10 +109,9 @@ class TaskQueueWithPluginsTest {
         private final java.util.Set<String> cutOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            requests.add(request);
-            requestIds.add(requestId);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            requests.add(request.prompt());
+            requestIds.add(request.turnId());
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
             TurnMessage next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
             return new LlmAnswer(List.of(next), Usage.of(100, 10), cutOff.contains(next.text()));

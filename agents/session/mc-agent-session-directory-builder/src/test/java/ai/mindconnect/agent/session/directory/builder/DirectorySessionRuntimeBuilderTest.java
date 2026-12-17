@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.session.directory.builder;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,7 +10,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 import java.util.List;
 import java.util.Map;
@@ -25,8 +24,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
-import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -36,7 +33,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
@@ -130,14 +126,13 @@ class DirectorySessionRuntimeBuilderTest {
         List<LlmPrompt> asked = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                if (requestId.value().startsWith("session-title")) {
+            public LlmAnswer ask(ModelRequest request) {
+                if (request.turnId().value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
-                asked.add(request);
-                boolean callsReviewer = request.instructions().startsWith("You code.")
-                        && request.history().stream().noneMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
+                asked.add(request.prompt());
+                boolean callsReviewer = request.prompt().instructions().startsWith("You code.")
+                        && request.prompt().history().stream().noneMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(callsReviewer
                         ? TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                                 Map.of("name", "reviewer", "message", "Review it."))))
@@ -171,13 +166,12 @@ class DirectorySessionRuntimeBuilderTest {
         List<Integer> calls = new CopyOnWriteArrayList<>();
         ModelGateway model = new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                if (requestId.value().startsWith("session-title")) {
+            public LlmAnswer ask(ModelRequest request) {
+                if (request.turnId().value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
                 calls.add(1);
-                boolean written = request.history().stream()
+                boolean written = request.prompt().history().stream()
                         .anyMatch(message -> message.type() == TurnMessage.Type.TOOL_RESULT);
                 return LlmAnswer.of(List.of(written ? TurnMessage.assistant("Written.")
                         : TurnMessage.toolCalls(List.of(ToolCall.of("c" + calls.size(), "file_write",
@@ -401,13 +395,12 @@ class DirectorySessionRuntimeBuilderTest {
     private static ModelGateway callingFirst(ToolCall call, List<LlmPrompt> asked) {
         return new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                if (requestId.value().startsWith("session-title")) {
+            public LlmAnswer ask(ModelRequest request) {
+                if (request.turnId().value().startsWith("session-title")) {
                     return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
                 }
-                asked.add(request);
-                TurnMessage last = request.history().get(request.history().size() - 1);
+                asked.add(request.prompt());
+                TurnMessage last = request.prompt().history().get(request.prompt().history().size() - 1);
                 return LlmAnswer.of(List.of(last.type() == TurnMessage.Type.TOOL_RESULT
                         ? TurnMessage.assistant(last.text())
                         : TurnMessage.toolCalls(List.of(call))), Usage.of(10, 1));

@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.SessionId;
@@ -25,6 +24,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 
 /**
@@ -234,16 +234,15 @@ public final class ScriptedModel implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener,
-                         BooleanSupplier cancelRequested) {
-        if (cancelRequested.getAsBoolean()) {
+    public LlmAnswer ask(ModelRequest modelRequest) {
+        if (modelRequest.cancelRequested().getAsBoolean()) {
             // Cut off as a real call is: the model was not asked, so the call takes no step and is not kept.
             return new LlmAnswer(List.of(), Usage.ZERO, true);
         }
-        Request request = new Request(turnId, sessionId, prompt);
+        Request request = new Request(modelRequest.turnId(), modelRequest.sessionId(), modelRequest.prompt());
         for (Route route : routes) {
             if (route.which().test(request)) {
-                return route.script().ask(turnId, sessionId, prompt, turnEventListener, cancelRequested);
+                return route.script().ask(modelRequest);
             }
         }
         Step step = next(request);
@@ -252,7 +251,7 @@ public final class ScriptedModel implements ModelGateway {
         }
         return switch (step) {
             case Failure failure -> throw failure.failure();
-            case Reply reply -> answered(reply, prompt, turnEventListener);
+            case Reply reply -> answered(reply, modelRequest.prompt(), modelRequest.listener());
             case Held held -> throw new IllegalStateException("A held step is released above");
         };
     }

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -22,7 +21,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -36,8 +34,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.domain.AnswerDelivery;
@@ -84,10 +82,9 @@ class SessionIdleTest {
         }
 
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            prompts.add(request);
-            String agent = scripts.keySet().stream().filter(request.instructions()::startsWith).findFirst().orElse("");
+        public LlmAnswer ask(ModelRequest request) {
+            prompts.add(request.prompt());
+            String agent = scripts.keySet().stream().filter(request.prompt().instructions()::startsWith).findFirst().orElse("");
             holds.getOrDefault(agent, CompletableFuture.completedFuture(null)).join();
             TurnMessage answer;
             synchronized (this) {

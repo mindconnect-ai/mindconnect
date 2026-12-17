@@ -5,11 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -23,8 +21,8 @@ import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 
 /** The loop put together the way a session is: the agent takes the tools, skills and sub-agents it names. */
@@ -35,11 +33,10 @@ class AgentLoopBuilderAgentTest {
     /** Hands a task to the researcher on its first call, answers with what it got on every other. */
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            asked.add(prompt);
-            TurnMessage last = prompt.history().getLast();
-            if (prompt.instructions().startsWith("You lead.") && last.type() == TurnMessage.Type.USER) {
+        public LlmAnswer ask(ModelRequest request) {
+            asked.add(request.prompt());
+            TurnMessage last = request.prompt().history().getLast();
+            if (request.prompt().instructions().startsWith("You lead.") && last.type() == TurnMessage.Type.USER) {
                 return LlmAnswer.of(List.of(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "run_agent",
                         Map.of("name", "researcher", "message", "Find it."))))), Usage.of(1, 1));
             }

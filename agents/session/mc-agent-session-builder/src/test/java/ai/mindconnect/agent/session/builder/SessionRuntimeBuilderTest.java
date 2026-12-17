@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -23,11 +22,10 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -45,7 +43,6 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 
@@ -61,8 +58,7 @@ class SessionRuntimeBuilderTest {
     private final Deque<TurnMessage> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
+        public synchronized LlmAnswer ask(ModelRequest request) {
             return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
         }
 

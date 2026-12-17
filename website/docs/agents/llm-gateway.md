@@ -34,7 +34,9 @@ It is a **library** (a plain `jar`), not a server. The main ports:
   A model is called with an `LlmModelEndpoint` (base URL and key) and an
   `LlmChatModelRequest` whose values are all resolved; it never sees a config.
 - **`LlmTranscriptionModel`**, **`LlmSpeechModel`** and **`LlmEmbeddingModel`**
-  (out-ports) — the same for speech-to-text, text-to-speech and embeddings.
+  (out-ports) — the same for speech-to-text, text-to-speech and embeddings, each
+  called with an endpoint and its own request (`LlmTranscriptionModelRequest`,
+  `LlmSpeechModelRequest`, `LlmEmbeddingModelRequest`).
   `OpenAiTranscriptionModel` calls the OpenAI-compatible
   `/v1/audio/transcriptions` endpoint, which OpenAI, Groq and a local Whisper
   server all speak; `OpenAiSpeechModel` calls `/v1/audio/speech`.

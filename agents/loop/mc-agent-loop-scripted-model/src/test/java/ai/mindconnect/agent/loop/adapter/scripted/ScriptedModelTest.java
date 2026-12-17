@@ -23,6 +23,7 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 
 class ScriptedModelTest {
 
@@ -47,8 +48,8 @@ class ScriptedModelTest {
         ScriptedModel model = new ScriptedModel().answer("Default.").usage(120, 30).answer("Counted.");
 
         LlmAnswer first = ask(model, "You help.", "Hi");
-        LlmAnswer second = model.ask(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("fast"), "You help.",
-                List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { }, () -> false);
+        LlmAnswer second = model.ask(new ModelRequest(TurnId.of("t2"), SessionId.of("s1"), new LlmPrompt(ModelSettings.of("fast"), "You help.",
+                List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { }, () -> false));
 
         assertThat(first.usage()).isEqualTo(Usage.of(10, 1));
         assertThat(first.messages().getFirst().llmConfigName()).isEmpty();
@@ -71,7 +72,7 @@ class ScriptedModelTest {
         ScriptedModel model = new ScriptedModel().streamAnswer("Streamed words here.");
         List<TurnStreamEvent> heard = new ArrayList<>();
 
-        LlmAnswer answer = model.ask(TurnId.of("t1"), SessionId.of("s1"), prompt("You help.", "Hi"), heard::add, () -> false);
+        LlmAnswer answer = model.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), prompt("You help.", "Hi"), heard::add, () -> false));
 
         assertThat(heard).containsExactly(new TurnStreamEvent.TextDelta("Streamed "),
                 new TurnStreamEvent.TextDelta("words "), new TurnStreamEvent.TextDelta("here."));
@@ -125,7 +126,7 @@ class ScriptedModelTest {
     }
 
     private static LlmAnswer ask(ScriptedModel model, String instructions, String said) {
-        return model.ask(TurnId.of("t1"), SessionId.of("s1"), prompt(instructions, said), event -> { }, () -> false);
+        return model.ask(new ModelRequest(TurnId.of("t1"), SessionId.of("s1"), prompt(instructions, said), event -> { }, () -> false));
     }
 
     private static LlmPrompt prompt(String instructions, String said) {

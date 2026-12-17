@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.rest.config.HostJson;
@@ -20,7 +21,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,7 +40,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -51,7 +50,6 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -93,8 +91,7 @@ class SessionApiControllerStreamTest {
     private volatile String broken;
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             if (broken != null) {
                 throw new IllegalStateException(broken);
             }
@@ -102,7 +99,7 @@ class SessionApiControllerStreamTest {
                 TurnMessage message = script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop();
                 if (message.type() == TurnMessage.Type.ASSISTANT) {
                     // Written piece by piece, as a model that streams does.
-                    events.onEvent(new TurnStreamEvent.TextDelta(message.text()));
+                    request.listener().onEvent(new TurnStreamEvent.TextDelta(message.text()));
                 }
                 return LlmAnswer.of(List.of(message), Usage.of(10, 1));
             }

@@ -11,7 +11,6 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +29,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -66,11 +65,10 @@ class AgentClientTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events, BooleanSupplier cancelRequested) {
-            prompts.add(request);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            prompts.add(request.prompt());
             Deque<TurnMessage> script = scripts.entrySet().stream()
-                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .filter(entry -> request.prompt().instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
                     Usage.of(10, 1));

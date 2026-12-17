@@ -16,3 +16,7 @@
     session calls, `SessionService`, `TurnService`, the handles); `AgentManagement.delete` of an unknown agent
     throws it too; `OwnToolService.update`/`updateMembers`/`setEnabled` answer `UserTool` and `delete` is `void`,
     each throwing it for an unknown id. `PluginRegistry.get`/`ToolEnvironment.get` stay `IllegalStateException`.
+  - requests as records: `ModelGateway.ask(turnId, sessionId, prompt, listener, cancelRequested)` →
+    `ask(ModelRequest)` (`ModelRequest.of(turnId, sessionId, prompt)`, `withListener`, `withCancelRequested`,
+    `withPrompt`); `LlmEmbeddingModel.embed(endpoint, model, texts)` → `embed(endpoint, LlmEmbeddingModelRequest)`,
+    as transcription and speech.

@@ -4,6 +4,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
+import ai.mindconnect.llm.model.domain.LlmEmbeddingModelRequest;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
@@ -42,7 +43,8 @@ public class DefaultLlmEmbeddingGateway implements LlmEmbeddingGateway {
                 .orElseThrow(() -> new UnknownLlmConfigException(configName));
         checkType(configName, config);
         config = secretResolver.resolve(config);
-        return embeddingModel.embed(LlmModelRequestMapper.endpoint(config), config.model(), request.texts());
+        return embeddingModel.embed(LlmModelRequestMapper.endpoint(config),
+                new LlmEmbeddingModelRequest(config.model(), request.texts()));
     }
 
     /**
