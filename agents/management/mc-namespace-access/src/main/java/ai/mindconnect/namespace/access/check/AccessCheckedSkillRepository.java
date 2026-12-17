@@ -1,7 +1,6 @@
 package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -12,6 +11,7 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.domain.SkillId;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The stored skills as whoever the current work runs for may use them — the user of the thread's scope, or the
@@ -52,12 +52,12 @@ public final class AccessCheckedSkillRepository implements SkillRepository {
         return skillRepository.findByName(name).filter(this::reads);
     }
 
-    /** @throws NoSuchElementException for a stored skill one may not read, as there were none */
+    /** @throws NotFoundException for a stored skill one may not read, as there were none */
     @Override
     public Skill save(Skill skill) {
         Optional<Skill> stored = skill.id() == null ? Optional.empty() : skillRepository.findById(skill.id());
         if (stored.isPresent() && !reads(stored.get())) {
-            throw new NoSuchElementException("There is no skill " + skill.id().value());
+            throw NotFoundException.of("Skill", skill.id().value());
         }
         return write.save(stored.map(AccessCheckedSkillRepository::resource), resource(skill),
                 () -> skillRepository.save(skill));

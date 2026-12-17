@@ -122,7 +122,7 @@ class PgVectorStorePluginTest {
 
         assertThat(stores.findTemplate("handbooks")).isPresent();
         assertThat(stores.findDefinition("kb")).isPresent();
-        assertThat(stores.findStoresListing(file)).containsExactly("kb");
+        assertThat(stores.getStoresListing(file)).containsExactly("kb");
         assertThat(Sql.of(db).scalar("SELECT count(*) FROM mc_vector_store_instance WHERE namespace = ?",
                 Long.class, NS.value())).isEqualTo(1L);
         assertThat(dir.resolve(NS.value()).resolve("vector-stores/instances/kb.json")).exists();

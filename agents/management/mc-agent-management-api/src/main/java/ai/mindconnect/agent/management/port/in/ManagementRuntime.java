@@ -2,6 +2,7 @@ package ai.mindconnect.agent.management.port.in;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
@@ -92,12 +93,13 @@ public interface ManagementRuntime extends AutoCloseable {
     ManagedSessionHandle openSession(SessionSpec sessionSpec);
 
     /**
-     * Opens a session of the caller's user on the stored agent of that name.
+     * Opens a session of the caller's user on the stored agent, as {@link SessionManagement#useAgent} switches
+     * one to it. A name is found with {@link AgentManagement#findAgentByName}.
      *
-     * @throws IllegalArgumentException if there is no stored agent of that name in the namespace
-     * @throws IllegalStateException    if the caller has no user
+     * @throws ai.mindconnect.common.NotFoundException if there is no such stored agent the caller may read
+     * @throws IllegalStateException                   if the caller has no user
      */
-    ManagedSessionHandle openSession(String agentName);
+    ManagedSessionHandle openSession(AgentId agentId);
 
     /**
      * A handle on a session the caller may read.

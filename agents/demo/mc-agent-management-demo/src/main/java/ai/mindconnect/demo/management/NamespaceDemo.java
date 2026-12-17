@@ -60,7 +60,8 @@ public final class NamespaceDemo {
         List<String> lines = new ArrayList<>();
         for (Namespace namespace : List.of(ACME, GLOBEX)) {
             // Opened in the namespace for anna, the handle stays there.
-            try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, ANNA)).openSession("assistant")) {
+            try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, ANNA)).openSession(runtime.in(Scope.system(namespace))
+                    .agentManagement().findAgentByName("assistant").orElseThrow().id())) {
                 lines.add(namespace.value() + ": " + session.ask("Who do you work for, and what do you make?"));
             }
         }

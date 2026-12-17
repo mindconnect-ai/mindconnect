@@ -11,6 +11,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.vectorstore.domain.EmbeddingHit;
 import ai.mindconnect.vectorstore.domain.EntityRef;
@@ -30,7 +31,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -209,7 +209,7 @@ public final class VectorTools {
                 }
                 long stored = store.index(ref, TextChunk.versionOf(chunks), chunks);
                 return "Stored " + stored + " chunk(s) for file '" + fileId + "' in store '" + storeName + "'.";
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_upsert failed: " + e.getMessage();
@@ -303,7 +303,7 @@ public final class VectorTools {
                     out.append('\n').append(truncate(hit.chunk().text())).append("\n\n");
                 }
                 return out.toString().stripTrailing();
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_search failed: " + e.getMessage();
@@ -351,7 +351,7 @@ public final class VectorTools {
                 }
                 return removed == 0 ? "Store '" + storeName + "' does not list '" + fileId + "'."
                         : "Removed file '" + fileId + "' from store '" + storeName + "'.";
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_delete_file failed: " + e.getMessage();

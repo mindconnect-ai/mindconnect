@@ -8,6 +8,7 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.EntityRef;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -20,7 +21,6 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.vectorstore.service.ChatStorePolicy;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -28,7 +28,7 @@ import java.util.function.Supplier;
 /**
  * The vector stores as whoever the current work runs for may use them — the user of the thread's scope, or the
  * system where the scope has none — every call asking the installation's {@link AccessGuard} about the store
- * first: one it may not {@link AccessAction#READ read} does not exist to it ({@link NoSuchElementException});
+ * first: one it may not {@link AccessAction#READ read} does not exist to it ({@link NotFoundException});
  * searching needs {@link AccessAction#USE}, changing the entries {@link AccessAction#WRITE}, registering,
  * changing and deleting a store {@link AccessAction#MANAGE}, refused with {@link AccessDeniedException}. A
  * chat's upload store without a recorded owner belongs to the user of its chat. The namespace's templates and
@@ -93,8 +93,8 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
     }
 
     @Override
-    public List<VectorStoreDefinition> findDefinitions() {
-        return service.findDefinitions().stream().filter(definition -> reads(resource(definition.name(),
+    public List<VectorStoreDefinition> getDefinitions() {
+        return service.getDefinitions().stream().filter(definition -> reads(resource(definition.name(),
                 Optional.of(definition)))).toList();
     }
 
@@ -116,13 +116,13 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
     }
 
     @Override
-    public List<String> findStoresListing(EntityRef member) {
-        return service.findStoresListing(member).stream().filter(this::reads).toList();
+    public List<String> getStoresListing(EntityRef member) {
+        return service.getStoresListing(member).stream().filter(this::reads).toList();
     }
 
     @Override
-    public List<VectorStoreTemplate> findTemplates() {
-        return service.findTemplates();
+    public List<VectorStoreTemplate> getTemplates() {
+        return service.getTemplates();
     }
 
     @Override
@@ -143,8 +143,8 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
     }
 
     @Override
-    public List<IndexView> findIndexes() {
-        return service.findIndexes();
+    public List<IndexView> getIndexes() {
+        return service.getIndexes();
     }
 
     @Override
@@ -228,7 +228,7 @@ public final class AccessCheckedVectorStoreService implements VectorStoreService
         return ChatStorePolicy.chatOf(name, registered).flatMap(chatUser).map(store::withOwner).orElse(store);
     }
 
-    private static NoSuchElementException notFound(String name) {
-        return new NoSuchElementException("There is no vector store '" + name + "'");
+    private static NotFoundException notFound(String name) {
+        return NotFoundException.of("Vector store", name);
     }
 }

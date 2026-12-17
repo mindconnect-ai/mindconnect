@@ -35,7 +35,8 @@ try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
 
     for (Namespace namespace : List.of(acme, globex)) {
         // Opened in the namespace for anna, the handle stays there.
-        try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, anna)).openSession("assistant")) {
+        AgentId assistant = runtime.in(Scope.system(namespace)).agentManagement().findAgentByName("assistant").orElseThrow().id();
+        try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, anna)).openSession(assistant)) {
             System.out.println(namespace.value() + ": " + session.ask("Who do you work for, and what do you make?"));
         }
     }
@@ -63,7 +64,7 @@ the built-in tools working in each session's working directory. It builds a
 `ManagementRuntime` is the one interface for every client: `agentManagement()`, `sessionManagement()`,
 `turnService()`, `accessManagement()`, `ownToolService()` (the caller's own tools), the
 installation-wide `userService()`, `userToolService()` (any user's own tools, by user id) and
-`namespaceService()`, `openSession(spec)`, `openSession(agentName)`,
+`namespaceService()`, `openSession(spec)`, `openSession(agentId)`,
 `openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)`, `scope()` (who it acts for) and `close()`. Every service
 acts for the caller the runtime knows — in the process the scope bound to the calling thread — and
 checks itself what that caller may do. The local runtime adds `scopeSupplier()`, which binds a scope
@@ -90,7 +91,7 @@ and what the management does to a session: `fork()` (a handle on the copy), `ren
 `useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Each is one call on a service of the
 runtime, which refuses what the caller may not do (`AccessDeniedException`); whoever holds the handle
 binds no scope.
-`openSession(agentName)` opens the scope user's session on the stored agent of that name.
+`openSession(agentId)` opens the scope user's session on the stored agent, as `useAgent` switches a session to it; a name is looked up with `findAgentByName`.
 `openExistingSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
 sees only that user's sessions — another user's is not found, as one that does not exist (a `find…` answers empty; a `get…`, an update
 or a delete throws `ai.mindconnect.common.NotFoundException`, in the REST API `404 not_found`) — and a
@@ -117,7 +118,7 @@ ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada"))
 ManagedAgent agent = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
         .withDescription("Explains household things.")
         .withInstructions("Answer in one short sentence, in English.")));
-ManagedSessionHandle session = ada.openSession("explainer");
+ManagedSessionHandle session = ada.openSession(agent.id());
 
 System.out.println("1. " + session.ask(question));
 

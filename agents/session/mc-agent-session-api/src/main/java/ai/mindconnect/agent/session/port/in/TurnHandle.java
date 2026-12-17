@@ -30,7 +30,7 @@ public interface TurnHandle {
     /**
      * The turn as it stands now, as {@link TurnService#findTurn} reads it.
      *
-     * @throws IllegalStateException if the turn is no longer known, such as after its session was deleted
+     * @throws ai.mindconnect.common.NotFoundException if the turn is no longer known, such as after its session was deleted
      */
     Turn getTurn();
 

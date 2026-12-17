@@ -209,7 +209,8 @@ runtime.in(globex).agentManagement().create(ManagedAgent.of(AgentDefinition.of("
 
 for (Scope scope : List.of(acme, globex)) {
     // Opened in the scope's namespace for its user, the handle stays there.
-    try (ManagedSessionHandle session = runtime.in(scope).openSession("assistant")) {
+    AgentId assistant = runtime.in(scope).agentManagement().findAgentByName("assistant").orElseThrow().id();
+    try (ManagedSessionHandle session = runtime.in(scope).openSession(assistant)) {
         System.out.println(scope.namespace().value() + ": "
                 + session.ask("Who do you work for, and what do you make?"));
     }

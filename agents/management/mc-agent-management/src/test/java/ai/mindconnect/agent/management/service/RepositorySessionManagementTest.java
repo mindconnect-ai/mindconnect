@@ -205,7 +205,7 @@ class RepositorySessionManagementTest {
         assertThat(management.useAgent(id, owl.id()).agent())
                 .contains(new SessionAgent(edited.definition(), false, Optional.empty()));
         assertThatThrownBy(() -> management.useAgent(id, AgentId.of("no-such-agent")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -470,7 +470,7 @@ class RepositorySessionManagementTest {
 
         assertThat(runtime.findMessages(id)).extracting(TurnMessage::text).containsExactly("one");
         assertThatThrownBy(() -> management.deleteMessagesFrom(id, "no-such-message"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("no-such-message");
         assertThatThrownBy(() -> management.deleteMessagesFrom(SessionId.of("gone"), second))
                 .isInstanceOf(NotFoundException.class);
     }

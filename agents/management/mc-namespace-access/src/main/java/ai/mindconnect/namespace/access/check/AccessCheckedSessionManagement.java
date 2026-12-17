@@ -156,14 +156,14 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * As for an agent's definition, for a stored agent; one that does not exist is the management's to refuse,
      * and one the current work may not {@link AccessAction#READ read} is refused as it is.
      *
-     * @throws IllegalArgumentException for an agent the current work may not read, as for one that does not exist
+     * @throws NotFoundException for an agent the current work may not read, as for one that does not exist
      */
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         require(sessionId, AccessAction.WRITE);
         agentRepository.get().findById(agent).ifPresent(found -> {
             if (!guard.allows(AccessAction.READ, AccessResource.Agent.of(found.definition().name()))) {
-                throw new IllegalArgumentException("There is no agent " + agent.value());
+                throw NotFoundException.of("Agent", agent.value());
             }
             requireUse(found.definition(), null);
         });

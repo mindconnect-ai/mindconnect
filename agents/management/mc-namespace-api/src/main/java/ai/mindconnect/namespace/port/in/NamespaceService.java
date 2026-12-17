@@ -144,8 +144,8 @@ public interface NamespaceService {
      * Puts {@code entry} — an e-mail address, of somebody who need not have signed
      * in yet — into {@code id} in {@code role}. Admins invite.
      *
-     * @throws IllegalArgumentException when the namespace does not exist, is the open default one,
-     *                                  or {@code inviter} does not shape it
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
+     * @throws IllegalArgumentException when it is the open default one, or {@code inviter} does not shape it
      */
     NamespaceDefinition invite(Namespace id, UserId inviter, Email entry, NamespaceRole role);
 
@@ -170,8 +170,8 @@ public interface NamespaceService {
      * namespace cannot be deleted at all, since it is where the installation
      * itself works.
      *
-     * @throws IllegalArgumentException when the namespace does not exist, is the default one,
-     *                                  or {@code actor} did not create it
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
+     * @throws IllegalArgumentException when it is the default one, or {@code actor} did not create it
      * @throws IllegalStateException    when a store could not purge its data — the record stays, try again
      */
     void delete(Namespace id, UserId actor);
@@ -194,7 +194,7 @@ public interface NamespaceService {
      * {@code MANAGE} on the namespace — so that an installation's admin and the system may too.
      *
      * @return the namespace afterwards
-     * @throws IllegalArgumentException when the namespace does not exist
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
      */
     NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change);
 }

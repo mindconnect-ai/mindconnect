@@ -99,7 +99,7 @@ handle comes from `runtime.in(scope).openSession(…)`, and whoever works by id 
 |---|---|---|---|---|---|
 | Events | `TurnStreamEvent` (`AskingLlm`, `TextDelta`, `Thinking`, `ToolCallStarted`, `ToolCallResult`, `ToolCallFailed`, `MessageWritten`, `TurnUsage`), `ApprovalRequested`, `InputRequested` — to the listener in `TurnContext` | a `TurnEvent` for each whole step — the loop's but its pieces, and `SessionStreamEvent` (`Steered`, `ApprovalResolved`, `Waiting`, `Resumed`, `SubAgentStarted`, `SubAgentDone`, `Done`, `Failed`, `Cancelled`, a plugin's `Other`) — a `TurnDelta` for each piece of text or thinking, and `SessionLifecycleEvent` (`Opened`, `Renamed`, `StatusChanged`, `Deleted`): to the `TurnListener` of `turnService().submit(request, listener)` and the `SessionListener` of `sessionService().listen(sessionId, listener)` ([who hears what](./streaming.md#listening)) | same | also `sessionManagement().listen(user, …)`: the lifecycle of a user's sessions | same; over SSE in the REST API |
 | The answer's text | `TurnOutcome.text()`, `loop.ask(…)` | `Turn.text()` (empty without an answer), `turnService().ask(sessionId, message)` | same | same | same |
-| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentName).ask(question, Type.class)` | same, on the `ManagementRuntime` bean |
+| The answer as a Java value ([below](#the-answer-as-a-value)) | `loop.ask(conversation, question, Type.class)` | `session.ask(question, Type.class)`; by id `turnService().ask(sessionId, question, Type.class)` | same | `in(scope).openSession(agentId).ask(question, Type.class)` | same, on the `ManagementRuntime` bean |
 | Following a turn ([Streaming and listening](./streaming.md#listening)) | — | `submit(request, listener)`: the `TurnListener` hears the turn and the sub-agents it waits for to the turn's end, and `onWaiting(turn)` and `onEnded(turn)` carry the turn; `listen(turnId, listener)` puts one on a turn that exists, before it is answered; `findTurn(turnId)` says how a turn stands, `awaitStandstill(turnId)` waits for it | same | same | same |
 | Steering a running turn | a `SteeringInbox` in `TurnContext`, filled by the program | `steer(turnId, content)`, which returns a `Steering`; an accepted message is never lost | same | same | same |
 | Follow-up queued behind the running turn | — | `run(…)` or `submit(…)` while a turn runs | same | same | same |
@@ -121,7 +121,7 @@ Stock fromLoop = loop.ask(conversation, "How many desks are in stock?", Stock.cl
 Stock fromSession = session.ask("How many desks are in stock?", Stock.class);       // a SessionHandle
 TurnRequest request = TurnRequest.text(sessionId, "How many desks are in stock?").withAnswerType(Stock.class);
 Stock byId = runtime.turnService().run(request).answer(Stock.class);
-Stock fromManagement = management.in(scope).openSession("clerk").ask("How many desks are in stock?", Stock.class);
+Stock fromManagement = management.in(scope).openSession(clerk.id()).ask("How many desks are in stock?", Stock.class);
 ```
 
 The type is a record, or a class with a no-argument constructor, of `String`,
@@ -159,7 +159,7 @@ with an `IllegalArgumentException` that names the part.
 
 | Capability | Loop | Session | Directory | Management | Spring starter |
 |---|---|---|---|---|---|
-| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; as data `sessionService().createSession(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentName)`: a `ManagedSessionHandle` that acts for the caller it was opened by | same, on the `ManagementRuntime` bean |
+| Open | — | `openSession(SessionSpec.of(agent))`, a `SessionHandle`; as data `sessionService().createSession(…)` | same; `SessionSpec.of(agent).inDirectory(project)` | `in(scope).openSession(spec)`, and on a stored agent `in(scope).openSession(agentId)`: a `ManagedSessionHandle` that acts for the caller it was opened by | same, on the `ManagementRuntime` bean |
 | List | — | `sessionService().getSessions(userId)` | same | `in(scope).sessionManagement().getSessions(user)`, with title and status | same; REST, Admin UI |
 | Fork | — | `session.fork()`, a handle on the copy; `sessionService().createSession(SessionSpec.forkOf(session))`, as a child with `.childOf(session.id())` | same | `session.fork()` of a `ManagedSessionHandle`; `sessionManagement().fork(id)`, `forkAsChild(id)` | same |
 | Child sessions | — | sub-agents' sessions and forks as children; `sessionService().listen(sessionId, …)` hears them, `getUsageWithChildSessions(id)` counts them | same | also `sessionManagement().getChildSessions(id)`, `getDescendantSessions(id)` | same |

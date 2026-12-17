@@ -15,6 +15,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The {@link TurnHandle} a {@link RuntimeSessionHandle} hands out: every method passes on to the
@@ -46,7 +47,7 @@ final class RuntimeTurnHandle implements TurnHandle {
     public Turn getTurn() {
         session.requireOpen();
         return turnService.findTurn(turnId).orElseThrow(() ->
-                new IllegalStateException("The turn " + turnId.value() + " is no longer known"));
+                NotFoundException.of("Turn", turnId.value()));
     }
 
     @Override

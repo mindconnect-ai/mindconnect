@@ -24,7 +24,7 @@ public interface VectorStoreEditingService {
     String MASKED_PASSWORD = "***";
 
     /** The namespace's indexes, each password shown as {@value #MASKED_PASSWORD}. */
-    List<IndexView> findIndexes();
+    List<IndexView> getIndexes();
 
     Optional<IndexView> findIndex(String name);
 

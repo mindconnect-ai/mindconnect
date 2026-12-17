@@ -17,7 +17,7 @@ import ai.mindconnect.agent.scope.Scope;
 
 /**
  * A session keeps the agent it began with. The agent is stored with {@code AgentManagement.create}, and
- * the session is opened on it by name ({@code runtime.in(scope).openSession(agentName)}): it takes the
+ * the session is opened on it ({@code runtime.in(scope).openSession(agent.id())}): it takes the
  * agent's definition as it is then. Then the stored agent's instructions change — from English to German
  * — and the next question in the same session is still answered in English, while the session now says
  * that its agent changed ({@code SessionAgent.outdated()}). A fork of the session taken up on the agent as
@@ -45,7 +45,7 @@ public final class StoredAgentDemo {
             ManagedAgent agent = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
                     .withDescription("Explains household things.")
                     .withInstructions("Answer in one short sentence, in English.")));
-            ManagedSessionHandle session = ada.openSession("explainer");
+            ManagedSessionHandle session = ada.openSession(agent.id());
 
             System.out.println("1. " + session.ask(question));
 

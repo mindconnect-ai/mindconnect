@@ -136,7 +136,7 @@ class VectorStoreEditingAccessTest {
             assertThat(as(anyone, () -> editing.findIndex("own"))).get()
                     .satisfies(index -> assertThat(index.definition().password())
                             .contains(VectorStoreEditingService.MASKED_PASSWORD));
-            assertThat(as(anyone, () -> editing.findIndexes())).extracting(index -> index.definition().password())
+            assertThat(as(anyone, () -> editing.getIndexes())).extracting(index -> index.definition().password())
                     .doesNotContain(Optional.of("s3cret"));
         }
         for (Scope stranger : List.of(AS_ANNA, AS_NOBODY)) {

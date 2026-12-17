@@ -66,9 +66,9 @@ class MixedPersistenceDemoTest {
                 .setting("traces", traces)
                 .build()) {
             ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-            ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            ManagedAgent assistant = ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
-            try (ManagedSessionHandle handle = ada.openSession("assistant")) {
+            try (ManagedSessionHandle handle = ada.openSession(assistant.id())) {
                 handle.ask("I am Ada.");
                 session = handle.sessionId();
             }
@@ -90,9 +90,9 @@ class MixedPersistenceDemoTest {
                 .setting("llm-traces", PersistenceSetting.of(Persistence.FILE))
                 .build()) {
             ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-            ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            ManagedAgent assistant = ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
-            try (ManagedSessionHandle handle = ada.openSession("assistant")) {
+            try (ManagedSessionHandle handle = ada.openSession(assistant.id())) {
                 handle.ask("I am Ada.");
                 session = handle.sessionId();
             }

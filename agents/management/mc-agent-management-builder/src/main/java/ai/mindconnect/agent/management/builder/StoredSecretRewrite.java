@@ -101,7 +101,7 @@ class StoredSecretRewrite {
         }
         int rewritten = 0;
         // A built-in index is the host's, from its settings: only the namespace's own definitions are stored.
-        for (IndexView view : vectorStoreService.findIndexes()) {
+        for (IndexView view : vectorStoreService.getIndexes()) {
             IndexDefinition index = view.definition();
             String stored = index.password().orElse(null);
             String password = view.builtIn() ? null : encryption.reencryptEarlierScheme(stored);

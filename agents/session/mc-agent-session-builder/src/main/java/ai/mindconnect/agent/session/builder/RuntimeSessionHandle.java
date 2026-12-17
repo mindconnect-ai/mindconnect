@@ -28,6 +28,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The {@link SessionHandle} a runtime hands out: every method passes on to the services it was given,
@@ -315,6 +316,6 @@ public class RuntimeSessionHandle implements SessionHandle {
     @Override
     public Session getSession() {
         return sessionService.findSession(sessionId).orElseThrow(() ->
-                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
+                NotFoundException.of("Session", sessionId.value()));
     }
 }

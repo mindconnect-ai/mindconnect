@@ -51,3 +51,11 @@
   - `TurnMessage.interruption(callId, toolName, kind, details)` → `interruption(ToolCall call, kind, details)`; the
     message keeps the call's arguments (unless the details hold them already) and `interruptionCall()` reads the call.
 - **agents:** `ManagedMessage` loses `tokens`, which no store filled.
+- **agents:** not found is `NotFoundException` throughout: a gone session or turn behind a handle, an unknown
+  agent for `openSession`/`useAgent`, `deleteMessagesFrom`, a missing namespace, `VectorStoreService.get` and the
+  access wrappers that hide what one may not read (were `IllegalArgumentException`, `IllegalStateException`,
+  `NoSuchElementException`).
+- **agents:** `ManagementRuntime.openSession(String agentName)` → `openSession(AgentId)`, as `useAgent`; a name is
+  found with `agentManagement().findAgentByName(name)`.
+- **agents:** `VectorStoreService` lists named like the other services: `findDefinitions`, `findTemplates`,
+  `findIndexes`, `findStoresListing` → `getDefinitions`, `getTemplates`, `getIndexes`, `getStoresListing`.

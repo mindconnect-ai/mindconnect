@@ -19,6 +19,7 @@ import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
@@ -181,6 +182,6 @@ final class RuntimeAccessManagement implements AccessManagement {
 
     private NamespaceDefinition namespace(Scope where) {
         return runtime.get(NamespaceService.class).findNamespace(where.namespace())
-                .orElseThrow(() -> new IllegalArgumentException("No namespace '" + where.namespace().value() + "'"));
+                .orElseThrow(() -> NotFoundException.of("Namespace", where.namespace().value()));
     }
 }

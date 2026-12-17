@@ -43,7 +43,7 @@ public interface ManagedSessionHandle extends SessionHandle {
      * files — read as {@link SessionManagement#findSession} reads it; works on a
      * closed handle too, as {@link #getSession()} does.
      *
-     * @throws IllegalStateException if the session no longer exists, such as after it was deleted
+     * @throws ai.mindconnect.common.NotFoundException if the session no longer exists, such as after it was deleted
      */
     ManagedSession getManagedSession();
 

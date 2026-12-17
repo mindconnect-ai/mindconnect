@@ -173,7 +173,7 @@ public interface SessionHandle extends AutoCloseable {
      * The session as it stands now, read from the {@link SessionService} — a rename or another agent
      * included; works on a closed handle too.
      *
-     * @throws IllegalStateException if the session no longer exists, such as after it was deleted
+     * @throws ai.mindconnect.common.NotFoundException if the session no longer exists, such as after it was deleted
      */
     Session getSession();
 }

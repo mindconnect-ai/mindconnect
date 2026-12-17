@@ -70,8 +70,8 @@ class ManagementPersistenceDemoTest {
     private static SessionId haveOneTurnIn(Supplier<LocalManagementRuntime> installation) {
         try (LocalManagementRuntime runtime = installation.get()) {
             ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-            ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            try (ManagedSessionHandle session = ada.openSession("assistant")) {
+            ManagedAgent assistant = ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            try (ManagedSessionHandle session = ada.openSession(assistant.id())) {
                 session.ask("I am Ada.");
                 return session.sessionId();
             }

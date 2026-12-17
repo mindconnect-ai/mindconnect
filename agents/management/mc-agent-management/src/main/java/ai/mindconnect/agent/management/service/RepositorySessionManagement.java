@@ -262,7 +262,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         ManagedAgent stored = agentRepository.findById(agent).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + agent.value()));
+                NotFoundException.of("Agent", agent.value()));
         return changed(sessionId, session -> pin.pinned(session, stored));
     }
 
