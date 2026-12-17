@@ -2,12 +2,11 @@ package ai.mindconnect.agent.starter.workflow;
 
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.common.env.EnvVarResolver;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -36,19 +35,19 @@ public class WorkflowAdminRunAutoConfiguration {
     static class AdminRuns {
 
         /**
-         * The admin's runs resolve {@code ${env.X}} through the host's {@link EnvVarResolver} — on a
-         * server the user's, the namespace's and the process's variables — like the LLM gateways do; and
-         * start a stored workflow where the caller may use it ({@link AccessRunCheck}).
+         * The admin's runs are the runtime's runner's, which resolves {@code ${env.X}} through the
+         * host's {@code EnvVarResolver} — on a server the user's, the namespace's and the process's
+         * variables — like the LLM gateways do; and start a stored workflow where the caller may use it
+         * ({@link AccessRunCheck}).
          */
         @Bean
         @ConditionalOnMissingBean
-        ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(PluginRegistry registry,
-                                                                                        JsonMapperFactory json) {
+        ai.mindconnect.workflow.admin.service.WorkflowAdminService workflowAdminService(PluginRegistry registry) {
             return new ai.mindconnect.workflow.admin.service.WorkflowAdminService(
                     ReadCheckedWorkflowRepository.of(registry), registry.get(WorkflowInstanceRepository.class),
-                    registry.get(EnvVarResolver.class).shared()::asMap, new AccessRunCheck(
+                    registry.get(WorkflowRunner.class), new AccessRunCheck(
                             () -> registry.find(AccessGuard.class),
-                            () -> registry.find(ScopeSupplier.class).flatMap(scope -> scope.get().userIfAny())), json);
+                            () -> registry.find(ScopeSupplier.class).flatMap(scope -> scope.get().userIfAny())));
         }
 
         /**

@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowRepositoryFactory;
@@ -34,7 +35,7 @@ class WorkflowOwnsItsRunTest {
         InMemoryWorkflowRepositoryFactory stores = new InMemoryWorkflowRepositoryFactory(instances, () -> "local",
                 mappers);
         runs = stores.workflowInstanceRepository();
-        service = new WorkflowAdminService(stores.workflowDataRepository(), runs, mappers);
+        service = new WorkflowAdminService(stores.workflowDataRepository(), runs, null, RunCheck.NONE, mappers);
         service.save("a", new WorkflowData());
         service.save("b", new WorkflowData());
     }

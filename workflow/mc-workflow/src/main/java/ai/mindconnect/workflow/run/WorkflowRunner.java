@@ -2,15 +2,31 @@ package ai.mindconnect.workflow.run;
 
 import java.util.List;
 
+import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
+
 /**
  * Runs a stored workflow for a host — a scheduled job, a quick action, the admin — and reports how it ended,
  * with each executed step as plain data, so the run can be rendered after it is over. A run that halts is
  * kept, so it can be resumed.
+ *
+ * <p>A host takes it from the runtime ({@code registry.get(WorkflowRunner.class)}): there it writes its runs to
+ * the runtime's {@code WorkflowInstanceRepository}, and where the access plugin is installed it starts and
+ * resumes a stored workflow only for whoever may use it.
  */
 public interface WorkflowRunner {
 
     /** Runs the request's workflow to its end or its first halt; a failure is reported, not thrown. */
     RunReport run(WorkflowRunRequest request);
+
+    /**
+     * Resumes the halted run {@code snapshot} of the request's workflow, with the request's parameters and
+     * listener; whom it was started for and whether it is kept come from the run, not the request. A failure is
+     * reported, not thrown, and leaves the halted run as it was.
+     */
+    RunReport resume(WorkflowRunRequest request, WorkflowInstanceSnapshot snapshot);
+
+    /** The run a kept instance describes, rendered like the run that produced it. */
+    RunReport traceReport(WorkflowInstanceSnapshot snapshot);
 
     /**
      * One variable as the scope tree shows it.

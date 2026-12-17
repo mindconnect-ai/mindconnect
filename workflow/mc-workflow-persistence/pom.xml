@@ -52,6 +52,12 @@
             <artifactId>mc-workflow-jackson</artifactId>
         </dependency>
 
+        <!-- The context factory a run is made with: every step module on the class path. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-spi-lookup</artifactId>
+        </dependency>
+
         <!-- Jackson — execution-state serialization goes via WorkflowObjectMapperFactory. -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>

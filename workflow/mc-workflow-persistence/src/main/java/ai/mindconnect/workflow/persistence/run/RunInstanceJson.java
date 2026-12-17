@@ -1,4 +1,4 @@
-package ai.mindconnect.workflow.admin.run;
+package ai.mindconnect.workflow.persistence.run;
 
 import ai.mindconnect.workflow.execution.StepExecutionInfo;
 import ai.mindconnect.workflow.execution.StepInstance;

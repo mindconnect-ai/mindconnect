@@ -1,4 +1,4 @@
-package ai.mindconnect.workflow.admin.run;
+package ai.mindconnect.workflow.persistence.run;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
@@ -64,14 +64,6 @@ public class WorkflowRunService implements WorkflowRunner {
     /** Hands the runs' contexts the host's modules for their JSON support. */
     private final JsonMapperFactory json;
 
-    public WorkflowRunService(JsonMapperFactory json) {
-        this(null, json);
-    }
-
-    public WorkflowRunService(WorkflowInstanceRepository workflowInstanceRepository, JsonMapperFactory json) {
-        this(workflowInstanceRepository, WorkflowExecutorService::processEnvironment, json);
-    }
-
     /**
      * @param environment what a run's {@code env} variable holds; the process environment when null
      * @param json        the host's mapper factory, which the trace and the step views are written with
@@ -113,12 +105,15 @@ public class WorkflowRunService implements WorkflowRunner {
     }
 
     /**
-     * Resumes a run of {@code wf}, stored under {@code workflowId}, with an extra listener ({@code null} for
-     * none). The instance is rebuilt around a new context; the snapshot never held the old one. The run keeps
-     * whom it was started for, and from now on says which stored workflow it is of.
+     * The instance is rebuilt around a new context; the snapshot never held the old one. The run keeps whom it
+     * was started for, and from now on says which stored workflow it is of.
      */
-    public RunReport resume(String workflowId, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
-                            Map<String, Object> params, WorkflowEventListener extraListener) {
+    @Override
+    public RunReport resume(WorkflowRunRequest request, WorkflowInstanceSnapshot snapshot) {
+        String workflowId = request.workflowId();
+        WorkflowData wf = request.workflow();
+        Map<String, Object> params = request.params();
+        WorkflowEventListener extraListener = request.listener().orElse(null);
         Recorder recorder = new Recorder(wf);
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
         WorkflowContext context = factory.instantiate(wf.getName());
@@ -223,6 +218,7 @@ public class WorkflowRunService implements WorkflowRunner {
      * Without a stored trace the report is empty but keeps the outcome; a null
      * status reads as HALTED.
      */
+    @Override
     public RunReport traceReport(WorkflowInstanceSnapshot snap) {
         WorkflowInstanceSnapshot.Status status =
                 snap.getStatus() == null ? WorkflowInstanceSnapshot.Status.HALTED : snap.getStatus();

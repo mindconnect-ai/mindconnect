@@ -2,6 +2,7 @@ package ai.mindconnect.workflow.admin;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.admin.ui.WorkflowAdminUiController;
 import ai.mindconnect.workflow.persistence.file.FileWorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -39,7 +40,7 @@ public class WorkflowAdminAutoConfiguration {
     @ConditionalOnMissingBean
     public WorkflowAdminService workflowAdminService(
             WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository, JsonMapperFactory json) {
-        return new WorkflowAdminService(store, workflowInstanceRepository, json);
+        return new WorkflowAdminService(store, workflowInstanceRepository, null, RunCheck.NONE, json);
     }
 
     @Bean

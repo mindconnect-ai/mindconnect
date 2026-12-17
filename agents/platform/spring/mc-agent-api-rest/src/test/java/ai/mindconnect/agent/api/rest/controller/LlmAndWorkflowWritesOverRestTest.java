@@ -42,11 +42,13 @@ import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.admin.api.WorkflowApiController;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 import jakarta.servlet.Filter;
 
 /**
@@ -87,7 +89,7 @@ class LlmAndWorkflowWritesOverRestTest {
 
         LlmConfigApiController configs = new LlmConfigApiController(runtime, json);
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
-                registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
+                registry.get(WorkflowInstanceRepository.class), registry.get(WorkflowRunner.class), RunCheck.NONE),
                 new JsonMapperFactory(List.of()));
         mvc = MockMvcBuilders.standaloneSetup(configs, workflows)
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())

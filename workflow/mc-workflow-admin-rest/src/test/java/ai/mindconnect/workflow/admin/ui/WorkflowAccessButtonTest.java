@@ -12,6 +12,7 @@ import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.admin.run.RunThreadContext;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.WorkflowData;
@@ -33,7 +34,7 @@ class WorkflowAccessButtonTest {
         InMemoryWorkflowRepositoryFactory stores = new InMemoryWorkflowRepositoryFactory(instances, () -> "local",
                 mappers);
         WorkflowAdminService service = new WorkflowAdminService(stores.workflowDataRepository(),
-                stores.workflowInstanceRepository(), mappers);
+                stores.workflowInstanceRepository(), null, RunCheck.NONE, mappers);
         WorkflowData payroll = new WorkflowData();
         payroll.setName("payroll");
         service.save("payroll", payroll);

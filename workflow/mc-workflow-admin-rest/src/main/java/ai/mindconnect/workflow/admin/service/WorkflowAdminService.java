@@ -2,7 +2,7 @@ package ai.mindconnect.workflow.admin.service;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.admin.run.RunCheck;
-import ai.mindconnect.workflow.admin.run.WorkflowRunService;
+import ai.mindconnect.workflow.persistence.run.WorkflowRunService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.edit.StepNames;
 import ai.mindconnect.workflow.execution.WorkflowEventListener;
@@ -28,15 +28,12 @@ public class WorkflowAdminService {
 
     private final WorkflowDataRepository store;
     private final WorkflowInstanceRepository workflowInstanceRepository;
-    private final WorkflowRunService runService;
+    private final WorkflowRunner runner;
     private final RunCheck runCheck;
 
-    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
-                                JsonMapperFactory json) {
-        this(store, workflowInstanceRepository, null, RunCheck.NONE, json);
-    }
-
     /**
+     * For a host without a runtime: the runs are made here and kept in {@code workflowInstanceRepository}.
+     *
      * @param environment what a run's {@code env} variable holds; the process environment when null
      * @param runCheck    what the host asks of a stored workflow's runs: whether one may start, be seen or be deleted
      * @param json        the host's mapper factory, which a run's trace is written with
@@ -44,9 +41,21 @@ public class WorkflowAdminService {
     public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
                                 Supplier<Map<String, String>> environment, RunCheck runCheck,
                                 JsonMapperFactory json) {
+        this(store, workflowInstanceRepository,
+                new WorkflowRunService(workflowInstanceRepository, environment, json), runCheck);
+    }
+
+    /**
+     * On a runtime's runner — {@code registry.get(WorkflowRunner.class)} —, which keeps its runs in
+     * {@code workflowInstanceRepository}.
+     *
+     * @param runCheck what the host asks of a stored workflow's runs: whether one may start, and for whom
+     */
+    public WorkflowAdminService(WorkflowDataRepository store, WorkflowInstanceRepository workflowInstanceRepository,
+                                WorkflowRunner runner, RunCheck runCheck) {
         this.store = store;
         this.workflowInstanceRepository = workflowInstanceRepository;
-        this.runService = new WorkflowRunService(workflowInstanceRepository, environment, json);
+        this.runner = runner;
         this.runCheck = runCheck;
     }
 
@@ -115,7 +124,7 @@ public class WorkflowAdminService {
     public WorkflowRunner.RunReport run(String id, WorkflowData wf, Map<String, Object> params,
                                             WorkflowEventListener extraListener, boolean persist) {
         runCheck.require(id);
-        return runService.run(WorkflowRunRequest.of(id, wf).withParams(params).withStartedBy(runCheck.caller())
+        return runner.run(WorkflowRunRequest.of(id, wf).withParams(params).withStartedBy(runCheck.caller())
                 .withListener(extraListener).withPersist(persist));
     }
 
@@ -132,7 +141,7 @@ public class WorkflowAdminService {
         if (ofAnother(id, snapshot) || workflowInstanceRepository.findById(snapshot.getInstanceId()).isEmpty()) {
             throw new NoSuchInstanceException(snapshot.getInstanceId());
         }
-        return runService.resume(id, wf, snapshot, params, extraListener);
+        return runner.resume(WorkflowRunRequest.of(id, wf).withParams(params).withListener(extraListener), snapshot);
     }
 
     public WorkflowRunner.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
@@ -142,7 +151,7 @@ public class WorkflowAdminService {
 
     /** The run a stored instance describes, rendered like the run that produced it. */
     public WorkflowRunner.RunReport traceReport(WorkflowInstanceSnapshot snapshot) {
-        return runService.traceReport(snapshot);
+        return runner.traceReport(snapshot);
     }
 
     /** The runs of the workflow stored under {@code workflowId} that the store lets be seen. */
