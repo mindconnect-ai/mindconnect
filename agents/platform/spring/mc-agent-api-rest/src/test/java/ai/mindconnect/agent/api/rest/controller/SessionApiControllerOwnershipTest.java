@@ -260,7 +260,7 @@ class SessionApiControllerOwnershipTest {
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Hello\"}"),
-                delete("/api/sessions/{id}/chat", sessionId),
+                post("/api/sessions/{id}/cancel", sessionId),
                 get("/api/sessions/{id}/stream", sessionId),
                 get("/api/sessions/{id}/messages", sessionId),
                 delete("/api/sessions/{id}/messages", sessionId).param("fromSequence", "1").param("toSequence", "2"),

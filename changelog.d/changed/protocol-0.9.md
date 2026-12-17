@@ -16,7 +16,7 @@
 - **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
   `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
   `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
-  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
+  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?afterSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
   `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
   is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
   naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
@@ -32,3 +32,4 @@
 - **agents:** **new REST endpoints for what the Java API already does:** `PATCH /api/sessions/{id}`
   (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
   `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.
+- **agents:** **cancelling a turn is `POST /api/sessions/{id}/cancel`** (was `DELETE /api/sessions/{id}/chat`).

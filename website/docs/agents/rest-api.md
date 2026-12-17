@@ -367,10 +367,10 @@ While a turn runs, a client can do more than queue the next message:
 | `DELETE /api/sessions/{id}/waiting-messages/{messageId}` | takes one back: 204, or 404 when it was taken up or started already |
 | `POST /api/sessions/{id}/fork-as-child` | a new session under this one with everything said so far, as `GET /api/sessions/{id}` shows it; a running turn goes along as far as it got and runs on only here |
 
-`DELETE /api/sessions/{id}/chat` cancels the turn underway, one that waits for
-an answer included, cooperatively: 204 when a turn was signalled, 404 when there
-is none. The stream then ends with one `done` frame whose `verdict` is
-`CANCELLED`, once the loop reaches the next cancel check.
+`POST /api/sessions/{id}/cancel` cancels the turn underway, one that waits for
+an answer included, cooperatively: 204 when a turn was signalled, 404 with the
+code `turn_not_running` when there is none. The stream then ends with one `done`
+frame whose `status` is `cancelled`, once the loop reaches the next cancel check.
 
 The chat stream is the turn's: it follows the turn from its beginning and ends
 where its turn stands still, also where the turn waits for an answer with nothing of it working any more — how the

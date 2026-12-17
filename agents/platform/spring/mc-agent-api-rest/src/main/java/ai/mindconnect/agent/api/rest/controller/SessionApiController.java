@@ -138,12 +138,12 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Cancel the running chat turn",
             description = "Cooperative cancel: 204 if a live turn was signalled, 404 with the code "
-                    + "TURN_NOT_RUNNING if none is running. The SSE stream still ends with its normal Done event once the "
-                    + "loop reaches the next cancel-check point.")
-    @DeleteMapping("/sessions/{sessionId}/chat")
+                    + "turn_not_running if none is running. The SSE stream still ends with its normal done frame once "
+                    + "the loop reaches the next cancel-check point.")
+    @PostMapping("/sessions/{sessionId}/cancel")
     public ResponseEntity<ApiError> cancel(@PathVariable String sessionId) {
         boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId));
-        log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
+        log.info("POST /api/sessions/{}/cancel → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build()
                 : ApiErrorAdvice.answer(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
