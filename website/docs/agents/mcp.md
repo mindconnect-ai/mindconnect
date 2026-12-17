@@ -154,8 +154,9 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
 - **Starting a server here is the installation's decision.** `process` and `docker`
   targets run with the rights of the admin UI, and registering asks for a login, not an
   admin role. They start only where `mindconnect.mcp.allow-process` /
-  `mindconnect.mcp.allow-docker` allow it; unset, both follow sign-in — on while
-  `mindconnect.auth.enabled` is false, off once it is true. `http` needs neither. A
+  `mindconnect.mcp.allow-docker` allow it (`MINDCONNECT_MCP_ALLOW_PROCESS`,
+  `MINDCONNECT_MCP_ALLOW_DOCKER`); unset, both are off, with sign-in or without —
+  the same settings and default as `McpGatewayPlugin`'s. `http` needs neither. A
   started server inherits only `PATH`, `HOME`, locale, proxy and container-daemon
   variables; anything else it needs goes into its registration's `env`.
 - **How long a connection lives.** In a chat a server's connection belongs to the
