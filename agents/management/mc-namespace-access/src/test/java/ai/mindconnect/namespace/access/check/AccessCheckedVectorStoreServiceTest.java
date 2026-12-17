@@ -189,11 +189,11 @@ class AccessCheckedVectorStoreServiceTest {
         List<String> told = new ArrayList<>();
         AccessGrantFollower follower = new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 // The store it is told is the one the guard was asked about, with its owner.
                 told.add(what + " " + guard.allows(AccessAction.MANAGE, what));
             }

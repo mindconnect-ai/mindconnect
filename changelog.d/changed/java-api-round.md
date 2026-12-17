@@ -62,3 +62,6 @@
 - **agents:** auto-configurations named `…AutoConfiguration`: `PostgresPersistenceConfig` →
   `PostgresPersistenceAutoConfiguration`, `ResponsesApiConfiguration` → `ResponsesApiAutoConfiguration`
   (update `afterName`/`excludeName` strings).
+- **agents:** callbacks named `on…`: `AccessGrantFollower.renamed/deleted/changed` → `onRenamed/onDeleted/onChanged`,
+  `SessionCleanup.deleting/deleted` → `onDeleting/onDeleted`, `WorkflowEventListener.beforeStepExecute/
+  afterStepExecute/onStepExecuteError` → `onStepStarting/onStepFinished/onStepFailed`.

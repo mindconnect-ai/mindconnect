@@ -373,12 +373,12 @@ public class WorkflowRunService {
         }
 
         @Override
-        public void afterStepExecute(StepInstance<?> instance) {
+        public void onStepFinished(StepInstance<?> instance) {
             captured.put(instance, capture(wf, instance, null));
         }
 
         @Override
-        public void onStepExecuteError(StepInstance<?> instance, Exception e) {
+        public void onStepFailed(StepInstance<?> instance, Exception e) {
             captured.put(instance, capture(wf, instance, e));
         }
     }

@@ -82,17 +82,17 @@ class DefinitionWriteTest {
         };
         AccessGrantFollower reporting = new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
                 written.add("told");
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 written.add("told");
             }
 
             @Override
-            public void changed(AccessResource what, String change) {
+            public void onChanged(AccessResource what, String change) {
                 written.add("reported");
             }
         };

@@ -7,9 +7,9 @@ package ai.mindconnect.workflow.execution;
  */
 public interface WorkflowEventListener {
 
-    default void beforeStepExecute(StepInstance<?> stepInstance) {}
+    default void onStepStarting(StepInstance<?> stepInstance) {}
 
-    default void afterStepExecute(StepInstance<?> stepInstance) {}
+    default void onStepFinished(StepInstance<?> stepInstance) {}
 
-    default void onStepExecuteError(StepInstance<?> stepInstance, Exception e) {}
+    default void onStepFailed(StepInstance<?> stepInstance, Exception e) {}
 }

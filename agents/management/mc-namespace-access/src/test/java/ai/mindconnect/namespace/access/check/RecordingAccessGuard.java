@@ -34,17 +34,17 @@ final class RecordingAccessGuard implements AccessGuard, AccessGrantFollower {
     }
 
     @Override
-    public void renamed(AccessResource from, AccessResource to) {
+    public void onRenamed(AccessResource from, AccessResource to) {
         told.add("renamed " + from + " to " + to);
     }
 
     @Override
-    public void deleted(AccessResource what) {
+    public void onDeleted(AccessResource what) {
         told.add("deleted " + what);
     }
 
     @Override
-    public void changed(AccessResource what, String change) {
+    public void onChanged(AccessResource what, String change) {
         audited.add(AccessGrant.nameOf(what) + " " + change);
     }
 }

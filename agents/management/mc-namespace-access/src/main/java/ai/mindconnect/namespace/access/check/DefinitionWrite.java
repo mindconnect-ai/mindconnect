@@ -18,7 +18,7 @@ import ai.mindconnect.namespace.domain.AccessGrant;
  * access-checked store does it, in one call: {@link AccessAction#MANAGE} is required on the definition as it is
  * stored, or as it is given where it is new, a rename under both names, before the write; after it the
  * {@link AccessGrantFollower} is told of a rename or a delete, so that the grants on the definition's name go
- * with it, and the change is reported to the audit ({@link AccessGrantFollower#changed}). A refused write throws
+ * with it, and the change is reported to the audit ({@link AccessGrantFollower#onChanged}). A refused write throws
  * {@link AccessDeniedException} and writes nothing.
  */
 final class DefinitionWrite {
@@ -70,7 +70,7 @@ final class DefinitionWrite {
                Function<? super T, ? extends AccessResource> resource) {
         source.ifPresent(this::manage);
         T copy = write.get();
-        follower.changed(resource.apply(copy), "created as a copy of " + source.map(AccessGrant::nameOf).orElse("?"));
+        follower.onChanged(resource.apply(copy), "created as a copy of " + source.map(AccessGrant::nameOf).orElse("?"));
         return copy;
     }
 
@@ -98,7 +98,7 @@ final class DefinitionWrite {
     void part(AccessResource owner, String change, Runnable write) {
         manage(owner);
         write.run();
-        follower.changed(owner, change);
+        follower.onChanged(owner, change);
     }
 
     /** @throws AccessDeniedException unless whoever the work runs for may manage {@code what} */
@@ -108,20 +108,20 @@ final class DefinitionWrite {
 
     private void told(Optional<? extends AccessResource> stored, AccessResource saved) {
         if (stored.isEmpty()) {
-            follower.changed(saved, "created");
+            follower.onChanged(saved, "created");
             return;
         }
         String before = AccessGrant.nameOf(stored.get());
         if (Objects.equals(before, AccessGrant.nameOf(saved))) {
-            follower.changed(saved, "changed");
+            follower.onChanged(saved, "changed");
             return;
         }
-        follower.renamed(stored.get(), saved);
-        follower.changed(saved, "renamed from " + before);
+        follower.onRenamed(stored.get(), saved);
+        follower.onChanged(saved, "renamed from " + before);
     }
 
     private void deleted(AccessResource what) {
-        follower.deleted(what);
-        follower.changed(what, "deleted");
+        follower.onDeleted(what);
+        follower.onChanged(what, "deleted");
     }
 }

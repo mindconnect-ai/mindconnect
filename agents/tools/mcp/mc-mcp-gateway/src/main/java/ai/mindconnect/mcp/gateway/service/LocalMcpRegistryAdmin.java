@@ -93,7 +93,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
                 Instant.now());
         repository.save(stamped);
         gateway.forget(stamped.id());
-        before.ifPresent(stored -> follower.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
+        before.ifPresent(stored -> follower.get().ifPresent(found -> found.onRenamed(resource(stored), resource(stamped))));
     }
 
     /** A server one may not read is not deleted, as one that does not exist. */
@@ -106,7 +106,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
-        before.ifPresent(gone -> follower.get().ifPresent(found -> found.deleted(resource(gone))));
+        before.ifPresent(gone -> follower.get().ifPresent(found -> found.onDeleted(resource(gone))));
     }
 
     @Override

@@ -29,7 +29,7 @@ public final class SessionDirectoryCleanup implements SessionCleanup {
     }
 
     @Override
-    public void deleted(Session session) {
+    public void onDeleted(Session session) {
         userHome.existingSessionDirOf(session.userId().value(),
                 session.id().value()).ifPresent(directory -> {
             try {

@@ -135,13 +135,13 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
         registry.contribute(SessionCleanup.class, new SessionCleanup() {
             @Override
-            public void deleting(Session session) {
-                registry.get(TurnWork.class).cleanup().deleting(session);
+            public void onDeleting(Session session) {
+                registry.get(TurnWork.class).cleanup().onDeleting(session);
             }
 
             @Override
-            public void deleted(Session session) {
-                registry.get(TurnWork.class).cleanup().deleted(session);
+            public void onDeleted(Session session) {
+                registry.get(TurnWork.class).cleanup().onDeleted(session);
                 registry.get(SessionEventHub.class).forget(session);
             }
         });

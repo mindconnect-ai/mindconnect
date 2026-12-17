@@ -70,7 +70,7 @@ public final class DirectoryPlugin implements Plugin {
                 registry.get(WorkingDirPolicy.class), registry.get(UserHome.class)));
         // A deleted session leaves its directory unless the installation says so: deleting a chat must not take files with it.
         if (registry.getSetting(DELETE_SESSION_DIRECTORY)) {
-            registry.contribute(SessionCleanup.class, session -> new SessionDirectoryCleanup(registry.get(UserHome.class)).deleted(session));
+            registry.contribute(SessionCleanup.class, session -> new SessionDirectoryCleanup(registry.get(UserHome.class)).onDeleted(session));
         }
         new DirectoryPromptPlugin().install(registry);
     }

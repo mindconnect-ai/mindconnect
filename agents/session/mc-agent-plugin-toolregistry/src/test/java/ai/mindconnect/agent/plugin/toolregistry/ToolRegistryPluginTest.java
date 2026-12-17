@@ -89,7 +89,7 @@ class ToolRegistryPluginTest {
             registry.run(SessionHook.TURN_END, new AgentContext(session, null, TurnId.of("t2")), context -> turn);
             assertThat(released).isEmpty();
 
-            registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(session));
+            registry.all(SessionCleanup.class).forEach(cleanup -> cleanup.onDeleted(session));
             assertThat(released).containsExactly(session.id());
         }
     }

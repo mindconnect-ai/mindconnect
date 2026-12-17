@@ -183,10 +183,10 @@ public class WorkflowExecutorServiceBuilderTest {
     public void eventListenerReceivesStepEvents() {
         java.util.List<String> log = new java.util.ArrayList<>();
         service.addEventListener(new WorkflowEventListener() {
-            @Override public void beforeStepExecute(StepInstance<?> s) {
+            @Override public void onStepStarting(StepInstance<?> s) {
                 log.add("before:" + s.getConfig().getName());
             }
-            @Override public void afterStepExecute(StepInstance<?> s) {
+            @Override public void onStepFinished(StepInstance<?> s) {
                 log.add("after:" + s.getConfig().getName());
             }
         });

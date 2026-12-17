@@ -925,7 +925,7 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void beforeStepExecute(StepInstance<?> step) {
+        public synchronized void onStepStarting(StepInstance<?> step) {
             if (step instanceof StepContainerInstance) return;
             var cfg = step.getConfig();
             rows.add(new Row(step,
@@ -934,12 +934,12 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void afterStepExecute(StepInstance<?> step) {
+        public synchronized void onStepFinished(StepInstance<?> step) {
             closeRow(step, "done", null);
         }
 
         @Override
-        public synchronized void onStepExecuteError(StepInstance<?> step, Exception e) {
+        public synchronized void onStepFailed(StepInstance<?> step, Exception e) {
             closeRow(step, "error", e.getMessage());
         }
 

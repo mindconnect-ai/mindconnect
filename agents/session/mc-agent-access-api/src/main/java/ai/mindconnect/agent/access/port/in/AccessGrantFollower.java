@@ -19,18 +19,18 @@ public interface AccessGrantFollower {
      * grants on its name move to the new one, those on a pattern of names stay as they are. Nothing happens
      * where the name is the same.
      */
-    void renamed(AccessResource from, AccessResource to);
+    void onRenamed(AccessResource from, AccessResource to);
 
     /**
      * The definition {@code what} is gone from the namespace of the current work, and the grants on its name
      * with it.
      */
-    void deleted(AccessResource what);
+    void onDeleted(AccessResource what);
 
     /**
      * The definition {@code what} was written, as {@code change} says — created, changed, renamed, deleted — by
      * whoever the current work runs for: for the audit trail. By default nothing happens.
      */
-    default void changed(AccessResource what, String change) {
+    default void onChanged(AccessResource what, String change) {
     }
 }

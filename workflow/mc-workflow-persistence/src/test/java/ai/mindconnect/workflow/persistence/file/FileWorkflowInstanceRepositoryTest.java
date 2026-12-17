@@ -71,7 +71,7 @@ public class FileWorkflowInstanceRepositoryTest {
         WorkflowContext context = new DefaultWorkflowContextFactory().instantiate("resumed");
         context.addEventListener(new WorkflowEventListener() {
             @Override
-            public void beforeStepExecute(StepInstance<?> instance) {
+            public void onStepStarting(StepInstance<?> instance) {
                 executed.add(instance.getConfig().getName());
             }
         });

@@ -160,9 +160,9 @@ public class WorkflowApiController {
                     // Client gone; the run itself continues.
                 }
             }
-            @Override public void beforeStepExecute(StepInstance<?> s) { send("RUNNING", s, null); }
-            @Override public void afterStepExecute(StepInstance<?> s)  { send("FINISHED", s, null); }
-            @Override public void onStepExecuteError(StepInstance<?> s, Exception e) { send("ERROR", s, e.getMessage()); }
+            @Override public void onStepStarting(StepInstance<?> s) { send("RUNNING", s, null); }
+            @Override public void onStepFinished(StepInstance<?> s)  { send("FINISHED", s, null); }
+            @Override public void onStepFailed(StepInstance<?> s, Exception e) { send("ERROR", s, e.getMessage()); }
         };
 
         // The run is synchronous, so a worker runs it while the emitter streams.

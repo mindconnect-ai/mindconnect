@@ -67,7 +67,7 @@ public class VirtualEnvToolsAutoConfiguration {
     @Bean
     Plugin virtualEnvSessionCleanup(ObjectProvider<VirtualEnvWorkspaceProvider> provider) {
         return Plugin.of("virtual-env-session-cleanup", registry -> registry.contribute(SessionCleanup.class,
-                session -> provider.ifAvailable(workspaces -> workspaces.deleted(session))));
+                session -> provider.ifAvailable(workspaces -> workspaces.onDeleted(session))));
     }
 
     /** The plugin's settings as the runtime reads them: the property {@code mindconnect.<key>}, else the default. */

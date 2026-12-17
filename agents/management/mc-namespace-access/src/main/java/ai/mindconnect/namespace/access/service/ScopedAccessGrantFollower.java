@@ -39,7 +39,7 @@ public final class ScopedAccessGrantFollower implements AccessGrantFollower {
     }
 
     @Override
-    public void renamed(AccessResource from, AccessResource to) {
+    public void onRenamed(AccessResource from, AccessResource to) {
         String oldName = AccessGrant.nameOf(from);
         String newName = AccessGrant.nameOf(to);
         if (Objects.equals(oldName, newName)) {
@@ -52,7 +52,7 @@ public final class ScopedAccessGrantFollower implements AccessGrantFollower {
     }
 
     @Override
-    public void deleted(AccessResource what) {
+    public void onDeleted(AccessResource what) {
         Scope current = scope.get();
         AccessPrincipal who = principalResolver.principalOf(current);
         AccessGrant.Kind.of(what.getClass()).ifPresent(kind -> keep(current, who, what, "deleted, its grants with it",
@@ -60,7 +60,7 @@ public final class ScopedAccessGrantFollower implements AccessGrantFollower {
     }
 
     @Override
-    public void changed(AccessResource what, String change) {
+    public void onChanged(AccessResource what, String change) {
         policy.changed(AccessChange.of(principalResolver.principalOf(scope.get()), what, change));
     }
 
