@@ -752,7 +752,7 @@ CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
 ingested file produced, 0 for an image, which goes to the model with the
 next message instead. `POST …/attachments` attaches one — multipart `file`, or
 `{"fileId": …, "indexing": …}` — and answers `{file, store, message}`: the file as `/api/files`
-spells it, the vector store it went into (absent where it was not indexed) and what the agent can
+spells it, the vector store it went into (`null` where it was not indexed) and what the agent can
 do with it now. A session holds one file of a name, so `DELETE …/attachments/{name}` detaches the
 file of that `name`.
 
