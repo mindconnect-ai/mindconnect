@@ -69,3 +69,4 @@
   `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
   `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.
 - **agents:** the LLM config test answers `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), and leaves it out where there is none (was `STOP`, `""`).
+- **agents:** a chat part's `kind` is read as written, `image` or `file` (`IMAGE`, `document` are refused), as is `shared` in `?agentId=`; an unknown `fileId` in a part is a 404 `not_found`, as when attaching or ingesting it (was 400).

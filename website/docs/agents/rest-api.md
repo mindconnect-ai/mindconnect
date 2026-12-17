@@ -347,7 +347,7 @@ curl -N -X POST http://localhost:8080/api/sessions/$SESSION/chat \
 A vision model sees the picture with the question; a model that does not
 read images gets a placeholder line instead (see
 [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
-An unknown `fileId` or `kind` is a 400.
+An unknown `kind` is a 400, an unknown `fileId` a 404 `not_found`, as when attaching or ingesting it.
 
 Every frame of the chat stream and of the [session stream](#reconnecting-the-session-stream) is one
 JSON object in one envelope:
