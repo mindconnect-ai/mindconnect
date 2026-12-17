@@ -73,3 +73,4 @@
 - **agents:** `/v1`: an unknown or foreign `conversation` or `previous_response_id` answers 404 `invalid_request_error` with `param` (was a new session without history); not found is `invalid_request_error` (was `not_found`), a refusal 403 `permission_error`, both in OpenAI's shape.
 - **agents:** `/v1`: an `interruption_request` names its tool `name` (was `toolName`); a file's `created_at` is when it was stored (was the time of the request), and its content is served with `X-Content-Type-Options: nosniff`.
 - **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).
+- **agents:** a vector store search takes `limit` (was `topK`); a message of `GET …/messages` no longer has the always-null `tokens` (`ManagedMessage.tokens()` is gone in Java too).

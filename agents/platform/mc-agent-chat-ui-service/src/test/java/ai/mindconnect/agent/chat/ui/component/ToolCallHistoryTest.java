@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.Map;
 
@@ -128,6 +127,6 @@ class ToolCallHistoryTest {
     }
 
     private static ManagedMessage message(int sequence, TurnMessage message) {
-        return new ManagedMessage("m" + sequence, sequence, Instant.EPOCH, message, OptionalLong.empty(), OptionalInt.empty());
+        return new ManagedMessage("m" + sequence, sequence, Instant.EPOCH, message, OptionalLong.empty());
     }
 }

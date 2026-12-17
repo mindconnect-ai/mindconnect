@@ -1097,11 +1097,10 @@ public class CliRunner implements CommandLineRunner {
             String role = isFromUser(m) ? "USER" : "AGENT";
             String type = m.message().type().name();
             String time = time(m);
-            String tokens = m.tokens().isPresent() ? m.tokens().getAsInt() + "t" : "—";
             String dur = m.durationMillis().isPresent() ? "  (" + m.durationMillis().getAsLong() + "ms)" : "";
             String compressedTag = shownAs(m) != null ? "  \033[33m[compressed]\033[0m" : "";
-            System.out.printf("  seq=%-3d %-12s %-6s [%s]  %s%s%s%n",
-                    m.sequence(), type, role, time, tokens, dur, compressedTag);
+            System.out.printf("  seq=%-3d %-12s %-6s [%s]%s%s%n",
+                    m.sequence(), type, role, time, dur, compressedTag);
             String preview = previewFor(m);
             if (!preview.isEmpty()) {
                 System.out.println("    " + preview);
@@ -1259,7 +1258,6 @@ public class CliRunner implements CommandLineRunner {
             meta.put("type",           msg.message().type());
             meta.put("sequence",       msg.sequence());
             meta.put("sentAt",         msg.sentAt() == null ? null : msg.sentAt().toString());
-            meta.put("tokens",         msg.tokens().isPresent() ? msg.tokens().getAsInt() : null);
             meta.put("durationMillis", msg.durationMillis().isPresent() ? msg.durationMillis().getAsLong() : null);
             if (!msg.message().toolCalls().isEmpty()) {
                 meta.put("toolCalls", msg.message().toolCalls());

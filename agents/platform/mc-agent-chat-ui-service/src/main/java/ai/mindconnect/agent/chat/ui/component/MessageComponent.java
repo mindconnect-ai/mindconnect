@@ -108,7 +108,7 @@ public final class MessageComponent {
         }
         String speaker = isUser ? "You" : agent.definition().name();
         String time    = timeFormat.format(m.sentAt());
-        String label   = speaker + "  [" + time + "]" + messageTokenSuffix(m);
+        String label   = speaker + "  [" + time + "]";
         String css     = isUser ? "user-message" : "bot-message";
         long seq       = m.sequence();
 
@@ -146,8 +146,4 @@ public final class MessageComponent {
                 .content(UiMarkdown.of("msg-" + m.id(), line).withCssClass("reshown-message"));
     }
 
-    private String messageTokenSuffix(ManagedMessage m) {
-        int t = m.tokens().orElse(0);
-        if (t <= 0) return "";
-        return "  ·  " + String.format("%,d", t) + " tok";
-    }}
+}

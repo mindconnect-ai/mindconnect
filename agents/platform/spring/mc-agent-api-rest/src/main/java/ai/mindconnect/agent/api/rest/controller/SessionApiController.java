@@ -174,7 +174,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "List the session's messages",
             description = "Every message with its place (sequence), when it was kept (sentAt), how long "
-                    + "producing it took (durationMillis) and its tokens; the message itself as a session "
+                    + "producing it took (durationMillis); the message itself as a session "
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/messages")
     public ApiList<ManagedMessage> getMessages(@PathVariable String sessionId) {

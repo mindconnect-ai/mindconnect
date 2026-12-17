@@ -78,7 +78,7 @@ place in the session and the message as the turn wrote it:
       "toolCalls": [ { "callId": "call_1", "toolName": "get_current_datetime", "arguments": {}, "tool": "get_current_datetime" } ],
       "metadata": { "callIds": ["call_1"] }
     },
-    "durationMillis": null, "tokens": null
+    "durationMillis": null
   }
 ]
 ```
@@ -770,7 +770,7 @@ chunks live once in the namespace's embedding index.
 `GET /api/vector-stores/stores/{name}/entries` lists them,
 `DELETE …/entries/{entityId}` takes one off, `PUT …/documents/{id}` writes a
 document (`{"chunks": [{"text": …, "metadata": {…}}]}`), and
-`POST …/search` takes `query`, `topK`, and optionally `entities` —
+`POST …/search` takes `query`, `limit`, and optionally `entities` —
 `{"id": …}` plus `type`, `source` or `container` where the id alone is
 ambiguous — and `filters` — `{"key": …, "op": "eq"|"in"|"gte"|"lte", "values": […]}`, ranges
 and lists only on metadata fields declared for the entity type (400 otherwise).

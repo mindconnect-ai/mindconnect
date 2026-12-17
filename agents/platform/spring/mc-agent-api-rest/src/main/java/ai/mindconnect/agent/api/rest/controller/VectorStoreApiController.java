@@ -224,13 +224,13 @@ public class VectorStoreApiController {
 
     @Operation(summary = "Semantic search",
             description = "Embeds the query with the store's embedding config and returns "
-                    + "the topK most similar chunks of the store's entries with scores (cosine "
+                    + "the limit most similar chunks of the store's entries with scores (cosine "
                     + "similarity) — among the given entities only (id, plus type/source/container where needed), and passing the metadata filters. "
                     + "A range or list filter on an undeclared key answers 400.")
     @PostMapping("/stores/{name}/search")
     public ApiList<VectorStoreContentService.Hit> search(@PathVariable String name,
                                                          @RequestBody SearchRequest request) {
-        return ApiList.of(service.search(name, request.query(), request.topK() == null ? 0 : request.topK(),
+        return ApiList.of(service.search(name, request.query(), request.limit() == null ? 0 : request.limit(),
                 request.entities() == null ? List.of() : request.entities(),
                 request.filters() == null ? List.of() : request.filters()));
     }

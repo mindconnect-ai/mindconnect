@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 import ai.mindconnect.agent.SessionId;
@@ -65,6 +64,6 @@ class MessageListInterruptionTest {
 
     private static ManagedMessage stored(int sequence, TurnMessage message) {
         return new ManagedMessage("m-" + sequence, sequence, Instant.parse("2026-01-01T10:00:00Z"), message,
-                OptionalLong.empty(), OptionalInt.empty());
+                OptionalLong.empty());
     }
 }
