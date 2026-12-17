@@ -38,7 +38,7 @@
   `GET …/stream?lastSequence=`. The `attached` and `incomplete` frames are wrapped too, without `sequence`;
   `run`, `liveRun` and `depth` are gone. `steered` carries `messageId` (was the message's id in `taskId`), and an
   `error` frame is `{type: "error", error, code: "failed"}` (was `text`).
-- **agents:** **an approval for the session is `remember: "session"`** (was `remember: true`), also where an
+- **agents:** **an approval for the session is `remember: "session"`** (was `remember: true`), in the Responses API's `interruption_response` too, also where an
   answered question's message reads its answer back; stored answers keep `true`. Every interruption carries its
   `id` (the waiting call's id, which an answer names).
 - **agents:** **REST request bodies are read strictly:** a key an endpoint does not take answers `400 invalid`

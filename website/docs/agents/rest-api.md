@@ -305,7 +305,7 @@ own: the [interruption](#interruptions)'s call id as `id`, its `kind`, `toolName
 ```
 
 The answer is the one item in the `input` of the next response: the question's
-`id` and either a decision (`approved`, with `remember`, or `text` as the reason of a rejection) or a reply in
+`id` and either a decision (`approved`, with `remember: "session"`, or `text` as the reason of a rejection) or a reply in
 words (`text`), as on the interruptions resource. The same turn goes on, as a
 new response; when several questions are open, answer them one after the other:
 
