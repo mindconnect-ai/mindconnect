@@ -299,10 +299,10 @@ inside the turn instead of handing them back to the caller —, `instructions`
 A turn that waits for an answer ends its response `incomplete` with the reason
 `waiting_for_answer`. What it asks is the last of its `output`, one item per
 question, also in the stream. OpenAI has no such item; the type is Mindconnect's
-own: the [interruption](#interruptions)'s call id as `id`, its `kind`, `toolName` and `details`:
+own: the [interruption](#interruptions)'s call id as `id`, its `kind`, the tool's `name` and `details`:
 
 ```json
-{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "toolName": "bash",
+{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "name": "bash",
  "details": {"arguments": {"command": "make deploy"}, "forSession": true}}
 ```
 

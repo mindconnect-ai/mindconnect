@@ -65,7 +65,7 @@ public class FilesController {
         return readable(id)
                 .map(f -> ResponseEntity.ok(toDto(f, null)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(ResponsesController.error("not_found", "No file with id '" + id + "'.")));
+                        .body(ResponsesController.error("invalid_request_error", "No file with id '" + id + "'.")));
     }
 
     @GetMapping("/files/{id}/content")
@@ -78,9 +78,10 @@ public class FilesController {
         StoredFile stored = readable(id).orElse(null);
         if (stored == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ResponsesController.error("not_found", "No file with id '" + id + "'."));
+                    .body(ResponsesController.error("invalid_request_error", "No file with id '" + id + "'."));
         }
         return StoredFileResponse.ok(stored.filename(), stored.mediaType(), true)
+                .header("X-Content-Type-Options", "nosniff")
                 .body(new InputStreamResource(store.content(FileId.of(stored.id()))));
     }
 
@@ -100,7 +101,7 @@ public class FilesController {
         dto.put("id", file.id());
         dto.put("object", "file");
         dto.put("bytes", file.sizeBytes());
-        dto.put("created_at", System.currentTimeMillis() / 1000);
+        dto.put("created_at", file.createdAt().getEpochSecond());
         dto.put("filename", file.filename());
         dto.put("purpose", purpose == null || purpose.isBlank() ? "user_data" : purpose);
         return dto;
