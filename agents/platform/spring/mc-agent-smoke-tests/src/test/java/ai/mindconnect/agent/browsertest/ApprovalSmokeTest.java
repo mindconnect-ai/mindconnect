@@ -151,7 +151,7 @@ class ApprovalSmokeTest extends RunningApplication {
             try (SseStream turn = api.chat(session, script("call ask_user {\"question\":\"Which city?\"}",
                     "answer Weather for {results}"))) {
                 JsonNode asked = eventOf(turn.await(type("interruption_requested"))).path("interruption");
-                JsonNode incomplete = turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+                JsonNode incomplete = SseStream.eventOf(turn.await(SseStream.type("incomplete")));
                 turn.awaitClosed();
                 assertThat(asked.path("kind").asText()).isEqualTo("user_input");
                 assertThat(asked.path("details").path("question").asText()).isEqualTo("Which city?");
@@ -183,7 +183,7 @@ class ApprovalSmokeTest extends RunningApplication {
     private String askedAndStopped(String session, String script) throws Exception {
         try (SseStream turn = api.chat(session, script)) {
             JsonNode card = eventOf(turn.await(type("interruption_requested")));
-            JsonNode incomplete = turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+            JsonNode incomplete = SseStream.eventOf(turn.await(SseStream.type("incomplete")));
             turn.awaitClosed();
             assertThat(incomplete.path("interruptions")).hasSize(1);
             assertThat(card.path("interruption").path("call").path("toolName").asText()).isEqualTo(SmokeTools.CHANGE);

@@ -309,11 +309,11 @@ here: `mindconnect.cors.allowed-origins` (default `*`) says which origins.
 ## Chat
 
 A turn is streamed, not awaited. `POST` the user's message and read
-Server-Sent Events until `done`:
+Server-Sent Events until the stream ends:
 
 ```bash
 curl -N -X POST http://localhost:8080/api/sessions/$SESSION/chat \
-     -H 'Content-Type: text/plain' -d 'Which of our tools can read files?'
+     -H 'Content-Type: application/json' -d '{"message": "Which of our tools can read files?"}'
 ```
 
 To send an image or a document with the message, upload it first
@@ -333,7 +333,19 @@ read images gets a placeholder line instead (see
 [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
 An unknown `fileId` or `kind` is a 400.
 
-Each event is one JSON frame with a `type`:
+Every frame of the chat stream and of the [session stream](#reconnecting-the-session-stream) is one
+JSON object in one envelope:
+
+```json
+{"sequence": 129, "turnId": "6f1c…", "event": {"type": "token", "text": "…"}}
+```
+
+`sequence` is the event's number on the session's stream — the same number on both streams, so a chat
+client whose connection broke goes on with `GET /api/sessions/{id}/stream?lastSequence=129`. `turnId` is
+the submitted turn the event belongs to, a sub-agent's event included. A frame that is no event of the
+session has no `sequence` (the `attached` frame, the `incomplete` frame) and is not replayed; the
+`attached` frame has no `turnId` either. A field a frame does not use is left out — a missing field and
+`null` mean the same. `event` names its `type`:
 
 | type | carries |
 |---|---|
@@ -341,17 +353,17 @@ Each event is one JSON frame with a `type`:
 | `thinking` | `text` — a piece of the model's reasoning, before the first `token` of what it led to |
 | `asking_llm` | the loop is waiting on the model |
 | `tool_call_started` | `callId`, `toolName`, `arguments` — one frame for every call, also when the model asks for several at once |
-| `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMs` is how long it ran, without the time an answer took, `null` where nobody measured it |
-| `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMs` as there, `null` also for a call that never ran |
-| `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text` |
-| `sub_agent_event` | `taskId`; `inner` is the sub-agent's own frame |
+| `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMillis` is how long it ran, without the time an answer took, absent where nobody measured it |
+| `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMillis` as there, absent also for a call that never ran |
+| `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text`, how it ended in `status` (`completed`, `incomplete`, `cancelled`, `failed`) and for a failed one `error` |
+| `sub_agent_event` | `taskId`; `inner` is the sub-agent's own event |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
-| `steered` | `text`, `taskId` (the message's id) — a message of the user entered the running turn; show it as the user's |
+| `steered` | `text`, `messageId` — a message of the user entered the running turn; show it as the user's |
 | `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
-| `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `verdict` how it was settled — `APPROVED` or `REJECTED` for an approval, `TIMED_OUT` (nobody answered within the approval time limit, the call was rejected), `ANSWERED` for a reply in words, which the call's `tool_call_result` carries; take the card away |
-| `incomplete` | `turnId`, `interruptions` — the turn waits for an answer and nothing of it works any more; the questions open in the session and the sessions beneath it are listed, of every kind (see [Interruptions](#interruptions)) |
-| `done` | the turn ended; `verdict` is how — `COMPLETED`, `INCOMPLETE` or `CANCELLED` —, `reason` why an incomplete one stopped (`MAX_OUTPUT_TOKENS`, or `MAX_ROUNDS` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `verdict` `CANCELLED` and no `reason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
-| `error` | the turn failed; `text` is the message |
+| `interruption_resolved` | the question no longer waits: `interruptionId` is its id, `status` how it was settled — `approved` or `rejected` for an approval, `timed_out` (nobody answered within the approval time limit, the call was rejected), `answered` for a reply in words, which the call's `tool_call_result` carries; take the card away |
+| `incomplete` | chat stream only: `interruptions` — the turn of the frame's `turnId` waits for an answer and nothing of it works any more; the questions open in the session and the sessions beneath it are listed, of every kind (see [Interruptions](#interruptions)) |
+| `done` | the turn ended; `status` is how — `completed`, `incomplete` or `cancelled` —, `incompleteReason` why an incomplete one stopped (`max_output_tokens`, or `max_rounds` when the model called tools in the last call its round cap allowed, which could call none); a cancelled turn has the `status` `cancelled` and no `incompleteReason`, wherever it was stopped; `text` is the turn's answer, empty when it ended without one and absent on a cancelled turn; `roundCap` is the agent's round cap when the turn reached it and answered in a last call without tools |
+| `error` | the turn failed; `error` is the message, `code` is `failed` — the shape of every [refusal](#refusals) |
 
 A message sent while another turn of the session runs or waits for an answer
 stands in line: its turn starts once that one has ended, and its stream stays
@@ -362,8 +374,8 @@ While a turn runs, a client can do more than queue the next message:
 
 | endpoint | what it does |
 |---|---|
-| `POST /api/sessions/{id}/steer` | says the plain-text body into the running turn, taken up before the model is asked again (the `steered` frame); answers 204, or 404 with the code `TURN_NOT_RUNNING` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
-| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, content, createdAt}` — `content` the message's parts, as in a message — `kind` `STEERING` (said into the turn, not taken up yet) or `FOLLOW_UP` (waits for its own turn) |
+| `POST /api/sessions/{id}/steer` | says the body `{"message": "…"}` into the running turn, taken up before the model is asked again (the `steered` frame); answers 204, or 404 with the code `turn_not_running` when no turn runs — then nothing happened, and whether to send it with `POST …/chat` instead is the client's choice |
+| `GET /api/sessions/{id}/waiting-messages` | what waits to be taken up, oldest first: `{id, kind, turnId, content, createdAt}` — `content` the message's parts, as in a message — `kind` `steering` (said into the turn, not taken up yet) or `follow_up` (waits for its own turn) |
 | `DELETE /api/sessions/{id}/waiting-messages/{messageId}` | takes one back: 204, or 404 when it was taken up or started already |
 | `POST /api/sessions/{id}/fork-as-child` | a new session under this one with everything said so far, as `GET /api/sessions/{id}` shows it; a running turn goes along as far as it got and runs on only here |
 
@@ -393,55 +405,56 @@ The session carries a stream of its own, and a client can attach to it at any
 point, with or without a turn running:
 
 ```bash
-curl -N "http://localhost:8080/api/sessions/$SESSION/stream?lastSeq=0"
+curl -N "http://localhost:8080/api/sessions/$SESSION/stream?lastSequence=0"
 ```
 
 The first frame is always the `attached` frame:
 
 ```json
-{"type":"attached","firstBufferedSeq":1,"latestSeq":128,
- "liveTurnId":"6f1c…","liveRun":1,
- "interruptions":[{"turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …},"details":{…}, …}]}
+{"event":{"type":"attached","firstBufferedSequence":1,"latestSequence":128,
+ "liveTurnId":"6f1c…",
+ "interruptions":[{"id":"call_1","turnId":"6f1c…","kind":"tool_approval","call":{"callId":"call_1","toolName":"bash", …},"details":{…}, …}]}}
 ```
 
 It says what the buffer still holds, whether a turn is underway
-(`liveTurnId` is `null` when the session is idle) and what waits for an
+(`liveTurnId` is absent when the session is idle) and what waits for an
 answer right now — a client that attaches while a turn waits learns for what
-without having seen the `interruption_requested` frame. Then the buffered events
-replay and the stream continues live, each frame carrying its cursor and turn
-coordinates:
+without having seen the `interruption_requested` frame. It has no `sequence`
+and no `turnId`. Then the buffered events replay and the stream continues live,
+each frame in the [envelope](#chat) of the chat stream:
 
 ```json
-{"seq":129,"turnId":"6f1c…","run":1,"event":{"type":"token","text":"…"}}
+{"sequence":129,"turnId":"6f1c…","event":{"type":"token","text":"…"}}
 ```
 
 A client that shows whole steps only attaches with `deltas=false` (the default
 is `true`): the stream then leaves out the `token` and `thinking` frames, a
 sub-agent's included, and nothing else. A turn's `done` frame carries its answer
 as `text` on every stream, with `deltas` or without. Text the model writes before
-a tool call is not on the stream without deltas; it is in the history.
+a tool call is not on the stream without deltas; it is in the messages.
 
 Three rules make a client robust:
 
-**Remember `seq`.** It is what you hand back as `lastSeq` after a
-disconnect. Everything after it is replayed. The numbers grow but have gaps:
+**Remember `sequence`.** It is what you hand back as `lastSequence` after a
+disconnect — of the session stream or of the chat stream, which numbers its
+frames alike. Everything after it is replayed. The numbers grow but have gaps:
 they count everything that happens in the session, and not all of it is a
 frame.
 
-**Check for a gap.** The buffer is finite. If `firstBufferedSeq` is greater
-than your `lastSeq + 1`, events were evicted before you came back — reload
-`GET /api/sessions/{id}/history` instead of trusting the tail.
+**Check for a gap.** The buffer is finite. If `firstBufferedSequence` is greater
+than your `lastSequence + 1`, events were evicted before you came back — reload
+`GET /api/sessions/{id}/messages` instead of trusting the tail.
 
 **Watch for the end of a turn.** A turn ends on the session stream with a
-`done` frame when it completes, with a `done` frame whose `verdict`
-is `CANCELLED` when it was cancelled, and with an `error` frame, its `text` saying
+`done` frame when it completes, with a `done` frame whose `status`
+is `cancelled` when it was cancelled, and with an `error` frame, its `error` saying
 why, when it failed — so a client that only watches the session learns that the
 turn it shows is over, however it ended.
 
 **Filter by `turnId`** if you care about one turn only. The stream is the
 session's, so it spans turns; it stays open across them until you disconnect
 or the session is deleted. After a dropped connection, reattaching with the
-last seen `seq` is the intended loop, not an error path.
+last seen `sequence` is the intended loop, not an error path.
 
 ## The user stream
 
@@ -583,17 +596,17 @@ another `interruption_requested` whenever a call asks: a second call made in
 parallel asks beside the first, without waiting for it to be answered, and
 stays open while the first runs. Answer that one the same way. A client that
 only had the chat stream attaches to the session stream before it answers —
-`lastSeq=0`, filtered by the `turnId` of the `incomplete` frame — so it
-misses nothing of the continuation.
+`lastSequence` the last `sequence` its chat stream carried, filtered by the
+`turnId` — so it misses nothing of the continuation.
 
 A turn that asks the user with `ask_user`, from the first frame to its end:
 
 ```json
-{"type":"tool_call_started","callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}}
-{"type":"interruption_requested",
- "interruption":{"turnId":"6f1c…","sessionId":"…","kind":"user_input",
-                 "call":{"callId":"call_2","toolName":"ask_user", …},"details":{"question":"Which stage?"}, …}}
-{"type":"incomplete","turnId":"6f1c…","interruptions":[{"turnId":"6f1c…","kind":"user_input","call":{"callId":"call_2", …}, …}]}
+{"sequence":5,"turnId":"6f1c…","event":{"type":"tool_call_started","callId":"call_2","toolName":"ask_user","arguments":{"question":"Which stage?"}}}
+{"sequence":6,"turnId":"6f1c…","event":{"type":"interruption_requested",
+ "interruption":{"id":"call_2","turnId":"6f1c…","sessionId":"…","kind":"user_input",
+                 "call":{"callId":"call_2","toolName":"ask_user", …},"details":{"question":"Which stage?"}, …}}}
+{"turnId":"6f1c…","event":{"type":"incomplete","interruptions":[{"id":"call_2","turnId":"6f1c…","kind":"user_input", …}]}}
 ```
 
 ```bash
@@ -604,9 +617,9 @@ curl -X POST "http://localhost:8080/api/sessions/$SESSION/interruptions/call_2/a
 and on the session stream:
 
 ```json
-{"seq":7,"turnId":"6f1c…","run":1,"event":{"type":"interruption_resolved","interruptionId":"call_2","verdict":"ANSWERED"}}
-{"seq":9,"turnId":"6f1c…","run":1,"event":{"type":"tool_call_result","callId":"call_2","toolName":"ask_user","result":"On staging","durationMs":3}}
-{"seq":14,"turnId":"6f1c…","run":1,"event":{"type":"done","verdict":"COMPLETED","text":"Deploying to staging."}}
+{"sequence":7,"turnId":"6f1c…","event":{"type":"interruption_resolved","interruptionId":"call_2","status":"answered"}}
+{"sequence":9,"turnId":"6f1c…","event":{"type":"tool_call_result","callId":"call_2","toolName":"ask_user","result":"On staging","durationMillis":3}}
+{"sequence":14,"turnId":"6f1c…","event":{"type":"done","status":"completed","text":"Deploying to staging."}}
 ```
 
 A new message answers nothing: it [stands in line](#chat) behind the turn that

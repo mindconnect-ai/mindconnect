@@ -113,8 +113,8 @@ final class VoiceTurn implements Runnable {
             }
             stage = "submitting";
             SessionTurnRequest request = request(message);
-            following = context.frameStream().stream(listener -> submitted = session.submit(request, listener),
-                    new Sink());
+            following = context.frameStream().stream(session.sessionId(),
+                    listener -> submitted = session.submit(request, listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
@@ -182,8 +182,8 @@ final class VoiceTurn implements Runnable {
      * was said is then a turn of its own.
      */
     private boolean goOn() throws InterruptedException {
-        following = context.frameStream().stream(listener -> submitted = input.deliver(session, listener)
-                .orElse(null), new Sink());
+        following = context.frameStream().stream(session.sessionId(),
+                listener -> submitted = input.deliver(session, listener).orElse(null), new Sink());
         if (submitted == null) {
             following.close();
             following = null;
@@ -364,7 +364,7 @@ final class VoiceTurn implements Runnable {
     private final class Sink implements TurnFrameStream.Sink {
 
         @Override
-        public void frame(TurnFrame frame) {
+        public void frame(long sequence, TurnId turnId, TurnFrame frame) {
             if (cancelled) return;
             if ("token".equals(frame.type()) && frame.text() != null) {
                 stage = "writing";
@@ -377,6 +377,8 @@ final class VoiceTurn implements Runnable {
                 if (speak) splitter.add(frame.text()).forEach(speaker::add);
             } else if ("done".equals(frame.type())) {
                 done = frame;
+            } else if ("error".equals(frame.type())) {
+                failure = frame.error();
             } else if (PAUSES.contains(frame.type())) {
                 stage = frame.type();
                 speakPending();
@@ -394,9 +396,8 @@ final class VoiceTurn implements Runnable {
         }
 
         @Override
-        public void ended(String error) {
+        public void ended() {
             if (!asked) stage = "speaking what is left";
-            failure = error;
             ended = !asked;
             speakPending();
             speaker.end();

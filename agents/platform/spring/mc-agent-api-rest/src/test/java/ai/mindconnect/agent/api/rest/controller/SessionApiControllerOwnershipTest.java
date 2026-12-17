@@ -223,9 +223,10 @@ class SessionApiControllerOwnershipTest {
         org.mockito.Mockito.when(session.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new TurnRefusedException("no account numbers"));
         TurnFrameStream frameStream = org.mockito.Mockito.mock(TurnFrameStream.class);
-        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
-                    call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
+                    call.<java.util.function.Consumer<TurnListener>>getArgument(1).accept(TurnListener.NOBODY);
                     return null;
                 });
         withoutFileStore(sessions);

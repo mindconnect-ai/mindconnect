@@ -33,3 +33,8 @@
   (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
   `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.
 - **agents:** **cancelling a turn is `POST /api/sessions/{id}/cancel`** (was `DELETE /api/sessions/{id}/chat`).
+- **agents:** **both SSE streams of a session carry every frame as `{sequence, turnId, event}`**, the chat
+  stream of `POST …/chat` too, numbered like the session stream, so a client whose chat broke off goes on with
+  `GET …/stream?lastSequence=`. The `attached` and `incomplete` frames are wrapped too, without `sequence`;
+  `run`, `liveRun` and `depth` are gone. `steered` carries `messageId` (was the message's id in `taskId`), and an
+  `error` frame is `{type: "error", error, code: "failed"}` (was `text`).

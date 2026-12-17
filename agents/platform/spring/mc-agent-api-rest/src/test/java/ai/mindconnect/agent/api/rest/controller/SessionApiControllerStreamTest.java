@@ -239,6 +239,48 @@ class SessionApiControllerStreamTest {
     }
 
     @Test
+    void both_streams_wrap_every_frame_and_number_an_event_alike_so_a_dropped_chat_goes_on_on_the_session_stream()
+            throws Exception {
+        Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.assistant("Hello there."));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Hi.\"}")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+        await(stream, content -> content.contains("\"type\":\"done\""));
+
+        List<String> turnFrames = frames(contentOf(turn));
+        assertThat(turnFrames).allSatisfy(frame -> assertThat(frame).startsWith("{\"sequence\":")
+                .containsPattern("\"turnId\":\"[^\"]+\",\"event\":\\{\"type\":"));
+        assertThat(contentOf(stream)).startsWith("data:{\"event\":{\"type\":\"attached\"")
+                .doesNotContain("\"run\"").doesNotContain("liveRun");
+        String done = turnFrames.stream().filter(frame -> frame.contains("\"type\":\"done\"")).findFirst().orElseThrow();
+        assertThat(frames(contentOf(stream))).as("the same event under the same number on the session stream")
+                .contains(done);
+
+        String token = turnFrames.stream().filter(frame -> frame.contains("\"type\":\"token\"")).findFirst().orElseThrow();
+        MvcResult reattached = mvc.perform(get("/api/sessions/{id}/stream", id)
+                .param("lastSequence", lastSeq(token))).andExpect(request().asyncStarted()).andReturn();
+        await(reattached, content -> content.contains("\"type\":\"done\""));
+        assertThat(frames(contentOf(reattached))).as("what came after the last frame the chat client saw")
+                .doesNotContain(token).contains(done);
+    }
+
+    /** The JSON of every frame of an event stream. */
+    private static List<String> frames(String content) {
+        return content.lines().filter(line -> line.startsWith("data:")).map(line -> line.substring(5)).toList();
+    }
+
+    private static String lastSeq(String frame) {
+        Matcher seq = Pattern.compile("\"sequence\":(\\d+)").matcher(frame);
+        assertThat(seq.find()).isTrue();
+        return seq.group(1);
+    }
+
+    @Test
     void a_session_stream_without_deltas_carries_no_token_frame_and_the_answer_with_the_done_frame() throws Exception {
         Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
         String id = session.id().value();
