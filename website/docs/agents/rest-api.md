@@ -767,7 +767,7 @@ chunks live once in the namespace's embedding index.
 document (`{"chunks": [{"text": …, "metadata": {…}}]}`), and
 `POST …/search` takes `query`, `topK`, and optionally `entities` —
 `{"id": …}` plus `type`, `source` or `container` where the id alone is
-ambiguous — and `filters` — `{"key": …, "op": "EQ"|"IN"|"GTE"|"LTE", "values": […]}`, ranges
+ambiguous — and `filters` — `{"key": …, "op": "eq"|"in"|"gte"|"lte", "values": […]}`, ranges
 and lists only on metadata fields declared for the entity type (400 otherwise).
 Hits and entries name their entry as the selector does: `id`, `type`, `source`, `container`; an
 entry adds `userId`, whom it belongs to. A store answers the `template` it was made from — the key
