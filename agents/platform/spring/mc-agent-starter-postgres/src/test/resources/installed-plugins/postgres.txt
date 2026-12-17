@@ -189,6 +189,7 @@ ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repo
 ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository <- workflow-repository
 ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
 ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-repository-pg
+ai.mindconnect.workflow.run.WorkflowRunner <- workflow-repository
 com.fasterxml.jackson.databind.ObjectMapper <- jackson
 javax.sql.DataSource <- test-data-source
 == defaults
