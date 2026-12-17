@@ -1,7 +1,5 @@
 package ai.mindconnect.agent.api.service.session;
 
-import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -13,7 +11,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 
 /**
  * Body of {@code POST /api/sessions}. The session belongs to the authenticated
- * caller, so there is no user in it; a {@code userId} in the body is ignored.
+ * caller, so there is no user in it; a {@code userId} in the body is refused like any key it does not have.
  *
  * @param agentId        the agent the session runs
  * @param workingDirectory the directory the session works in — the file tools'
@@ -25,7 +23,6 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
  *                       absolute path, validated the same way; empty or
  *                       {@code null} for none.
  */
-@JsonIgnoreProperties(ignoreUnknown = true)
 public record StartSessionRequest(String agentId, String workingDirectory, List<String> additionalDirectories) {
 
     /** A chat of {@code user} on {@code agent}, in the directories this request asks for. */

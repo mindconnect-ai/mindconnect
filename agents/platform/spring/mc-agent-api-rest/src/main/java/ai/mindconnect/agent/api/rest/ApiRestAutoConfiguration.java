@@ -22,10 +22,12 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
@@ -36,6 +38,8 @@ import io.swagger.v3.oas.models.media.StringSchema;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.ApiErrorResolver;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -48,7 +52,7 @@ import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 /**
  * Brings the REST API up wherever this jar is on the classpath, so a host needs nothing but the dependency: its
  * controllers and advice, the 401 of a request without a caller ({@link RequestCaller}), cross-origin calls
- * ({@code mindconnect.cors.allowed-origins}, every origin by default, the session cookie only for named origins), and
+ * ({@code mindconnect.cors.allowed-origins}, none by default, the session cookie only for named origins), and
  * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path,
  * an enum value in lower snake case ({@link WireJson}) — in the bodies of its own controllers alone.
  */
@@ -74,7 +78,7 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     private final ObjectProvider<ObjectMapper> runtimeJson;
 
     public ApiRestAutoConfiguration(ScopeSupplier scope,
-                                    @Value("${mindconnect.cors.allowed-origins:*}") String allowedOrigins,
+                                    @Value("${mindconnect.cors.allowed-origins:}") String allowedOrigins,
                                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectProvider<ObjectMapper> runtimeJson) {
         this.scope = scope;
         this.runtimeJson = runtimeJson;
@@ -142,6 +146,19 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         }
     }
 
+    /**
+     * What no advice answered under {@code /api} as {@code {error, code}} ({@link ApiErrorResolver}): after the
+     * advices, before Spring's own resolvers, which would hand it to the host's error page.
+     */
+    @Override
+    public void extendHandlerExceptionResolvers(List<HandlerExceptionResolver> resolvers) {
+        int advices = 0;
+        for (int i = 0; i < resolvers.size(); i++) {
+            if (resolvers.get(i) instanceof ExceptionHandlerExceptionResolver) advices = i + 1;
+        }
+        resolvers.add(advices, new ApiErrorResolver());
+    }
+
     static SimpleModule pathsAsText() {
         return new SimpleModule("mindconnect-api-paths").addSerializer(Path.class, ToStringSerializer.instance);
     }
@@ -156,12 +173,23 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         resolvers.add(new RequestCaller.Resolver(scope));
     }
 
+    /**
+     * Cross-origin calls only from the origins set: unset, a browser reaches the API from the host's own origin
+     * alone. {@link ApiVersionController#PATH} answers every origin, mapped first because the first matching
+     * mapping wins: a client asks it before it knows whether it may call anything else.
+     */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        List<String> origins = allowedOrigins.isEmpty() ? List.of("*") : allowedOrigins;
-        boolean anyOrigin = origins.contains("*");
+        registry.addMapping(ApiVersionController.PATH)
+                .allowedOriginPatterns("*")
+                .allowedMethods("GET")
+                .maxAge(3600);
+        if (allowedOrigins.isEmpty()) {
+            return;
+        }
+        boolean anyOrigin = allowedOrigins.contains("*");
         registry.addMapping("/**")
-                .allowedOriginPatterns(origins.toArray(String[]::new))
+                .allowedOriginPatterns(allowedOrigins.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(!anyOrigin)

@@ -2,9 +2,7 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.NoSuchElementException;
 
 import org.springframework.http.HttpStatus;
@@ -25,6 +23,8 @@ import io.swagger.v3.oas.annotations.Operation;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ApiList;
+import ai.mindconnect.agent.api.service.file.FileView;
+import ai.mindconnect.agent.api.service.session.AttachedFileResponse;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.api.service.session.SessionFileApiService;
 import ai.mindconnect.agent.api.service.session.AttachedFile;
@@ -44,7 +44,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
  * read: attaching puts its content in front of the caller's model.
  */
 @RestController
-@RequestMapping("/api/sessions/{sessionId}/files")
+@RequestMapping("/api/sessions/{sessionId}/attachments")
 public class SessionFileApiController {
 
     private final SessionFileApiService sessionFileApiService;
@@ -64,7 +64,7 @@ public class SessionFileApiController {
                     + "null. An attach that fails answers 500 (failed) and leaves nothing attached; 503 "
                     + "(not_configured) where the application has no attachments.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public Map<String, Object> uploadAndAttach(@PathVariable String sessionId,
+    public AttachedFileResponse uploadAndAttach(@PathVariable String sessionId,
                                                                @RequestParam("file") MultipartFile file,
                                                                @RequestParam(value = "indexing",
                                                                        defaultValue = "as_agent") String indexing)
@@ -82,7 +82,7 @@ public class SessionFileApiController {
                     + "and as_agent by default. A file the caller may not read answers 404, like one that does not "
                     + "exist.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    public Map<String, Object> attachExisting(@PathVariable String sessionId,
+    public AttachedFileResponse attachExisting(@PathVariable String sessionId,
                                               @RequestBody AttachFileRequest body) {
         String fileId = body.fileId();
         if (fileId == null) {
@@ -103,25 +103,20 @@ public class SessionFileApiController {
     }
 
     @Operation(tags = "Sessions", summary = "Detach a file from the chat",
-            description = "Removes the file of that name, as the list gives it, with its chunks in the "
-                    + "session's vector store and the spooled copy. The file itself stays in the file store.")
-    @DeleteMapping
-    public ResponseEntity<Void> detach(@PathVariable String sessionId,
-                                       @RequestParam("name") String name) {
+            description = "Removes the file of that name, as the list gives it — a session holds one file of a "
+                    + "name —, with its chunks in the session's vector store and the spooled copy. The file "
+                    + "itself stays in the file store.")
+    @DeleteMapping("/{name}")
+    public ResponseEntity<Void> detach(@PathVariable String sessionId, @PathVariable String name) {
         sessionFileApiService.detach(SessionId.of(sessionId), name);
         return ResponseEntity.noContent().build();
     }
 
     /** The attached file; an attach that failed is the server's failure, with its reason. */
-    private static Map<String, Object> attached(SessionAttachmentService.AttachResult result) {
+    private static AttachedFileResponse attached(SessionAttachmentService.AttachResult result) {
         if (!result.success()) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, result.message());
         }
-        Map<String, Object> response = new LinkedHashMap<>();
-        response.put("file", result.file());
-        response.put("store", result.store());
-        response.put("status", "completed");
-        response.put("message", result.message());
-        return response;
+        return new AttachedFileResponse(FileView.of(result.file()), result.store(), result.message());
     }
 }

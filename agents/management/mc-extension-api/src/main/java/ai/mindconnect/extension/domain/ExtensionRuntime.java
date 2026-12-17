@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.domain;
 
+import ai.mindconnect.common.JsonByWireName;
 
 /**
  * Where an extension's code runs. A {@code jar} sits on the classpath of the
@@ -8,6 +9,7 @@ package ai.mindconnect.extension.domain;
  * it may contribute is not: decorating ports, replacing beans and bringing
  * tables are things only code in the process can do.
  */
+@JsonByWireName
 public enum ExtensionRuntime {
     JAR("jar"),
     REMOTE("remote");

@@ -2,10 +2,13 @@ package ai.mindconnect.vectorstore.domain;
 
 import java.util.Arrays;
 
+import ai.mindconnect.common.JsonByWireName;
+
 /**
  * The kind of entity an {@link EntityRef} names: the kinds this repository indexes. In JSON and in
  * the {@code entity_type} column it is its wire name.
  */
+@JsonByWireName
 public enum EntityType {
     /** A stored file, by its {@code FileId}. */
     FILE("file"),

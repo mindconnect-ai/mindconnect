@@ -1,7 +1,8 @@
 package ai.mindconnect.agent.registry.domain;
 
-
 import java.util.Locale;
+
+import ai.mindconnect.common.JsonByWireName;
 
 /**
  * What a registry entry installs. The wire name is the hyphenated lower-case
@@ -11,6 +12,7 @@ import java.util.Locale;
  * {@link #PACKAGE} installs nothing itself: its file is a manifest of other
  * entries.
  */
+@JsonByWireName
 public enum RegistryItemType {
 
     LLM_CONFIG("llm-config", "LLM config"),

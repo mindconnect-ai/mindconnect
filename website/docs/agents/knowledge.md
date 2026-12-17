@@ -221,7 +221,7 @@ kept. Each template names one (`index`), and its stores use it:
 | your own | a pgvector table in the application's database — on file persistence the one `mindconnect.vector-store.url` names — or in another one (JDBC URL, user, password), or a directory of files |
 
 A namespace defines its own indexes in the admin UI's **Indexes** tab or
-through `POST /api/vector-stores/indexes`; saving one under a built-in name
+through `PUT /api/vector-stores/indexes/{name}`; saving one under a built-in name
 moves that index for the namespace — a tenant's `default` into a database of
 its own, say. Passwords are stored encrypted like an LLM config's key; a
 `${VAR}` placeholder is read from the environment. A pgvector index whose

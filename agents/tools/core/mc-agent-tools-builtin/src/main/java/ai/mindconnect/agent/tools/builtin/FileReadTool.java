@@ -119,7 +119,7 @@ public class FileReadTool implements Tool {
 
         if (FileWalks.isBinary(files, target)) {
             return "Error: " + relative + " is a binary file. For a PDF, Word or other document use "
-                    + "document_file_read or read_document; an image goes to the model as an attachment.";
+                    + "document_file_read or document_read; an image goes to the model as an attachment.";
         }
         List<String> lines;
         try {

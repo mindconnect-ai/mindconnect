@@ -1,6 +1,14 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import java.util.Arrays;
 import java.util.NoSuchElementException;
+import java.util.stream.Collectors;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
+import com.fasterxml.jackson.databind.exc.UnrecognizedPropertyException;
 
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.core.Ordered;
@@ -78,10 +86,53 @@ public class ApiErrorAdvice {
      * What the request says cannot be used: a value the runtime refuses, a body that is no JSON or of the wrong
      * shape, a parameter of the wrong type, a message a guard stops before its turn exists.
      */
-    @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class,
-            TypeMismatchException.class, TurnRefusedException.class})
+    @ExceptionHandler({IllegalArgumentException.class, TypeMismatchException.class, TurnRefusedException.class})
     public ResponseEntity<ApiError> invalid(Exception e) {
         return answer(ApiError.of(ApiError.Code.INVALID, e.getMessage() == null ? "Bad request" : e.getMessage()));
+    }
+
+    /**
+     * A body that cannot be read, said in the API's words rather than the JSON library's: a key the body may not
+     * have, named with the ones it may; a value of the wrong kind, named by where it is; no JSON at all.
+     */
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> unreadable(HttpMessageNotReadableException e) {
+        return answer(ApiError.of(ApiError.Code.INVALID, unreadableBody(e.getMostSpecificCause())));
+    }
+
+    /** What a body that cannot be read is told, in the API's words; the voice socket tells its commands so too. */
+    public static String unreadableBody(Throwable cause) {
+        if (cause instanceof UnrecognizedPropertyException unknown) {
+            return "Unknown key \"" + where(unknown) + "\"" + (unknown.getKnownPropertyIds() == null ? ""
+                    : "; the keys there are " + unknown.getKnownPropertyIds().stream().map(String::valueOf).sorted()
+                    .collect(Collectors.joining(", ")));
+        }
+        if (cause instanceof InvalidFormatException format && format.getTargetType() != null
+                && format.getTargetType().isEnum()) {
+            return "\"" + format.getValue() + "\" is no value of \"" + where(format) + "\": one of "
+                    + Arrays.stream(format.getTargetType().getEnumConstants())
+                    .map(constant -> WireJson.wireName((Enum<?>) constant)).collect(Collectors.joining(", ", "[", "]"));
+        }
+        if (cause instanceof MismatchedInputException mismatched && !mismatched.getPath().isEmpty()) {
+            return "The value of \"" + where(mismatched) + "\" is of the wrong kind";
+        }
+        if (cause instanceof JsonProcessingException) {
+            return "The body is no JSON of the shape this endpoint takes";
+        }
+        return "The body is missing or cannot be read";
+    }
+
+    /** Where in the body: the keys and indexes down to the value, {@code parts[0].kind}. */
+    private static String where(JsonMappingException e) {
+        StringBuilder path = new StringBuilder();
+        for (JsonMappingException.Reference step : e.getPath()) {
+            if (step.getFieldName() != null) {
+                path.append(path.isEmpty() ? "" : ".").append(step.getFieldName());
+            } else if (step.getIndex() >= 0) {
+                path.append('[').append(step.getIndex()).append(']');
+            }
+        }
+        return path.toString();
     }
 
     @ExceptionHandler(NotConfiguredException.class)
@@ -97,6 +148,11 @@ public class ApiErrorAdvice {
             HttpMediaTypeNotSupportedException.class, MissingServletRequestPartException.class})
     public ResponseEntity<ApiError> refusedAroundTheController(Exception e) {
         ErrorResponse refusal = (ErrorResponse) e;
+        return ResponseEntity.status(refusal.getStatusCode()).body(refusalOf(refusal));
+    }
+
+    /** One of Spring's refusals as the API's, by its status: 405, 406, 415 and the like are {@code invalid}. */
+    static ApiError refusalOf(ErrorResponse refusal) {
         HttpStatusCode status = refusal.getStatusCode();
         ApiError.Code code = switch (status.value()) {
             case 401 -> ApiError.Code.UNAUTHORIZED;
@@ -107,8 +163,7 @@ public class ApiErrorAdvice {
             default -> status.is5xxServerError() ? ApiError.Code.FAILED : ApiError.Code.INVALID;
         };
         String detail = refusal.getBody().getDetail();
-        return ResponseEntity.status(status).body(ApiError.of(code,
-                detail != null ? detail : HttpStatus.valueOf(status.value()).getReasonPhrase()));
+        return ApiError.of(code, detail != null ? detail : HttpStatus.valueOf(status.value()).getReasonPhrase());
     }
 
     /** The status of a refusal by its code. */

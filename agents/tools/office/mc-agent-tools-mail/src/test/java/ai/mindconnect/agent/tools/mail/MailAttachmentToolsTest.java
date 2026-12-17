@@ -145,8 +145,8 @@ class MailAttachmentToolsTest {
     void fetch_writes_the_attachment_into_the_working_directory_and_names_the_document_tools() throws IOException {
         String fetched = call("mail_attachment_fetch", session(), Map.of("id", message, "attachment_id", "1"));
 
-        assertThat(fetched).contains("mail/invoice.pdf").contains("document_outline").contains("read_document")
-                .contains("grep_document").contains("file_read");
+        assertThat(fetched).contains("mail/invoice.pdf").contains("document_outline").contains("document_read")
+                .contains("document_grep").contains("file_read");
         assertThat(Files.readString(workingDirectory.resolve("mail/invoice.pdf"))).startsWith("%PDF-1.7");
     }
 

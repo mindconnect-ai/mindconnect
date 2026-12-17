@@ -6,8 +6,11 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
 import ai.mindconnect.agent.session.domain.Steering;
 import ai.mindconnect.agent.session.domain.Turn;
@@ -28,7 +31,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -56,6 +61,8 @@ class VoiceConversationSteeringTest {
     /** What the next recording transcribes to. */
     private volatile String heard = "Mach es kürzer";
     private volatile Double confidence;
+    /** Who listens to the running turn. */
+    private volatile TurnListener listener;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -201,6 +208,7 @@ class VoiceConversationSteeringTest {
                     case "submit" -> {
                         submitted.incrementAndGet();
                         TurnListener listener = (TurnListener) args[1];
+                        this.listener = listener;
                         listener.onListening(id, () -> { });
                         Thread.ofVirtual().start(() -> {
                             listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
@@ -221,6 +229,9 @@ class VoiceConversationSteeringTest {
                         @SuppressWarnings("unchecked")
                         List<ContentPart> content = (List<ContentPart>) args[1];
                         steered.add(content);
+                        // Taken up before the model is asked again, as the runtime tells it.
+                        listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+                                new SessionStreamEvent.Steered("m2", ((ContentPart.Text) content.getFirst()).text())));
                         yield Steering.ACCEPTED;
                     }
                     case "cancel" -> {

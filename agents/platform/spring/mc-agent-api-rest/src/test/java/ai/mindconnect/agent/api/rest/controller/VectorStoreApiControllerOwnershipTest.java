@@ -96,7 +96,7 @@ class VectorStoreApiControllerOwnershipTest {
             alicesStore = stores.getOrCreateChatStore(alicesChat.id(), Optional.of(ALICE)).name();
         });
 
-        mvc = mvc(new VectorStoreApiController(runtime));
+        mvc = mvc(new VectorStoreApiController(runtime, ai.mindconnect.agent.api.rest.config.HostJson.MAPPER));
     }
 
     @AfterEach
@@ -171,7 +171,7 @@ class VectorStoreApiControllerOwnershipTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/vector-stores/stores/{name}", alicesStore)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.owner").value(ALICE.value()));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
     }
 
     @Test
@@ -208,6 +208,20 @@ class VectorStoreApiControllerOwnershipTest {
         actAs(BOB);
         mvc.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"),
                 "{\"fileId\":\"" + alices.id().value() + "\"}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void a_template_is_put_under_its_name_and_a_body_naming_another_is_refused() throws Exception {
+        actAs(CAROL);
+
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"), "{\"embeddingConfig\":\"embeddings\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("legal"));
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"),
+                        "{\"name\":\"other\",\"embeddingConfig\":\"embeddings\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(Matchers.containsString("names 'other'")));
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"), "{\"embedding\":\"embeddings\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(Matchers.containsString("embedding")));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

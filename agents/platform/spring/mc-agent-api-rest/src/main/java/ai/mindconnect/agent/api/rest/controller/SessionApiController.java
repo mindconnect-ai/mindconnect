@@ -30,6 +30,7 @@ import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
+import ai.mindconnect.agent.api.service.session.AnswerInterruptionRequest;
 import ai.mindconnect.agent.api.service.session.StartSessionRequest;
 import ai.mindconnect.agent.api.service.session.SubmitTurnRequest;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -138,12 +139,12 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Cancel the running chat turn",
             description = "Cooperative cancel: 204 if a live turn was signalled, 404 with the code "
-                    + "TURN_NOT_RUNNING if none is running. The SSE stream still ends with its normal Done event once the "
-                    + "loop reaches the next cancel-check point.")
-    @DeleteMapping("/sessions/{sessionId}/chat")
+                    + "turn_not_running if none is running. The SSE stream still ends with its normal done frame once "
+                    + "the loop reaches the next cancel-check point.")
+    @PostMapping("/sessions/{sessionId}/cancel")
     public ResponseEntity<ApiError> cancel(@PathVariable String sessionId) {
         boolean cancelled = sessionApiService.cancel(SessionId.of(sessionId));
-        log.info("DELETE /api/sessions/{}/chat → cancelled={}", sessionId, cancelled);
+        log.info("POST /api/sessions/{}/cancel → cancelled={}", sessionId, cancelled);
         return cancelled ? ResponseEntity.noContent().build()
                 : ApiErrorAdvice.answer(ApiError.of(ApiError.Code.TURN_NOT_RUNNING, "No turn runs in session " + sessionId));
     }
@@ -262,9 +263,9 @@ public class SessionApiController {
             description = "What the model is sent: the instructions and their tokens, the summary that "
                     + "stands for older messages, every message with whether it is sent (sent), the note "
                     + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
-    @GetMapping("/sessions/{sessionId}/memory")
+    @GetMapping("/sessions/{sessionId}/working-memory")
     public WorkingMemory getWorkingMemory(@PathVariable String sessionId) {
-        log.info("GET /api/sessions/{}/memory", sessionId);
+        log.info("GET /api/sessions/{}/working-memory", sessionId);
         return sessionApiService.getWorkingMemory(SessionId.of(sessionId));
     }
 
@@ -295,7 +296,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Answer an interruption",
             description = "The body is a decision on a tool approval — {approved, remember?, text?}: allow "
-                    + "once, allow the tool for the rest of the session (remember, only with true), or reject "
+                    + "once, allow the tool for the rest of the session (remember: \"session\", only with true), or reject "
                     + "with a note for the model (text, only with false) — or a reply in words to every other "
                     + "kind — {text}, which becomes the call's result. No stream: the turn goes on the moment "
                     + "the answer arrives, seen on the session's event stream. The response says what became "
@@ -307,7 +308,7 @@ public class SessionApiController {
     @PostMapping("/sessions/{sessionId}/interruptions/{interruptionId}/answer")
     public ResponseEntity<AnswerDelivery> answerInterruption(@PathVariable String sessionId,
                                                              @PathVariable String interruptionId,
-                                                             @RequestBody Map<String, Object> answer) {
+                                                             @RequestBody AnswerInterruptionRequest answer) {
         AnswerDelivery delivery = runningTurnApiService.answerInterruption(SessionId.of(sessionId), interruptionId, answer);
         boolean delivered = delivery.notDelivered().isEmpty();
         log.info("POST /api/sessions/{}/interruptions/{}/answer → delivered={}", sessionId, interruptionId, delivered);

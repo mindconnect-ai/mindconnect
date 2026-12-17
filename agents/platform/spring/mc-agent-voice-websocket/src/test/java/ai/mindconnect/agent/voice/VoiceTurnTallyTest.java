@@ -34,7 +34,7 @@ class VoiceTurnTallyTest {
         tally.send(new VoiceEvent.Token("Hallo"));
         tally.send(new VoiceEvent.Speech(1, "Hallo.", "audio/mpeg"));
         tally.sendAudio(new byte[300]);
-        tally.send(new VoiceEvent.Error(Code.SPEECH_FAILED, "down"));
+        tally.send(new VoiceEvent.Error("down", Code.SPEECH_FAILED));
         tally.send(new VoiceEvent.TurnDone());
         tally.synthesized(400);
         tally.synthesized(900);

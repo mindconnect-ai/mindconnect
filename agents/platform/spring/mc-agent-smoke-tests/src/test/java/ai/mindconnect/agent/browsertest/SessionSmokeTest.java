@@ -73,7 +73,7 @@ class SessionSmokeTest extends RunningApplication {
         try (SseStream turn = api.chat(session, script("stream 10 100 " + SLOW))) {
             turn.await(type("token"));
             try (SseStream late = api.attach(session, 0)) {
-                JsonNode attached = late.await(frame -> frame.path("type").asText().equals("attached"));
+                JsonNode attached = SseStream.eventOf(late.await(SseStream.type("attached")));
                 assertThat(attached.path("liveTurnId").asText()).isNotEmpty();
 
                 late.await(type("done"));

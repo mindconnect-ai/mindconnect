@@ -94,7 +94,7 @@ public class WebReadTool implements Tool {
                                         + "flooding (and overflowing) the context. Omit only "
                                         + "when you genuinely need the whole page."
                         ),
-                        "createLinkList", Map.of(
+                        "create_link_list", Map.of(
                                 "type", "boolean",
                                 "default", false,
                                 "description", "Leave unset (false) for normal reading — "
@@ -117,7 +117,9 @@ public class WebReadTool implements Tool {
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";
-        boolean createLinkList = Boolean.TRUE.equals(arguments.get("createLinkList"));
+        // createLinkList is the name of before 0.9.0, still in agent files and workflow steps.
+        boolean createLinkList = Boolean.TRUE.equals(
+                arguments.getOrDefault("create_link_list", arguments.get("createLinkList")));
         String query = arguments.get("query") instanceof String q && !q.isBlank() ? q : null;
 
         log.info("web_read url={} query={} createLinkList={}", url, query, createLinkList);

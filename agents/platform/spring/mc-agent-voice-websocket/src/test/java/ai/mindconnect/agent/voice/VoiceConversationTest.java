@@ -42,7 +42,7 @@ class VoiceConversationTest {
         conversation.audio(new byte[1]);
         conversation.endOfUtterance();
 
-        assertThat(events).as("refused once, and its end runs no turn").containsExactly("UTTERANCE_TOO_LONG");
+        assertThat(events).as("refused once, and its end runs no turn").containsExactly("TOO_LARGE");
     }
 
     @Test
@@ -54,7 +54,7 @@ class VoiceConversationTest {
         conversation.endOfUtterance();
 
         assertThat(events).as("the next recording reaches the turn, which needs a start first")
-                .containsExactly("UTTERANCE_TOO_LONG", "NOT_STARTED");
+                .containsExactly("TOO_LARGE", "INVALID");
     }
 
     @Test
@@ -65,6 +65,6 @@ class VoiceConversationTest {
         conversation.audio(new byte[1]);
         conversation.endOfUtterance();
 
-        assertThat(events).containsExactly("UTTERANCE_TOO_LONG", "NOT_STARTED");
+        assertThat(events).containsExactly("TOO_LARGE", "INVALID");
     }
 }

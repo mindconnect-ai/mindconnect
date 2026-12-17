@@ -43,7 +43,7 @@ class TurnSmokeTest extends RunningApplication {
 
             assertThat(turn.types()).containsSubsequence("tool_call_started", "tool_call_result", "done(completed)")
                     .doesNotContain("interruption_requested");
-            assertThat(turn.await(type("tool_call_result")).path("result").asText()).contains("echo:ping");
+            assertThat(eventOf(turn.await(type("tool_call_result"))).path("result").asText()).contains("echo:ping");
             assertThat(tokens(turn.frames())).isEqualTo("The tool said echo:ping.");
         }
         assertThat(api.history(session)).extracting(entry -> entry.path("message").path("type").asText())
@@ -72,7 +72,7 @@ class TurnSmokeTest extends RunningApplication {
         try (SseStream turn = api.chat(session, script("fail 400 The scripted provider refused."))) {
             turn.awaitClosed();
 
-            assertThat(eventOf(turn.await(type("error"))).path("text").asText())
+            assertThat(eventOf(turn.await(type("error"))).path("error").asText())
                     .contains("The scripted provider refused.");
             assertThat(turn.types()).doesNotContain("done(completed)");
         }

@@ -96,8 +96,8 @@ public class TranscriptionApiController {
                     + "transcript on completion. The stream starts with the job's state as it is "
                     + "now, so a client that attaches late is not left waiting, and closes when "
                     + "the job ends. 'lastSequence' resumes a dropped connection without a gap.")
-    @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> events(
+    @GetMapping(value = "/{taskId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> stream(
             @PathVariable String taskId,
             @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
@@ -117,9 +117,11 @@ public class TranscriptionApiController {
 
     private void send(SseEmitter emitter, TranscriptionEvent event) {
         try {
+            TranscriptionEvent seen = new TranscriptionEvent(TranscriptionJob.wireStatus(event.status()), event.text(),
+                    event.language(), event.error());
             emitter.send(SseEmitter.event()
-                    .name(event.status())
-                    .data(objectMapper.writeValueAsString(event), MediaType.APPLICATION_JSON));
+                    .name(seen.status())
+                    .data(objectMapper.writeValueAsString(seen), MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             // The client went away, or the connection broke. Nothing to
             // salvage here: the job carries on and its result stays fetchable.

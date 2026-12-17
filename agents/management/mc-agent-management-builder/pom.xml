@@ -184,6 +184,17 @@
             <artifactId>mc-agent-loop-scripted-model</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- StoredEnumSpellingTest: the enums of registry indexes and extension manifests. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-registry-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-api</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

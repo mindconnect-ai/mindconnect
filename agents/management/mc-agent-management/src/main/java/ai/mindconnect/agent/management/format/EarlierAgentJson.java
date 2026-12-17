@@ -6,7 +6,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -38,6 +37,15 @@ final class EarlierAgentJson {
     private static final int DEFAULT_MAX_ROUNDS = 10;
     private static final int DEFAULT_WINDOW_SIZE = 20;
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() { };
+
+    /** Which skills an agent may load. */
+    private enum SkillMode { ALL, NONE, SPECIFIC }
+
+    /** The memory settings of the earlier runtime. */
+    private enum MemoryKind { FULL, NONE, WINDOWED, SUMMARIZING_WINDOW, AUTO_COMPACT }
+
+    /** Where a summary goes. */
+    private enum SummaryPlacement { USER_MESSAGE, SYSTEM_PROMPT }
 
     private EarlierAgentJson() {
     }
@@ -86,7 +94,7 @@ final class EarlierAgentJson {
                 Optional.ofNullable(text(agent, "group")), Optional.ofNullable(text(agent, "icon")),
                 Optional.ofNullable(text(agent, "welcomeMessage")),
                 text(agent, "status") == null ? ManagedAgent.Status.ACTIVE
-                        : ManagedAgent.Status.valueOf(text(agent, "status").toUpperCase(Locale.ROOT)),
+                        : AgentFileEnum.parse(ManagedAgent.Status.class, "status", text(agent, "status")),
                 Optional.ofNullable(instant(agent, "createdAt")), Optional.ofNullable(instant(agent, "updatedAt")),
                 agent.path("version").asLong(0));
     }
@@ -137,37 +145,36 @@ final class EarlierAgentJson {
             return agent;
         }
         List<String> names = names(skills.get("names"));
-        String mode = skills.hasNonNull("mode") ? skills.get("mode").asText()
-                : !skills.hasNonNull("enabled") ? "ALL"
-                : !skills.get("enabled").asBoolean() ? "NONE"
-                : names.isEmpty() ? "ALL" : "SPECIFIC";
+        SkillMode mode = skills.hasNonNull("mode") ? AgentFileEnum.parse(SkillMode.class, "skills mode",
+                skills.get("mode").asText())
+                : !skills.hasNonNull("enabled") ? SkillMode.ALL
+                : !skills.get("enabled").asBoolean() ? SkillMode.NONE
+                : names.isEmpty() ? SkillMode.ALL : SkillMode.SPECIFIC;
         return switch (mode) {
-            case "NONE" -> agent.withSkills(List.of());
-            case "SPECIFIC" -> agent.withSkills(names);
-            default -> agent;
+            case NONE -> agent.withSkills(List.of());
+            case SPECIFIC -> agent.withSkills(names);
+            case ALL -> agent;
         };
     }
 
     /** The five strategies of the earlier runtime as the four of this one. */
     private static Map<String, Object> memory(JsonNode config) {
         Map<String, Object> memory = new HashMap<>();
-        switch (config.path("kind").asText("")) {
-            case "full" -> memory.put("strategy", "full");
-            case "none" -> memory.put("strategy", "none");
-            case "windowed" -> {
+        switch (AgentFileEnum.parse(MemoryKind.class, "memory kind", config.path("kind").asText(""))) {
+            case FULL -> memory.put("strategy", "full");
+            case NONE -> memory.put("strategy", "none");
+            case WINDOWED -> {
                 memory.put("strategy", "window");
                 memory.put("maxMessages", config.path("windowSize").asInt(DEFAULT_WINDOW_SIZE));
             }
-            case "summarizing_window" -> {
+            case SUMMARIZING_WINDOW -> {
                 memory.put("strategy", config.path("autoSummarize").asBoolean(false) ? "compact" : "window");
                 fitted(config, "maxConversationRatio", memory);
             }
-            case "auto_compact" -> {
+            case AUTO_COMPACT -> {
                 memory.put("strategy", "compact");
                 fitted(config, "compactAtRatio", memory);
             }
-            default -> throw new IllegalArgumentException(
-                    "There is no memory setting of kind '" + config.path("kind").asText("") + "'");
         }
         // Its thresholds were per result; what it asked for is that results go once their turn is over.
         if (config.hasNonNull("toolResultEviction")) {
@@ -181,7 +188,8 @@ final class EarlierAgentJson {
             memory.put("maxConversationRatio", config.get(ratio).asDouble());
         }
         if (config.hasNonNull("summaryPlacement")) {
-            memory.put("summaryPlacement", config.get("summaryPlacement").asText().toLowerCase(Locale.ROOT));
+            memory.put("summaryPlacement", AgentFileEnum.spelled(AgentFileEnum.parse(SummaryPlacement.class,
+                    "summary placement", config.get("summaryPlacement").asText())));
         }
     }
 

@@ -10,35 +10,32 @@ import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
- * One frame of a turn as a client reads it on the wire: a type, and of the
- * other fields those that type uses, filled from {@link TurnEventView}.
- *
- * <p>The field names are the contract with clients; a frame that needs
- * something new reuses a field before the record grows. A value the runtime keeps as an enum is
- * written as its name in lower snake case, as every enum of the REST API.
+ * One event of a turn as a client reads it on the wire: a type, and of the
+ * other fields those that type uses, filled from {@link TurnEventView}. The field names are the contract with
+ * clients. A value the runtime keeps as an enum is written as its name in lower snake case, as every enum of the
+ * REST API.
  */
 public record TurnFrame(String type, String text,
                         String callId, String toolName,
                         Map<String, Object> arguments, String result,
                         Long durationMillis,
                         String status, String incompleteReason,
-                        String taskId, String agentName, Integer depth,
-                        String error, String subSessionId,
+                        String taskId, String agentName, String messageId,
+                        String error, String code, String subSessionId,
                         TurnFrame inner,
                         Long inputTokens, Long outputTokens,
-                        Integer roundCap, Interruption interruption, String interruptionId) {
+                        Integer roundCap, Interruption interruption, String interruptionId) implements StreamEvent {
 
-    /**
-     * The view as the frame a client reads. {@code depth} is 1 for a sub-agent: every one is shown
-     * one level below the turn.
-     */
+    /** The code of an {@code error} frame, as the REST API's refusals name a failure of the server. */
+    public static final String FAILED = "failed";
+
+    /** The view as the frame a client reads. */
     public static TurnFrame from(TurnEventView view) {
         return switch (view) {
-            case TurnEventView.AskingLlm asking -> askingLlm();
-            case TurnEventView.TextDelta delta -> token(delta.text());
-            case TurnEventView.Thinking thinking -> thinking(thinking.text());
-            case TurnEventView.ToolCallStarted call ->
-                    toolCallStarted(call.callId(), call.toolName(), call.arguments());
+            case TurnEventView.AskingLlm asking -> new Fields("asking_llm").frame();
+            case TurnEventView.TextDelta delta -> new Fields("token").text(delta.text()).frame();
+            case TurnEventView.Thinking thinking -> new Fields("thinking").text(thinking.text()).frame();
+            case TurnEventView.ToolCallStarted call -> toolCallStarted(call);
             case TurnEventView.ToolCallResult result -> toolCallResult(result);
             case TurnEventView.ToolCallFailed failed -> toolCallFailed(failed);
             case TurnEventView.InterruptionRequested asked -> interruptionRequested(asked.interruption());
@@ -49,42 +46,37 @@ public record TurnFrame(String type, String text,
             case TurnEventView.Failed failed -> error(failed.message());
             case TurnEventView.Cancelled cancelled -> cancelled();
             case TurnEventView.Steered steered -> steered(steered.messageId(), steered.text());
-            case TurnEventView.SubAgentStarted started ->
-                    subAgentStarted(started.taskId(), started.agentName(), 1, started.subSessionId().value());
-            case TurnEventView.SubAgentDone ended ->
-                    subAgentDone(ended);
+            case TurnEventView.SubAgentStarted started -> subAgentStarted(started);
+            case TurnEventView.SubAgentDone ended -> subAgentDone(ended);
             case TurnEventView.SubAgentEvent wrapped -> subAgentEvent(wrapped.taskId(), from(wrapped.inner()));
         };
     }
 
-    /** The model is asked. */
-    private static TurnFrame askingLlm() {
-        return of("asking_llm", null);
-    }
-
-    private static TurnFrame token(String text) {
-        return of("token", text);
-    }
-
-    private static TurnFrame thinking(String text) {
-        return of("thinking", text);
-    }
-
     /** A tool call began; the frame of its end carries the same {@code callId}. */
-    private static TurnFrame toolCallStarted(String callId, String toolName, Map<String, Object> arguments) {
-        return new TurnFrame("tool_call_started", null, callId, toolName, arguments, null, null, null, null, null,
-                null, null, null, null, null, null, null, null, null, null);
+    private static TurnFrame toolCallStarted(TurnEventView.ToolCallStarted call) {
+        Fields fields = new Fields("tool_call_started");
+        fields.callId = call.callId();
+        fields.toolName = call.toolName();
+        fields.arguments = call.arguments();
+        return fields.frame();
     }
 
     private static TurnFrame toolCallResult(TurnEventView.ToolCallResult ended) {
-        return new TurnFrame("tool_call_result", null, ended.callId(), ended.toolName(), null, ended.result(),
-                millis(ended.duration()), null, null, null, null, null, null, null, null, null, null, null, null, null);
+        Fields fields = new Fields("tool_call_result");
+        fields.callId = ended.callId();
+        fields.toolName = ended.toolName();
+        fields.result = ended.result();
+        fields.durationMillis = millis(ended.duration());
+        return fields.frame();
     }
 
     private static TurnFrame toolCallFailed(TurnEventView.ToolCallFailed failed) {
-        return new TurnFrame("tool_call_failed", null, failed.callId(), failed.toolName(), null, null,
-                millis(failed.duration()), null, null, null, null, null, failed.error(), null, null, null, null, null,
-                null, null);
+        Fields fields = new Fields("tool_call_failed");
+        fields.callId = failed.callId();
+        fields.toolName = failed.toolName();
+        fields.durationMillis = millis(failed.duration());
+        fields.error = failed.error();
+        return fields.frame();
     }
 
     /** {@code null} for a call whose time nobody measured, such as one that never ran. */
@@ -93,8 +85,10 @@ public record TurnFrame(String type, String text,
     }
 
     private static TurnFrame turnUsage(long inputTokens, long outputTokens) {
-        return new TurnFrame("turn_usage", null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, inputTokens, outputTokens, null, null, null);
+        Fields fields = new Fields("turn_usage");
+        fields.inputTokens = inputTokens;
+        fields.outputTokens = outputTokens;
+        return fields.frame();
     }
 
     /**
@@ -106,9 +100,11 @@ public record TurnFrame(String type, String text,
      * the client heard it being written: what a frame carries does not depend on how the stream was asked for.
      */
     private static TurnFrame done(TurnEventView.Done done) {
-        return new TurnFrame("done", done.text(), null, null, null, null, null, wire(done.status()),
-                done.incompleteReason().map(TurnFrame::wire).orElse(null), null, null, null, null, null, null, null, null,
-                done.roundCap().orElse(null), null, null);
+        Fields fields = new Fields("done").text(done.text());
+        fields.status = wire(done.status());
+        fields.incompleteReason = done.incompleteReason().map(TurnFrame::wire).orElse(null);
+        fields.roundCap = done.roundCap().orElse(null);
+        return fields.frame();
     }
 
     /**
@@ -117,24 +113,29 @@ public record TurnFrame(String type, String text,
      * nothing to say beyond the status.
      */
     private static TurnFrame cancelled() {
-        return new TurnFrame("done", null, null, null, null, null, null, wire(TurnStatus.CANCELLED), null, null,
-                null, null, null, null, null, null, null, null, null, null);
+        Fields fields = new Fields("done");
+        fields.status = wire(TurnStatus.CANCELLED);
+        return fields.frame();
     }
 
-    /** The turn broke off; {@code text} says why. */
+    /** The turn broke off: {@code error} says why, {@code code} is {@link #FAILED}, as a REST refusal names it. */
     public static TurnFrame error(String message) {
-        return of("error", message);
+        Fields fields = new Fields("error");
+        fields.error = message;
+        fields.code = FAILED;
+        return fields.frame();
     }
 
     /**
      * A tool call asks a person and waits for the answer: {@code interruption} is the question as
-     * {@code GET /api/sessions/{id}/interruptions} lists it — its call, whose {@code callId} the answer
-     * names, its {@code kind} and {@code details}, and the session and turn that wait, a
-     * sub-agent's when one asks, possibly one running in the background.
+     * {@code GET /api/sessions/{id}/interruptions} lists it — its {@code id}, which the answer names, its call,
+     * its {@code kind} and {@code details}, and the session and turn that wait, a sub-agent's when one asks,
+     * possibly one running in the background.
      */
     private static TurnFrame interruptionRequested(Interruption interruption) {
-        return new TurnFrame("interruption_requested", null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null, null, null, interruption, null);
+        Fields fields = new Fields("interruption_requested");
+        fields.interruption = interruption;
+        return fields.frame();
     }
 
     /**
@@ -144,28 +145,36 @@ public record TurnFrame(String type, String text,
      * for a reply in words, which the call's result frame carries.
      */
     private static TurnFrame interruptionResolved(String interruptionId, String resolution) {
-        return new TurnFrame("interruption_resolved", null, null, null, null, null, null, resolution, null, null,
-                null, null, null, null, null, null, null, null, null, interruptionId);
+        Fields fields = new Fields("interruption_resolved");
+        fields.status = resolution;
+        fields.interruptionId = interruptionId;
+        return fields.frame();
     }
 
     /**
      * A message of the user entered the running turn, shown as the user's message in the chat:
-     * {@code text} is what it said, {@code taskId} its id, as with the other ids a frame carries.
+     * {@code text} is what it said, {@code messageId} the message's id.
      */
     private static TurnFrame steered(String messageId, String text) {
-        return new TurnFrame("steered", text, null, null, null, null, null, null, null, messageId, null, null, null,
-                null, null, null, null, null, null, null);
+        Fields fields = new Fields("steered").text(text);
+        fields.messageId = messageId;
+        return fields.frame();
     }
 
-    private static TurnFrame subAgentStarted(String taskId, String agentName, int depth, String subSessionId) {
-        return new TurnFrame("sub_agent_started", "", null, null, null, null, null, null, null, taskId, agentName,
-                depth, null, subSessionId, null, null, null, null, null, null);
+    private static TurnFrame subAgentStarted(TurnEventView.SubAgentStarted started) {
+        Fields fields = new Fields("sub_agent_started").text("");
+        fields.taskId = started.taskId();
+        fields.agentName = started.agentName();
+        fields.subSessionId = started.subSessionId().value();
+        return fields.frame();
     }
 
     /** What a sub-agent's turn reports, under the task it runs as. */
     private static TurnFrame subAgentEvent(String taskId, TurnFrame inner) {
-        return new TurnFrame("sub_agent_event", null, null, null, null, null, null, null, null, taskId, null, null,
-                null, null, inner, null, null, null, null, null);
+        Fields fields = new Fields("sub_agent_event");
+        fields.taskId = taskId;
+        fields.inner = inner;
+        return fields.frame();
     }
 
     /**
@@ -173,9 +182,13 @@ public record TurnFrame(String type, String text,
      * {@code cancelled} or {@code failed} —, {@code text} is its answer, {@code error} why a failed one broke off.
      */
     private static TurnFrame subAgentDone(TurnEventView.SubAgentDone ended) {
-        return new TurnFrame("sub_agent_done", ended.text(), null, null, null, null, null, wire(ended.status()), null,
-                ended.taskId(), ended.agentName(), null, ended.error(), ended.subSessionId().value(), null, null, null,
-                null, null, null);
+        Fields fields = new Fields("sub_agent_done").text(ended.text());
+        fields.status = wire(ended.status());
+        fields.taskId = ended.taskId();
+        fields.agentName = ended.agentName();
+        fields.error = ended.error();
+        fields.subSessionId = ended.subSessionId().value();
+        return fields.frame();
     }
 
     /** An enum value as the REST API writes every one. */
@@ -183,8 +196,44 @@ public record TurnFrame(String type, String text,
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    private static TurnFrame of(String type, String text) {
-        return new TurnFrame(type, text, null, null, null, null, null, null, null, null, null, null, null, null, null,
-                null, null, null, null, null);
+    /** The fields of one frame while it is put together, every one absent until it is set. */
+    private static final class Fields {
+
+        private final String type;
+        private String text;
+        private String callId;
+        private String toolName;
+        private Map<String, Object> arguments;
+        private String result;
+        private Long durationMillis;
+        private String status;
+        private String incompleteReason;
+        private String taskId;
+        private String agentName;
+        private String messageId;
+        private String error;
+        private String code;
+        private String subSessionId;
+        private TurnFrame inner;
+        private Long inputTokens;
+        private Long outputTokens;
+        private Integer roundCap;
+        private Interruption interruption;
+        private String interruptionId;
+
+        Fields(String type) {
+            this.type = type;
+        }
+
+        Fields text(String text) {
+            this.text = text;
+            return this;
+        }
+
+        TurnFrame frame() {
+            return new TurnFrame(type, text, callId, toolName, arguments, result, durationMillis, status,
+                    incompleteReason, taskId, agentName, messageId, error, code, subSessionId, inner, inputTokens,
+                    outputTokens, roundCap, interruption, interruptionId);
+        }
     }
 }

@@ -2,7 +2,10 @@ package ai.mindconnect.vectorstore.domain;
 
 import java.util.Arrays;
 
+import ai.mindconnect.common.JsonByWireName;
+
 /** Where an index keeps its chunks; in JSON its wire name. */
+@JsonByWireName
 public enum IndexKind {
     /** A pgvector table. */
     PGVECTOR("pgvector"),

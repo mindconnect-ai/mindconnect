@@ -234,7 +234,7 @@ public final class VectorTools {
                             "Vector store name. Omit to search this chat session's upload store "
                                     + "(files the user attached to the conversation)."),
                     "query", Map.of("type", "string", "description", "What to look for."),
-                    "top_k", Map.of("type", "integer", "description", "Max results (default 5)."),
+                    "limit", Map.of("type", "integer", "description", "Max results (default 5)."),
                     "entities", Map.of("type", "array", "items", Map.of("type", "object",
                                     "properties", Map.of(
                                             "id", Map.of("type", "string"),
@@ -271,7 +271,8 @@ public final class VectorTools {
                 }
                 storeName = service.chatStoreName(chat.get());
             }
-            int topK = clamp(arguments.get("top_k"), 5, 20);
+            // top_k is the name of before 0.9.0, still in agent files and workflow steps.
+            int topK = clamp(arguments.getOrDefault("limit", arguments.get("top_k")), 5, 20);
             try {
                 VectorStore store = service.get(storeName);
                 Optional<Set<EntityRef>> within = Optional.empty();

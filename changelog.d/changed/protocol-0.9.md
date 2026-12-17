@@ -16,7 +16,7 @@
 - **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
   `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
   `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
-  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?lastSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
+  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?afterSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
   `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
   is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
   naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
@@ -32,3 +32,38 @@
 - **agents:** **new REST endpoints for what the Java API already does:** `PATCH /api/sessions/{id}`
   (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
   `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.
+- **agents:** **cancelling a turn is `POST /api/sessions/{id}/cancel`** (was `DELETE /api/sessions/{id}/chat`).
+- **agents:** **both SSE streams of a session carry every frame as `{sequence, turnId, event}`**, the chat
+  stream of `POST …/chat` too, numbered like the session stream, so a client whose chat broke off goes on with
+  `GET …/stream?lastSequence=`. The `attached` and `incomplete` frames are wrapped too, without `sequence`;
+  `run`, `liveRun` and `depth` are gone. `steered` carries `messageId` (was the message's id in `taskId`), and an
+  `error` frame is `{type: "error", error, code: "failed"}` (was `text`).
+- **agents:** **an approval for the session is `remember: "session"`** (was `remember: true`), also where an
+  answered question's message reads its answer back; stored answers keep `true`. Every interruption carries its
+  `id` (the waiting call's id, which an answer names).
+- **agents:** **REST request bodies are read strictly:** a key an endpoint does not take answers `400 invalid`
+  naming it (a `userId` in `POST /api/sessions` was ignored); a body that cannot be read no longer echoes the
+  JSON library's message.
+- **agents:** **one error shape everywhere:** the voice socket's `error` is `{type, error, code}` (was `message`)
+  with the REST codes — `bad_message`, `bad_request`, `not_started`, `already_started` are `invalid`,
+  `message_too_long` and `utterance_too_long` `too_large`, `turn_failed` `failed`; `nothing_heard` and
+  `speech_failed` stay. `POST /api/llm-configs/{id}/test` answers `error` and `durationMillis` (were
+  `errorMessage`, `durationMs`). Under `/api` every refusal is `{error, code}`, also an unknown address, a
+  method or media type an endpoint does not take, and a server failure (`500 failed`, its cause only in the
+  log). Under `/v1` a refused sign-in is OpenAI's `{error: {type, message}}`.
+- **agents:** **voice socket names:** `speech` carries `index` and `mediaType` (were `sequence`, `contentType`),
+  `client_event` `index`, `bye` `reason` (was `why`); `steered` carries `messageId` and `text` and comes when
+  the turn takes the utterance up.
+- **agents:** **a file has one spelling:** `id` (or `fileId` where referenced), `name`, `mediaType`, `sizeBytes`,
+  `createdAt`, `userId` — `/api/files` answered the store's `contentType`, `size`, `creator`. A session's files
+  are `/api/sessions/{id}/attachments` (was `…/files`), detached with `DELETE …/attachments/{name}` (was
+  `…/files?name=`); attaching answers `{file, store, message}` without the constant `status`. The working memory
+  is `GET /api/sessions/{id}/working-memory` (was `…/memory`).
+- **agents:** templates and indexes are put by name: `PUT /api/vector-stores/templates/{name}` and
+  `PUT /api/vector-stores/indexes/{name}` (were `POST` upserts). Who a resource belongs to is `userId` everywhere
+  (a store's and an entry's `owner`, a file's `creator`); a store's `templateName` is `template`, as on create;
+  hits and entries name their entry `id`, `type`, `source`, `container` like the selector (were `entityId`,
+  `entityType`); a provider is `provider` (was `name`); `/api/memories` filters with `?agentId=` (was `?agent=`).
+- **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
+  `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
+  `queued`, never `suspended`.

@@ -161,8 +161,8 @@ public final class AttachmentPlugin implements Plugin {
         searched.forEach(file -> text.append("- ").append(file.listing()).append('\n'));
         if (searched.stream().anyMatch(file -> file.path() != null)) {
             text.append("A file with a path is a file on disk: open it by that path — `file_read` for "
-                    + "text and code, `document_outline`, `document_sections`, `read_document` and "
-                    + "`grep_document` for PDF and Word — whenever the exact content, the structure or "
+                    + "text and code, `document_outline`, `document_sections`, `document_read` and "
+                    + "`document_grep` for PDF and Word — whenever the exact content, the structure or "
                     + "a passage in context is what the question needs. What the file says as a whole, "
                     + "which sections it has and in which order: open it, never search, because search "
                     + "ranks fragments by similarity and drops the rest. ");
@@ -180,7 +180,7 @@ public final class AttachmentPlugin implements Plugin {
         }
         if (searched.stream().anyMatch(file -> file.path() == null)) {
             text.append(" A file without a path is NOT on the filesystem: `file_read`, `document_outline`, "
-                    + "`read_document`, `grep_document` and `bash` cannot open it, and its name is not a path.");
+                    + "`document_read`, `document_grep` and `bash` cannot open it, and its name is not a path.");
         }
         return text.append(imagesOnDisk(images)).toString();
     }

@@ -161,9 +161,9 @@ file tools).
 |------|-------------|
 | `document_outline` | Returns the structural outline of a long document (PDF / `.docx`). |
 | `document_sections` | Lists a document's sections. |
-| `read_document` | Reads a specific page range from a long document. |
-| `read_document_section` | Reads one section by reference. |
-| `grep_document` | Searches inside a single long document for a regex pattern. |
+| `document_read` | Reads a specific page range from a long document. |
+| `document_section_read` | Reads one section by reference. |
+| `document_grep` | Searches inside a single long document for a regex pattern. |
 | `document_file_read` | Reads a document file from the base directory. |
 | `document_write` | Writes a document file. |
 

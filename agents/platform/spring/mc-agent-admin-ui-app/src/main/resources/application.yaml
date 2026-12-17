@@ -23,9 +23,6 @@ logging:
     ai.mindconnect.llm.wire: INFO
     ai.mindconnect.agent.tool: DEBUG
     org.springframework: INFO
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2.client: TRACE
-    org.springframework.security.web.authentication: TRACE
 
 mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
@@ -104,9 +101,9 @@ mindconnect:
   mcp:
     # MCP servers this installation starts itself. A "process" target runs a
     # command, a "docker" target a container — both with the rights of this
-    # server, and /mcp-gateway asks for a login, not an admin role. Unset,
-    # each follows sign-in: on while auth.enabled is false, off once it is
-    # true. Set explicitly with MINDCONNECT_MCP_ALLOW_PROCESS / _ALLOW_DOCKER.
+    # server, and /mcp-gateway asks for a login, not an admin role. Off
+    # unless set, with sign-in or without: MINDCONNECT_MCP_ALLOW_PROCESS /
+    # MINDCONNECT_MCP_ALLOW_DOCKER=true.
     # allow-process: false
     # allow-docker: false
     # Suggestions for registering MCP servers, fetched from Docker's public

@@ -144,7 +144,7 @@ const STATUS = {
 
 const ASKING = ["needs_approval", "needs_input"];
 /** Errors after which what was said will not be transcribed any more. */
-const UNHEARD = ["nothing_heard", "utterance_too_long", "turn_failed"];
+const UNHEARD = ["nothing_heard", "too_large", "failed"];
 
 /** Lets a context made within a tap play from then on, also where sound needs a gesture (iOS). */
 function unlock(context) {
@@ -259,13 +259,13 @@ export function installVoiceConversation(bus) {
     }
 
     /** Tells the server what happened here that it cannot see, for its log; it changes nothing there. */
-    function report(c, event, sequence, reason) {
+    function report(c, event, index, reason) {
         if (conv !== c || c.ws.readyState !== WebSocket.OPEN) return;
-        c.ws.send(JSON.stringify({ type: "client_event", event, sequence, reason }));
+        c.ws.send(JSON.stringify({ type: "client_event", event, index, reason }));
     }
 
     function playbackReported(c, item, event, reason) {
-        report(c, event, item.sequence, reason);
+        report(c, event, item.index, reason);
         if (event !== "playback_failed" || c.toldPlaybackBlocked) return;
         if (reason === "NotAllowedError" || String(reason).startsWith("audio_context_")) {
             c.toldPlaybackBlocked = true;
@@ -316,7 +316,7 @@ export function installVoiceConversation(bus) {
         if (c.recording) c.recording.discard();
         c.stream.getTracks().forEach(track => track.stop());
         c.audio.close().catch(() => {});
-        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye", why: why || "ended" }));
+        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye", reason: why || "ended" }));
         if (c.ws.readyState <= WebSocket.OPEN) c.ws.close();
         const { button, area } = elements(c);
         if (button) {
@@ -427,8 +427,8 @@ export function installVoiceConversation(bus) {
                 c.state.accepting = true;
                 break;
             case "speech":
-                c.expectAudio = c.state.accepting ? (event.contentType || "audio/mpeg") : null;
-                c.expectSequence = event.sequence ?? event.seq;
+                c.expectAudio = c.state.accepting ? (event.mediaType || "audio/mpeg") : null;
+                c.expectIndex = event.index;
                 break;
             case "incomplete":
                 // The agent asks. Asked aloud, the next utterance is the answer: listen on. Otherwise the
@@ -455,7 +455,7 @@ export function installVoiceConversation(bus) {
                 c.state.queued = false;
                 break;
             case "error":
-                if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
+                if (!c.state.connected) { stop(event.error || "The conversation could not start."); return; }
                 if (UNHEARD.includes(event.code)) {
                     Object.assign(c.state, { transcribing: false, accepting: true, turnOpen: c.turnWasOpen });
                 }
@@ -463,7 +463,7 @@ export function installVoiceConversation(bus) {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
                     note(c, "Nothing heard — try again");
                 } else {
-                    toast(event.message || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
+                    toast(event.error || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
                 }
                 break;
             default:
@@ -522,7 +522,7 @@ export function installVoiceConversation(bus) {
         c.queue = createPlaybackQueue(
             item => playDecoded(audio, item, (event, reason) => playbackReported(c, item, event, reason)),
             () => { if (conv === c) show(c); },
-            (item, reason) => report(c, "playback_dropped", item.sequence, reason));
+            (item, reason) => report(c, "playback_dropped", item.index, reason));
         conv = c;
         stream.getAudioTracks().forEach(track => {
             track.addEventListener("ended", () => report(c, "microphone_stopped", undefined, "track_ended"));
@@ -540,13 +540,13 @@ export function installVoiceConversation(bus) {
             if (typeof e.data !== "string") {
                 // The audio of the sentence the last speech frame announced.
                 if (c.expectAudio) {
-                    c.queue.push({ blob: new Blob([e.data], { type: c.expectAudio }), sequence: c.expectSequence });
+                    c.queue.push({ blob: new Blob([e.data], { type: c.expectAudio }), index: c.expectIndex });
                 } else {
-                    report(c, "playback_dropped", c.expectSequence,
-                        c.expectSequence === undefined ? "unannounced" : "not_accepting");
+                    report(c, "playback_dropped", c.expectIndex,
+                        c.expectIndex === undefined ? "unannounced" : "not_accepting");
                 }
                 c.expectAudio = null;
-                c.expectSequence = undefined;
+                c.expectIndex = undefined;
                 show(c);
                 return;
             }

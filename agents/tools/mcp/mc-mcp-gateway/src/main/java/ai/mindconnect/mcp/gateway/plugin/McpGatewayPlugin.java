@@ -31,8 +31,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * so with this plugin installed every registered server's tools are tools of the runtime.
  *
  * <p>The registrations are kept where a {@link McpStoreFactory} says — {@code FileMcpStorePlugin} for
- * files — and in memory where nobody provides one. Unlike a server with sign-in, a program decides
- * itself what starts on its machine: process and docker targets stay off until it allows them. The
+ * files — and in memory where nobody provides one. What starts on the machine is the installation's
+ * decision: process and docker targets stay off until it allows them, with or without sign-in. The
  * values of a registration's {@code env} and {@code headers} are kept encrypted when the registry has
  * a {@link SecretCipher}.
  */

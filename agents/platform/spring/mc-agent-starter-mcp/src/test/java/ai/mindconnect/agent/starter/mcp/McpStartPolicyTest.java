@@ -13,30 +13,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 class McpStartPolicyTest {
 
     @Test
-    void without_sign_in_both_kinds_of_server_start() {
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of())))
-                .isEqualTo(new McpStartPolicy(true, true));
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of("mindconnect.auth.enabled", "false"))))
-                .isEqualTo(new McpStartPolicy(true, true));
-    }
-
-    @Test
-    void with_sign_in_neither_starts_until_an_operator_allows_it() {
-        // Registering asks for a login, not an admin role: with sign-in on,
-        // "may start a process" would otherwise mean "has an account".
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of("mindconnect.auth.enabled", "true"))))
+    void unset_neither_kind_of_server_starts_with_or_without_sign_in() {
+        assertThat(McpStartPolicyReader.read(environment(Map.of())))
                 .isEqualTo(new McpStartPolicy(false, false));
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of(
-                "mindconnect.auth.enabled", "true", "mindconnect.mcp.allow-process", "true"))))
-                .isEqualTo(new McpStartPolicy(true, false));
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of(
-                "mindconnect.auth.enabled", "true", "mindconnect.mcp.allow-docker", "true"))))
-                .isEqualTo(new McpStartPolicy(false, true));
+        assertThat(McpStartPolicyReader.read(environment(Map.of("mindconnect.auth.enabled", "false"))))
+                .isEqualTo(new McpStartPolicy(false, false));
+        assertThat(McpStartPolicyReader.read(environment(Map.of("mindconnect.auth.enabled", "true"))))
+                .isEqualTo(new McpStartPolicy(false, false));
     }
 
     @Test
-    void an_explicit_no_holds_without_sign_in_too() {
-        assertThat(McpGatewayAutoConfiguration.startPolicy(environment(Map.of("mindconnect.mcp.allow-process", "false"))))
+    void each_kind_starts_once_an_operator_allows_it() {
+        assertThat(McpStartPolicyReader.read(environment(Map.of("mindconnect.mcp.allow-process", "true"))))
+                .isEqualTo(new McpStartPolicy(true, false));
+        assertThat(McpStartPolicyReader.read(environment(Map.of("mindconnect.mcp.allow-docker", "true"))))
                 .isEqualTo(new McpStartPolicy(false, true));
     }
 

@@ -105,7 +105,7 @@ final class VoiceTurn implements Runnable {
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
-                output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+                output.send(new VoiceEvent.Error("Nothing was heard in the recording", Code.NOTHING_HEARD));
                 output.send(new VoiceEvent.TurnDone());
                 ended = true;
                 tellEnded("with nothing heard, no turn submitted");
@@ -113,8 +113,8 @@ final class VoiceTurn implements Runnable {
             }
             stage = "submitting";
             SessionTurnRequest request = request(message);
-            following = context.frameStream().stream(listener -> submitted = session.submit(request, listener),
-                    new Sink());
+            following = context.frameStream().stream(session.sessionId(),
+                    listener -> submitted = session.submit(request, listener), new Sink());
             if (cancelled) {
                 // Cancelled while the turn was being submitted: cancel() found nothing to stop yet.
                 stopTurn();
@@ -131,7 +131,7 @@ final class VoiceTurn implements Runnable {
             if (cancelled) return;
             log.warn("Voice conversation in session {} turn {} failed at stage {}: {}", sessionId, label, stage,
                     e.getMessage(), e);
-            output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
+            output.send(new VoiceEvent.Error(e.getMessage(), Code.FAILED));
             output.send(new VoiceEvent.TurnDone());
             tellEnded("failed: " + e.getClass().getSimpleName());
         } finally {
@@ -182,8 +182,8 @@ final class VoiceTurn implements Runnable {
      * was said is then a turn of its own.
      */
     private boolean goOn() throws InterruptedException {
-        following = context.frameStream().stream(listener -> submitted = input.deliver(session, listener)
-                .orElse(null), new Sink());
+        following = context.frameStream().stream(session.sessionId(),
+                listener -> submitted = input.deliver(session, listener).orElse(null), new Sink());
         if (submitted == null) {
             following.close();
             following = null;
@@ -322,7 +322,7 @@ final class VoiceTurn implements Runnable {
         String how;
         if (failure != null) {
             how = "with the failure of the session turn";
-            output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
+            output.send(new VoiceEvent.Error(failure, Code.FAILED));
         } else if (asked) {
             List<Interruption> open = session.getOpenInterruptions();
             boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
@@ -364,7 +364,7 @@ final class VoiceTurn implements Runnable {
     private final class Sink implements TurnFrameStream.Sink {
 
         @Override
-        public void frame(TurnFrame frame) {
+        public void frame(long sequence, TurnId turnId, TurnFrame frame) {
             if (cancelled) return;
             if ("token".equals(frame.type()) && frame.text() != null) {
                 stage = "writing";
@@ -377,13 +377,18 @@ final class VoiceTurn implements Runnable {
                 if (speak) splitter.add(frame.text()).forEach(speaker::add);
             } else if ("done".equals(frame.type())) {
                 done = frame;
+            } else if ("error".equals(frame.type())) {
+                failure = frame.error();
             } else if (PAUSES.contains(frame.type())) {
                 stage = frame.type();
                 speakPending();
-            } else if ("steered".equals(frame.type()) && speaker.hushed()) {
-                // What it wrote before it took up what was said belongs to what the caller talked over.
-                splitter.flush();
-                speaker.resume();
+            } else if ("steered".equals(frame.type())) {
+                output.send(new VoiceEvent.Steered(frame.messageId(), frame.text()));
+                if (speaker.hushed()) {
+                    // What it wrote before it took up what was said belongs to what the caller talked over.
+                    splitter.flush();
+                    speaker.resume();
+                }
             }
         }
 
@@ -394,9 +399,8 @@ final class VoiceTurn implements Runnable {
         }
 
         @Override
-        public void ended(String error) {
+        public void ended() {
             if (!asked) stage = "speaking what is left";
-            failure = error;
             ended = !asked;
             speakPending();
             speaker.end();

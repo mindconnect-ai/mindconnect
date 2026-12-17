@@ -22,9 +22,9 @@ you can:
 **Users may add** decides which tools anybody in the namespace can add on the
 [My tools](./index.md#my-tools) tab, whatever the agents list. By default only
 tools that read: `get_current_datetime`, `web_search`, `web_read`, `file_read`,
-`file_list`, `glob`, `grep`, the document readers (`read_document`,
-`read_document_section`, `document_outline`, `document_sections`,
-`document_file_read`, `grep_document`), `vector_search`, `mail_folders`,
+`file_list`, `glob`, `grep`, the document readers (`document_read`,
+`document_section_read`, `document_outline`, `document_sections`,
+`document_file_read`, `document_grep`), `vector_search`, `mail_folders`,
 `mail_list`, `mail_read`, `calendar_calendars`, `calendar_events` and
 `calendar_read`. A tool that writes, sends, deletes or runs code — `vector_upsert`
 too, which would change what everybody's searches find — is an admin's to allow.
@@ -41,7 +41,7 @@ agent's detail view and add the tools it's allowed to call (e.g. `web_search`,
 `file_read`, `run_agent`).
 
 Tools range from filesystem (`file_read`, `glob`, `bash`), documents
-(`read_document`, `grep_document`), web (`web_search`, `web_read`,
+(`document_read`, `document_grep`), web (`web_search`, `web_read`,
 `web_read_browser`), orchestration (`run_agent`, `run_agents`, `todo_write`),
 to integrations like Gmail.
 

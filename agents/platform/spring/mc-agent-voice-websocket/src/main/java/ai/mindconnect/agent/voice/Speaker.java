@@ -54,7 +54,7 @@ final class Speaker {
     private volatile boolean hushed;
     /** How often it was hushed: a sentence added before the last hush is not sent. */
     private volatile int hushes;
-    private int seq;
+    private int spoken;
 
     /**
      * @param textToSpeechConfig the LLM config (or alias) that speaks the sentences
@@ -139,12 +139,12 @@ final class Speaker {
         } catch (ExecutionException e) {
             if (cancelled || sentence.hushes() != hushes) return;
             Throwable cause = e.getCause();
-            output.send(new VoiceEvent.Error(Code.SPEECH_FAILED,
-                    "Could not speak \"" + sentence.text() + "\": " + cause.getMessage()));
+            output.send(new VoiceEvent.Error("Could not speak \"" + sentence.text() + "\": " + cause.getMessage(),
+                    Code.SPEECH_FAILED));
             return;
         }
         if (cancelled || sentence.hushes() != hushes) return;
-        output.send(new VoiceEvent.Speech(++seq, sentence.text(), speech.contentType()));
+        output.send(new VoiceEvent.Speech(++spoken, sentence.text(), speech.contentType()));
         output.sendAudio(speech.audio());
     }
 
