@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.WeakHashMap;
 
 import org.springframework.core.env.Environment;
+import org.springframework.util.ClassUtils;
 
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -22,6 +23,9 @@ import ai.mindconnect.plugin.setting.SettingSource;
  * applies, which namespace start-up works in — so it decides as the runtime will.
  */
 public final class PropertySetting {
+
+    private static final String FILE_STARTER = "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration";
+    private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig";
 
     /** Read once per environment: a former key is warned about once, not by every condition that asks. */
     private static final Map<Environment, Persistence> PERSISTENCE = Collections.synchronizedMap(new WeakHashMap<>());
@@ -46,6 +50,21 @@ public final class PropertySetting {
     public static Persistence persistence(Environment environment) {
         return PERSISTENCE.computeIfAbsent(environment, read -> registry(read).get(SettingService.class)
                 .get(PersistenceSetting.class).kind());
+    }
+
+    /**
+     * Whether the users are kept by the persistence starter of the installation's kind:
+     * {@code mc-agent-starter-file} under {@code file}, {@code mc-agent-starter-postgres} under {@code postgres}.
+     * Under {@code memory}, or without that starter, the runtime still has users, but nobody signs in to them:
+     * the security configuration stays away and the namespaces know no user behind a request. The starters are
+     * named, not referenced: neither is a dependency of this one. {@link ConditionalOnUserStore} asks the same.
+     */
+    public static boolean hasUserStore(Environment environment, ClassLoader classLoader) {
+        return switch (persistence(environment)) {
+            case FILE -> ClassUtils.isPresent(FILE_STARTER, classLoader);
+            case POSTGRES -> ClassUtils.isPresent(POSTGRES_STARTER, classLoader);
+            case MEMORY -> false;
+        };
     }
 
     private static PluginRegistry registry(Environment environment) {

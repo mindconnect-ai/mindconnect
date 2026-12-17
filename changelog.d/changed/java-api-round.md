@@ -38,3 +38,6 @@
     with `AgentManagement.findAgentByName`); `SessionService.getUsage(id, false)` → `getUsage(id)`,
     `getUsage(id, true)` → `getUsageWithChildSessions(id)`; `SessionHandle.withdrawAllMessages()` is new, as
     `TurnService.withdrawAllMessages`.
+  - Spring starter: `@Conditional(UserStoreCondition.class)` → `@ConditionalOnUserStore`;
+    `UserStoreCondition.present(environment, classLoader)` → `PropertySetting.hasUserStore(environment, classLoader)`;
+    the condition class itself is no longer public.
