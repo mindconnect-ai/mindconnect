@@ -43,7 +43,7 @@ public class LlmConfigApiService {
     }
 
     /** A provider an LLM config may name, as a config names it ({@code name}), and what more it takes. */
-    public record ProviderInfo(LlmModelProvider name, List<AdditionalParamSpec> additionalParams) {}
+    public record ProviderInfo(LlmModelProvider provider, List<AdditionalParamSpec> additionalParams) {}
 
     public List<ProviderInfo> getProviders() {
         return Arrays.stream(StandardLlmModelProvider.values())

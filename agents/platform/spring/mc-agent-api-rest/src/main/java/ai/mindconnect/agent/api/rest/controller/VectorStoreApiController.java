@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.CreateStoreRequest;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.DocumentRequest;
 import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.IngestRequest;
@@ -52,9 +57,11 @@ import java.util.NoSuchElementException;
 public class VectorStoreApiController {
 
     private final VectorStoreApiService service;
+    private final ObjectMapper wire;
 
-    public VectorStoreApiController(ManagementRuntime runtime) {
+    public VectorStoreApiController(ManagementRuntime runtime, ObjectMapper json) {
         this.service = new VectorStoreApiService(runtime, new VectorStoreContentService(runtime));
+        this.wire = WireJson.of(json);
     }
 
     // ── Templates ──────────────────────────────────────────────────────────
@@ -66,12 +73,12 @@ public class VectorStoreApiController {
     }
 
     @Operation(summary = "Create or replace a template",
-            description = "The template is the policy (backend, embedding config, ingestion "
-                    + "workflow) copied onto stores at creation. The built-in default "
-                    + "template cannot be overwritten.")
-    @PostMapping("/templates")
-    public VectorStoreTemplate saveTemplate(@RequestBody VectorStoreTemplate template) {
-        return service.saveTemplate(template);
+            description = "The template of that name is the policy (backend, embedding config, ingestion "
+                    + "workflow) copied onto stores at creation. A name in the body is the one in the path or "
+                    + "none (400 otherwise). The built-in default template cannot be overwritten.")
+    @PutMapping("/templates/{name}")
+    public VectorStoreTemplate saveTemplate(@PathVariable String name, @RequestBody ObjectNode template) {
+        return service.saveTemplate(named(name, template, VectorStoreTemplate.class));
     }
 
     @Operation(summary = "Delete a template",
@@ -132,12 +139,25 @@ public class VectorStoreApiController {
     }
 
     @Operation(summary = "Save an index",
-            description = "Defines an index of this namespace — under a built-in name it moves that index. "
-                    + "The password is stored encrypted; leave it out to keep the stored one. 400 for a "
-                    + "definition that does not check out.")
-    @PostMapping("/indexes")
-    public ResponseEntity<IndexView> saveIndex(@RequestBody IndexDefinition index) {
-        return ResponseEntity.ok(service.saveIndex(index));
+            description = "Defines the index of that name in this namespace — under a built-in name it moves "
+                    + "that index. A name in the body is the one in the path or none. The password is stored "
+                    + "encrypted; leave it out to keep the stored one. 400 for a definition that does not check out.")
+    @PutMapping("/indexes/{name}")
+    public IndexView saveIndex(@PathVariable String name, @RequestBody ObjectNode index) {
+        return service.saveIndex(named(name, index, IndexDefinition.class));
+    }
+
+    /** The body as {@code type}, under the path's name: a name in the body is the path's, or none. */
+    private <T> T named(String name, ObjectNode body, Class<T> type) {
+        JsonNode given = body.get("name");
+        if (given != null && !given.isNull() && !given.asText().equals(name)) {
+            throw new IllegalArgumentException("The body names '" + given.asText() + "', the path '" + name + "'");
+        }
+        try {
+            return wire.treeToValue(body.deepCopy().put("name", name), type);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException(ApiErrorAdvice.unreadableBody(e), e);
+        }
     }
 
     @Operation(summary = "Delete an index",

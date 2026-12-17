@@ -671,8 +671,7 @@ The answer is `202` with everything needed to follow the job:
   "id": "task_774c0642-…",
   "status": "queued",
   "resultUrl": "/api/transcriptions/task_774c0642-…",
-  "eventsUrl": "/api/transcriptions/task_774c0642-…/events",
-  "channelId": "transcription-task_774c0642-…",
+  "streamUrl": "/api/transcriptions/task_774c0642-…/stream",
   "text": null, "language": null, "durationSeconds": null,
   "inputTokens": 0, "outputTokens": 0, "error": null,
   "fileId": "file-cbec6f35da40…",
@@ -694,8 +693,9 @@ out, for a caller who wants the synchronous feel without a polling loop (60
 seconds is the cap). Running out is not an error: the answer is then the job
 as it stands, and the caller asks again.
 
-**Streaming.** `GET /api/transcriptions/{id}/events` is Server-Sent Events
-from the job's channel:
+**Streaming.** `GET /api/transcriptions/{id}/stream` is Server-Sent Events
+of the job — `status` one of `queued`, `running`, `delta`, `completed`, `failed`, `cancelled`
+(a job waiting on other tasks is `queued`):
 
 ```
 event:queued    data:{"status":"queued"}
@@ -715,9 +715,11 @@ ignore every delta.
 
 The stream opens with the job's state as it is now, so attaching late tells
 you what you missed instead of leaving you waiting, and it closes when the
-job ends. `?lastSeq=` resumes a dropped connection from the last event seen,
+job ends. `?lastSequence=` resumes a dropped connection after the event of that number,
 without a gap — though a very long transcript can push the earliest deltas
-out of the replay buffer, which is why `completed` repeats the whole text.
+out of the replay buffer, which is why `completed` repeats the whole text. The frames do
+not carry their number yet; until they do, a client that lost the connection attaches
+again from the start, which opens with the job's state as it is.
 
 A config can turn the asking off with the provider parameter `stream: off`,
 for an endpoint that rejects fields it does not know.
@@ -767,7 +769,22 @@ document (`{"chunks": [{"text": …, "metadata": {…}}]}`), and
 `{"id": …}` plus `type`, `source` or `container` where the id alone is
 ambiguous — and `filters` — `{"key": …, "op": "EQ"|"IN"|"GTE"|"LTE", "values": […]}`, ranges
 and lists only on metadata fields declared for the entity type (400 otherwise).
-Hits name their entry: `entityType`, `source`, `container`, `entityId`.
+Hits and entries name their entry as the selector does: `id`, `type`, `source`, `container`; an
+entry adds `userId`, whom it belongs to. A store answers the `template` it was made from — the key
+`POST /api/vector-stores/stores` takes — and its `userId`.
+`PUT /api/vector-stores/templates/{name}` and `PUT /api/vector-stores/indexes/{name}` create or
+replace the template or index of that name; a `name` in the body is the path's or left out.
+
+`GET /api/llm-configs/providers` lists each `provider` — the key an LLM config names it by — with
+its `additionalParams`. `/api/memories` narrows to one agent's own memory with `?agentId=`
+(`shared` for the memory all agents share).
+
+Grants address a definition by name: `/api/access/grants/{kind}/{name}`, where `{name}` may be a
+pattern (`bank_*`) that stands for every definition of that kind it matches.
+
+An agent and a skill differ in shape on purpose: an agent is answered as the runtime manages it —
+`id`, `version`, `status` and the rest around its `definition` — while a skill is one flat object,
+its instructions beside its name.
 
 A file in the store is its uploader's (`userId` in the file object).
 `GET /api/files` lists the caller's own files; by id, a file answers its

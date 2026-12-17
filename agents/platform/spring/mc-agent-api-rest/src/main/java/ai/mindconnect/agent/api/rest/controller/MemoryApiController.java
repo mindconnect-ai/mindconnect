@@ -26,7 +26,7 @@ import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
  * What agents remember about the caller across chats — read and delete, for
  * the caller's own entries only, as the runtime's {@link OwnMemoryService}
  * hands them out. Writing stays with the agents' memory tools.
- * {@code agent} names an agent's own memory; left out, the call is about the
+ * {@code agentId} names an agent's own memory; left out, the call is about the
  * memory every agent of the caller shares.
  */
 @Tag(name = "Memory", description = "What agents remember about you across chats: the memory all your "
@@ -44,11 +44,11 @@ public class MemoryApiController {
 
     @Operation(summary = "List your memory entries",
             description = "Every entry agents keep about you — the shared memory and each agent's own "
-                    + "(`agentId` set) — most recently changed first. `agent` narrows to one agent's own "
-                    + "entries; `agent=shared` to the shared memory.")
+                    + "(`agentId` set) — most recently changed first. `agentId` narrows to one agent's own "
+                    + "entries; `agentId=shared` to the shared memory.")
     @GetMapping
     public ApiList<MemoryEntry> list(@Parameter(description = "An agent id, or `shared`")
-                                  @RequestParam(value = "agent", required = false) String agent) {
+                                  @RequestParam(value = "agentId", required = false) String agent) {
         List<MemoryEntry> entries = service().getEntries();
         if (agent == null || agent.isBlank()) return ApiList.of(entries);
         AgentId only = agentOf(agent);
@@ -58,22 +58,22 @@ public class MemoryApiController {
     }
 
     @Operation(summary = "Get one of your memory entries",
-            description = "By name, in the shared memory or, with `agent`, in that agent's own. 404 when "
+            description = "By name, in the shared memory or, with `agentId`, in that agent's own. 404 when "
                     + "there is none.")
     @GetMapping("/{name}")
     public ResponseEntity<MemoryEntry> get(@PathVariable("name") String name,
                                            @Parameter(description = "An agent id; leave out for the shared memory")
-                                           @RequestParam(value = "agent", required = false) String agent) {
+                                           @RequestParam(value = "agentId", required = false) String agent) {
         return ResponseEntity.ok(service().findEntry(agentOf(agent), name).orElseThrow(() -> notFound(name)));
     }
 
     @Operation(summary = "Delete one of your memory entries",
-            description = "By name, in the shared memory or, with `agent`, in that agent's own. The agents "
+            description = "By name, in the shared memory or, with `agentId`, in that agent's own. The agents "
                     + "no longer know it from their next round on. 404 when there is none.")
     @DeleteMapping("/{name}")
     public ResponseEntity<Void> delete(@PathVariable("name") String name,
                                        @Parameter(description = "An agent id; leave out for the shared memory")
-                                       @RequestParam(value = "agent", required = false) String agent) {
+                                       @RequestParam(value = "agentId", required = false) String agent) {
         if (!service().delete(agentOf(agent), name)) throw notFound(name);
         return ResponseEntity.noContent().build();
     }

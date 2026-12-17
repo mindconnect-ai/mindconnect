@@ -59,3 +59,11 @@
   are `/api/sessions/{id}/attachments` (was `…/files`), detached with `DELETE …/attachments/{name}` (was
   `…/files?name=`); attaching answers `{file, store, message}` without the constant `status`. The working memory
   is `GET /api/sessions/{id}/working-memory` (was `…/memory`).
+- **agents:** templates and indexes are put by name: `PUT /api/vector-stores/templates/{name}` and
+  `PUT /api/vector-stores/indexes/{name}` (were `POST` upserts). Who a resource belongs to is `userId` everywhere
+  (a store's and an entry's `owner`, a file's `creator`); a store's `templateName` is `template`, as on create;
+  hits and entries name their entry `id`, `type`, `source`, `container` like the selector (were `entityId`,
+  `entityType`); a provider is `provider` (was `name`); `/api/memories` filters with `?agentId=` (was `?agent=`).
+- **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
+  `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
+  `queued`, never `suspended`.
