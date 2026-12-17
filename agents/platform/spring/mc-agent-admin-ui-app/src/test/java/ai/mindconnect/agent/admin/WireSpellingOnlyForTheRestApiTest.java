@@ -134,7 +134,7 @@ class WireSpellingOnlyForTheRestApiTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"ADA\"}"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
 
-        org.assertj.core.api.Assertions.assertThat(result.path("outcome").asText()).isEqualTo("SUCCESS");
+        org.assertj.core.api.Assertions.assertThat(result.path("outcome").asText()).isEqualTo("success");
         org.assertj.core.api.Assertions.assertThat(result.path("result").asText()).isEqualTo("HELLO ADA!");
     }
 }

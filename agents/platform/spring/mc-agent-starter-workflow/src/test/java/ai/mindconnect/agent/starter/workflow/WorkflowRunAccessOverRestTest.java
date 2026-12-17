@@ -35,8 +35,10 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.namespace.access.check.AccessCheckedWorkflowInstanceRepository;
 import ai.mindconnect.workflow.admin.api.WorkflowApiController;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.HaltData;
@@ -46,7 +48,8 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
- * The runs of a stored workflow over REST, as {@link AccessRunCheck} rules them: a run is seen by whoever
+ * The runs of a stored workflow over REST, as {@link AccessRunCheck} and the checked run store
+ * ({@link AccessCheckedWorkflowInstanceRepository}) rule them: a run is seen by whoever
  * started it and by those overseeing the namespace, both only with READ on the workflow; deleted by whoever
  * started it or may manage the workflow; resumed by those who may see it and use the workflow. One that may
  * not be seen is not there — not listed, 404. A run kept before runs named their stored workflow and their
@@ -112,7 +115,9 @@ class WorkflowRunAccessOverRestTest {
         WorkflowDataRepository workflows = stores.workflowDataRepository();
         workflows.save("flow", flow);
         instances = stores.workflowInstanceRepository();
-        WorkflowAdminService service = new WorkflowAdminService(workflows, instances,
+        WorkflowInstanceRepository checked = new AccessCheckedWorkflowInstanceRepository(instances, guard,
+                () -> user == null ? Scope.system(Namespace.DEFAULT) : Scope.of(Namespace.DEFAULT, UserId.of(user)));
+        WorkflowAdminService service = new WorkflowAdminService(workflows, checked,
                 Map::of, new AccessRunCheck(() -> Optional.of(guard), () -> Optional.ofNullable(user).map(UserId::of)),
                 mappers);
         mvc = MockMvcBuilders.standaloneSetup(new WorkflowApiController(service, mappers))
@@ -129,7 +134,7 @@ class WorkflowRunAccessOverRestTest {
         });
 
         as("bob");
-        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/workflow-instances/" + alices)).andExpect(status().isNotFound());
         mvc.perform(post("/api/workflow-instances/" + alices + "/resume")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/workflow-instances/" + alices)).andExpect(status().isNotFound());
@@ -139,9 +144,9 @@ class WorkflowRunAccessOverRestTest {
 
         as("olga");
         mvc.perform(get("/api/workflows/flow/instances"))
-                .andExpect(jsonPath("$[*].instanceId", Matchers.contains(alices)))
-                .andExpect(jsonPath("$[0].startedBy").value("alice"))
-                .andExpect(jsonPath("$[0].workflowId").value("flow"));
+                .andExpect(jsonPath("$.data[*].instanceId", Matchers.contains(alices)))
+                .andExpect(jsonPath("$.data[0].startedBy").value("alice"))
+                .andExpect(jsonPath("$.data[0].workflowId").value("flow"));
         mvc.perform(get("/api/workflow-instances/" + alices)).andExpect(status().isOk());
         mvc.perform(post("/api/workflow-instances/" + alices + "/resume")).andExpect(status().isForbidden());
         mvc.perform(delete("/api/workflow-instances/" + alices)).andExpect(status().isForbidden());
@@ -149,7 +154,7 @@ class WorkflowRunAccessOverRestTest {
         as("alice");
         mvc.perform(get("/api/workflow-instances/" + alices)).andExpect(status().isOk());
         mvc.perform(post("/api/workflow-instances/" + alices + "/resume")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("SUCCESS"));
+                .andExpect(jsonPath("$.outcome").value("success"));
         assertThat(instances.findById(alices)).get().satisfies(run -> {
             assertThat(run.getWorkflowId()).isEqualTo("flow");
             assertThat(run.getStartedBy()).as("a resume keeps whom the run was started for").isEqualTo("alice");
@@ -172,18 +177,18 @@ class WorkflowRunAccessOverRestTest {
         String second = older(start("alice"));
 
         as("alice");
-        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
 
         as("olga");
         mvc.perform(get("/api/workflows/flow/instances"))
-                .andExpect(jsonPath("$[*].instanceId", Matchers.containsInAnyOrder(first, second)))
-                .andExpect(jsonPath("$[0].startedBy").doesNotExist());
+                .andExpect(jsonPath("$.data[*].instanceId", Matchers.containsInAnyOrder(first, second)))
+                .andExpect(jsonPath("$.data[0].startedBy").doesNotExist());
         mvc.perform(delete("/api/workflow-instances/" + second)).andExpect(status().isNoContent());
 
         as("mia");
-        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/workflows/flow/instances")).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
         mvc.perform(post("/api/workflow-instances/" + first + "/resume")).andExpect(status().isNotFound());
         mvc.perform(delete("/api/workflow-instances/" + first)).andExpect(status().isNotFound());
@@ -191,7 +196,7 @@ class WorkflowRunAccessOverRestTest {
         as("otto");
         mvc.perform(get("/api/workflow-instances/" + first)).andExpect(status().isOk());
         mvc.perform(post("/api/workflow-instances/" + first + "/resume")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("SUCCESS"));
+                .andExpect(jsonPath("$.outcome").value("success"));
         assertThat(instances.findById(first)).get().satisfies(run -> {
             assertThat(run.getWorkflowId()).as("from now on it names its stored workflow").isEqualTo("flow");
             assertThat(run.getStartedBy()).isNull();
@@ -203,7 +208,7 @@ class WorkflowRunAccessOverRestTest {
     private String start(String who) throws Exception {
         as(who);
         String body = mvc.perform(post("/api/workflows/flow/run")).andExpect(status().isOk())
-                .andExpect(jsonPath("$.outcome").value("HALTED"))
+                .andExpect(jsonPath("$.outcome").value("halted"))
                 .andReturn().getResponse().getContentAsString();
         return json.readTree(body).get("instanceId").asText();
     }

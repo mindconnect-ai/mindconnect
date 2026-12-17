@@ -18,6 +18,7 @@ import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
  * The one list of what the registry hands out checked, with {@link SessionAccessCheck} for the sessions: each
@@ -67,6 +68,8 @@ public final class AccessCheck {
                 follower.get()));
         registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
                 follower.get()));
+        registry.decorate(WorkflowInstanceRepository.class, runs -> new AccessCheckedWorkflowInstanceRepository(runs,
+                guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
         registry.decorate(TranscriptionService.class, transcriptionService -> new AccessCheckedTranscriptionService(
                 transcriptionService, guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }

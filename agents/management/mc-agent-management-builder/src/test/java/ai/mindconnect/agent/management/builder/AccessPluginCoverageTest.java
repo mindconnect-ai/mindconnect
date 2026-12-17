@@ -67,6 +67,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
  * Authorization is an optional plugin, so a store or service that keeps definitions or sessions is checked only
@@ -87,7 +88,8 @@ class AccessPluginCoverageTest {
             SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
             LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class,
-            SessionAttachmentService.class, TranscriptionService.class, LlmCallTraceRepository.class);
+            SessionAttachmentService.class, TranscriptionService.class, LlmCallTraceRepository.class,
+            WorkflowInstanceRepository.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
@@ -132,9 +134,7 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.user.port.out.UserRepository", "the store below UserService"),
             Map.entry("ai.mindconnect.user.port.out.UserToolRepository", "a user's own tools"),
             Map.entry("ai.mindconnect.user.port.out.PreferenceRepository", "a user's own preferences"),
-            Map.entry("ai.mindconnect.user.port.in.PreferenceService", "a user's own preferences"),
-            Map.entry("ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository",
-                    "a workflow's runs, not its definition"));
+            Map.entry("ai.mindconnect.user.port.in.PreferenceService", "a user's own preferences"));
 
     private static final VectorStoreTemplate TEMPLATE = VectorStoreTemplate.of("default", "embeddings");
 
