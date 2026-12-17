@@ -131,6 +131,8 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Hush ignored -> conversation.hush();
             case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
+            case VoiceCommand.ClientEvent event ->
+                    conversation.clientEvent(event.event(), event.sequence(), event.reason());
             case VoiceCommand.Bye bye -> {
                 log.info("Voice connection {}: client sent bye ({})", session.getId(), bye.why());
                 session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());

@@ -16,7 +16,8 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
         @JsonSubTypes.Type(value = VoiceCommand.Hush.class, name = "hush"),
         @JsonSubTypes.Type(value = VoiceCommand.Resume.class, name = "resume"),
         @JsonSubTypes.Type(value = VoiceCommand.Cancel.class, name = "cancel"),
-        @JsonSubTypes.Type(value = VoiceCommand.Bye.class, name = "bye")
+        @JsonSubTypes.Type(value = VoiceCommand.Bye.class, name = "bye"),
+        @JsonSubTypes.Type(value = VoiceCommand.ClientEvent.class, name = "client_event")
 })
 public sealed interface VoiceCommand {
 
@@ -63,5 +64,18 @@ public sealed interface VoiceCommand {
 
     /** End the conversation; the server closes the connection. {@code why} says what ended it, for the log. */
     record Bye(String why) implements VoiceCommand {
+    }
+
+    /**
+     * What happened on the client that the server cannot see, for the log; it changes nothing.
+     *
+     * @param event    {@code playback_started}, {@code playback_ended}, {@code playback_dropped},
+     *                 {@code playback_failed}, {@code microphone_stopped}, {@code microphone_resumed},
+     *                 {@code page_hidden} or {@code page_visible}
+     * @param sequence the number of the {@code speech} event whose audio it is about, or {@code null}
+     * @param reason   why, for a drop, a failure or a stopped microphone (e.g. {@code NotAllowedError}), or
+     *                 {@code null}
+     */
+    record ClientEvent(String event, Integer sequence, String reason) implements VoiceCommand {
     }
 }

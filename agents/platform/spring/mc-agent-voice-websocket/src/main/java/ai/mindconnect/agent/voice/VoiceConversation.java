@@ -52,6 +52,8 @@ public final class VoiceConversation {
     private int utteranceFrames;
     private long utteranceStartedAt;
     private int turnsStarted;
+    /** The turn (or greeting) whose speech the client reports on: the last one that sent any. */
+    private VoiceTurnTally playing;
 
     public VoiceConversation(VoiceContext context, Scope scope, UserId user, VoiceOutput output) {
         this.context = context;
@@ -89,6 +91,7 @@ public final class VoiceConversation {
         VoiceTurnTally tally = new VoiceTurnTally("greeting", output);
         Speaker greeter = new Speaker(context, sessionId, start.voice(), voiceSetting.textToSpeech(), tally);
         greeter.speakIn(scope);
+        playing = tally;
         greeter.add(text);
         greeter.end();
         greeting = greeter;
@@ -173,12 +176,55 @@ public final class VoiceConversation {
         stop("client cancel");
     }
 
+    /**
+     * What the client reports of its side — playback, microphone, page — for the log; it changes nothing.
+     * Playback that started or ended is only counted, for the turn's summary.
+     */
+    public synchronized void clientEvent(String event, Integer sequence, String reason) {
+        String what = readable(event, 40);
+        VoiceTurnTally tally = reportsGoTo();
+        boolean firstTrouble = tally != null && tally.reported(what);
+        if (what.equals("playback_started") || what.equals("playback_ended")) return;
+        String line = "Voice conversation in session {} turn {}: client reports {} (sequence {}, reason {})";
+        Object[] values = {sessionId, tally == null ? "-" : tally.label(), what, sequence, readable(reason, 80)};
+        if (firstTrouble) {
+            log.warn(line, values);
+        } else {
+            log.info(line, values);
+        }
+    }
+
+    private VoiceTurnTally reportsGoTo() {
+        VoiceTurnTally current = turn == null ? null : turn.tally();
+        if (current != null && current != playing && current.sentencesSpoken() > 0) {
+            tellReportedLate();
+            playing = current;
+        }
+        return playing != null ? playing : current;
+    }
+
+    /** What the client reported on the speech of a turn after the turn had ended, in one line. */
+    private void tellReportedLate() {
+        String late = playing == null ? null : playing.reportedLate();
+        if (late != null) {
+            log.info("Voice conversation in session {} turn {}: after it ended, the client reported {}", sessionId,
+                    playing.label(), late);
+        }
+    }
+
+    private static String readable(String fromClient, int longest) {
+        if (fromClient == null) return null;
+        String kept = fromClient.replaceAll("[^A-Za-z0-9_.:-]", "?");
+        return kept.length() <= longest ? kept : kept.substring(0, longest) + "…";
+    }
+
     public synchronized void close(String why) {
         VoiceTurn running = turn;
         log.info("Voice conversation closed: session {} for {} after {} s ({}){}", sessionId, user,
                 (System.nanoTime() - openedAt) / 1_000_000_000L, why,
                 running != null && running.unfinished() ? ", its running turn is cancelled" : "");
         stop("conversation closed, " + why);
+        tellReportedLate();
         if (session != null) session.close();
     }
 
@@ -292,6 +338,7 @@ public final class VoiceConversation {
                     label, turn.label());
         }
         cancelTurn("replaced by turn " + label);
+        tellReportedLate();
         context.scope().runIn(scope, this::findVoiceSetting);
         VoiceTurn next = new VoiceTurn(context, session, input, language(), start.voice(),
                 speak ? voiceSetting : voiceSetting.withTextToSpeech(null), new VoiceTurnTally(label, output));

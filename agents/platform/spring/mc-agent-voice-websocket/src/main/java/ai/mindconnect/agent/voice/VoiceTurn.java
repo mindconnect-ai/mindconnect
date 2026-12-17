@@ -143,6 +143,11 @@ final class VoiceTurn implements Runnable {
         return label;
     }
 
+    /** The turn's way out, which also counts what the client reports about its speech. */
+    VoiceTurnTally tally() {
+        return output;
+    }
+
     private String startedBy() {
         if (input.answer() != null) return "an answer of " + input.text().length() + " characters to the question"
                 + " of session turn " + shortly(input.waitingTurn());
