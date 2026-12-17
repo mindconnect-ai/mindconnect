@@ -9,7 +9,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
@@ -67,7 +67,7 @@ public final class VectorTools {
      * Shared group and availability of the knowledge tools: offered where the runtime has vector stores
      * and an embedding model for them — without one every upsert and search would fail.
      */
-    abstract static class BaseFactory extends ServiceToolFactory<VectorStoreService> {
+    abstract static class BaseFactory extends ServiceToolProvider<VectorStoreService> {
 
         // Set by bind() — on the thread that warms the tools up — and read on any other: volatile.
         private volatile boolean embeds;

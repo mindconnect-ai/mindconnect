@@ -65,3 +65,5 @@
 - **agents:** callbacks named `on…`: `AccessGrantFollower.renamed/deleted/changed` → `onRenamed/onDeleted/onChanged`,
   `SessionCleanup.deleting/deleted` → `onDeleting/onDeleted`, `WorkflowEventListener.beforeStepExecute/
   afterStepExecute/onStepExecuteError` → `onStepStarting/onStepFinished/onStepFailed`.
+- **agents:** the tool provider base classes named like `ToolProvider`: `ServiceToolFactory` → `ServiceToolProvider`,
+  `FileRootedToolFactory` → `FileRootedToolProvider`.

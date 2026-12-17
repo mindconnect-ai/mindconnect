@@ -24,7 +24,7 @@ public final class ToolPathConfinement {
     private static final Logger log = LoggerFactory.getLogger(ToolPathConfinement.class);
 
     /** The overrides that root a tool on the host: a file tool's base directory, the one {@code code_execute} mounts. */
-    public static final List<String> PATH_OVERRIDES = List.of(FileRootedToolFactory.BASE_DIR, "mountDir");
+    public static final List<String> PATH_OVERRIDES = List.of(FileRootedToolProvider.BASE_DIR, "mountDir");
 
     private final Supplier<Path> area;
 

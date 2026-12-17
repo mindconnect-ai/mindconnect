@@ -2,7 +2,7 @@ package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.tool.service.FileRootedToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-public final class BashToolFactory extends FileRootedToolFactory {
+public final class BashToolFactory extends FileRootedToolProvider {
 
     /**
      * The names of environment variables a {@code bash} command inherits beyond what any command needs
@@ -42,7 +42,7 @@ public final class BashToolFactory extends FileRootedToolFactory {
         if (runner.isPresent()) {
             return Optional.of(new RemoteBashTool(runner.get()));
         }
-        return Optional.of(new BashTool(FileRootedToolFactory.roots(request.caller(), request.binding(), defaultBaseDir),
+        return Optional.of(new BashTool(FileRootedToolProvider.roots(request.caller(), request.binding(), defaultBaseDir),
                 request.caller().flatMap(ToolCallScope::sessionId).orElse(null), inheritedEnvironment));
     }
 }
