@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -21,6 +20,7 @@ import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.OwnMemoryService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * What agents remember about the caller across chats — read and delete, for
@@ -83,8 +83,8 @@ public class MemoryApiController {
         return runtime.find(OwnMemoryService.class).orElseThrow(() -> new NotConfiguredException("Memory"));
     }
 
-    private static NoSuchElementException notFound(String name) {
-        return new NoSuchElementException("There is no memory entry '" + name + "'");
+    private static NotFoundException notFound(String name) {
+        return new NotFoundException("There is no memory entry '" + name + "'");
     }
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */

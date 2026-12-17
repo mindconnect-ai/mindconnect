@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.MediaType;
@@ -23,6 +22,7 @@ import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.api.service.file.FileView;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 
@@ -102,7 +102,7 @@ public class FileApiController {
     }
 
     /** Someone else's file answers as one that does not exist. */
-    private static NoSuchElementException notFound(String id) {
-        return new NoSuchElementException("There is no file " + id);
+    private static NotFoundException notFound(String id) {
+        return new NotFoundException("There is no file " + id);
     }
 }

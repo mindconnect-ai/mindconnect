@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -20,7 +21,6 @@ import ai.mindconnect.agent.tools.usermemory.ScopedOwnMemoryService;
 import ai.mindconnect.agent.tools.usermemory.UserMemoryService;
 import org.junit.jupiter.api.Test;
 
-import java.util.NoSuchElementException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -64,12 +64,12 @@ class MemoryApiControllerTest {
         memory.write(NewMemory.of(ALICE, "travel", MemoryType.PROJECT, "Egencia")
                 .withAgentId(SECRETARY).withContent("c"));
 
-        assertThatThrownBy(() -> controller.get("role", null)).isInstanceOf(NoSuchElementException.class);
-        assertThatThrownBy(() -> controller.delete("role", null)).isInstanceOf(NoSuchElementException.class);
+        assertThatThrownBy(() -> controller.get("role", null)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> controller.delete("role", null)).isInstanceOf(NotFoundException.class);
         assertThat(memory.read(BOB, "role")).isPresent();
 
         assertThatThrownBy(() -> controller.get("travel", null))
-                .as("an agent's entry is found only with its agent").isInstanceOf(NoSuchElementException.class);
+                .as("an agent's entry is found only with its agent").isInstanceOf(NotFoundException.class);
         assertThat(controller.get("travel", "secretary").getBody().description()).isEqualTo("Egencia");
         assertThat(controller.delete("travel", "secretary").getStatusCode().value()).isEqualTo(204);
         assertThat(memory.list(ALICE)).isEmpty();

@@ -11,6 +11,7 @@ import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.En
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService.Hit;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.EntitySelector;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
@@ -72,13 +73,13 @@ public class VectorStoreApiService {
 
     /**
      * @return empty when the store was not there after it was made
-     * @throws NoSuchElementException for a template that does not exist
+     * @throws NotFoundException for a template that does not exist
      */
     public Optional<VectorStoreDefinition> createStore(String name, String template) {
         if (name == null || name.isBlank()) throw DomainException.invalid("A store needs a name");
         VectorStoreService vectorStoreService = vectorStoreService();
         if (template != null && vectorStoreService.getTemplates().stream().noneMatch(t -> t.name().equals(template))) {
-            throw new NoSuchElementException("There is no vector store template '" + template + "'");
+            throw new NotFoundException("There is no vector store template '" + template + "'");
         }
         vectorStoreService.getOrCreate(name.trim(), VectorStoreSpec.of().withTemplate(template));
         return vectorStoreService.findDefinition(name.trim());
@@ -98,7 +99,7 @@ public class VectorStoreApiService {
 
     public void deleteIndex(String name) {
         if (editing().getIndexes().stream().noneMatch(index -> index.name().equals(name))) {
-            throw new NoSuchElementException("There is no index '" + name + "'");
+            throw new NotFoundException("There is no index '" + name + "'");
         }
         if (!vectorStoreService().deleteIndex(name)) {
             throw DomainException.invalid("The built-in index '" + name + "' was never redefined in this namespace");
@@ -123,7 +124,7 @@ public class VectorStoreApiService {
 
     public void removeEntry(String storeName, String entityId) {
         if (editing().removeMember(storeName, entityId) == 0) {
-            throw new NoSuchElementException("Store '" + storeName + "' lists no entry " + entityId);
+            throw new NotFoundException("Store '" + storeName + "' lists no entry " + entityId);
         }
     }
 

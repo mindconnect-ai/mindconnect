@@ -3,9 +3,9 @@ package ai.mindconnect.agent.management.vectorstore;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
@@ -15,7 +15,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
  * {@link VectorStoreService} and file store, which ask the access policy: an index is shown without its password
  * and saved keeping the stored one where none is given; a file enters a store, made on first use, through the
  * ingestion workflow its template names, else read and chunked directly. A store the caller may not read does not
- * exist ({@link NoSuchElementException}); what it may read but not change is refused as the store service refuses
+ * exist ({@link NotFoundException}); what it may read but not change is refused as the store service refuses
  * it. Without vector stores in the runtime every method throws {@link IllegalStateException}.
  */
 public interface VectorStoreEditingService {
@@ -41,7 +41,7 @@ public interface VectorStoreEditingService {
      * search it.
      *
      * @return a summary for people
-     * @throws IllegalArgumentException for no such file, or one the caller may not read
+     * @throws NotFoundException for no such file, or one the caller may not read
      */
     String ingest(String storeName, String fileId) throws IOException;
 
