@@ -175,6 +175,7 @@ ai.mindconnect.scope.TenantScope <- namespace-scope
 ai.mindconnect.user.plugin.UserRepositoryFactory <- users-pg
 ai.mindconnect.user.port.in.ApiTokenService <- users
 ai.mindconnect.user.port.in.NotificationService <- users
+ai.mindconnect.user.port.in.PreferenceService <- users
 ai.mindconnect.user.port.in.UserService <- users
 ai.mindconnect.user.port.in.UserToolService <- users
 ai.mindconnect.user.port.out.ApiTokenRepository <- users
@@ -182,7 +183,6 @@ ai.mindconnect.user.port.out.NotificationRepository <- users
 ai.mindconnect.user.port.out.PreferenceRepository <- users
 ai.mindconnect.user.port.out.UserRepository <- users
 ai.mindconnect.user.port.out.UserToolRepository <- users
-ai.mindconnect.user.service.PreferenceService <- users
 ai.mindconnect.vectorstore.plugin.VectorStorePersistence <- vector-stores-pg
 ai.mindconnect.vectorstore.port.in.VectorStoreService <- vector-stores
 ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repository
