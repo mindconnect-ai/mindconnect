@@ -75,3 +75,4 @@
 - **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).
 - **agents:** a vector store search takes `limit` (was `topK`); a message of `GET …/messages` no longer has the always-null `tokens` (`ManagedMessage.tokens()` is gone in Java too).
 - **agents:** voice answers a recording that could not be transcribed with `code: "failed"` (was `nothing_heard`, which stays for silence).
+- **agents:** every stream sends the one frame `{sequence?, turnId?, event: {type, …}}`: the user stream's frames are `{event: {type, sessionId, …}}` (were flat), a transcription job's `{sequence, event: {type, text?, language?, error?, code?}}` (were flat, the kind under `status` and as the SSE `event:` name, which no stream sets any more). A transcription job answers `durationMillis`, `createdAt` and with `error` its `code` (were `durationSeconds`, `submittedAt`); its path is `/api/transcriptions/{id}`.

@@ -486,19 +486,20 @@ curl -N "http://localhost:8080/api/users/me/stream"
 ```
 
 The path names the caller: `me`, or the caller's own user id. Any other user
-answers 404. The first frame is `{"type":"attached"}`; from then on every
-frame is one JSON object with a `type` and the `sessionId` it is about:
+answers 404. Its frames have the shape of every stream's, without a
+`sequence` since nothing is replayed: the first is `{"event":{"type":"attached"}}`,
+from then on each `event` has a `type` and the `sessionId` it is about:
 
 | type | carries |
 |---|---|
 | `session_started` | `agentId`, `sessionType` — a top-level session was opened (sub-agent sessions do not announce themselves); `sessionType` is `chat` for a chat and another word for a session a feature opened for itself, which a chat history leaves out |
 | `session_titled` | `title` — the session was renamed, or got its generated title after the first exchange |
-| `session_status` | `status` — what goes on in the session and every session beneath it now: `BUSY` (something works, also beside a call that asks already), `NEEDS_APPROVAL` (nothing works and a tool call waits for an approval), `NEEDS_INPUT` (nothing works and a question waits for the user's answer) or `IDLE`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
+| `session_status` | `status` — what goes on in the session and every session beneath it now: `busy` (something works, also beside a call that asks already), `needs_approval` (nothing works and a tool call waits for an approval), `needs_input` (nothing works and a question waits for the user's answer) or `idle`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
 | `session_deleted` | — |
 
 What a turn says is not here, and neither is what it asks. A client that
-sees a session turn `BUSY` attaches to that session's stream if it shows it,
-and updates a badge if not; one that sees `NEEDS_APPROVAL` or `NEEDS_INPUT` reads the question from
+sees a session turn `busy` attaches to that session's stream if it shows it,
+and updates a badge if not; one that sees `needs_approval` or `needs_input` reads the question from
 `GET /api/sessions/{id}/interruptions`.
 
 The stream tells what changes from the moment it is attached; nothing is
@@ -677,15 +678,15 @@ The answer is `202` with everything needed to follow the job:
   "status": "queued",
   "resultUrl": "/api/transcriptions/task_774c0642-…",
   "streamUrl": "/api/transcriptions/task_774c0642-…/stream",
-  "text": null, "language": null, "durationSeconds": null,
-  "inputTokens": 0, "outputTokens": 0, "error": null,
+  "text": null, "language": null, "durationMillis": null,
+  "inputTokens": 0, "outputTokens": 0, "error": null, "code": null,
   "fileId": "file-cbec6f35da40…",
   "fileUrl": "/api/files/file-cbec6f35da40…",
-  "submittedAt": null, "endedAt": null
+  "createdAt": null, "endedAt": null
 }
 ```
 
-- **`model`** names an LLM config of type `SPEECH_TO_TEXT`. An alias of that
+- **`model`** names an LLM config of type `speech_to_text`. An alias of that
   name is followed, so an operator decides what serves. Omitted, the config
   named `speech-to-text` does.
 - **`language`** and **`prompt`** are optional: the ISO-639-1 code of what is
@@ -699,15 +700,17 @@ seconds is the cap). Running out is not an error: the answer is then the job
 as it stands, and the caller asks again.
 
 **Streaming.** `GET /api/transcriptions/{id}/stream` is Server-Sent Events
-of the job — `status` one of `queued`, `running`, `delta`, `completed`, `failed`, `cancelled`
-(a job waiting on other tasks is `queued`):
+of the job, in the frames of every stream: `{sequence, event}`, the `event`'s
+`type` one of `queued`, `running`, `delta`, `completed`, `failed`, `cancelled`
+(a job waiting on other tasks is `queued`); a `failed` one carries `error` and
+`code: "failed"`:
 
 ```
-event:queued    data:{"sequence":1,"status":"queued"}
-event:running   data:{"sequence":2,"status":"running"}
-event:delta     data:{"sequence":3,"status":"delta","text":"The"}
-event:delta     data:{"sequence":4,"status":"delta","text":" quick"}
-event:completed data:{"sequence":5,"status":"completed","text":"The quick brown fox …"}
+data:{"sequence":1,"event":{"type":"queued"}}
+data:{"sequence":2,"event":{"type":"running"}}
+data:{"sequence":3,"event":{"type":"delta","text":"The"}}
+data:{"sequence":4,"event":{"type":"delta","text":" quick"}}
+data:{"sequence":5,"event":{"type":"completed","text":"The quick brown fox …"}}
 ```
 
 A `delta` carries a fragment, not the whole: append them as they come. How
