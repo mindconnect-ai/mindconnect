@@ -74,3 +74,4 @@
 - **agents:** `/v1`: an `interruption_request` names its tool `name` (was `toolName`); a file's `created_at` is when it was stored (was the time of the request), and its content is served with `X-Content-Type-Options: nosniff`.
 - **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).
 - **agents:** a vector store search takes `limit` (was `topK`); a message of `GET …/messages` no longer has the always-null `tokens` (`ManagedMessage.tokens()` is gone in Java too).
+- **agents:** voice answers a recording that could not be transcribed with `code: "failed"` (was `nothing_heard`, which stays for silence).

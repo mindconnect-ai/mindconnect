@@ -346,7 +346,7 @@ public final class VoiceConversation {
         try {
             text = input.transcribed(context, sessionId, turnLabel, language(), voiceSetting.speechToText());
         } catch (RuntimeException e) {
-            output.send(new VoiceEvent.Error("Could not transcribe: " + e.getMessage(), Code.NOTHING_HEARD));
+            output.send(new VoiceEvent.Error("Could not transcribe: " + e.getMessage(), Code.FAILED));
             return null;
         }
         if (text == null || text.isBlank()) {
