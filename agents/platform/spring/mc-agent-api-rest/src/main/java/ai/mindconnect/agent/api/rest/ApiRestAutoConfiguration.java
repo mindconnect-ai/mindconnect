@@ -37,6 +37,7 @@ import io.swagger.v3.oas.models.media.StringSchema;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.api.rest.controller.ApiErrorResolver;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -48,7 +49,7 @@ import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 /**
  * Brings the REST API up wherever this jar is on the classpath, so a host needs nothing but the dependency: its
  * controllers and advice, the 401 of a request without a caller ({@link RequestCaller}), cross-origin calls
- * ({@code mindconnect.cors.allowed-origins}, every origin by default, the session cookie only for named origins), and
+ * ({@code mindconnect.cors.allowed-origins}, none by default, the session cookie only for named origins), and
  * how it writes the runtime's types: a message and its parts as a session file keeps them, a path as the plain path,
  * an enum value in lower snake case ({@link WireJson}) — in the bodies of its own controllers alone.
  */
@@ -73,7 +74,7 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     private final List<String> allowedOrigins;
 
     public ApiRestAutoConfiguration(ScopeSupplier scope,
-                                    @Value("${mindconnect.cors.allowed-origins:*}") String allowedOrigins) {
+                                    @Value("${mindconnect.cors.allowed-origins:}") String allowedOrigins) {
         this.scope = scope;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
@@ -166,12 +167,23 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         resolvers.add(new RequestCaller.Resolver(scope));
     }
 
+    /**
+     * Cross-origin calls only from the origins set: unset, a browser reaches the API from the host's own origin
+     * alone. {@link ApiVersionController#PATH} answers every origin, mapped first because the first matching
+     * mapping wins: a client asks it before it knows whether it may call anything else.
+     */
     @Override
     public void addCorsMappings(CorsRegistry registry) {
-        List<String> origins = allowedOrigins.isEmpty() ? List.of("*") : allowedOrigins;
-        boolean anyOrigin = origins.contains("*");
+        registry.addMapping(ApiVersionController.PATH)
+                .allowedOriginPatterns("*")
+                .allowedMethods("GET")
+                .maxAge(3600);
+        if (allowedOrigins.isEmpty()) {
+            return;
+        }
+        boolean anyOrigin = allowedOrigins.contains("*");
         registry.addMapping("/**")
-                .allowedOriginPatterns(origins.toArray(String[]::new))
+                .allowedOriginPatterns(allowedOrigins.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
                 .allowedHeaders("*")
                 .allowCredentials(!anyOrigin)

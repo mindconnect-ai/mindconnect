@@ -44,7 +44,8 @@ and on every host that serves the API. A client asks it before anything else:
 protocol. It rises only when a release breaks the API for an existing client —
 a path, field or frame removed or renamed, a meaning changed — and stays when
 something is added. A server without this endpoint (0.8.4 and earlier) speaks
-`1`. Only `GET` is open; the rest of the API asks for sign-in as before.
+`1`. Only `GET` is open; the rest of the API asks for sign-in as before. A page
+of any origin may read it, whatever `mindconnect.cors.allowed-origins` says.
 
 ## Agents and sessions
 
@@ -317,7 +318,9 @@ An answer nothing waits for, or of another kind than its question, is a 400
 with an `invalid_request_error`; the question of the wrong kind stays open.
 
 A browser app on another origin may call this API, like every REST endpoint
-here: `mindconnect.cors.allowed-origins` (default `*`) says which origins.
+here, once `mindconnect.cors.allowed-origins` names its origin
+(`MINDCONNECT_CORS_ALLOWED_ORIGINS=https://a.example,https://b.example`); unset,
+only pages of the server's own origin may.
 
 ## Chat
 

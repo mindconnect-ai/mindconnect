@@ -23,9 +23,6 @@ logging:
     ai.mindconnect.llm.wire: INFO
     ai.mindconnect.agent.tool: DEBUG
     org.springframework: INFO
-    org.springframework.security: DEBUG
-    org.springframework.security.oauth2.client: TRACE
-    org.springframework.security.web.authentication: TRACE
 
 mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
