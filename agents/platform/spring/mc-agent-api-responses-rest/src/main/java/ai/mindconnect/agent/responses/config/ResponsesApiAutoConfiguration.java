@@ -36,7 +36,7 @@ import java.util.Optional;
 @AutoConfiguration(after = ApiRestAutoConfiguration.class)
 @ConditionalOnWebApplication
 @ComponentScan(basePackages = "ai.mindconnect.agent.responses.controller")
-public class ResponsesApiConfiguration {
+public class ResponsesApiAutoConfiguration {
 
     /**
      * The agent that answers when {@code model} names an llm-config rather

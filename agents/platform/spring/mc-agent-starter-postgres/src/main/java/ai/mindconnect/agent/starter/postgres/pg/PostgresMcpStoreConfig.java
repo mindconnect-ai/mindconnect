@@ -20,7 +20,7 @@ import ai.mindconnect.plugin.setting.SharedSetting;
  * The in-process MCP gateway's registrations and discovery cache, per namespace, in the runtime's database.
  * A namespace's registration files, below the runtime's data directory, are imported the first time it is used,
  * and kept. Imported by
- * {@code PostgresPersistenceConfig}, which applies only under Postgres persistence.
+ * {@code PostgresPersistenceAutoConfiguration}, which applies only under Postgres persistence.
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnClass(name = "ai.mindconnect.mcp.gateway.adapter.pg.PgMcpStoreFactory")

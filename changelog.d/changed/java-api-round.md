@@ -59,3 +59,6 @@
   found with `agentManagement().findAgentByName(name)`.
 - **agents:** `VectorStoreService` lists named like the other services: `findDefinitions`, `findTemplates`,
   `findIndexes`, `findStoresListing` → `getDefinitions`, `getTemplates`, `getIndexes`, `getStoresListing`.
+- **agents:** auto-configurations named `…AutoConfiguration`: `PostgresPersistenceConfig` →
+  `PostgresPersistenceAutoConfiguration`, `ResponsesApiConfiguration` → `ResponsesApiAutoConfiguration`
+  (update `afterName`/`excludeName` strings).

@@ -197,7 +197,7 @@ class PostgresPropertyKeysTest {
 
     private ApplicationContextRunner runner(String... properties) {
         return new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(PostgresPersistenceConfig.class, SessionAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class))
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=starter-property-keys-test",
