@@ -19,6 +19,8 @@ import ai.mindconnect.workflow.spi.SpiWorkflowContextFactory;
 import ai.mindconnect.workflow.execution.WorkflowEventListener;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
 import ai.mindconnect.workflow.execution.WorkflowResult;
+import ai.mindconnect.workflow.run.WorkflowRunRequest;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -39,82 +41,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * keeps mutating as later steps run, and a {@link StepInstance} would keep its
  * context's script engines alive for as long as the run is retained.
  */
-public class WorkflowRunService {
+public class WorkflowRunService implements WorkflowRunner {
 
     /** Read-only here: used to check whether a step name exists in the definition. */
     private static final WorkflowMutator MUTATOR = new WorkflowMutator();
-
-    /**
-     * One variable as the scope tree shows it.
-     *
-     * @param entries for a map or a collection, its members as their own
-     *                snapshots, so the tree can nest them instead of printing
-     *                one enormous line. Empty for scalars.
-     */
-    public record VarSnapshot(String name, String type, String value, List<VarSnapshot> entries) {
-
-        static VarSnapshot scalar(String name, String type, String value) {
-            return new VarSnapshot(name, type, value, List.of());
-        }
-
-        public boolean hasEntries() {
-            return entries != null && !entries.isEmpty();
-        }
-    }
-
-    /**
-     * A {@link VariableScope}, shaped like the runtime type: a flattened map would
-     * hide the level a variable lives on and any shadowing.
-     *
-     * @param parentScope {@code null} at the root (the workflow's own scope)
-     */
-    public record ScopeSnapshot(String name, List<VarSnapshot> variables, ScopeSnapshot parentScope) {}
-
-    /** One log line emitted by a step. */
-    public record LogLine(String level, String message) {}
-
-    /**
-     * One executed step, linked back to the source step by name.
-     *
-     * @param index        position in the run's flat list — how the UI addresses
-     *                     this entry, since the same step can run many times
-     *                     (once per for-each iteration)
-     * @param ref          the step's name, when it is a step the editor can open;
-     *                     null for the workflow itself and for blocks the engine
-     *                     mints at runtime, which exist only in the run
-     * @param children     what this step ran inside itself, in execution order
-     * @param scope        the step's scope as it stood when the step finished
-     * @param instanceJson the step instance's own state, without the runtime collaborators
-     */
-    public record RunEntry(int index, String ref, String type, String name, String state,
-                           String result, String error, String assignedVar,
-                           long startTime, long endTime, long durationInMs,
-                           List<LogLine> logs, ScopeSnapshot scope, String instanceJson,
-                           List<RunEntry> children) {}
 
     /** What a step's event callback captured, before the tree is assembled. */
     private record Captured(String ref, String type, String name, String state,
                             String result, String error, String assignedVar,
                             long startTime, long endTime, long durationInMs,
                             List<LogLine> logs, ScopeSnapshot scope, String instanceJson) {}
-
-    /** How a run ended; {@code HALTED} is a deliberate suspension, not a failure. */
-    public enum Outcome { SUCCESS, HALTED, ERROR }
-
-    /**
-     * The outcome of a run plus the per-step trace.
-     *
-     * @param roots      the trace as a tree, nested as the steps ran
-     * @param steps      the same entries, flattened in execution order; the UI
-     *                   addresses an entry by its index in <em>this</em> list
-     * @param scope      the workflow-level variables as the run left them
-     * @param instanceId set only when the instance was written out
-     */
-    public record RunReport(Outcome outcome, String result, String error,
-                            List<RunEntry> roots, List<RunEntry> steps, ScopeSnapshot scope,
-                            String instanceId) {
-        public boolean success() { return outcome == Outcome.SUCCESS; }
-    }
 
     /** Where a suspended run is written so it can be picked up later. May be null. */
     private final WorkflowInstanceRepository workflowInstanceRepository;
@@ -150,31 +86,27 @@ public class WorkflowRunService {
     }
 
     /**
-     * Runs {@code wf}, stored under {@code workflowId}, for {@code startedBy} ({@code null} for nobody), with a
-     * listener that observes the execution live ({@code null} for none). The steps find the stored id under
-     * {@link WorkflowContext#STORED_WORKFLOW_ID}; a kept run records both.
-     *
-     * @param persist keep the instance as history even when the run finishes.
-     *                A halted run is always written — the suspension would be
-     *                unreachable otherwise.
+     * Runs the request's workflow; the steps find the stored id under {@link WorkflowContext#STORED_WORKFLOW_ID},
+     * and a kept run records it and whom it was started for. A halted run is always kept, a finished one when
+     * the request says so.
      */
-    public RunReport run(String workflowId, String startedBy, WorkflowData wf, Map<String, Object> params,
-                         WorkflowEventListener extraListener, boolean persist) {
+    @Override
+    public RunReport run(WorkflowRunRequest request) {
+        String workflowId = request.workflowId();
+        WorkflowData wf = request.workflow();
         Recorder recorder = new Recorder(wf);
         // SPI factory wires every WorkflowConfigurer on the classpath — so the
         // json:, javascript:, … resolvers are all active during the run.
         WorkflowContextFactory factory = SpiWorkflowContextFactory.create(json);
         WorkflowExecutorService service = new WorkflowExecutorService(factory).withEnvironment(environment);
         service.addEventListener(recorder);
-        if (extraListener != null) {
-            service.addEventListener(extraListener);
-        }
+        request.listener().ifPresent(service::addEventListener);
 
-        Kept kept = new Kept(workflowId, startedBy, System.currentTimeMillis());
+        Kept kept = new Kept(workflowId, request.startedBy().orElse(null), System.currentTimeMillis());
         try {
-            return report(wf, service.executeWorkflow(wf, params == null ? Map.of() : params,
+            return report(wf, service.executeWorkflow(wf, request.params(),
                             workflowId == null ? Map.of() : Map.of(WorkflowContext.STORED_WORKFLOW_ID, workflowId)),
-                    recorder, null, kept, persist);
+                    recorder, null, kept, request.persist());
         } catch (Exception e) {
             return failed(e);
         }
@@ -552,7 +484,7 @@ public class WorkflowRunService {
     /** The depth and entry caps keep a runaway value from turning the dialog into a wall of text. */
     private static VarSnapshot snapshot(String name, Object value, int depth) {
         if (value == null) {
-            return VarSnapshot.scalar(name, "null", "null");
+            return new VarSnapshot(name, "null", "null", List.of());
         }
         String type = value.getClass().getSimpleName();
 
@@ -578,7 +510,7 @@ public class WorkflowRunService {
                     summary(i, "item" + (i == 1 ? "" : "s")), List.copyOf(entries));
         }
 
-        return VarSnapshot.scalar(name, type, RunInstanceJson.display(value));
+        return new VarSnapshot(name, type, RunInstanceJson.display(value), List.of());
     }
 
     private static String summary(int size, String noun) {

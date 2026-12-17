@@ -81,3 +81,4 @@
   `InterruptionAnswer.remember()` → `Optional<Remember>`, `approval(id, approved, boolean)` →
   `approval(id, approved, Optional<Remember>)`; `AnswerInterruptionRequest.Remember` is gone. Stored answers say
   `"remember": "session"`, as the wire does; a migration rewrites the stored `true`.
+- **workflow:** a host runs a stored workflow through the interface `WorkflowRunner` (`ai.mindconnect.workflow.run`, in `mc-workflow`): `run(WorkflowRunRequest.of(id, workflow).withParams(…).withStartedBy(user))` instead of `WorkflowRunService.run` with six positional parameters; the report types moved with it (`WorkflowRunner.RunReport`, `.Outcome`, …). `WorkflowRunService` implements it.

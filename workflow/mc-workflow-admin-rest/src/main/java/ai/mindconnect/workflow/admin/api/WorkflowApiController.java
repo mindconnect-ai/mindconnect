@@ -3,7 +3,6 @@ package ai.mindconnect.workflow.admin.api;
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.workflow.admin.run.WorkflowRunService;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
@@ -30,6 +29,7 @@ import java.util.Map;
 import ai.mindconnect.workflow.admin.run.RunThreadContext;
 import ai.mindconnect.workflow.execution.StepInstance;
 import ai.mindconnect.workflow.execution.WorkflowEventListener;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -179,7 +179,7 @@ public class WorkflowApiController {
         // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
-                WorkflowRunService.RunReport report = service.run(id, wf, params, progress, persist);
+                WorkflowRunner.RunReport report = service.run(id, wf, params, progress, persist);
                 emitter.send(SseEmitter
                         .event().name("result").data(
                                 workflowMapper.writeValueAsString(toResult(report)),
@@ -256,7 +256,7 @@ public class WorkflowApiController {
         return value.name().toLowerCase(Locale.ROOT);
     }
 
-    private static RunResult toResult(WorkflowRunService.RunReport report) {
+    private static RunResult toResult(WorkflowRunner.RunReport report) {
         return new RunResult(lower(report.outcome()), report.instanceId(),
                 report.result(), report.error());
     }

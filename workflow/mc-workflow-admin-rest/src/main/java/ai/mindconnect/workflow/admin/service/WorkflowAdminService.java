@@ -9,6 +9,8 @@ import ai.mindconnect.workflow.execution.WorkflowEventListener;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
+import ai.mindconnect.workflow.run.WorkflowRunRequest;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 
 import java.util.List;
 import java.util.Map;
@@ -110,10 +112,11 @@ public class WorkflowAdminService {
      * the REST API's runs alike. Persists the instance always on a halt, and on a finished run when
      * {@code persist} is set.
      */
-    public WorkflowRunService.RunReport run(String id, WorkflowData wf, Map<String, Object> params,
+    public WorkflowRunner.RunReport run(String id, WorkflowData wf, Map<String, Object> params,
                                             WorkflowEventListener extraListener, boolean persist) {
         runCheck.require(id);
-        return runService.run(id, runCheck.caller(), wf, params, extraListener, persist);
+        return runService.run(WorkflowRunRequest.of(id, wf).withParams(params).withStartedBy(runCheck.caller())
+                .withListener(extraListener).withPersist(persist));
     }
 
     /**
@@ -122,7 +125,7 @@ public class WorkflowAdminService {
      *
      * @throws NoSuchInstanceException for a run that may not be seen, or is of another workflow than {@code id}
      */
-    public WorkflowRunService.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
+    public WorkflowRunner.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                                                Map<String, Object> params,
                                                WorkflowEventListener extraListener) {
         runCheck.require(id);
@@ -132,13 +135,13 @@ public class WorkflowAdminService {
         return runService.resume(id, wf, snapshot, params, extraListener);
     }
 
-    public WorkflowRunService.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
+    public WorkflowRunner.RunReport resume(String id, WorkflowData wf, WorkflowInstanceSnapshot snapshot,
                                                Map<String, Object> params) {
         return resume(id, wf, snapshot, params, null);
     }
 
     /** The run a stored instance describes, rendered like the run that produced it. */
-    public WorkflowRunService.RunReport traceReport(WorkflowInstanceSnapshot snapshot) {
+    public WorkflowRunner.RunReport traceReport(WorkflowInstanceSnapshot snapshot) {
         return runService.traceReport(snapshot);
     }
 
