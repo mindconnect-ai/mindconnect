@@ -520,8 +520,8 @@ each frame in the [envelope](#chat) of the chat stream:
 A frame is a bare SSE `data:` line, without an `id:` or `event:` line — here and
 on the turn stream. So the stream resumes by `?lastSequence=` only; a `Last-Event-ID`
 header is not read. The user stream and a [transcription](#transcription) job's
-stream are written the same way; the `/v1` stream and a
-[workflow run's stream](#workflows) do name their `event:`.
+stream are written the same way, a [workflow run's stream](#workflows) too; the `/v1`
+stream does name its `event:`.
 
 A client that shows whole steps only attaches with `deltas=false` (the default
 is `true`): the stream then leaves out the `token` and `thinking` frames, a
@@ -926,14 +926,14 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `DELETE /api/llm-configs/{id}` | delete it, its prices too; 204, or 404 |
 | `GET /api/llm-configs/providers` | the providers a config can name — `provider` is the id a config names it by, such as `openai`; a stored config keeps `OPENAI`, and a provider of the application keeps its own id — each with its `additionalParams` |
 | `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers `{ok, text, error, inputTokens, outputTokens, durationMillis, finishReason}` — `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), left out where there is none |
-| `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one; where a caller's own `SKILL.md` lies on the server (`directory`) is never answered |
+| `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one; `directory`, where a caller's own `SKILL.md` lies on the server, is always `null` |
 | `GET /api/skills/{id}/markdown` | the skill as `SKILL.md`, `text/markdown` |
-| `GET /api/memories?agentId=` | the caller's memory entries; `agentId` an agent id or `shared`, all without it |
+| `GET /api/memories?agentId=` | the caller's memory entries; `agentId` an agent id or `shared` (lower case; `SHARED` is a 400 `invalid`), all without it |
 | `GET`, `DELETE /api/memories/{name}?agentId=` | one entry, of the shared memory without `agentId`; 404 when there is none |
 | `GET /api/vector-stores/templates`; `PUT`, `DELETE …/templates/{name}` | the templates a store is created from; `PUT` creates or replaces the one of that name |
 | `GET`, `POST /api/vector-stores/stores`; `GET`, `DELETE …/stores/{name}` | the stores; create one with `{name, template}` |
 | `GET /api/vector-stores/indexes`; `PUT`, `DELETE …/indexes/{name}` | the indexes the chunks are kept in; `PUT` creates or replaces the one of that name |
-| `POST /api/vector-stores/stores/{name}/ingest` | ingest a stored file, `{"fileId": …}`; answers `{fileId, summary}` |
+| `POST /api/vector-stores/stores/{name}/ingest` | ingest a stored file, `{"fileId": …}`; answers `{fileId, summary}`; 404 (`not_found`) for a file there is none of, 400 (`invalid`) for any other bad argument |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |
@@ -959,15 +959,15 @@ A run result is `{outcome, instanceId, result, error}`: `outcome` is `success`, 
 A stored run is `{instanceId, workflowName, workflowId, startedBy, status, startedAt, suspendedAt}`,
 its `status` `halted`, `finished` or `error`, the two times in epoch milliseconds.
 
-The run stream is not written in the [envelope](#chat) of the other streams. It names its SSE
-events: a `step` event when a step starts and when it ends — `state` is `running`, `finished` or
-`error`, the last with `error` — and one `result` event whose data is the run result, with which
-the stream ends:
+The run stream sends frames as every stream of `/api` does, `{"event": {"type": …}}`, without an SSE
+`event:` name and without a `sequence`: a `step` frame when a step starts and when it ends — `state` is
+`running`, `finished` or `error`, the last with `error` — and one `result` frame that carries the run
+result, with which the stream ends:
 
 ```
-event:step
-data:{"step":"greet","type":"assignvariables","state":"running"}
+data:{"event":{"type":"step","step":"greet","stepType":"assignvariables","state":"running"}}
 
-event:step
-data:{"step":"greet","type":"assignvariables","state":"finished"}
+data:{"event":{"type":"step","step":"greet","stepType":"assignvariables","state":"finished"}}
 ```
+
+The last frame is `{"event": {"type": "result", outcome, instanceId, result, error}}`.

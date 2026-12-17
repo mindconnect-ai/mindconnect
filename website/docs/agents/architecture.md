@@ -74,10 +74,11 @@ because that builder lives in a module of its own, apart from the runtime's API.
 
 The types of the Java API may grow in a minor release, and code written against them allows for it. An
 enum may get a value (`TurnStatus`, `PermissionMode`, `Remember`), a sealed type a case (`TurnStreamEvent`
-and the other event families, `ContentPart`, `ToolOutput`), a record a component (`ModelRequest`,
+and the other event families, `ContentPart`), a record a component (`ModelRequest`,
 `WorkflowRunRequest`). So a `switch` over an enum or a sealed type has a `default` branch, and a record is
 built with `of(…)` and `with…` where it has them and read through its accessors — not through its
-constructor or a deconstruction pattern.
+constructor or a deconstruction pattern. `ToolOutput` is closed: its three cases are all a tool call can
+end in, and a fourth comes only with a major release.
 
 `session.ask(message)` says the message, waits for the turn and returns
 the answer, as `turnService().ask(sessionId, message)` does by id. A turn that ends without one — it stops to ask, runs out of output

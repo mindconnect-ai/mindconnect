@@ -232,6 +232,9 @@ VectorStore uploads = vectorStores.getOrCreateChatStore(sessionId, Optional.of(u
 - `findChunks(within, text, offset, limit)` is one page of the members' chunks, among `within` only and
   containing `text`, both optional; `ChunkPage.total()` counts them all.
 - `findIndexedMembers()` lists the members as the index knows them.
+- `VectorStoreService.get(name)` reads a store and registers nothing: a name nobody registered answers an
+  empty store of the default template, since a chat's store is searched before its first upload.
+  `findDefinition(name)` tells a typo from an empty store.
 - `VectorStoreService.getOrCreateChatStore(chat, user)` returns a chat's upload store, made from the
   `chat-uploads` template and owned by `user`
   ([A chat's upload store belongs to its user](#a-chats-upload-store-belongs-to-its-user)).

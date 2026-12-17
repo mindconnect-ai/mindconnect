@@ -212,7 +212,10 @@ an unknown session or turn throws it where 0.8.4 threw `IllegalArgumentException
 namespace that does not exist (`NamespaceService`) too, and
 `AgentManagement.delete` of an unknown agent throws it as well. So do the calls that are new: a handle
 whose session or turn is gone, `openSession(agentId)` and `useAgent` for an unknown agent, and
-`VectorStoreService.get` for a store the caller may not read. `PluginRegistry.get` and
+`VectorStoreService.get` for a store the caller may not read (a name no store is registered under
+still answers the default template's store; `findDefinition(name)` tells a typo from an empty store). It is also
+thrown for an unknown file, attachment, memory entry, waiting message, vector-store template, index or
+entry, LLM config and MCP server; `BoundConnections.get` keeps `NoSuchElementException`. `PluginRegistry.get` and
 `ToolEnvironment.get` throw `IllegalStateException`: a missing service is a wiring error.
 
 `LlmConfig` is written with `LlmConfig.of(name, provider, model)` and its
@@ -483,6 +486,7 @@ What was renamed or removed:
 | `GET /api/llm-configs/providers`: `name` | `provider` |
 | `POST /api/llm-configs/{id}/test`: `errorMessage`, `durationMs`; `finishReason` `STOP`, `""` without one | `error`, `durationMillis`; `finishReason` `stop`, `tool_calls`, `length`, left out without one |
 | `/api/workflows`, `/api/workflow-instances`: a run's `outcome` `SUCCESS`, `HALTED`, `ERROR`; a stored run's `status` `HALTED`, `FINISHED`, `ERROR`; a streamed step's `state` `RUNNING`, `FINISHED`, `ERROR` | `success`, `halted`, `error`; `halted`, `finished`, `error`; `running`, `finished`, `error` |
+| `POST /api/workflows/{id}/run/stream`: SSE events named `step` and `result`, each with a flat body (`{step, type, state, error?}`, the run result) | no `event:` name; `{event: {type: "step", step, stepType, state, error?}}` and a last `{event: {type: "result", outcome, instanceId, result, error}}` |
 | `/api/workflows`, `/api/workflow-instances`: a refusal without a body; resuming a run that is not halted, or whose workflow is gone, 409 | `{error, code}`; 400 `invalid` for a run that is not halted, 404 `not_found` when its workflow is gone |
 | `/v1/responses`: `incomplete_details.reason` `max_tool_calls` for the agent's round cap | `max_rounds` |
 | `/v1/responses`: an unknown `conversation` or `previous_response_id` starts a new session | 404 `invalid_request_error` with `param` naming it, also for one that is not the caller's |
