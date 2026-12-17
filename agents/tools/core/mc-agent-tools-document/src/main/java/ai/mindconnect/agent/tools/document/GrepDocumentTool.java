@@ -73,13 +73,13 @@ public class GrepDocumentTool implements Tool {
                                 "type", "string",
                                 "description", "Regex pattern (Java syntax). Case-insensitive by default."
                         ),
-                        "context_lines", Map.of(
+                        "context", Map.of(
                                 "type", "integer",
                                 "description", "Lines of context above and below each match. Default 2, max 10."
                         ),
-                        "case_sensitive", Map.of(
+                        "ignore_case", Map.of(
                                 "type", "boolean",
-                                "description", "Set true to make matching case-sensitive. Default false."
+                                "description", "Set false to make matching case-sensitive. Default true."
                         )
                 ),
                 "required", new String[]{"path", "pattern"}
@@ -99,8 +99,10 @@ public class GrepDocumentTool implements Tool {
 
         String relative = rawPath.toString();
         String patternStr = rawPattern.toString();
-        int contextLines = parseContextLines(arguments.get("context_lines"));
-        boolean caseSensitive = parseBool(arguments.get("case_sensitive"), false);
+        // context_lines and case_sensitive are the names of before 0.9.0, still in agent files and workflow steps.
+        int contextLines = parseContextLines(arguments.getOrDefault("context", arguments.get("context_lines")));
+        boolean caseSensitive = arguments.get("ignore_case") != null ? !parseBool(arguments.get("ignore_case"), true)
+                : parseBool(arguments.get("case_sensitive"), false);
 
         Path target = roots.resolve(relative).orElse(null);
         if (target == null) return roots.outsideError(relative);

@@ -66,7 +66,7 @@ class PgToolNamesMigrationTest {
         sql.update("INSERT INTO mc_workflow VALUES ('local', 'w1', ?::jsonb)",
                 "{\"steps\": [{\"type\": \"toolcall\", \"tool\": \"read_document_section\"}]}");
 
-        assertThat(migration("local").migrate()).isEqualTo("Renamed tools in 1 session(s), 1 managed agent(s), "
+        assertThat(migration("local").migrate()).isEqualTo("Renamed tools and parameters in 1 session(s), 1 managed agent(s), "
                 + "1 skill(s), 1 workflow(s) and the settings of 0 tool(s)");
 
         assertThat(holds("mc_session WHERE namespace = ? AND id = ?", "{\"id\": \"s1\", \"metadata\": "
@@ -79,7 +79,7 @@ class PgToolNamesMigrationTest {
                 .isTrue();
         assertThat(holds("mc_workflow WHERE partition_key = ? AND id = ?",
                 "{\"steps\": [{\"type\": \"toolcall\", \"tool\": \"document_section_read\"}]}", "local", "w1")).isTrue();
-        assertThat(migration("local").migrate()).as("a second run").startsWith("Renamed tools in 0 session(s), "
+        assertThat(migration("local").migrate()).as("a second run").startsWith("Renamed tools and parameters in 0 session(s), "
                 + "0 managed agent(s), 0 skill(s), 0 workflow(s)");
     }
 
@@ -92,12 +92,12 @@ class PgToolNamesMigrationTest {
         InstallationToolNamesMigration migration = new InstallationToolNamesMigration(
                 new PgStoredDocuments(sql, ScopeSupplier.withHome(new Namespace("local"))), new PgNamespaceDocuments(sql));
 
-        assertThat(migration.migrate()).isEqualTo("Renamed tools in 1 user tool(s) and the grants of 1 namespace(s)");
+        assertThat(migration.migrate()).isEqualTo("Renamed tools and parameters in 1 user tool(s) and the grants of 1 namespace(s)");
 
         assertThat(holds("mc_user_tool WHERE id = ?", "{\"id\": \"u1\", \"toolName\": \"document_grep\"}", "u1")).isTrue();
         assertThat(holds("mc_namespace WHERE id = ?",
                 "{\"id\": \"sales\", \"grants\": [{\"kind\": \"TOOL\", \"name\": \"document_read\"}]}", "sales")).isTrue();
         assertThat(migration.migrate()).as("a second run")
-                .isEqualTo("Renamed tools in 0 user tool(s) and the grants of 0 namespace(s)");
+                .isEqualTo("Renamed tools and parameters in 0 user tool(s) and the grants of 0 namespace(s)");
     }
 }

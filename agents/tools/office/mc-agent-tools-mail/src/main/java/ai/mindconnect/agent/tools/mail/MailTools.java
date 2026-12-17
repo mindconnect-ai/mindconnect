@@ -325,7 +325,7 @@ final class MailTools {
                         "folder", string("The folder it was listed in; the inbox when omitted."),
                         "id", string("The message id from " + LIST + "."),
                         "max_chars", integer("How much of the text, at most " + MAX_CHARS
-                                + " (default " + DEFAULT_CHARS + ")."))),
+                                + " (default " + DEFAULT_CHARS + ").")), "id"),
                 args -> {
                     ConnectedMailbox box = accounts.one(args);
                     String id = required(args, "id");

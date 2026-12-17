@@ -66,6 +66,30 @@ class DocumentSectionToolsTest {
     }
 
     @Test
+    void documentReadWithoutAPageRangeReadsFromTheFirstPage() {
+        String text = new ReadDocumentTool(dir, new DocumentReader()).execute(Map.of("path", "spec.docx"));
+
+        assertThat(text).contains("[page 1]").contains("Preamble text").doesNotContain("Error").doesNotContain("Note:");
+        assertThat((String[]) new ReadDocumentTool(dir, new DocumentReader()).definition().parametersSchema().get("required"))
+                .containsExactly("path");
+    }
+
+    @Test
+    void documentGrepIgnoresCaseUnlessToldNotToAndStillReadsTheFormerParameterNames() {
+        GrepDocumentTool grep = new GrepDocumentTool(dir, new DocumentReader());
+
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line"))).contains("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line", "ignore_case", false)))
+                .doesNotContain("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line", "case_sensitive", true)))
+                .doesNotContain("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "details", "context", 0)))
+                .contains("The details.").doesNotContain("Intro line two.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "details", "context_lines", 0)))
+                .doesNotContain("Intro line two.");
+    }
+
+    @Test
     void docxWithoutStylesFallsBackToBoldSizeHeuristic() throws Exception {
         // Real-world templates often skip heading styles entirely: headings are
         // just bold paragraphs with a larger font. Body text stays 11pt.

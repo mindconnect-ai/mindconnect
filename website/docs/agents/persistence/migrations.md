@@ -43,7 +43,14 @@ it changes anything.
   `read_document_section` → `document_section_read`, `grep_document` → `document_grep`) wherever a
   namespace names them: the tool bindings and instructions of managed agents and of each session's copy
   of its agent, a session's approved and switched-on tools, a skill's tools, a workflow's tool call
-  steps and inline agents, and the tool settings (`system/tool-settings.json`).
+  steps and inline agents, and the tool settings (`system/tool-settings.json`). It renames the parameters
+  of 0.9.0 the same way — in a binding's fixed and required parameters, a tool call step's arguments, the
+  parameter texts of the tool settings and the fixed parameters of a user tool: `createLinkList` →
+  `create_link_list` (`web_read`, `web_read_browser`), `max_results` → `limit` (`web_search`), `top_k` →
+  `limit` (`vector_search`), `context_lines` → `context` and `case_sensitive` → `ignore_case`
+  (`document_grep`, the value turned round; the parameter text of `case_sensitive` is dropped). The tools
+  still read the former names, for agent files on disk and arguments written as text with a `${…}` in a
+  value, which the migration leaves.
   `tools-and-parameters-renamed-installation` does the same for the tools users keep (`mc_user_tool`,
   `system/user-tools/`) and for namespace grants on one tool; a grant on a pattern is left as written.
   The messages of a session keep the name a tool was called by, and the setting `tools.disabled` is

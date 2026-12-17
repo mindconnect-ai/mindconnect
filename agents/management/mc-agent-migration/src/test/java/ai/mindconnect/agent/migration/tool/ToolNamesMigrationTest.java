@@ -87,7 +87,7 @@ class ToolNamesMigrationTest {
         settings.save("web_read", new ToolSettings(null, "Reads.", Map.of(), null));
         write("other/managed-agents/a1.json", "{\"id\": \"a1\", \"definition\": " + agent + "}");
 
-        assertThat(migration(settings).migrate()).isEqualTo("Renamed tools in 1 session(s), 1 managed agent(s), "
+        assertThat(migration(settings).migrate()).isEqualTo("Renamed tools and parameters in 1 session(s), 1 managed agent(s), "
                 + "1 skill(s), 1 workflow(s) and the settings of 1 tool(s)");
 
         assertThat(read("local/sessions/s1/runtime-session.json")).isEqualTo(json.readTree(
@@ -106,8 +106,47 @@ class ToolNamesMigrationTest {
         assertThat(read("other/managed-agents/a1.json").toString()).as("another namespace waits for its own run")
                 .contains("read_document");
 
-        assertThat(migration(settings).migrate()).as("a second run").isEqualTo("Renamed tools in 0 session(s), "
+        assertThat(migration(settings).migrate()).as("a second run").isEqualTo("Renamed tools and parameters in 0 session(s), "
                 + "0 managed agent(s), 0 skill(s), 0 workflow(s) and the settings of 0 tool(s)");
+    }
+
+    @Test
+    void the_renamed_parameters_take_their_new_names_and_a_turned_round_one_its_value_turned_round() throws Exception {
+        write("local/managed-agents/a1.json", """
+                {"id": "a1", "definition": {"name": "reader", "tools": [
+                  {"name": "grep_document", "metadata": {"overrides": {"fixedParameters": {"case_sensitive": true,
+                   "context_lines": 0}, "requiredParameters": ["pattern", "context_lines"]}}},
+                  {"name": "links", "metadata": {"overrides": {"tool": "web_read",
+                   "fixedParameters": {"createLinkList": true}}}},
+                  {"name": "file_read", "metadata": {"overrides": {"fixedParameters": {"context_lines": 1}}}}]}}""");
+        write("local/workflows/w1.json", """
+                {"id": "w1", "steps": [
+                 {"type": "toolcall", "tool": "web_search", "arguments": "{\\"query\\": \\"owls\\", \\"max_results\\": 3}"},
+                 {"type": "toolcall", "tool": "vector_search", "argumentValues": {"query": "${q}", "top_k": 4}},
+                 {"type": "toolcall", "tool": "web_search", "arguments": "{\\"query\\": ${q}, \\"max_results\\": 3}"}]}""");
+        FileToolRepository settings = new FileToolRepository(data, json, SCOPE);
+        settings.save("grep_document", new ToolSettings(null, null,
+                Map.of("case_sensitive", "Case matters.", "context_lines", "Lines around."), null));
+        write("system/user-tools/u1.json", """
+                {"id": "u1", "userId": "ada", "toolName": "web_search", "params": {"max_results": 2}}""");
+
+        migration(settings).migrate();
+        installationMigration().migrate();
+
+        assertThat(read("local/managed-agents/a1.json").get("definition").get("tools")).isEqualTo(json.readTree("""
+                [{"name": "document_grep", "metadata": {"overrides": {"fixedParameters": {"ignore_case": false,
+                   "context": 0}, "requiredParameters": ["pattern", "context"]}}},
+                 {"name": "links", "metadata": {"overrides": {"tool": "web_read",
+                   "fixedParameters": {"create_link_list": true}}}},
+                 {"name": "file_read", "metadata": {"overrides": {"fixedParameters": {"context_lines": 1}}}}]"""));
+        assertThat(read("local/workflows/w1.json").get("steps")).isEqualTo(json.readTree("""
+                [{"type": "toolcall", "tool": "web_search", "arguments": "{\\"query\\":\\"owls\\",\\"limit\\":3}"},
+                 {"type": "toolcall", "tool": "vector_search", "argumentValues": {"query": "${q}", "limit": 4}},
+                 {"type": "toolcall", "tool": "web_search", "arguments": "{\\"query\\": ${q}, \\"max_results\\": 3}"}]"""));
+        assertThat(settings.getSettings("document_grep").parameterDescriptions())
+                .as("the text of a parameter whose meaning turned round goes").isEqualTo(Map.of("context", "Lines around."));
+        assertThat(read("system/user-tools/u1.json").get("params")).isEqualTo(json.readTree("{\"limit\": 2}"));
+        assertThat(migration(settings).migrate()).as("a second run").contains("in 0 session(s), 0 managed agent(s)");
     }
 
     @Test
@@ -133,7 +172,7 @@ class ToolNamesMigrationTest {
                  {"kind": "AGENT", "name": "read_document", "grantees": ["group:sales"]}]}""");
 
         assertThat(installationMigration().migrate())
-                .isEqualTo("Renamed tools in 1 user tool(s) and the grants of 1 namespace(s)");
+                .isEqualTo("Renamed tools and parameters in 1 user tool(s) and the grants of 1 namespace(s)");
 
         assertThat(read("system/user-tools/u1.json")).isEqualTo(json.readTree("""
                 {"id": "u1", "userId": "ada", "toolName": "document_grep", "members": {"document_read": {"enabled": false}}}"""));
@@ -142,7 +181,7 @@ class ToolNamesMigrationTest {
                  {"kind": "TOOL", "name": "*_document", "grantees": ["group:sales"]},
                  {"kind": "AGENT", "name": "read_document", "grantees": ["group:sales"]}]}"""));
         assertThat(installationMigration().migrate()).as("a second run")
-                .isEqualTo("Renamed tools in 0 user tool(s) and the grants of 0 namespace(s)");
+                .isEqualTo("Renamed tools and parameters in 0 user tool(s) and the grants of 0 namespace(s)");
     }
 
     @Test

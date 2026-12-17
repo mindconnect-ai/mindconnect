@@ -84,9 +84,11 @@ class WebReadToolTest {
 
     @Test
     void the_link_list_is_shown_only_when_asked_for() {
-        String text = tool().execute(Map.of("url", url("/page.html"), "createLinkList", true));
+        String text = tool().execute(Map.of("url", url("/page.html"), "create_link_list", true));
 
         assertThat(text).contains("## Links found on this page").contains("- [CHF 249](" + url("/pro") + ")");
+        assertThat(tool().execute(Map.of("url", url("/page.html"), "createLinkList", true)))
+                .as("the name of before 0.9.0").contains("## Links found on this page");
     }
 
     @Test

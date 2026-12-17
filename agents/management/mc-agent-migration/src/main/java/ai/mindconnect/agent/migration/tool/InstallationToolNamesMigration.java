@@ -10,9 +10,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The renamed tools under their new names where the installation names them, beside every namespace: the tools
- * users keep in their own account, and the grants of a namespace on one tool. A grant on a pattern, such as
- * {@code *_document}, is left as it was written.
+ * The renamed tools and parameters under their new names where the installation names them, beside every
+ * namespace: the tools users keep in their own account with their fixed parameters, and the grants of a
+ * namespace on one tool. A grant on a pattern, such as {@code *_document}, is left as it was written.
  */
 public final class InstallationToolNamesMigration implements Migration {
 
@@ -49,11 +49,12 @@ public final class InstallationToolNamesMigration implements Migration {
                 granted++;
             }
         }
-        return "Renamed tools in " + tools + " user tool(s) and the grants of " + granted + " namespace(s)";
+        return "Renamed tools and parameters in " + tools + " user tool(s) and the grants of " + granted + " namespace(s)";
     }
 
     static boolean userTool(ObjectNode tool) {
         boolean changed = ToolRenames.renamed(tool, "toolName");
+        changed |= ToolRenames.parameterValues(tool.path("toolName").asText(), tool.get("params"));
         return ToolRenames.keys(tool.get("members")) | changed;
     }
 

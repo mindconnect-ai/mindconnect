@@ -55,7 +55,8 @@ public class ReadDocumentTool implements Tool {
                "Reads a specific page range from a long document (PDF or Word .docx). Returns " +
                "the text with `[page N]` markers so you can cite exact pages back to the user.\n" +
                "Always use `document_outline` FIRST to see how many pages exist and where the " +
-               "section you want is. Then call this with `from_page` and `to_page`.\n" +
+               "section you want is. Then call this with `from_page` and `to_page`; without them it reads " +
+               "from the first page as far as the cap allows.\n" +
                "Output is capped at ~25k tokens per call — request a smaller range if needed.", Map.of(
                 "type", "object",
                 "properties", Map.of(
@@ -65,14 +66,14 @@ public class ReadDocumentTool implements Tool {
                         ),
                         "from_page", Map.of(
                                 "type", "integer",
-                                "description", "First page to include (1-based, inclusive)."
+                                "description", "First page to include (1-based, inclusive). Default 1."
                         ),
                         "to_page", Map.of(
                                 "type", "integer",
-                                "description", "Last page to include (1-based, inclusive)."
+                                "description", "Last page to include (1-based, inclusive). Default the last page."
                         )
                 ),
-                "required", new String[]{"path", "from_page", "to_page"}
+                "required", new String[]{"path"}
         ));
     }
 
@@ -86,8 +87,9 @@ public class ReadDocumentTool implements Tool {
         if (rawPath == null || rawPath.toString().isBlank()) {
             return "Error: path is required";
         }
-        Integer from = parseIntArg(arguments.get("from_page"));
-        Integer to = parseIntArg(arguments.get("to_page"));
+        Integer from = arguments.get("from_page") == null ? Integer.valueOf(1) : parseIntArg(arguments.get("from_page"));
+        Integer to = arguments.get("to_page") == null ? Integer.valueOf(Integer.MAX_VALUE)
+                : parseIntArg(arguments.get("to_page"));
         if (from == null || to == null) {
             return "Error: from_page and to_page must be integers (1-based)";
         }
@@ -151,7 +153,7 @@ public class ReadDocumentTool implements Tool {
             sb.append(pageText);
             if (!pageText.endsWith("\n")) sb.append('\n');
         }
-        if (!truncated && effectiveTo < to) {
+        if (!truncated && arguments.get("to_page") != null && effectiveTo < to) {
             sb.append("\n[Note: requested to_page=").append(to)
               .append(" exceeds total pages; stopped at ").append(total).append("]");
         }

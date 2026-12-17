@@ -13,10 +13,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The renamed tools under their new names wherever a namespace names them: the bindings and instructions of
- * managed agents and of the agent copy each session keeps, the tools a session's user approved or switched on,
- * the tools of a stored skill, the tool call steps and inline agents of a workflow, and the operator's tool
- * settings.
+ * The renamed tools and parameters under their new names wherever a namespace names them: the bindings with
+ * their fixed and required parameters and the instructions of managed agents and of the agent copy each session
+ * keeps, the tools a session's user approved or switched on, the tools of a stored skill, the tool call steps
+ * with their arguments and the inline agents of a workflow, and the operator's tool settings with their
+ * parameter texts.
  *
  * <p>Messages already in a session's history keep the name the tool was called by: they record what happened.
  * A tool that is renamed already is left as it is, so a run that broke off runs again without harm.
@@ -52,7 +53,7 @@ public final class ToolNamesMigration implements Migration {
         int skills = documents.rewrite(Kind.SKILL, ToolRenames.formerNames(), ToolNamesMigration::skill);
         int workflows = documents.rewrite(Kind.WORKFLOW, ToolRenames.formerNames(), ToolNamesMigration::workflow);
         int tools = settings.get().map(ToolNamesMigration::settings).orElse(0);
-        return "Renamed tools in " + sessions + " session(s), " + agents + " managed agent(s), " + skills
+        return "Renamed tools and parameters in " + sessions + " session(s), " + agents + " managed agent(s), " + skills
                 + " skill(s), " + workflows + " workflow(s) and the settings of " + tools + " tool(s)";
     }
 
@@ -79,6 +80,9 @@ public final class ToolNamesMigration implements Migration {
         if (node instanceof ObjectNode object) {
             if ("toolcall".equals(object.path("type").asText())) {
                 changed = ToolRenames.renamed(object, "tool");
+                String tool = object.path("tool").asText();
+                changed |= ToolRenames.parameterValues(tool, object.get("argumentValues"));
+                changed |= ToolRenames.parameterText(tool, object, "arguments");
             }
             changed |= ToolRenames.agent(object.get("agentSpec"), "systemPrompt");
         }
@@ -88,18 +92,27 @@ public final class ToolNamesMigration implements Migration {
         return changed;
     }
 
-    /** The settings of each renamed tool moved to its new name, where the new name has none yet. */
+    /**
+     * The settings of each renamed tool moved to its new name, where the new name has none yet, and the
+     * descriptions of renamed parameters under their new names.
+     */
     static int settings(ToolRepository repository) {
-        int moved = 0;
+        int changed = 0;
         for (Map.Entry<String, ToolSettings> stored : repository.getAllSettings().entrySet()) {
-            String renamed = ToolRenames.TOOLS.get(stored.getKey());
-            if (renamed == null) continue;
-            if (repository.getSettings(renamed).isEmpty()) {
-                repository.save(renamed, stored.getValue());
+            String former = stored.getKey();
+            String name = ToolRenames.TOOLS.getOrDefault(former, former);
+            ToolSettings was = stored.getValue();
+            Map<String, String> descriptions = ToolRenames.parameterDescriptions(name, was.parameterDescriptions());
+            if (name.equals(former) && descriptions.equals(was.parameterDescriptions())) continue;
+            ToolSettings settings = new ToolSettings(was.enabled(), was.description(), descriptions, was.usersMayAdd());
+            if (name.equals(former) || repository.getSettings(name).isEmpty()) {
+                repository.save(name, settings);
             }
-            repository.delete(stored.getKey());
-            moved++;
+            if (!name.equals(former)) {
+                repository.delete(former);
+            }
+            changed++;
         }
-        return moved;
+        return changed;
     }
 }
