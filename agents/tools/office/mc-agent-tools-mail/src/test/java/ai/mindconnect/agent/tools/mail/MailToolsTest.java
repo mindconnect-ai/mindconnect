@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.domain.MailFolder;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -142,7 +144,7 @@ class MailToolsTest {
         MailToolProvider provider = new MailToolProvider();
 
         assertThat(provider.group()).isEqualTo("office");
-        assertThat(provider.subgroup("mail_list")).isEqualTo("Mail");
+        assertThat(provider.subgroup("mail_list")).contains("Mail");
         assertThat(provider.toolNames()).containsExactlyInAnyOrder("mail_folders", "mail_list", "mail_read",
                         "mail_mark_read", "mail_move", "mail_delete", "mail_send", "mail_draft",
                         "mail_attachment_read", "mail_attachment_fetch")
@@ -150,6 +152,6 @@ class MailToolsTest {
                 .noneMatch(n -> n.startsWith("outlook_") || n.startsWith("gmail_") || n.startsWith("imap_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("mail_list", null, Optional.empty())).isEmpty();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("mail_list"), Optional.empty()))).isEmpty();
     }
 }

@@ -1,5 +1,7 @@
 package ai.mindconnect.namespace.access.check;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -190,7 +192,7 @@ class VectorToolsAccessTest {
     private Tool tool(ServiceToolFactory<VectorStoreService> factory, ToolCallScope callScope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
-        Tool tool = factory.create(null, Optional.ofNullable(callScope));
+        Tool tool = factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.ofNullable(callScope))).orElseThrow();
         Scope turn = Scope.of(NS, callScope == null ? null : callScope.userId().orElse(null));
         return new Tool() {
             @Override public ai.mindconnect.agent.loop.domain.ToolDefinition definition() { return tool.definition(); }

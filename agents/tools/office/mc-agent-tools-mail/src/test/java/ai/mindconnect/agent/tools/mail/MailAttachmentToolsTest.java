@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
@@ -72,7 +74,7 @@ class MailAttachmentToolsTest {
 
     private String call(String tool, Optional<ToolCallScope> scope, Map<String, Object> args) {
         // Through the Tool a turn runs: mail_attachment_fetch comes wrapped, as it needs approval.
-        return ((ToolOutput.Completed) provider().create(tool, null, scope).orElseThrow()
+        return ((ToolOutput.Completed) provider().create(new ToolRequest(ToolBinding.of(tool), scope)).orElseThrow()
                 .execute(ToolCall.of("c1", tool, args))).text();
     }
 

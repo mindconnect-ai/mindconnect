@@ -41,7 +41,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -143,8 +143,8 @@ class ToolPermissionSettingTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ModelGateway.class, () -> model);
-                        registry.contribute(ToolFactory.class, ToolFactory.of(clock));
-                        registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(clock));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(deploy));
                         registry.contribute(PermissionRuleSource.class, session -> applicationRules);
                     }
                 })

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.calendar;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.mail.OfficeTool;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -66,7 +68,7 @@ class CalendarLinkToolsTest {
     }
 
     private static Tool tool(CalendarToolProvider provider, String name) {
-        return provider.create(name, null, Optional.of(ToolCallScope.detached(ME))).orElseThrow();
+        return provider.create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.detached(ME)))).orElseThrow();
     }
 
     private static String answer(CalendarToolProvider provider, String name, Map<String, Object> arguments) {

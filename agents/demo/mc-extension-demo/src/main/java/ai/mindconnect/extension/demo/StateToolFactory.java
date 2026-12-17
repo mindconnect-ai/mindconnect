@@ -1,20 +1,21 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Registered in {@code META-INF/services} and named in the manifest like the
  * dice. Unavailable on a host without the demo feature — there is no store
  * to save into.
  */
-public final class StateToolFactory implements ToolFactory {
+public final class StateToolFactory implements ToolProvider {
 
     private DemoStore<Adventure> demoStore;
 
@@ -30,9 +31,7 @@ public final class StateToolFactory implements ToolFactory {
     }
 
     @Override
-    public String name() {
-        return "demo_state";
-    }
+    public Set<String> toolNames() { return Set.of("demo_state"); }
 
     @Override
     public String group() {
@@ -40,8 +39,8 @@ public final class StateToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> scope) {
-        String sessionId = scope.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
-        return new StateTool(demoStore, sessionId);
+    public Optional<Tool> create(ToolRequest request) {
+        String sessionId = request.caller().flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null);
+        return Optional.of(new StateTool(demoStore, sessionId));
     }
 }

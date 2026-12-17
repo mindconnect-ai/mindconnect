@@ -40,7 +40,7 @@ import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
@@ -165,7 +165,7 @@ class RegistryToolPermissionTest {
     @Test
     void a_registry_tool_a_session_runtime_says_to_ask_about_waits_for_a_person() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.contribute(ToolFactory.class, ToolFactory.of(deploy));
+        registry.contribute(ToolProvider.class, ToolProvider.of(deploy));
         try (SessionRuntime runtime = new SessionRuntimeBuilder().registry(registry).modelGateway(model)
                 .plugin(new ToolRegistryPlugin()).agent(OPERATOR)
                 .permissionRule(PermissionRule.ask("deploy")).build()) {

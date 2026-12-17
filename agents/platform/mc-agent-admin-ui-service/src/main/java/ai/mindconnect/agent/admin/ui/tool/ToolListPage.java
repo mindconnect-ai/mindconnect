@@ -3,7 +3,7 @@ package ai.mindconnect.agent.admin.ui.tool;
 import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
 import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.ui.ext.markdown.UiMarkdown;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiField;
@@ -74,7 +74,7 @@ public final class ToolListPage {
 
         Map<String, List<Entry>> byGroup = new LinkedHashMap<>();
         for (Entry e : entries) {
-            byGroup.computeIfAbsent(e.group() == null ? ToolFactory.DEFAULT_GROUP : e.group(), g -> new ArrayList<>()).add(e);
+            byGroup.computeIfAbsent(e.group() == null ? ToolProvider.DEFAULT_GROUP : e.group(), g -> new ArrayList<>()).add(e);
         }
         byGroup.forEach((group, groupEntries) -> {
             String gid = CollapsibleGroup.id("tool-group-", group);

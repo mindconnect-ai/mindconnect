@@ -130,7 +130,7 @@ The types most programs name:
 | `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
 | `LlmGateway` | `ai.mindconnect.llm.port.out` | `LlmChatModel` in `ai.mindconnect.llm.model.port.out` (a provider connection); the gateway a caller holds is `LlmChatGateway` |
 | `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
-| `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
+| `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | one interface, `ToolProvider` in `ai.mindconnect.agent.tool.port.out` |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
 | `VectorStores`, `VectorStore` | `ai.mindconnect.vectorstore.tools` | `VectorStoreService` (`get`, `getOrCreate(name, VectorStoreSpec)`) and the handle `VectorStore` in `ai.mindconnect.vectorstore.port.in` (`mc-vector-store-api`), from `runtime.get(VectorStoreService.class)` |
@@ -144,11 +144,14 @@ The types most programs name:
 | `MessageRepository` | `ai.mindconnect.message.port.out` | gone: the conversation area, `ai.mindconnect.conversation` |
 | `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
 
-A tool factory changes its signature: `Tool create(AgentTool, ToolCallScope)`
-is `Tool create(ToolBinding binding, Optional<ToolCallScope> caller)`, and
-`MultiToolProvider.create(String, AgentTool, ToolCallScope)` is
-`create(String, ToolBinding, Optional<ToolCallScope>)`. What the factory read
-of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
+`ToolFactory` and `MultiToolProvider` are one interface, `ToolProvider`: it names its tools in
+`toolNames()` (was `name()` of a factory) and builds one with `Optional<Tool> create(ToolRequest)`,
+where `request.toolName()`, `request.binding()` and `request.caller()` (an
+`Optional<ToolCallScope>`) replace the `AgentTool` and `ToolCallScope` parameters; a provider of one
+tool returns `Optional.of(tool)`. `subgroup(toolName)` answers an `Optional<String>`,
+`overridesSchema(toolName)` an `Optional<Schema>` (`mc-schema`), and `ToolFactory.of(tool)` is
+`ToolProvider.of(tool)`; `ToolFactorySource` is `ToolProviderSource` (`providers()`) in
+`mc-agent-tool-api`. What the factory read of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
 `Optional`, `needsApproval()`, `maxResultChars()` as `OptionalInt`). An
 extension jar with tools is rebuilt against `mc-agent-tool-api`.
 
@@ -164,8 +167,8 @@ Rename a service file of your own:
 | 0.8.4 `META-INF/services/…` | @mc.version@ `META-INF/services/…` |
 |---|---|
 | `ai.mindconnect.agent.runtime.feature.RuntimeFeature` | `ai.mindconnect.plugin.Plugin` (implement `Plugin`) |
-| `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolFactory` |
-| `ai.mindconnect.agent.tool.MultiToolProvider` | `ai.mindconnect.agent.tool.port.out.MultiToolProvider` |
+| `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolProvider` |
+| `ai.mindconnect.agent.tool.MultiToolProvider` | `ai.mindconnect.agent.tool.port.out.ToolProvider` |
 | `ai.mindconnect.filestore.FileStoreBackend` | `ai.mindconnect.filestore.port.out.FileStoreBackend` |
 | `ai.mindconnect.mail.MailProvider` | `ai.mindconnect.mail.port.out.MailProvider` |
 | `ai.mindconnect.calendar.CalendarProvider` | `ai.mindconnect.calendar.port.out.CalendarProvider` |

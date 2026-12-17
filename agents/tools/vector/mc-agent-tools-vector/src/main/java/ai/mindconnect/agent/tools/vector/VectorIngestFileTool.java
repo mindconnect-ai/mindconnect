@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * {@code vector_ingest_file}: path in, searchable store content out — the
@@ -120,7 +121,7 @@ public final class VectorIngestFileTool implements Tool {
         /** Plain text only until {@link #bind}. */
         private volatile FileTextReader reader = FileTextReader.plainText();
 
-        @Override public String name() { return NAME; }
+        @Override public Set<String> toolNames() { return Set.of(NAME); }
 
         /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {
@@ -129,10 +130,10 @@ public final class VectorIngestFileTool implements Tool {
             this.reader = FileTextReader.chained(env.find(DocumentTextReader.class));
         }
 
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        @Override public Optional<Tool> create(ToolRequest request) {
             // The session's directories are where the files are; without a session, the configured default.
-            ToolCallScope scope = caller.orElse(ToolCallScope.NONE);
-            return new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader);
+            ToolCallScope scope = request.caller().orElse(ToolCallScope.NONE);
+            return Optional.of(new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader));
         }
     }
 }

@@ -30,7 +30,7 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.service.ForwardingToolRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -115,7 +115,7 @@ class SwitchedOffToolBindingTest {
     private static PluginRegistry registry(Tool... tools) {
         PluginRegistry registry = new DefaultPluginRegistry();
         for (Tool tool : tools) {
-            registry.contribute(ToolFactory.class, ToolFactory.of(tool));
+            registry.contribute(ToolProvider.class, ToolProvider.of(tool));
         }
         return registry;
     }

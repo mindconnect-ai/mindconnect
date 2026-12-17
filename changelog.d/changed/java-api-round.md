@@ -3,3 +3,10 @@
     `onEvent`/`onDelta`/`onWaiting`/`onEnded`/`onListening`; `SessionLifecycleListener.session` →
     `onEvent`; `ToolCallListener.asked`/`ended` → `onAsked`/`onEnded`;
     `AccessAuditListener.decided`/`changed` → `onDecided`/`onChanged`.
+  - one tool SPI: `ToolFactory` and `MultiToolProvider` → `ToolProvider`
+    (`META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider`): `name()` → `toolNames()`,
+    `create(ToolBinding, Optional<ToolCallScope>)` / `create(String, ToolBinding, Optional<ToolCallScope>)` →
+    `Optional<Tool> create(ToolRequest)`; `subgroup(name)` answers `Optional<String>`, `overridesSchema()` →
+    `overridesSchema(toolName)` answering `Optional<Schema>`; `ToolFactory.of(tool)` → `ToolProvider.of(tool)`;
+    `ToolFactorySource.factories()` (`mc-agent-plugin-toolregistry`) → `ToolProviderSource.providers()`
+    (`mc-agent-tool-api`). A provider whose bind throws is tried again; one that binds unavailable is not.

@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         What a tool IS: the domain of a tool binding and the ports a tool plugin
-        implements or asks for (Tool, ToolFactory, MultiToolProvider, ToolRegistry,
+        implements or asks for (Tool, ToolProvider, ToolRegistry,
         ToolEnvironment, WorkspaceFiles). A tool is the loop's Tool of
         mc-agent-loop-api. Interfaces and values only; the
         implementation of the ports is mc-agent-tool.

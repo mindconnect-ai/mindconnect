@@ -18,11 +18,11 @@ import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.tool.annotation.MethodToolResolver;
 import ai.mindconnect.agent.loop.tool.annotation.ToolMethod;
-import ai.mindconnect.agent.plugin.toolregistry.ToolFactorySource;
+import ai.mindconnect.agent.tool.port.out.ToolProviderSource;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionAgentResolver;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -35,7 +35,7 @@ import ai.mindconnect.plugin.PluginRegistry;
 final class SpringAgentBeanPlugin implements Plugin {
 
     private final ApplicationContext context;
-    private final Supplier<List<ToolFactory>> tools = once(this::readTools);
+    private final Supplier<List<ToolProvider>> tools = once(this::readTools);
     private final Supplier<List<PermissionRule>> rules = once(() -> beans(PermissionRule.class));
     private final Supplier<SkillResolver> skills = once(() ->
             SkillResolver.of(beans(SkillDefinition.class).toArray(SkillDefinition[]::new)));
@@ -53,7 +53,7 @@ final class SpringAgentBeanPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        registry.contribute(ToolFactorySource.class, tools::get);
+        registry.contribute(ToolProviderSource.class, tools::get);
         registry.contribute(PermissionRuleSource.class, session -> rules.get(), Ordered.FIRST);
         registry.contribute(SessionSkillResolver.class, session -> skills.get(), Ordered.FIRST);
         registry.contribute(SessionAgentResolver.class, session -> agents.get(), Ordered.FIRST);
@@ -64,10 +64,10 @@ final class SpringAgentBeanPlugin implements Plugin {
     }
 
     /** The tool beans, then the tools of every bean whose class has a {@link ToolMethod}. */
-    private List<ToolFactory> readTools() {
-        List<ToolFactory> factories = new ArrayList<>(beans(Tool.class).stream().map(ToolFactory::of).toList());
+    private List<ToolProvider> readTools() {
+        List<ToolProvider> providers = new ArrayList<>(beans(Tool.class).stream().map(ToolProvider::of).toList());
         if (!(context.getAutowireCapableBeanFactory() instanceof ConfigurableListableBeanFactory factory)) {
-            return factories;
+            return providers;
         }
         for (String name : factory.getBeanDefinitionNames()) {
             if (factory.getBeanDefinition(name).getRole() == BeanDefinition.ROLE_INFRASTRUCTURE) {
@@ -77,10 +77,10 @@ final class SpringAgentBeanPlugin implements Plugin {
             if (type != null && hasToolMethod(ClassUtils.getUserClass(type))) {
                 MethodToolResolver methodToolResolver = MethodToolResolver.of(factory.getBean(name));
                 methodToolResolver.toolDefinitions().forEach(definition ->
-                        factories.add(ToolFactory.of(methodToolResolver.resolve(definition.name()).orElseThrow())));
+                        providers.add(ToolProvider.of(methodToolResolver.resolve(definition.name()).orElseThrow())));
             }
         }
-        return factories;
+        return providers;
     }
 
     private static boolean hasToolMethod(Class<?> type) {

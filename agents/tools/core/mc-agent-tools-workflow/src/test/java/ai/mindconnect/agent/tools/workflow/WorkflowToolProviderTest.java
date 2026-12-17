@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.workflow;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
@@ -90,8 +91,7 @@ class WorkflowToolProviderTest {
 
     private Tool tool(String name) {
         // Mirrors the tool catalog's probe: null userId and sessionId must be tolerated.
-        Optional<Tool> tool = provider.create(name,
-                ToolBinding.of(name), Optional.of(ToolCallScope.NONE));
+        Optional<Tool> tool = provider.create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.NONE)));
         assertThat(tool).isPresent();
         return tool.get();
     }
@@ -120,7 +120,7 @@ class WorkflowToolProviderTest {
         });
         try {
             ToolCallScope alice = ToolCallScope.ofSession(UserId.of("alice"), SessionId.random());
-            Tool tool = provider.create("workflow_probing", ToolBinding.of("workflow_probing"), Optional.of(alice))
+            Tool tool = provider.create(new ToolRequest(ToolBinding.of("workflow_probing"), Optional.of(alice)))
                     .orElseThrow();
 
             assertThat(answer(tool, Map.of())).isEqualTo("probed");
@@ -168,7 +168,7 @@ class WorkflowToolProviderTest {
             return "probed";
         });
         try {
-            Tool tool = library.create("workflow_fanning", ToolBinding.of("workflow_fanning"), Optional.empty())
+            Tool tool = library.create(new ToolRequest(ToolBinding.of("workflow_fanning"), Optional.empty()))
                     .orElseThrow();
 
             String answer = scope.callIn(Scope.of(new Namespace("test"), UserId.of("alice")),
@@ -285,12 +285,8 @@ class WorkflowToolProviderTest {
 
     @Test
     void unknownWorkflowYieldsNoTool() {
-        assertThat(provider.create("workflow_nope",
-                ToolBinding.of("workflow_nope"),
-                Optional.of(ToolCallScope.NONE))).isEmpty();
-        assertThat(provider.create("not_a_workflow_tool",
-                ToolBinding.of("not_a_workflow_tool"),
-                Optional.of(ToolCallScope.NONE))).isEmpty();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("workflow_nope"), Optional.of(ToolCallScope.NONE)))).isEmpty();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("not_a_workflow_tool"), Optional.of(ToolCallScope.NONE)))).isEmpty();
     }
 
     /** The text {@code tool} answers {@code arguments} with. */

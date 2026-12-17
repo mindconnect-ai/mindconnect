@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Instant;
@@ -8,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
@@ -24,7 +26,8 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.OverlayToolRegistry;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProviderSource;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -97,7 +100,7 @@ class ToolRegistryPluginTest {
         ClosingTool tool = new ClosingTool();
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.add(new ToolRegistryPlugin());
-            registry.contribute(ToolFactory.class, tool);
+            registry.contribute(ToolProvider.class, tool);
             registry.start();
             assertThat(registry.get(ToolRegistry.class).knownToolNames()).contains("closing");
         }
@@ -111,11 +114,11 @@ class ToolRegistryPluginTest {
         List<String> asked = new ArrayList<>();
         try (PluginRegistry registry = new DefaultPluginRegistry()) {
             registry.add(new ToolRegistryPlugin());
-            registry.contribute(ToolFactorySource.class, () -> {
+            registry.contribute(ToolProviderSource.class, () -> {
                 asked.add("source");
                 return List.of(new ClosingTool("late"));
             });
-            registry.contribute(ToolFactory.class, new ClosingTool("early"));
+            registry.contribute(ToolProvider.class, new ClosingTool("early"));
             registry.set(ToolRegistryPlugin.WARM_UP_AT_START, false);
             registry.start();
             assertThat(asked).isEmpty();
@@ -127,7 +130,7 @@ class ToolRegistryPluginTest {
     }
 
     /** A tool that holds something until it is closed. */
-    private static final class ClosingTool implements ToolFactory, AutoCloseable {
+    private static final class ClosingTool implements ToolProvider, AutoCloseable {
 
         private final String name;
         private volatile boolean closed;
@@ -141,12 +144,10 @@ class ToolRegistryPluginTest {
         }
 
         @Override
-        public String name() {
-            return name;
-        }
+        public Set<String> toolNames() { return Set.of(name); }
 
         @Override
-        public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        public Optional<Tool> create(ToolRequest request) {
             throw new UnsupportedOperationException();
         }
 

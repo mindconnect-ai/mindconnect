@@ -38,7 +38,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -114,7 +114,7 @@ class StoredAgentKeptTest {
     @Test
     void a_tool_the_installation_switches_off_after_the_session_began_is_not_offered_in_the_next_turn() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.contribute(ToolFactory.class, ToolFactory.of(
+        registry.contribute(ToolProvider.class, ToolProvider.of(
                 Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found")));
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {

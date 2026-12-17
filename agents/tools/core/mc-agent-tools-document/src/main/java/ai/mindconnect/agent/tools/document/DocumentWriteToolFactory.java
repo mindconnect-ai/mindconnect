@@ -1,19 +1,19 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
+import java.util.Set;
 
 
 public final class DocumentWriteToolFactory extends FileRootedToolFactory {
-    @Override public String name() { return DocumentWriteTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(DocumentWriteTool.NAME); }
 
     @Override public String group() { return "documents"; }
 
-    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new DocumentWriteTool(files(binding, caller));
+    @Override public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new DocumentWriteTool(files(request)));
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.extension.domain;
 
+import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
 
@@ -110,8 +111,8 @@ public record ExtensionManifest(
     }
 
     /**
-     * The tools an extension brings: the provider classes ({@code ToolFactory},
-     * {@code MultiToolProvider}) the classpath finds, and the tool names they
+     * The tools an extension brings: the provider classes ({@code ToolProvider},
+     * {@code ToolProvider}) the classpath finds, and the tool names they
      * carry as patterns ({@code acme_*}) — the names are what a namespace
      * that switched the extension off stops seeing.
      */

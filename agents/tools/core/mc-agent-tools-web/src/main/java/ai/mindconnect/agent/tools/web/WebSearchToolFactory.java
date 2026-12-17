@@ -1,17 +1,17 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.setting.Setting;
 import okhttp3.OkHttpClient;
 
 import java.util.Optional;
+import java.util.Set;
 
-public final class WebSearchToolFactory implements ToolFactory {
+public final class WebSearchToolFactory implements ToolProvider {
 
     /**
      * The Tavily API key {@code web_search} searches with; without one the tool is not offered.
@@ -24,7 +24,7 @@ public final class WebSearchToolFactory implements ToolFactory {
     private String apiKey;
     private JsonMapperFactory json;
 
-    @Override public String name() { return WebSearchTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(WebSearchTool.NAME); }
 
     @Override public String group() { return "web"; }
 
@@ -43,7 +43,7 @@ public final class WebSearchToolFactory implements ToolFactory {
                 + API_KEY.key() + ")";
     }
 
-    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new WebSearchTool(apiKey, httpClient, json);
+    @Override public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new WebSearchTool(apiKey, httpClient, json));
     }
 }

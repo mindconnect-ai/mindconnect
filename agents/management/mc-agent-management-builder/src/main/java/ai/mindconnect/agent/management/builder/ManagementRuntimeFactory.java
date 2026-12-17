@@ -8,7 +8,7 @@ import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.common.assembly.OptionalModule;
 import ai.mindconnect.plugin.setting.Persistence;
@@ -53,7 +53,7 @@ final class ManagementRuntimeFactory {
             // tools are the registry's alone, switched on by whoever runs the installation.
             sessionRuntimeBuilder.builtInTools(BuiltInTools.all());
         }
-        part.registryTools.forEach(tool -> registry.contribute(ToolFactory.class, ToolFactory.of(tool)));
+        part.registryTools.forEach(tool -> registry.contribute(ToolProvider.class, ToolProvider.of(tool)));
         InstallationPlugins.of(registry, part).forEach(sessionRuntimeBuilder::plugin);
         part.plugins.forEach(sessionRuntimeBuilder::plugin);
         // A kind left out goes for the sessions' default plugins too, but not for a plugin of that

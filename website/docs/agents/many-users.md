@@ -192,7 +192,7 @@ the registry's (`tool(…)`, below), so there is no `toolResolver(…)`, `tools(
 
 `tool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: as with the session builder's `tool(…)`, an agent that names it is offered it, and beyond that a user can switch it on in `ownToolService()` (or `userToolService()` on the runtime) and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](./approvals.md#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `permissionMode(…)` (in the Spring starter `mindconnect.agent.tools.permission-mode`) hold for a registry tool as for any other.
 
-A tool a user switches on must be in the tool registry: a `ToolFactory` or `MultiToolProvider` on
+A tool a user switches on must be in the tool registry: a `ToolProvider` on
 the class path (`META-INF/services`), or an MCP server's. `UserToolDemo` and `NamespaceDemo` in
 `agents/demo/mc-agent-management-demo` show both halves. The files around a
 session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),

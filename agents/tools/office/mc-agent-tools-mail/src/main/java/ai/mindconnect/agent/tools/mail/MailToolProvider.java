@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -47,7 +47,7 @@ import java.util.Set;
  * and replaces a file there, say they need approval ({@link #CHANGING}); the
  * list tools keep views of this installation and run.
  */
-public class MailToolProvider implements MultiToolProvider {
+public class MailToolProvider implements ToolProvider {
 
     /** The tools that change a mailbox, send from it or write a file. */
     static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE,
@@ -82,9 +82,7 @@ public class MailToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public String subgroup(String toolName) {
-        return "Mail";
-    }
+    public Optional<String> subgroup(String toolName) { return Optional.of("Mail"); }
 
     /**
      * The host's own {@link MailAccounts} when it has one, else one on the runtime's connections;
@@ -161,15 +159,15 @@ public class MailToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
-        UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
-        if (mail == null || (user == null && caller.isPresent())) return Optional.empty();
-        Optional<Tool> made = (lists != null && MailListTools.NAMES.contains(toolName)
-                ? lists.create(toolName, user, caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
-                : MailAttachmentTools.NAMES.contains(toolName) ? attachments.create(toolName, user, binding, caller)
-                : MailSendingTools.NAMES.contains(toolName) ? sending.create(toolName, user, binding, caller)
-                : mail.create(toolName, user))
-                .map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
+    public Optional<Tool> create(ToolRequest request) {
+        UserId user = request.caller().flatMap(ToolCallScope::userId).orElse(null);
+        if (mail == null || (user == null && request.caller().isPresent())) return Optional.empty();
+        Optional<Tool> made = (lists != null && MailListTools.NAMES.contains(request.toolName())
+                ? lists.create(request.toolName(), user, request.caller().flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
+                : MailAttachmentTools.NAMES.contains(request.toolName()) ? attachments.create(request.toolName(), user, request.binding(), request.caller())
+                : MailSendingTools.NAMES.contains(request.toolName()) ? sending.create(request.toolName(), user, request.binding(), request.caller())
+                : mail.create(request.toolName(), user))
+                .map(tool -> CHANGING.contains(request.toolName()) ? Tool.needingApproval(tool) : tool);
         // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
         return user == null ? made.map(OfficeTool::toLookAt) : made;
     }

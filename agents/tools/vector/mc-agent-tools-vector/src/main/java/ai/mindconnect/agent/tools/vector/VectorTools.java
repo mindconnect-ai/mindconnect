@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -93,23 +93,23 @@ public final class VectorTools {
     }
 
     public static final class UpsertFactory extends BaseFactory {
-        @Override public String name() { return UpsertTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new UpsertTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(UpsertTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new UpsertTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
-        @Override public String name() { return SearchTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new SearchTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(SearchTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new SearchTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
-        @Override public String name() { return DeleteFileTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new DeleteFileTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(DeleteFileTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new DeleteFileTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 

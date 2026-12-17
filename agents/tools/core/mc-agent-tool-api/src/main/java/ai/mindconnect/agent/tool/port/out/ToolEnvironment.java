@@ -5,7 +5,7 @@ import java.util.Optional;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
- * The services and configuration a host exposes to {@link ToolFactory}
+ * The services and configuration a host exposes to {@link ToolProvider}
  * instances at bind time. A factory pulls only what it needs and decides itself
  * whether a missing value makes its tool unavailable.
  */

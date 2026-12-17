@@ -1,6 +1,6 @@
 ---
 title: Tools
-description: Give an agent tools — annotated methods, Tool.of, the shipped tools — and write a tool module of your own with the ToolFactory SPI.
+description: Give an agent tools — annotated methods, Tool.of, the shipped tools — and write a tool module of your own with the ToolProvider SPI.
 ---
 
 # Tools
@@ -85,15 +85,12 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 ## A tool module
 
 A tool shipped as a module, for any installation, contributes two things: a
-`Tool` (what runs) and a `ToolFactory` (how the runtime discovers and builds
-it). Factories are found at startup via the Java `ServiceLoader`, so **no
+`Tool` (what runs) and a `ToolProvider` (how the runtime discovers and builds
+it). Providers are found at startup via the Java `ServiceLoader`, so **no
 central registry edit is needed** — drop the module on the classpath and the
-tool shows up. The rest of this page is about that path.
-
-(For *dynamic bundles* — many tools from one source, like an MCP server —
-there is a second SPI, [`MultiToolProvider`](./tools-per-user.md#many-tools-from-one-source-multitoolprovider);
-the Gmail and workflow tools use it. The main part of this page covers the
-single-tool `ToolFactory` path.)
+tool shows up. The rest of this page is about that path. A provider names one
+tool or several: many tools from one source, like the tools of an MCP server,
+come from one provider too ([Many tools from one source](./tools-per-user.md#many-tools-from-one-source)).
 
 ## The two interfaces
 
@@ -110,39 +107,42 @@ public interface Tool {
 ```
 
 ```java
-public interface ToolFactory {
-    static ToolFactory of(Tool tool) { … }      // a factory that always returns this tool
-    String name();                              // the tool name this factory owns
+public interface ToolProvider {
+    static ToolProvider of(Tool tool) { … }     // a provider that always returns this tool
+    Set<String> toolNames();                    // the tool names this provider serves, asked live
     default String group() { return "general"; } // catalog rubric
+    default Optional<String> subgroup(String toolName) { return Optional.empty(); } // e.g. the MCP server
     default void bind(ToolEnvironment env) {}   // grab dependencies once at startup
     default boolean isAvailable() { return true; } // disable when config is missing
     default String unavailableBecause() { … }   // why not, shown where the tool is listed
-    default Map<String, Object> overridesSchema() { return Map.of(); } // per-agent config knobs
+    default Optional<Schema> overridesSchema(String toolName) { return Optional.empty(); } // per-agent config knobs
     default Optional<ConnectionSpec> connectionSpec() { return Optional.empty(); } // see below
-    Tool create(ToolBinding binding, Optional<ToolCallScope> caller);
+    Optional<Tool> create(ToolRequest request); // empty: no tool for this request
 }
 ```
 
 `group()` decides where the tool appears in the Admin UI catalog and in the
-chat's tool picker. `overridesSchema()` describes the keys
+chat's tool picker. `overridesSchema(toolName)` describes the keys
 an agent may set in its tool binding's `overrides` map (e.g. `baseDir`) so the
 UI can render a form for them.
 
-`create` gets the agent's `ToolBinding` for this tool — the same type an
-`AgentDefinition` lists in `tools()` (`mc-agent-loop-api`). Besides `name()`
+`create` gets a `ToolRequest`: `request.toolName()`, the agent's `ToolBinding` for this tool
+(`request.binding()`) — the same type an `AgentDefinition` lists in `tools()`
+(`mc-agent-loop-api`) — and whose call it is (`request.caller()`, an `Optional<ToolCallScope>`,
+empty where nobody calls in particular, such as a catalog). Besides `name()`
 and `deferred()` it reads what the agent set for the tool:
 `binding.overrides()` (the agent's configuration, an empty map when it set
 none), `binding.description()` (an `Optional` of the agent's own text),
 `binding.needsApproval()` and `binding.maxResultChars()` (an `OptionalInt`).
-A factory usually reads only `overrides()`; the registry already applies the
+A provider usually reads only `overrides()`; the registry already applies the
 description, the alias, pinned and required parameters around the tool it
 returns.
 
 ```java
 @Override
-public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-    String baseDir = binding.overrides().get("baseDir") instanceof String dir ? dir : defaultBaseDir;
-    return new MyFileTool(Path.of(baseDir));
+public Optional<Tool> create(ToolRequest request) {
+    String baseDir = request.binding().overrides().get("baseDir") instanceof String dir ? dir : defaultBaseDir;
+    return Optional.of(new MyFileTool(Path.of(baseDir)));
 }
 ```
 
@@ -182,24 +182,24 @@ public final class WordCountTool implements Tool {
 }
 ```
 
-### 2. The factory
+### 2. The provider
 
 ```java
 package com.example.tools.wordcount;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import java.util.Optional;
+import java.util.Set;
 
-public final class WordCountToolFactory implements ToolFactory {
+public final class WordCountToolProvider implements ToolProvider {
 
-    @Override public String name() { return WordCountTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(WordCountTool.NAME); }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new WordCountTool();
+    public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new WordCountTool());
     }
 }
 ```
@@ -209,16 +209,16 @@ public final class WordCountToolFactory implements ToolFactory {
 Create a file at:
 
 ```
-src/main/resources/META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory
+src/main/resources/META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider
 ```
 
-containing the fully-qualified factory class name (one per line):
+containing the fully-qualified provider class name (one per line):
 
 ```text
-com.example.tools.wordcount.WordCountToolFactory
+com.example.tools.wordcount.WordCountToolProvider
 ```
 
-That's it. On startup the runtime loads every `ToolFactory`, and `word_count`
+That's it. On startup the runtime loads every `ToolProvider`, and `word_count`
 becomes available to any agent that lists it.
 
 ## A tool that changes things
@@ -246,7 +246,7 @@ The same for the other ways a tool is made:
 
 - a plain function: `Tool.needingApproval(Tool.of("deploy", "Deploys.", schema, args -> deploy(args)))`;
 - an annotated method: `@ToolMethod(value = "Deploys a version.", needsApproval = true)`;
-- a `MultiToolProvider` whose tools differ: wrap the ones that change things in its
+- a `ToolProvider` of several tools that differ: wrap the ones that change things in its
   `create(…)` with `Tool.needingApproval(tool)`, as the mail and calendar tools do.
 
 A tool that wraps another — to rename it, pin parameters, add a description — forwards
@@ -257,16 +257,16 @@ code base does (`ToolWrapperTest`). An agent's binding can still make any tool a
 ## Using dependencies
 
 A tool rarely lives in isolation — it usually needs a repository, an HTTP
-client, an API key, or a base directory. The factory pulls exactly what it
+client, an API key, or a base directory. The provider pulls exactly what it
 needs from the `ToolEnvironment` in `bind(...)`, and reports `isAvailable()`
 based on whether those dependencies are present:
 
 ```java
-public final class TodoReadToolFactory implements ToolFactory {
+public final class TodoReadToolFactory implements ToolProvider {
 
     private TodoListService service;
 
-    @Override public String name() { return TodoReadTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(TodoReadTool.NAME); }
 
     @Override
     public void bind(ToolEnvironment env) {
@@ -280,8 +280,9 @@ public final class TodoReadToolFactory implements ToolFactory {
     public String unavailableBecause() { return "the runtime has no TodoListService; TodoPlugin installs it"; }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new TodoReadTool(service, caller.flatMap(ToolCallScope::sessionId).orElse(null));
+    public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new TodoReadTool(service,
+                request.caller().flatMap(ToolCallScope::sessionId).orElse(null)));
     }
 }
 ```
@@ -296,18 +297,16 @@ env.findString("api-key");       // Optional<String>
 env.getString("base-dir");       // throws if missing
 ```
 
-A factory should request **only** what it uses — there is no shared
+A provider should request **only** what it uses — there is no shared
 god-context. If a required value is missing, return `false` from
 `isAvailable()` and the tool is quietly left out instead of crashing the agent.
 
 ## Checklist
 
 1. Implement `Tool` — `definition` and `execute`.
-2. Implement `ToolFactory` — return your tool from `create(...)`; pull
-   dependencies in `bind(...)`. (Several tools from one source? Implement
-   `MultiToolProvider` instead.)
-3. Add `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolFactory` (or
-   `…tool.port.out.MultiToolProvider`) with the class name.
+2. Implement `ToolProvider` — name your tools in `toolNames()`, return one from
+   `create(...)`; pull dependencies in `bind(...)`.
+3. Add `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider` with the class name.
 4. Needs something only the user can supply? Read a value
    [per call](./tools-per-user.md#a-value-per-user-read-it-per-call); declare a whole account
    with [`connectionSpec()`](./tools-per-user.md#running-on-the-users-own-account-connectionspec).

@@ -6,13 +6,13 @@ sidebar_position: 9
 # Built-in tools
 
 Tools are the capabilities you grant to an agent. Most ship in a
-`mc-agent-tools-*` module and register via the `ToolFactory` SPI — add the
+`mc-agent-tools-*` module and register via the `ToolProvider` SPI — add the
 module to the runtime and the tool is available to assign. Some come with a
 capability of the runtime — `ask_user`, `skill`, `run_agent`/`run_agents` and
 `tool_search` with the skills, sub-agents and tool search of
 `mc-agent-session`, `fetch_tool_result` with the plugins of
-`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools use
-the second SPI, `MultiToolProvider`. This page lists the built-in tools, what
+`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools come from
+one `ToolProvider` that names many. This page lists the built-in tools, what
 they do, and any configuration or environment keys they need.
 
 Most tools need **no** configuration. The ones that do are called out in the

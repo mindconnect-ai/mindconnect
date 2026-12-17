@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -131,7 +133,7 @@ class MailDraftToolTest {
     @Test
     void a_mailbox_without_a_drafts_folder_says_so_and_sends_nothing() {
         MemoryMail plain = new MemoryMail().box("home");
-        String answer = text(provider(plain).create(MailSendingTools.DRAFT, null, session()).orElseThrow(),
+        String answer = text(provider(plain).create(new ToolRequest(ToolBinding.of(MailSendingTools.DRAFT), session())).orElseThrow(),
                 message("Offer", "x"));
 
         assertThat(answer).isEqualTo("Error: memory.home: This mailbox has no drafts folder.");
@@ -188,7 +190,7 @@ class MailDraftToolTest {
 
     @Test
     void without_a_working_directory_there_is_nothing_to_attach() {
-        String answer = text(provider(mail).create(MailSendingTools.DRAFT, null, Optional.of(ToolCallScope.detached(ME)))
+        String answer = text(provider(mail).create(new ToolRequest(ToolBinding.of(MailSendingTools.DRAFT), Optional.of(ToolCallScope.detached(ME))))
                 .orElseThrow(), with(message("Offer", "x"), "attachments", List.of("a.pdf")));
 
         assertThat(answer).startsWith("Error: This chat has no working directory");
@@ -236,7 +238,7 @@ class MailDraftToolTest {
     }
 
     private Tool tool(String name) {
-        return provider(mail).create(name, null, session()).orElseThrow();
+        return provider(mail).create(new ToolRequest(ToolBinding.of(name), session())).orElseThrow();
     }
 
     private String call(Map<String, Object> args) {

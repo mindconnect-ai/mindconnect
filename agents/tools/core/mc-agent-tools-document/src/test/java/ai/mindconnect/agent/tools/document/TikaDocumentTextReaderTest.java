@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.document;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -96,7 +97,7 @@ class TikaDocumentTextReaderTest {
             });
             String url = "http://127.0.0.1:" + server.getAddress().getPort() + "/report.pdf";
 
-            ToolOutput output = factory.create(ToolBinding.of("web_read"), Optional.empty())
+            ToolOutput output = factory.create(new ToolRequest(ToolBinding.of("web_read"), Optional.empty())).orElseThrow()
                     .execute(ToolCall.of("c1", "web_read", Map.of("url", url)));
 
             assertThat(output).isInstanceOfSatisfying(ToolOutput.Completed.class,

@@ -115,7 +115,7 @@ their dependencies.
     - `mc-file-store-api` / `mc-file-store` / `mc-file-store-file` (in `filestore/`): the runtime's
       uploads, id-addressed — the ports the runtime core depends on / the backend picked by type /
       the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
-    - `mc-agent-tool-api`: how a tool is bound — `ToolFactory`, `MultiToolProvider`, `ToolRegistry`; a tool is
+    - `mc-agent-tool-api`: how a tool is bound — `ToolProvider`, `ToolRegistry`; a tool is
       the loop's `Tool` (`mc-agent-loop-api`);
       `WorkspaceFiles` / `WorkspaceProvider`: where file tools read and write and where `bash` runs
     - `mc-agent-tool`: the implementation of those ports — `SpiToolRegistry` (ServiceLoader), the
@@ -160,7 +160,7 @@ their dependencies.
       without Spring (registrations on disk, discovery cache, Docker catalog, its plugins; Postgres:
       `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
-    - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
+    - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).
     `mc-vector-store-api` (domain and ports: `VectorStoreService`, the `VectorStore` handle,
