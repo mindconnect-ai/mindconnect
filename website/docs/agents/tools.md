@@ -315,7 +315,7 @@ public static final Setting<String> API_KEY = Setting.text("tools.tavily-api-key
     this.apiKey = env.getSetting(API_KEY);
 ```
 
-For a tool that works on one service, extend `ServiceToolFactory<S>` (`mc-agent-tool-api`) instead of
+For a tool that works on one service, extend `ServiceToolProvider<S>` (`mc-agent-tool-api`) instead of
 writing `bind`, `isAvailable` and `unavailableBecause` as above: it holds these three, and the shipped
 `TodoReadToolFactory` is written that way — `super(TodoListService.class, "TodoPlugin")`, and `service()`
 in `create`.

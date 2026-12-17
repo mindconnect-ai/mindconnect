@@ -280,7 +280,7 @@ follows the turn ([Streaming](./streaming.md)).
 
 Without the namespace starter every request is the same caller: the system of the one namespace,
 `mindconnect.namespace`, with no user. A session made with `SessionSpec.of(agent)` belongs to the user
-`local`, and `runtime.openSession("name")`, which opens a stored agent for the caller's user, fails with
+`local`, and `runtime.openSession(agentId)`, which opens a stored agent for the caller's user, fails with
 `The scope local (system) has no user`. Who may call the controller is the application's to decide.
 
 Add `mc-agent-starter-namespace` when requests belong to different users or namespaces. It makes the

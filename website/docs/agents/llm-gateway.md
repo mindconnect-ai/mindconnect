@@ -24,7 +24,11 @@ It is a **library** (a plain `jar`), not a server. The main ports:
 - **`LlmTranscriptionGateway`** (in-port) — speech to text, since 0.5.3: hand
   over one recording with a config's name (`LlmTranscriptionGatewayRequest`), get one
   transcript (`LlmTranscriptionResult`). Routing works as it does for chat, so
-  an alias is followed.
+  an alias is followed. A recording as a job on the task queue is the management runtime's
+  `TranscriptionService` (`mc-agent-plugin-llm`, `runtime.get(TranscriptionService.class)`):
+  `submit(TranscriptionSubmission.of(audio, filename))` queues it, `findTranscription(id, wait)` reads it,
+  and `listen(id, afterSeq, (event, sequence) -> …)` hands over each `TranscriptionEvent` with its
+  sequence number — the `afterSeq` of the next call, so a dropped connection resumes without a gap.
 - **`LlmSpeechGateway`** (in-port) — text to speech, the other direction: a
   text with a config's name (`LlmSpeechGatewayRequest`), back comes the encoded
   audio (`LlmSpeechResult`), aliases followed. Used by

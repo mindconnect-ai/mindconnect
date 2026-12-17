@@ -55,15 +55,38 @@ Three rules hold for every endpoint under `/api` that this page describes:
 
 - **A list is an object.** Every endpoint that answers with a list answers
   `{"data": […], "hasMore": false}`, never a bare array. `hasMore` is `false` everywhere: no
-  endpoint pages yet.
+  endpoint pages yet ([Compatibility](#compatibility)).
 - **Enum values are lower case with underscores** (`needs_approval`, `tool_call`, `search_index`),
   in bodies, in stream frames and in query parameters, and they are read in that spelling alone:
   an upper-case or unknown value is a `400` (`invalid`) whose message names the values there are.
 - **A refusal has one body**, `{error, code}` — see [Refusals](#refusals).
 
+The [workflow API](#workflows) (`/api/workflows`, `/api/workflow-instances`) follows them too.
 Stored data is not spelled this way and needs no migration: session files and stores keep their
-form. The workflow API (`/api/workflows`, `/api/workflow-instances`) and `/v1` are outside these
-rules; `/v1` speaks OpenAI's format.
+form. `/v1` is outside these rules; it speaks OpenAI's format.
+
+## Compatibility
+
+The API grows within a protocol number (`api` of [`GET /api/version`](#version)): a release may add
+an endpoint, a field, a frame type, an enum value or an error code without raising it. A client
+written for this API therefore:
+
+- **skips a frame whose `type` it does not know**, on every stream and on the voice socket, and goes
+  on reading;
+- **ignores a field it does not know**, in a body and in a frame;
+- **takes an enum value it does not know as "something else"** — a `status`, a `kind`, an
+  `incompleteReason` — and does not fail on it;
+- **goes by the HTTP status where it does not know the `code`** of a refusal;
+- **reads `hasMore`** rather than taking a list for complete.
+
+Paging: no endpoint pages today. Every list answers everything there is with `hasMore: false`, and no
+list endpoint takes a paging parameter. `hasMore` may become `true` on any list in a later release;
+the parameters that fetch the rest come with that release. What looks like paging and is none:
+`limit` of `POST /api/vector-stores/stores/{name}/search` is how many hits the search returns, and
+`lastSequence` of a stream is where a reattached stream goes on.
+
+What a client sends is read strictly, the other way round: an unknown key or enum value in a
+request is a `400` (`invalid`).
 
 ## Agents and sessions
 
@@ -80,7 +103,7 @@ rules; `/v1` speaks OpenAI's format.
 | `GET /api/directories?path=` | one level of the tree the caller may work in: `{root, current, parent, subdirs, truncated}` — the root without `path` |
 | `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`queued`, `running`, `waiting`: busy; `interrupted`: waits for an answer), both `null` when idle |
 | `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`agent_changed`, `agent_deleted`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
-| `PATCH /api/sessions/{id}` | change it — body `{title?, agentId?}`: `title` renames the session, `agentId` has it run on that stored agent from now on, as the agent stands now (the session's own changes to its copy are dropped); answers the session; another key, a value that is no text or an agent there is none of is a 400 (`invalid`) |
+| `PATCH /api/sessions/{id}` | change it — body `{title?, agentId?}`: `title` renames the session, `agentId` has it run on that stored agent from now on, as the agent stands now (the session's own changes to its copy are dropped); answers the session; another key or a value that is no text is a 400 (`invalid`), an `agentId` there is no agent of a 404 (`not_found`) |
 | `POST /api/sessions/{id}/fork` | a new session that starts where this one stands, with everything said so far, under the same parent, owner, agent and directories; answers the new session |
 | `GET /api/sessions/{id}/messages` | the persisted messages |
 | `DELETE /api/sessions/{id}` | delete the session |
@@ -274,8 +297,7 @@ otherwise:
 | where | body | status |
 |---|---|---|
 | `POST …/interruptions/{id}/answer`, nothing waits under the id | the answer's own body, `{turns, notDelivered}` ([Interruptions](#interruptions)) | 404 |
-| `/v1` | OpenAI's: `{"error": {"type": …, "message": …}}`, with `param` where one field is at fault | 400 `invalid_request_error`, 401 `authentication_error`, 403 `permission_error`, 404 `not_found`, 5xx `server_error` |
-| `/api/workflows`, `/api/workflow-instances` | no body, or the message as plain text | 400, 403, 404, 409 |
+| `/v1` | OpenAI's: `{"error": {"type": …, "message": …}}`, with `param` where one field is at fault | 400 and 404 `invalid_request_error`, 401 `authentication_error`, 403 `permission_error`, 5xx `server_error` |
 
 With authentication on, a `401` or `403` of the sign-in has the body of its API too — the refusal
 under `/api`, OpenAI's shape under `/v1` — with the `WWW-Authenticate` header a bearer client expects.
@@ -497,8 +519,9 @@ each frame in the [envelope](#chat) of the chat stream:
 
 A frame is a bare SSE `data:` line, without an `id:` or `event:` line — here and
 on the turn stream. So the stream resumes by `?lastSequence=` only; a `Last-Event-ID`
-header is not read. The [transcription](#transcription) events and the `/v1`
-stream do name their `event:`.
+header is not read. The user stream and a [transcription](#transcription) job's
+stream are written the same way; the `/v1` stream and a
+[workflow run's stream](#workflows) do name their `event:`.
 
 A client that shows whole steps only attaches with `deltas=false` (the default
 is `true`): the stream then leaves out the `token` and `thinking` frames, a
@@ -749,7 +772,8 @@ The answer is `202` with everything needed to follow the job:
 
 **Polling.** `GET /api/transcriptions/{id}` answers with the status and, once
 it is done, the transcript plus the detected language and the recording's
-length. `?wait=30` holds the request until the job ends or the seconds run
+length in `durationMillis`; a failed job says why in `error`, with
+`code: "failed"`. `createdAt` is when the job was submitted. `?wait=30` holds the request until the job ends or the seconds run
 out, for a caller who wants the synchronous feel without a polling loop (60
 seconds is the cap). Running out is not an error: the answer is then the job
 as it stands, and the caller asks again.
@@ -901,8 +925,8 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `PATCH /api/llm-configs/{id}` | change it by [merge patch](#changing-by-merge-patch), `version` optional; a key left out or sent back masked keeps the stored one; answers the config as stored |
 | `DELETE /api/llm-configs/{id}` | delete it, its prices too; 204, or 404 |
 | `GET /api/llm-configs/providers` | the providers a config can name — `provider` is the id a config names it by, such as `openai`; a stored config keeps `OPENAI`, and a provider of the application keeps its own id — each with its `additionalParams` |
-| `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers `{ok, text, error, inputTokens, outputTokens, durationMillis, finishReason}` |
-| `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one |
+| `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers `{ok, text, error, inputTokens, outputTokens, durationMillis, finishReason}` — `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), left out where there is none |
+| `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one; where a caller's own `SKILL.md` lies on the server (`directory`) is never answered |
 | `GET /api/skills/{id}/markdown` | the skill as `SKILL.md`, `text/markdown` |
 | `GET /api/memories?agentId=` | the caller's memory entries; `agentId` an agent id or `shared`, all without it |
 | `GET`, `DELETE /api/memories/{name}?agentId=` | one entry, of the shared memory without `agentId`; 404 when there is none |
@@ -913,3 +937,37 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |
+
+### Workflows
+
+The workflow API speaks as the rest of `/api`: lists as `{data, hasMore}`, values in lower case,
+refusals as `{error, code}` — `not_found` (404), `invalid` (400), `forbidden` (403).
+
+| | |
+|---|---|
+| `GET /api/workflows` | the workflows, each `{id, name, steps}` — `steps` how many it has |
+| `GET`, `PUT`, `DELETE /api/workflows/{id}` | the workflow document, each step naming its `type`; `PUT` takes what `GET` answers, creates or replaces, and answers `{id, name, steps}`; a body that is no workflow is a 400 (`invalid`); `DELETE` answers 204 |
+| `POST /api/workflows/{id}/run` | run it and wait — the body is the run's parameters as one JSON object, or none; `?persist=true` keeps a finished run too; answers the run result |
+| `POST /api/workflows/{id}/run/stream` | the same as Server-Sent Events (below) |
+| `GET /api/workflows/{id}/instances` | the workflow's stored runs: the halted ones, and the finished ones kept with `persist=true` |
+| `GET`, `DELETE /api/workflow-instances/{instanceId}` | one stored run; `DELETE` answers 204 |
+| `POST /api/workflow-instances/{instanceId}/resume` | go on with a halted run — the body its parameters (a form's values); answers the run result; 400 (`invalid`) for a run that is not halted, 404 (`not_found`) when its workflow is gone |
+
+A run result is `{outcome, instanceId, result, error}`: `outcome` is `success`, `halted` or
+`error`; a halted run names the `instanceId` to resume, a failed one says why in `error`.
+
+A stored run is `{instanceId, workflowName, workflowId, startedBy, status, startedAt, suspendedAt}`,
+its `status` `halted`, `finished` or `error`, the two times in epoch milliseconds.
+
+The run stream is not written in the [envelope](#chat) of the other streams. It names its SSE
+events: a `step` event when a step starts and when it ends — `state` is `running`, `finished` or
+`error`, the last with `error` — and one `result` event whose data is the run result, with which
+the stream ends:
+
+```
+event:step
+data:{"step":"greet","type":"assignvariables","state":"running"}
+
+event:step
+data:{"step":"greet","type":"assignvariables","state":"finished"}
+```

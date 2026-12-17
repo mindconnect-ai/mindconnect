@@ -251,7 +251,8 @@ A screen may remember where you left it — the folder that was open, the view
 you chose, the column you sorted by — and open there the next time, on any
 device you sign in from.
 
-For hosts: inject `PreferenceService` and keep what a screen remembers under a
+For hosts: take the `PreferenceService` (`ai.mindconnect.user.port.in`, `mc-user-api`) from the
+runtime, `runtime.get(PreferenceService.class)`, and keep what a screen remembers under a
 *scope* of its own (`office.email`, `admin.agents`), as string values:
 
 ```java

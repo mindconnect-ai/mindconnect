@@ -83,7 +83,9 @@ A plugin reads it with `get(PersistenceSetting.class, "sessions")` on the `Setti
 5. the default, `file`
 
 So the class path brings the candidates and the setting picks one. A store that no plugin provides
-stays in memory. Everything else just asks the registry: `registry.get(SessionRepository.class)`.
+stays in memory. Everything else in the runtime just asks the registry: `registry.get(SessionRepository.class)`.
+That is the store as it is, below the access checks: a host reaches sessions through
+`sessionManagement()`, the `SessionService` and the `TurnService` ([Permissions](../permissions.md#where-the-runtime-asks)).
 
 ## Data sources
 

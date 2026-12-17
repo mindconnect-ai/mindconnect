@@ -148,7 +148,7 @@ while (turn.waitsForAnswer()) {
 
 `session.resume(answers)` (by id `turnService.resume(turnId, answers)`) answers the turn's own questions and those of a sub-agent it waits
 for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made
-with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` and
+with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` (an `Optional<Remember>`, `Remember.SESSION` after `approveForSession`) and
 `text()`. It names its call and answers what that call asked last — a call that asks for approval and
 then asks the user is answered twice under the same id — and it has the kind of its question:
 `approve`, `approveForSession` and `reject` answer an approval, `text` every other question. An

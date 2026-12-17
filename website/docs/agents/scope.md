@@ -60,7 +60,8 @@ Namespace acme = new Namespace("acme");
 UserId anna = UserId.of("anna");
 
 ManagementRuntime asAnna = runtime.in(Scope.of(acme, anna));
-try (ManagedSessionHandle session = asAnna.openSession("assistant")) {
+AgentId assistant = asAnna.agentManagement().findAgentByName("assistant").orElseThrow().id();
+try (ManagedSessionHandle session = asAnna.openSession(assistant)) {
     System.out.println(session.ask("Who do you work for?"));
 }
 

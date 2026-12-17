@@ -282,4 +282,11 @@ for (Setting<?> setting : registry.settings()) {
 
 Without a registry of its own, a program asks the runtime: `runtime.get(Class)` on `SessionRuntime`
 and `ManagementRuntime` returns what a plugin provides — the `LlmCallTraceRepository` of the trace
-plugin, say — and fails if nothing does.
+plugin, say — and fails if nothing does. It is the service as the registry holds it: with the access
+plugin the checked one, where the type is checked ([where the runtime asks](./permissions.md#where-the-runtime-asks)).
+The `SessionRepository` is not — it is the store below the checks —, so a host reaches sessions through
+`sessionManagement()`, the `SessionService` and the `TurnService`, not through the repository.
+
+A builder that builds on `SessionRuntimeBuilder` and installs plugins of its own first takes
+`registryWithSettings()`: the registry the runtime will be installed in, with every setting given and no
+plugin installed yet, the same registry each time.

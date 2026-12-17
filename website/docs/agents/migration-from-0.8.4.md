@@ -37,7 +37,9 @@ change. This page lists everything that changed between the tag `v0.8.4` and
 
 ## What a minor release may change
 
-Two promises hold from 0.9.0 on, so code written against it keeps compiling and running:
+Two promises hold from 0.9.0 on, so code written against it keeps compiling and running; the rule for
+every type of the Java API — enums, sealed types such as `ToolOutput`, records — is on
+[Architecture](./architecture.md#values-and-builders):
 
 - **Event families and enums grow.** The sealed event families (`TurnStreamEvent`, `SessionStreamEvent`,
   `SessionLifecycleEvent`, `ResponseEvent`, `ConversationItem`, `LlmChatStreamChunk`, `ContentPart`) and the
@@ -153,12 +155,14 @@ The types most programs name:
 | `LlmGateway` | `ai.mindconnect.llm.port.out` | `LlmChatModel` in `ai.mindconnect.llm.model.port.out` (a provider connection); the gateway a caller holds is `LlmChatGateway` |
 | `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
 | `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | one interface, `ToolProvider` in `ai.mindconnect.agent.tool.port.out` |
+| `ToolRegistry` | `ai.mindconnect.agent.tool`; `resolve(agentTool, scope)`, `resolveAll`, `knownToolNames()`, `subgroupOf(name)`, `connectionSpecOf(name)`, `connectionTesterOf(provider)` | `ai.mindconnect.agent.tool.port.out`, in the form of `ToolProvider`: `resolve(ToolRequest)` (`ToolRequest.of(binding)`, `withCaller(scope)`), no `resolveAll`, `toolNames()`, `subgroup(name)` (an `Optional<String>`), `overridesSchema(name)` (an `Optional<Schema>`), `connectionSpec(name)`, `connectionTester(provider)`; the workflow `ToolInvoker.knownToolNames()` is `toolNames()` too |
 | `ToolEnvironment` | `ai.mindconnect.agent.tool`; `get`, `getString` (`Optional`), `require`, `requireString` (throw) | `ai.mindconnect.agent.tool.port.out`; `find`, `findString` (`Optional`), `get`, `getString` (throw) |
 | `ToolAdvisor` | `ai.mindconnect.agent.tool` | gone: a `before`, `after` or `around` hook on `SessionHook.TOOL_CALL` ([hooks](./guards-and-hooks.md)) |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
 | `ToolCallScope` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.domain`; `Optional` for what may be absent, `Path` for the directories, one `SessionDirectories` (`directories()`) |
 | `VectorStores`, `VectorStore` | `ai.mindconnect.vectorstore.tools` | `VectorStoreService` (`get`, `getOrCreate(name, VectorStoreSpec)`) and the handle `VectorStore` in `ai.mindconnect.vectorstore.port.in` (`mc-vector-store-api`), from `runtime.get(VectorStoreService.class)` |
-| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `create(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)`; from `ManagementRuntime.userToolService()`, the scope user's own from `in(scope).ownToolService()` |
+| `UserToolService` | `ai.mindconnect.user.service` (a class; `of(UserId)`) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`): `getUserTools(UserId)`, `findUserTool(UserId, UserToolId)`, `create(user, NewUserTool.of(name)…)`, `update(user, id, UserToolChange.of(tool)…)`; from `ManagementRuntime.userToolService()`, the scope user's own from `in(scope).ownToolService()`; `update`, `updateMembers` and `setEnabled` answer the `UserTool` (were `Optional`), `remove` is `delete` and answers nothing (was `boolean`), and an id that is not the user's throws `NotFoundException` |
+| `PreferenceService` | `ai.mindconnect.user.service` (a class) | an interface in `ai.mindconnect.user.port.in` (`mc-user-api`); the class is `ai.mindconnect.user.service.DefaultPreferenceService`: `new PreferenceService(repo)` → `new DefaultPreferenceService(repo)` |
 | `Namespace`, `ScopeSupplier` | `ai.mindconnect.agent` | `ai.mindconnect.agent.scope` |
 | `SessionId`, `UserId`, `AgentId` | `ai.mindconnect.agent` | unchanged |
 | `FileStore`, `FileStoreBackend` | `ai.mindconnect.filestore` | `ai.mindconnect.filestore.port.out` |
@@ -179,6 +183,9 @@ The types most programs name:
 | `SharedLockStore` | `ai.mindconnect.taskqueue` (`mc-task-queue`) | `ai.mindconnect.sharedlock` (`mc-shared-lock`) |
 | `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
 | `ParamFormFields` | `ai.mindconnect.workflow.admin.ui` (`mc-workflow-admin-rest`) | `ai.mindconnect.workflow.step.form` (`mc-workflow-step-form`) |
+| `WorkflowRunService` | `ai.mindconnect.workflow.admin.run` (`mc-workflow-admin-rest`); `run(workflow, params)`, `run(workflow, params, listener[, persist])` | a host holds the interface `WorkflowRunner` in `ai.mindconnect.workflow.run` (`mc-workflow`), which the class implements: `run(WorkflowRunRequest.of(id, workflow).withParams(params).withStartedBy(user))`, with `withListener(…)` and `withPersist(…)`; the report types are `WorkflowRunner.RunReport`, `.Outcome`, `.RunEntry`, … |
+| `WorkflowEventListener` | `beforeStepExecute`, `afterStepExecute`, `onStepExecuteError` | `onStepStarting`, `onStepFinished`, `onStepFailed` |
+| `PostgresPersistenceConfig`, `ResponsesApiConfiguration` | `ai.mindconnect.agent.starter.postgres`, `ai.mindconnect.agent.responses.config` | `PostgresPersistenceAutoConfiguration`, `ResponsesApiAutoConfiguration`, same packages: update an `afterName` or `excludeName` that names one |
 | `DomainException.notFound(entity, id)` | `ai.mindconnect.common` | `NotFoundException.of(entity, id)` in `ai.mindconnect.common`, a `DomainException` with the code `NOT_FOUND` |
 
 `ToolFactory` and `MultiToolProvider` are one interface, `ToolProvider`: it names its tools in
@@ -201,8 +208,11 @@ Rename `get` → `find` and `getString` → `findString` first, then `require` �
 
 An unknown id is one exception, `ai.mindconnect.common.NotFoundException` (REST: `404 not_found`):
 an unknown session or turn throws it where 0.8.4 threw `IllegalArgumentException`
-(`SessionManagement.getSession` and the other session calls, `SessionService`, `TurnService`), and
-`AgentManagement.delete` of an unknown agent throws it too. `PluginRegistry.get` and
+(`SessionManagement.getSession` and the other session calls, `SessionService`, `TurnService`), a
+namespace that does not exist (`NamespaceService`) too, and
+`AgentManagement.delete` of an unknown agent throws it as well. So do the calls that are new: a handle
+whose session or turn is gone, `openSession(agentId)` and `useAgent` for an unknown agent, and
+`VectorStoreService.get` for a store the caller may not read. `PluginRegistry.get` and
 `ToolEnvironment.get` throw `IllegalStateException`: a missing service is a wiring error.
 
 `LlmConfig` is written with `LlmConfig.of(name, provider, model)` and its
@@ -431,7 +441,7 @@ config you stored yourself is not changed.
 ## REST and SSE
 
 Five rules changed for every endpoint under `/api` of the [REST API](./rest-api.md#conventions)
-(not for `/api/workflows` and not for `/v1`):
+(the first three for `/api/workflows` and `/api/workflow-instances` too; none for `/v1`):
 
 | | 0.8.4 | @mc.version@ |
 |---|---|---|
@@ -452,7 +462,9 @@ What was renamed or removed:
 | `POST /api/sessions/{id}/chat` with a text body of any content type | JSON alone, `{message, parts?}`; another content type is a 415 `invalid` |
 | `POST /api/llm-configs` creates, or replaces the config of the `id` in the body | `POST /api/llm-configs` always creates and answers the stored config; `PATCH /api/llm-configs/{id}` changes one by merge patch |
 | `GET /api/sessions/{id}/stream?afterSeq=` | `?lastSequence=` |
-| `GET /api/transcriptions/{id}/events?afterSeq=`, announced as `eventsUrl`; `channelId` in the job | `GET /api/transcriptions/{id}/stream?lastSequence=`, announced as `streamUrl`; no `channelId`; every frame carries its `sequence`; a job waiting on other tasks is `queued`, never `suspended` |
+| `GET /api/transcriptions/{id}/events?afterSeq=`, announced as `eventsUrl`; `channelId` in the job | `GET /api/transcriptions/{id}/stream?lastSequence=`, announced as `streamUrl`; no `channelId`; a job waiting on other tasks is `queued`, never `suspended` |
+| transcription frame flat, `{status, text?, language?, error?}`, its kind also the SSE `event:` name | `{sequence, event: {type, text?, language?, error?, code?}}`: the kind is `event.type`, no SSE `event:` name; a `failed` one carries `code: "failed"` |
+| transcription job: `durationSeconds`, `submittedAt` | `durationMillis`, `createdAt`; a failed job carries `code: "failed"` beside `error` |
 | `DELETE /api/sessions/{id}/chat` cancels the turn | `POST /api/sessions/{id}/cancel` |
 | `GET /api/sessions/{id}/memory` | `GET /api/sessions/{id}/working-memory` |
 | `GET`, `POST /api/sessions/{id}/files`; `DELETE …/files?file=` with an id or a name | `GET`, `POST /api/sessions/{id}/attachments`; `DELETE …/attachments/{name}`, by name alone |
@@ -462,12 +474,20 @@ What was renamed or removed:
 | `attached` frame bare, with `firstBufferedSeq`, `latestSeq`, `liveRun`; `incomplete` frame bare, with `turnId` | wrapped too: `{event: {type: "attached", firstBufferedSequence, latestSequence, liveTurnId, interruptions}}` and `{turnId, event: {type: "incomplete", interruptions}}`, both without `sequence`; `liveRun` is gone |
 | `error` frame with the message in `text`; `sub_agent_started` with `depth` | `{type: "error", error, code: "failed"}`; no `depth` |
 | `tool_call_result`, `tool_call_failed`: `durationMs` | `durationMillis`, left out where nobody measured it |
+| `sub_agent_event` with the sub-agent's frame in `inner` | in `event` |
 | `sub_agent_done` with `finalText`; `sub_agent_error` for a failed sub-agent | `sub_agent_done` for every sub-agent that is over, with `status` (`completed`, `incomplete`, `cancelled`, `failed`), its answer in `text` and, when it failed, `error` |
 | attaching a file: 200 with `status: "failed"` and `error` when it failed; 400 for an unknown `fileId` | 500 `failed`; 404 `not_found`; an attached file answers `{file, store, message}`, without `status` |
+| a chat part's `kind` in any case, `document` for `file`; 400 for an unknown `fileId` | `image` or `file` as written, any other is a 400 `invalid`; an unknown `fileId` is a 404 `not_found` |
+| `POST /api/vector-stores/stores/{name}/search`: `topK` | `limit` |
 | a file's `contentType`, `size`, `creator` (`/api/files`) | `mediaType`, `sizeBytes`, `userId`, wherever the API answers a file: `id` or `fileId`, `name`, `mediaType`, `sizeBytes`, `createdAt`, `userId` |
 | `GET /api/llm-configs/providers`: `name` | `provider` |
-| `POST /api/llm-configs/{id}/test`: `errorMessage`, `durationMs` | `error`, `durationMillis` |
+| `POST /api/llm-configs/{id}/test`: `errorMessage`, `durationMs`; `finishReason` `STOP`, `""` without one | `error`, `durationMillis`; `finishReason` `stop`, `tool_calls`, `length`, left out without one |
+| `/api/workflows`, `/api/workflow-instances`: a run's `outcome` `SUCCESS`, `HALTED`, `ERROR`; a stored run's `status` `HALTED`, `FINISHED`, `ERROR`; a streamed step's `state` `RUNNING`, `FINISHED`, `ERROR` | `success`, `halted`, `error`; `halted`, `finished`, `error`; `running`, `finished`, `error` |
+| `/api/workflows`, `/api/workflow-instances`: a refusal without a body; resuming a run that is not halted, or whose workflow is gone, 409 | `{error, code}`; 400 `invalid` for a run that is not halted, 404 `not_found` when its workflow is gone |
 | `/v1/responses`: `incomplete_details.reason` `max_tool_calls` for the agent's round cap | `max_rounds` |
+| `/v1/responses`: an unknown `conversation` or `previous_response_id` starts a new session | 404 `invalid_request_error` with `param` naming it, also for one that is not the caller's |
+| `/v1`: a 404 with the error `type` `not_found` | `invalid_request_error`; what the caller may see but not do is a 403 `permission_error` |
+| `/v1/files/{id}`: `created_at` the time of the request | when the file was stored |
 
 New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}/fork` and
 `…/fork-as-child`, `POST /api/sessions/{id}/steer`, `GET /api/sessions/{id}/waiting-messages`,
@@ -505,7 +525,9 @@ New: `PATCH /api/sessions/{id}` (`{title?, agentId?}`), `POST /api/sessions/{id}
   answer; content parts with `kind`). It was
   `sequenceNum`, `senderType` and `content` as text.
 - `GET /api/users/{id}/stream` sends `session_started`, `session_titled`,
-  `session_status` and `session_deleted`; `turn_started`, `turn_finished`,
+  `session_status` and `session_deleted`, each in the frame of every stream,
+  `{event: {type, sessionId, …}}` (was flat), after a first `{event: {type: "attached"}}`;
+  `turn_started`, `turn_finished`,
   `approval_requested`, `approval_answered`, `seq` and `afterSeq` are gone. A
   client that was away reads the session list anew.
 - The chat stream ends a cancelled turn with `done`, whose `status`

@@ -157,8 +157,8 @@ public final class ToolBindingDemo {
 
     static String run(LocalManagementRuntime runtime) {
         ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-        ada.agentManagement().create(ManagedAgent.of(CLERK));
-        try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
+        ManagedAgent clerk = ada.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = ada.openSession(clerk.id())) {
             System.out.println("> " + QUESTION);
             return session.ask(QUESTION);
         }
