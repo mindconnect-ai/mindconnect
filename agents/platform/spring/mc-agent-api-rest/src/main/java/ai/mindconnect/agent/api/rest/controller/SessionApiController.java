@@ -69,7 +69,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
-                    + "the returned id addresses chat, messages, memory and file endpoints. Body "
+                    + "the returned id addresses the chat, messages, working-memory and attachments endpoints. Body "
                     + "{agentId, workingDirectory?, additionalDirectories?}; the session's user is the caller.")
     @PostMapping("/sessions")
     public SessionSummary startSession(@RequestBody StartSessionRequest req) {
