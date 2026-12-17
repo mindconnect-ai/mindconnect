@@ -168,7 +168,7 @@ class SubAgentSmokeTest extends RunningApplication {
     /** A frame that wraps a piece of what a sub-agent writes. */
     private static boolean wrapsPiece(JsonNode frame) {
         JsonNode event = eventOf(frame);
-        String inner = event.path("inner").path("type").asText();
+        String inner = event.path("event").path("type").asText();
         return event.path("type").asText().equals("sub_agent_event") && (inner.equals("token") || inner.equals("thinking"));
     }
 

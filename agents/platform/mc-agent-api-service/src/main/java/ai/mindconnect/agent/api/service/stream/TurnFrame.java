@@ -22,7 +22,7 @@ public record TurnFrame(String type, String text,
                         String status, String incompleteReason,
                         String taskId, String agentName, String messageId,
                         String error, String code, String subSessionId,
-                        TurnFrame inner,
+                        TurnFrame event,
                         Long inputTokens, Long outputTokens,
                         Integer roundCap, Interruption interruption, String interruptionId) implements StreamEvent {
 
@@ -170,10 +170,10 @@ public record TurnFrame(String type, String text,
     }
 
     /** What a sub-agent's turn reports, under the task it runs as. */
-    private static TurnFrame subAgentEvent(String taskId, TurnFrame inner) {
+    private static TurnFrame subAgentEvent(String taskId, TurnFrame event) {
         Fields fields = new Fields("sub_agent_event");
         fields.taskId = taskId;
-        fields.inner = inner;
+        fields.event = event;
         return fields.frame();
     }
 
@@ -214,7 +214,7 @@ public record TurnFrame(String type, String text,
         private String error;
         private String code;
         private String subSessionId;
-        private TurnFrame inner;
+        private TurnFrame event;
         private Long inputTokens;
         private Long outputTokens;
         private Integer roundCap;
@@ -232,7 +232,7 @@ public record TurnFrame(String type, String text,
 
         TurnFrame frame() {
             return new TurnFrame(type, text, callId, toolName, arguments, result, durationMillis, status,
-                    incompleteReason, taskId, agentName, messageId, error, code, subSessionId, inner, inputTokens,
+                    incompleteReason, taskId, agentName, messageId, error, code, subSessionId, event, inputTokens,
                     outputTokens, roundCap, interruption, interruptionId);
         }
     }

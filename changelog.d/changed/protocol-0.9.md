@@ -72,3 +72,4 @@
 - **agents:** a chat part's `kind` is read as written, `image` or `file` (`IMAGE`, `document` are refused), as is `shared` in `?agentId=`; an unknown `fileId` in a part is a 404 `not_found`, as when attaching or ingesting it (was 400).
 - **agents:** `/v1`: an unknown or foreign `conversation` or `previous_response_id` answers 404 `invalid_request_error` with `param` (was a new session without history); not found is `invalid_request_error` (was `not_found`), a refusal 403 `permission_error`, both in OpenAI's shape.
 - **agents:** `/v1`: an `interruption_request` names its tool `name` (was `toolName`); a file's `created_at` is when it was stored (was the time of the request), and its content is served with `X-Content-Type-Options: nosniff`.
+- **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).

@@ -374,7 +374,7 @@ session has no `sequence` (the `attached` frame, the `incomplete` frame) and is 
 | `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMillis` is how long it ran, without the time an answer took, absent where nobody measured it |
 | `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMillis` as there, absent also for a call that never ran |
 | `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_done` carries the sub-agent's answer in `text`, how it ended in `status` (`completed`, `incomplete`, `cancelled`, `failed`) and for a failed one `error` |
-| `sub_agent_event` | `taskId`; `inner` is the sub-agent's own event |
+| `sub_agent_event` | `taskId`; `event` is the sub-agent's own event |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
 | `steered` | `text`, `messageId` — a message of the user entered the running turn; show it as the user's |
 | `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
