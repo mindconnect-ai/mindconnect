@@ -233,7 +233,7 @@ turn says carries the type and fields of the
 | `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
 | `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
 | `bye` | `why` (optional) | Ends the conversation; the server closes the connection. `why` says what ended it and goes into the server log. |
-| `client_event` | `event`, `sequence` (optional), `reason` (optional) | What happened on the client that the server cannot see, for the server log; it changes nothing. `event` is `playback_started`, `playback_ended`, `playback_dropped`, `playback_failed`, `microphone_stopped`, `microphone_resumed`, `page_hidden` or `page_visible`; `sequence` names the `speech` event whose audio it is about; `reason` says why, e.g. `NotAllowedError` for a voice the browser refused to play. Each turn's log line counts what was played, dropped and failed. |
+| `client_event` | `event`, `sequence` (optional), `reason` (optional) | What happened on the client that the server cannot see, for the server log; it changes nothing. `event` is `playback_started`, `playback_ended`, `playback_dropped`, `playback_failed`, `microphone_stopped`, `microphone_resumed`, `page_hidden`, `page_visible` or `utterance_dropped` (a sound too short to send, `reason` saying how long it was voiced); `sequence` names the `speech` event whose audio it is about; `reason` says why, e.g. `NotAllowedError` for a voice the browser refused to play. Each turn's log line counts what was played, dropped and failed. |
 
 ### What the server sends
 

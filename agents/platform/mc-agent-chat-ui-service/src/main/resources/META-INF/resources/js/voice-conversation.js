@@ -35,6 +35,8 @@ export const TUNING = {
     // Quiet this long ends an utterance; less voiced time than minSpeechMs in it was noise.
     silenceMs: 900,
     minSpeechMs: 400,
+    // While the agent waits for a spoken answer, a short "Ja" is one too: whatever started is sent.
+    answerMinSpeechMs: 150,
     maxUtteranceMs: 60000,
     // A recorder that has heard only silence this long starts afresh, so a long pause sends no long file.
     rearmMs: 10000,
@@ -50,9 +52,13 @@ export function createUtteranceDetector(t = TUNING) {
     let floor = 0;
     return {
         get speaking() { return phase === "speaking"; },
+        get voicedMs() { return voiced; },
         reset() { phase = "quiet"; last = 0; },
-        /** @param playing whether the agent's voice is coming out of the speakers */
-        step(level, now, playing) {
+        /**
+         * @param playing     whether the agent's voice is coming out of the speakers
+         * @param shortAnswer whether the agent waits for a spoken answer, which may be one short word
+         */
+        step(level, now, playing, shortAnswer = false) {
             const dt = last ? Math.min(now - last, 250) : 0;
             last = now;
             const threshold = Math.max(playing ? t.playbackThreshold : t.threshold, floor * t.floorFactor);
@@ -73,7 +79,7 @@ export function createUtteranceDetector(t = TUNING) {
             if (loud) { lastVoice = now; voiced += dt; }
             if (now - lastVoice < t.silenceMs && now - since < t.maxUtteranceMs) return null;
             phase = "quiet";
-            return voiced >= t.minSpeechMs ? "end" : "noise";
+            return voiced >= (shortAnswer ? t.answerMinSpeechMs : t.minSpeechMs) ? "end" : "noise";
         },
     };
 }
@@ -341,14 +347,14 @@ export function installVoiceConversation(bus) {
         c.recording = null;
     }
 
-    async function sendUtterance(c, turnWasOpen) {
+    async function sendUtterance(c) {
         const recording = c.recording;
         c.recording = null;
         arm(c);
         const blob = await recording.finish();
         if (conv !== c) return;
         if (blob.size === 0) {
-            Object.assign(c.state, { accepting: true, transcribing: false, turnOpen: turnWasOpen });
+            Object.assign(c.state, { accepting: true, transcribing: false, turnOpen: c.turnWasOpen });
             note(c, "Nothing heard — try again");
             return;
         }
@@ -360,7 +366,7 @@ export function installVoiceConversation(bus) {
         if (!c.state.connected || c.state.waiting) return;
         const now = performance.now();
         const playing = c.queue.busy;
-        const heard = c.detector.step(rms(c.analyser, c.samples), now, playing);
+        const heard = c.detector.step(rms(c.analyser, c.samples), now, playing, c.state.answering);
         if (heard === "start") {
             if (playing) {
                 // Barge-in: the agent's voice stops at once; its turn goes on and hears what the user says.
@@ -376,13 +382,14 @@ export function installVoiceConversation(bus) {
             // The answer that was coming belongs to what the user said before.
             c.queue.clear("superseded");
             c.state.accepting = false;
+            c.turnWasOpen = c.state.turnOpen;
             c.state.turnOpen = true;
-            const turnWasOpen = c.state.turnOpen;
             c.state.transcribing = true;
             c.state.queued = false;
             c.hushed = false;
-            sendUtterance(c, turnWasOpen);
+            sendUtterance(c);
         } else if (heard === "noise") {
+            report(c, "utterance_dropped", undefined, "too_short_" + Math.round(c.detector.voicedMs) + "ms");
             // A barge-in that was only noise: the agent speaks on from what it writes next.
             if (c.hushed) {
                 c.ws.send(JSON.stringify({ type: "resume" }));
@@ -428,14 +435,20 @@ export function installVoiceConversation(bus) {
                 // user answers the card in the chat, so nothing is heard meanwhile.
                 if (event.answerByVoice) {
                     c.state.accepting = true;
+                    c.state.answering = true;
                     break;
                 }
                 c.state.waiting = true;
                 c.detector.reset();
                 disarm(c);
                 break;
+            case "done":
+                // The turn came to its end, also when its question was answered in the chat.
+                c.state.answering = false;
+                break;
             case "answered":
                 // What the user said answered the question: the turn goes on and is spoken.
+                c.state.answering = false;
                 c.state.turnOpen = true;
                 c.state.accepting = true;
                 break;
@@ -450,13 +463,14 @@ export function installVoiceConversation(bus) {
                 if (event.code === "nothing_heard") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
                     c.state.accepting = true;
+                    c.state.turnOpen = c.turnWasOpen;
                     note(c, "Nothing heard — try again");
                 } else {
                     toast(event.message || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
                 }
                 break;
             default:
-                break; // token, done: the chat page draws the turn from the session's stream
+                break; // token: the chat page draws the turn from the session's stream
         }
         show(c);
     }
@@ -500,9 +514,11 @@ export function installVoiceConversation(bus) {
             formId, sessionId, format, stream, audio, analyser, ws,
             samples: new Float32Array(analyser.fftSize),
             detector: createUtteranceDetector(),
-            state: { connected: false, waiting: false, turnOpen: false, transcribing: false, queued: false, accepting: true },
+            state: { connected: false, waiting: false, turnOpen: false, transcribing: false, queued: false, accepting: true,
+                answering: false },
             recording: null,
             hushed: false,
+            turnWasOpen: false,
             expectAudio: null,
             note: null,
         };
