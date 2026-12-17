@@ -60,9 +60,9 @@ of any origin may read it, whatever `mindconnect.cors.allowed-origins` says.
 | `POST /api/sessions` | start a session for the caller — body `{agentId, workingDirectory?, additionalDirectories?}`; without `workingDirectory` the session works in its own directory under the user's home |
 | `PUT /api/sessions/{id}/directories` | change them — body `{workingDirectory, additionalDirectories?}`; a null or blank `workingDirectory` clears it, an absent `additionalDirectories` keeps the current ones, an empty list clears them; 400 where users may not choose directories |
 | `GET /api/directories?path=` | one level of the tree the caller may work in: `{root, current, parent, subdirs, truncated}` — the root without `path` |
-| `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`QUEUED`, `RUNNING`, `WAITING`: busy; `INTERRUPTED`: waits for an answer), both `null` when idle |
-| `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`AGENT_CHANGED`, `AGENT_DELETED`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
-| `GET /api/sessions/{id}/history` | the persisted messages |
+| `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`queued`, `running`, `waiting`: busy; `interrupted`: waits for an answer), both `null` when idle |
+| `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`agent_changed`, `agent_deleted`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
+| `GET /api/sessions/{id}/messages` | the persisted messages |
 | `DELETE /api/sessions/{id}` | delete the session |
 
 The history is a list of the session's messages, oldest first, each with its
@@ -83,15 +83,15 @@ place in the session and the message as the turn wrote it:
 ]
 ```
 
-`type` is `USER`, `ASSISTANT`, `TOOL_CALL`, `TOOL_DISPATCHED`, `TOOL_RESULT` or
-`INTERRUPTION` — what a call asked before it went on, with `callId`, `toolName`, `kind`
+`type` is `user`, `assistant`, `tool_call`, `tool_dispatched`, `tool_result` or
+`interruption` — what a call asked before it went on, with `callId`, `toolName`, `kind`
 and `details` in `metadata`, and `answer`, `answerId`, `answeredAt` and `timedOut` once it is answered. A
 content part names its kind: `{"kind": "text", "text": "…"}`, or
-`{"kind": "image", "source": {…}, "detail": "AUTO"}`. A tool result carries its
+`{"kind": "image", "source": {…}, "detail": "auto"}`. A tool result carries its
 text in `content` and `callId`, `toolName` and `failed` in `metadata`; it is
 stored when its call ends, so the results of calls made together stand in the
 order the calls ended.
-`sequence` is what `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` removes
+`sequence` is what `DELETE /api/sessions/{id}/messages?fromSequence=&toSequence=` removes
 by.
 
 An agent is answered in the runtime's own shape, `ManagedAgent` — what you read you can send as it
@@ -99,7 +99,7 @@ is, and nothing is lost:
 
 ```json
 {
-  "id": "…", "version": 3, "status": "ACTIVE", "createdAt": "…", "updatedAt": "…",
+  "id": "…", "version": 3, "status": "active", "createdAt": "…", "updatedAt": "…",
   "group": "assistants", "icon": "telescope", "welcomeMessage": null,
   "definition": {
     "name": "researcher",
@@ -132,8 +132,8 @@ A file in `agents/` or a registry entry has the flat shape of [Agent files](./ag
 `POST` takes an agent in the same shape, laid over a new one; only `definition.name` is needed.
 `definition.modelSettings.model` is the installation's default config (`mindconnect.llm.default-config`,
 else the only config of `mindconnect.llm.configs`) — the one the admin UI's form of a new agent
-shows — and where there is none, a `POST` without a model is refused with `400` (`INVALID`).
-`definition.maxRounds` is 20, `status` `ACTIVE`, a list or map left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the
+shows — and where there is none, a `POST` without a model is refused with `400` (`invalid`).
+`definition.maxRounds` is 20, `status` `active`, a list or map left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the
 server's and ignored. Two tools of one name are refused, so is a
 path override (`baseDir`, `mountDir`) outside the namespace's own directory on a server that
 confines tools; a bare binding of a tool a plugin offers by itself is dropped, and a tool without
@@ -157,17 +157,17 @@ changes the model and keeps temperature, output limit and reasoning effort, and 
 reviewers away. `version` is the version the patch was made from (see
 [Concurrent edits](#concurrent-edits)); without it the patch is laid over the agent as stored.
 `id`, `createdAt` and `updatedAt` in a patch are ignored. A member the object does not have, at any
-depth, and a value of the wrong type are refused with `400 INVALID`, which names the member. The
+depth, and a value of the wrong type are refused with `400 invalid`, which names the member. The
 patched agent is checked as a new one is; a refused patch changes nothing.
 
 A session is answered as `{id, userId, parentId, agentId, title, type, status,
 workingDirectory, additionalDirectories, createdAt, turnId, turnStatus, agentOutdated,
 agentChangedInSession}`. `status` says what goes on in it and in
 every session beneath it — a sub-agent's, also one in the background:
-`BUSY` (something works — a turn runs, also beside a call that asks already; it
-comes first), `NEEDS_APPROVAL` (nothing works and a tool call waits for an
-approval), `NEEDS_INPUT` (nothing works and the agent asked something else) or
-`IDLE`. A single session is read as it is now; a list shows the
+`busy` (something works — a turn runs, also beside a call that asks already; it
+comes first), `needs_approval` (nothing works and a tool call waits for an
+approval), `needs_input` (nothing works and the agent asked something else) or
+`idle`. A single session is read as it is now; a list shows the
 status last found, which is kept with each session whenever it changes.
 
 A server serves any number of namespaces. A call names the one it works in
@@ -206,10 +206,10 @@ someone else saved in between:
 
 - `PATCH /api/agents/{id}`, `PATCH /api/skills/{id}` — `version` in the patch, next to
   the fields you change
-- `POST /api/llm-configs`, `POST /api/vector-stores/templates` — the object as
+- `POST /api/llm-configs`, `PUT /api/vector-stores/templates/{name}` — the object as
   you read it, `version` included
 
-A stale version answers `409 Conflict` with the code `STALE_VERSION` and both
+A stale version answers `409 Conflict` with the code `stale_version` and both
 versions. Read the object again and decide what to keep. Without a `version` a save overwrites whatever is stored — what an
 import or a seed wants. A template saved with `"version": 0` is
 refused when one of that name exists already.
@@ -529,7 +529,7 @@ The chat stream says so twice: `interruption_requested` in the moment a
 question is asked, then an `incomplete` frame once nothing of the turn works any
 more, with which the chat stream ends. Between the two the calls beside the one
 that asks run on: the question is told and listed already and can be answered,
-the session still reads as `BUSY`, and another of the calls may ask too. The
+the session still reads as `busy`, and another of the calls may ask too. The
 `incomplete` frame lists them all:
 
 ```json
@@ -605,8 +605,8 @@ the answer:
 | status | body | |
 |---|---|---|
 | 200 | `notDelivered` is empty | the call has the answer; `turns` are the turns that go on with it |
-| 404 | `notDelivered` names the answer and the `reason` (`NOT_WAITING`) | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
-| 409 | a [conflict](#refusals), `WRONG_KIND` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
+| 404 | `notDelivered` names the answer and the `reason` (`not_waiting`) | nothing waits under that id: somebody answered first, the approval time limit rejected the call, its turn has ended, or no such call ever asked |
+| 409 | a [conflict](#refusals), `wrong_kind` | the question is of the other kind — a reply in words to an approval, a decision to a question — and stays open |
 | 400 | `{"error": …}` | the body is neither a decision nor a reply, or both |
 | 404 | the server's plain error, without `notDelivered` | the session is not the caller's |
 
@@ -653,7 +653,7 @@ waits. Answer the question, or cancel the turn.
 |---|---|
 | `GET /api/sessions/{id}/working-memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
 | `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context |
-| `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
+| `DELETE /api/sessions/{id}/messages?fromSequence=&toSequence=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
 
 See [working memory](./memory.md) for what the strategies do.
 
