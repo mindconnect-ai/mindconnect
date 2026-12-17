@@ -71,11 +71,14 @@ public sealed interface VoiceCommand {
      *
      * @param event    {@code playback_started}, {@code playback_ended}, {@code playback_dropped},
      *                 {@code playback_failed}, {@code microphone_stopped}, {@code microphone_resumed},
-     *                 {@code page_hidden} or {@code page_visible}
+     *                 {@code page_hidden}, {@code page_visible} or {@code utterance_dropped}; required
      * @param sequence the number of the {@code speech} event whose audio it is about, or {@code null}
      * @param reason   why, for a drop, a failure or a stopped microphone (e.g. {@code NotAllowedError}), or
      *                 {@code null}
      */
     record ClientEvent(String event, Integer sequence, String reason) implements VoiceCommand {
+        public ClientEvent {
+            if (event == null || event.isBlank()) throw new IllegalArgumentException("A client_event names its event");
+        }
     }
 }

@@ -76,4 +76,22 @@ class VoiceTurnTallyTest {
         assertThat(tally.reportedLate()).isEqualTo("played 1 of 1 (started 1), dropped 0, failed 0");
         assertThat(tally.reportedLate()).isNull();
     }
+
+    @Test
+    void the_first_client_messages_of_each_kind_are_told_one_by_one_the_rest_are_counted_for_the_summary() {
+        for (int i = 0; i < VoiceTurnTally.CLIENT_MESSAGES_TOLD; i++) {
+            assertThat(tally.logsClientMessage("hush")).isTrue();
+        }
+        assertThat(tally.logsClientMessage("hush")).isFalse();
+        assertThat(tally.logsClientMessage("hush")).isFalse();
+        assertThat(tally.logsClientMessage("text")).isTrue();
+
+        assertThat(tally.summary()).endsWith("frames none; not told one by one: hush 2");
+
+        tally.logsClientMessage("hush");
+
+        assertThat(tally.reportedLate()).isEqualTo("played 0 of 0 (started 0), dropped 0, failed 0;"
+                + " not told one by one: hush 3");
+        assertThat(tally.reportedLate()).isNull();
+    }
 }

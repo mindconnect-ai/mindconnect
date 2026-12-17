@@ -117,7 +117,7 @@ There is no greeting when:
   answer to it;
 - speech is off (`ready` says `"speech": false`);
 - the greeting cannot be spoken: the server logs one warning and sends
-  `SPEECH_FAILED`, and the conversation goes on.
+  `speech_failed`, and the conversation goes on.
 
 The caller can talk over it as over an answer. `hush` stops it for good (a
 `resume` does not bring it back), and so does an utterance, a `text` or a
@@ -233,7 +233,7 @@ turn says carries the type and fields of the
 | `resume` | | Speaks again after a `hush` that came to nothing (the sound was noise, no utterance follows): what the agent writes from now on is spoken. What the hush dropped stays dropped. |
 | `cancel` | | Stops the conversation's turn and its speech and drops audio received since the last `audio_end`. Use it to stop the agent, or when a recording is discarded. |
 | `bye` | `why` (optional) | Ends the conversation; the server closes the connection. `why` says what ended it and goes into the server log. |
-| `client_event` | `event`, `sequence` (optional), `reason` (optional) | What happened on the client that the server cannot see, for the server log; it changes nothing. `event` is `playback_started`, `playback_ended`, `playback_dropped`, `playback_failed`, `microphone_stopped`, `microphone_resumed`, `page_hidden`, `page_visible` or `utterance_dropped` (a sound too short to send, `reason` saying how long it was voiced); `sequence` names the `speech` event whose audio it is about; `reason` says why, e.g. `NotAllowedError` for a voice the browser refused to play. Each turn's log line counts what was played, dropped and failed. |
+| `client_event` | `event`, `sequence` (optional), `reason` (optional) | What happened on the client that the server cannot see, for the server log; it changes nothing. `event` is `playback_started`, `playback_ended`, `playback_dropped`, `playback_failed`, `microphone_stopped`, `microphone_resumed`, `page_hidden`, `page_visible` or `utterance_dropped` (a sound too short to send, `reason` saying how long it was voiced); `sequence` names the `speech` event whose audio it is about; `reason` says why, e.g. `NotAllowedError` for a voice the browser refused to play. Each turn's log line counts what was played, dropped and failed. A `client_event` without `event` is a `bad_message`. |
 
 ### What the server sends
 
@@ -244,17 +244,17 @@ turn says carries the type and fields of the
 | `steered` | | The last utterance went into the running turn, as a message typed into it would: no new turn, the answer goes on. |
 | `queued` | `turnId` | The turn stands in line behind another turn of the session — a typed one still running, or one that waits for an answer — and starts once that one has ended. |
 | `token` | `text` | A fragment of the answer as it forms. |
-| `speech` | `seq`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `seq` counts from 1 within a turn. |
-| `done` | `text`, `verdict`, `reason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it. `text` is the whole answer, the authority over the tokens. |
+| `speech` | `sequence`, `text`, `contentType` | One spoken sentence. **The next binary frame is its audio**, a complete file of that type. `sequence` counts from 1 within a turn. |
+| `done` | `text`, `status`, `incompleteReason`, `roundCap` | The turn came to its end, as the REST chat's `done` frame says it. `text` is the whole answer, the authority over the tokens; `status` how it ended (e.g. `completed`), `incompleteReason` why an incomplete one stopped. Fields without a value are left out. |
 | `incomplete` | `turnId`, `interruptions`, `answerByVoice` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. With `answerByVoice` the agent asks the first of them aloud and the next utterance answers it ([answering by voice](#answering-by-voice)); keep listening. |
 | `answered` | | The last utterance answered what the turn waited for: the turn goes on, and what it says now is spoken. |
 | `turn_done` | | The turn is over; the client may listen again. |
-| `error` | `code`, `message` | Something went wrong. `code` is stable: `BAD_MESSAGE`, `BAD_REQUEST`, `MESSAGE_TOO_LONG`, `NOT_FOUND`, `FORBIDDEN`, `NOT_STARTED`, `ALREADY_STARTED`, `NOTHING_HEARD`, `UTTERANCE_TOO_LONG`, `TURN_FAILED`, `SPEECH_FAILED`. |
+| `error` | `code`, `message` | Something went wrong. `code` is stable: `bad_message`, `bad_request`, `message_too_long`, `not_found`, `forbidden`, `not_started`, `already_started`, `nothing_heard`, `utterance_too_long`, `turn_failed`, `speech_failed`. A message the server cannot read or does not know is a `bad_message`; the connection stays open. |
 
 A turn runs `transcript` (for audio), then tokens and sentences interleaved,
-then `done` (or `incomplete`, or an `error` with `TURN_FAILED`) and
+then `done` (or `incomplete`, or an `error` with `turn_failed`) and
 `turn_done`. A sentence that cannot be spoken is an `error` with
-`SPEECH_FAILED`; the turn goes on and its answer still arrives in full. Speaking starts with the first finished
+`speech_failed`; the turn goes on and its answer still arrives in full. Speaking starts with the first finished
 sentence, while the agent is still writing. The speech of the next sentences (up to three) is
 synthesized while one goes out, and they arrive in order. A sentence ends at `.`, `!`, `?`,
 `:` or `;` followed by a space, or at a line break. A full stop after a digit
@@ -274,11 +274,11 @@ finds it in `done`.
    "message":"Begin the interview with a short greeting and the first question."}
 ← {"type":"ready","sessionId":"6e43ad53-…","speech":true}
 ← {"type":"token","text":"Hallo"} …
-← {"type":"speech","seq":1,"text":"Hallo, schön, dass du da bist.","contentType":"audio/mpeg"}
+← {"type":"speech","sequence":1,"text":"Hallo, schön, dass du da bist.","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"speech","seq":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
+← {"type":"speech","sequence":2,"text":"Wie war dein Tag?","contentType":"audio/mpeg"}
 ← (binary: mp3)
-← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","verdict":"COMPLETED"}
+← {"type":"done","text":"Hallo, schön, dass du da bist. Wie war dein Tag?","status":"completed"}
 ← {"type":"turn_done"}
 → (binary) (binary) (binary)
 → {"type":"audio_end"}
@@ -335,12 +335,16 @@ is the working example:
    recording's first piece carries the header). When the user stops, by a
    button or a pause that silence detection finds, send the recording as
    binary frames, then `audio_end`.
-4. On a `speech` frame, remember `seq` and `contentType`. Make the next binary
-   frame a `Blob` of that type, and play the blobs one after another in `seq`
-   order.
+4. On a `speech` frame, remember `sequence` and `contentType`. Make the next binary
+   frame a `Blob` of that type, and play the blobs one after another in `sequence`
+   order. On iOS, play them through an `AudioContext` made in the tap that
+   opened the conversation; Safari refuses sound that does not start from a gesture.
 5. When the user starts talking while it plays, stop playback, drop the
    queue and send `hush`; what the user says then goes into the running turn.
    If it was only noise and no utterance follows, send `resume`.
+6. Tell the server what became of the speech with `client_event`
+   (`playback_started`, `playback_ended`, `playback_failed` with the error's
+   name, …). It changes nothing, but the server log then shows what the caller heard.
 
 Which path the page opens depends on where it comes from. The server's own
 pages use `/chat/voice`, which rides the login session (see below). A page
@@ -393,7 +397,7 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   sentences out of noise ("Untertitel der Amara.org-Community"). Where the
   model says how sure it is, a transcript below
   `mindconnect.voice.min-confidence` (0.3) counts as nothing heard
-  (`NOTHING_HEARD`): no turn starts, a running turn is not steered and its
+  (`nothing_heard`): no turn starts, a running turn is not steered and its
   voice goes on, a question asked aloud stays open. The server logs each
   discarded transcript at INFO with its confidence. A Whisper model (OpenAI's
   `whisper-1`, Groq's, a local faster-whisper) is asked for `verbose_json`,
@@ -425,7 +429,7 @@ so a hook of the runtime can tell a voice turn wherever it runs;
   the typed chat, and runs on there.
 - **Utterance size.** One utterance may carry up to
   `mindconnect.voice.max-utterance-bytes` (10 MiB by default). A recording
-  that grows past it gets `UTTERANCE_TOO_LONG` once; the rest of it is
+  that grows past it gets `utterance_too_long` once; the rest of it is
   dropped until `audio_end` or `cancel`. Audio may come in frames of any
   size; a text frame (a command) may carry up to 65,536 characters.
 - **Sessions are the caller's.** `sessionId` must be a session the
@@ -472,7 +476,7 @@ from the agent as the session took it.
   waiting. A transcript the speech-to-text model made up out of noise does not
   start with a yes word, so it never approves.
 - **A question to the user** is answered by whatever was said.
-- **Nothing heard** (`NOTHING_HEARD`) changes nothing: the question stays open.
+- **Nothing heard** (`nothing_heard`) changes nothing: the question stays open.
 - **What follows is spoken.** Once answered (`answered`), the conversation
   follows the turn as it goes on and speaks it. When it asks again, the next
   question is asked the same way, one after another; a sub-agent's questions

@@ -15,7 +15,11 @@ final class VoiceTurnTally implements VoiceOutput {
 
     private final String label;
     private final VoiceOutput output;
+    /** How many messages of a kind the client sends in a turn the log tells one by one; the rest are counted. */
+    static final int CLIENT_MESSAGES_TOLD = 3;
+
     private final Map<String, Integer> framesByType = new TreeMap<>();
+    private final Map<String, Integer> clientMessagesByKind = new TreeMap<>();
     private long audioBytes;
     private int sentencesSynthesized;
     private long synthesisMillis;
@@ -27,6 +31,7 @@ final class VoiceTurnTally implements VoiceOutput {
     private int microphoneStopped;
     /** What the client had reported when the turn's summary was last told. */
     private int reportsAtSummary;
+    private int untoldAtSummary;
 
     /** @param label what the log calls the turn, short and unique in its conversation */
     VoiceTurnTally(String label, VoiceOutput output) {
@@ -84,15 +89,34 @@ final class VoiceTurnTally implements VoiceOutput {
         };
     }
 
+    /** Counts a message of {@code kind} from the client; whether it is among the first ones the log tells. */
+    synchronized boolean logsClientMessage(String kind) {
+        return clientMessagesByKind.merge(kind, 1, Integer::sum) <= CLIENT_MESSAGES_TOLD;
+    }
+
+    private int untold() {
+        return clientMessagesByKind.values().stream().mapToInt(count -> Math.max(0, count - CLIENT_MESSAGES_TOLD)).sum();
+    }
+
+    /** E.g. {@code ; not told one by one: hush 12, text 2}, or nothing. */
+    private String untoldClientMessages() {
+        if (untold() == 0) return "";
+        return "; not told one by one: " + clientMessagesByKind.entrySet().stream()
+                .filter(entry -> entry.getValue() > CLIENT_MESSAGES_TOLD)
+                .map(entry -> entry.getKey() + " " + (entry.getValue() - CLIENT_MESSAGES_TOLD))
+                .collect(Collectors.joining(", "));
+    }
+
     private int reports() {
         return playbackStarted + playbackEnded + playbackDropped + playbackFailed + microphoneStopped;
     }
 
     /** What the client reported since the summary was told, from then on counted as told; {@code null} for nothing. */
     synchronized String reportedLate() {
-        if (reports() == reportsAtSummary) return null;
+        if (reports() == reportsAtSummary && untold() == untoldAtSummary) return null;
         reportsAtSummary = reports();
-        return playback();
+        untoldAtSummary = untold();
+        return playback() + untoldClientMessages();
     }
 
     synchronized String playback() {
@@ -108,9 +132,11 @@ final class VoiceTurnTally implements VoiceOutput {
     /** E.g. {@code 3 sentences spoken, 41230 audio bytes; synthesis 3 calls 2210 ms (longest 950 ms); frames ...}. */
     synchronized String summary() {
         reportsAtSummary = reports();
+        untoldAtSummary = untold();
         return sentencesSpoken() + " sentences spoken, " + audioBytes + " audio bytes; " + playback() + "; synthesis "
                 + sentencesSynthesized + " calls " + synthesisMillis + " ms (longest " + longestSynthesisMillis
                 + " ms); frames " + (framesByType.isEmpty() ? "none" : framesByType.entrySet().stream()
-                .map(entry -> entry.getKey() + " " + entry.getValue()).collect(Collectors.joining(", ")));
+                .map(entry -> entry.getKey() + " " + entry.getValue()).collect(Collectors.joining(", ")))
+                + untoldClientMessages();
     }
 }

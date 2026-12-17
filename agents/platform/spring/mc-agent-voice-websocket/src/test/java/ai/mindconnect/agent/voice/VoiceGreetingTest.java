@@ -182,7 +182,7 @@ class VoiceGreetingTest {
         conversation.start(start(null));
         greetingAsked.await();
 
-        conversation.close("code 1001");
+        conversation.close(1001, null, null);
 
         await(() -> interrupted.contains(GREETING));
         holdGreeting.countDown();

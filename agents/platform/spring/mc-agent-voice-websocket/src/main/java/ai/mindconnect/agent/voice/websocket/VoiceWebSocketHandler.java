@@ -134,7 +134,6 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.ClientEvent event ->
                     conversation.clientEvent(event.event(), event.sequence(), event.reason());
             case VoiceCommand.Bye bye -> {
-                log.info("Voice connection {}: client sent bye ({})", session.getId(), bye.why());
                 session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());
                 session.close(CloseStatus.NORMAL);
             }
@@ -154,10 +153,8 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         Connection connection = connections.remove(session.getId());
         if (connection == null) return;
         connection.output.tellDropped();
-        connection.conversation.close("code " + status.getCode()
-                + (status.getReason() == null || status.getReason().isBlank() ? "" : " " + status.getReason())
-                + (session.getAttributes().containsKey(SAID_BYE)
-                        ? ", the client said bye: " + session.getAttributes().get(SAID_BYE) : ", without a bye"));
+        connection.conversation.close(status.getCode(), status.getReason(),
+                (String) session.getAttributes().get(SAID_BYE));
     }
 
     /**

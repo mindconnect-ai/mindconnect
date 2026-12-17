@@ -18,6 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
+import java.util.Set;
 
 /**
  * One connection's conversation with one agent session: collects the audio of
@@ -38,6 +39,9 @@ public final class VoiceConversation {
     private final VoiceContext context;
     private final Scope scope;
     private final UserId user;
+    private static final Set<String> KNOWN_CLIENT_EVENTS = Set.of("playback_dropped", "playback_failed",
+            "microphone_stopped", "microphone_resumed", "page_hidden", "page_visible", "utterance_dropped");
+
     private final VoiceOutput output;
     private final ByteArrayOutputStream utterance = new ByteArrayOutputStream();
     private final long openedAt = System.nanoTime();
@@ -54,12 +58,15 @@ public final class VoiceConversation {
     private int turnsStarted;
     /** The turn (or greeting) whose speech the client reports on: the last one that sent any. */
     private VoiceTurnTally playing;
+    /** Counts what the client sends while no turn nor greeting is there to count it. */
+    private final VoiceTurnTally tallyOutsideATurn;
 
     public VoiceConversation(VoiceContext context, Scope scope, UserId user, VoiceOutput output) {
         this.context = context;
         this.scope = scope;
         this.user = user;
         this.output = output;
+        this.tallyOutsideATurn = new VoiceTurnTally("-", output);
     }
 
     public synchronized void start(VoiceCommand.Start command) {
@@ -152,22 +159,28 @@ public final class VoiceConversation {
     }
 
     public synchronized void text(String text) {
-        log.info("Voice conversation in session {}: client sent text of {} characters", sessionId,
-                text == null ? 0 : text.length());
+        if (logs("text")) {
+            log.info("Voice conversation in session {}: client sent text of {} characters", sessionId,
+                    text == null ? 0 : text.length());
+        }
         if (text == null || text.isBlank()) return;
         run(VoiceInput.ofText(text));
     }
 
     public synchronized void hush() {
-        log.info("Voice conversation in session {}: client sent hush (barge-in){}", sessionId,
-                turn == null ? ", no turn to hush" : "");
+        if (logs("hush")) {
+            log.info("Voice conversation in session {}: client sent hush (barge-in){}", sessionId,
+                    turn == null ? ", no turn to hush" : "");
+        }
         stopGreeting();
         if (turn != null) turn.hush();
     }
 
     public synchronized void resume() {
-        log.info("Voice conversation in session {}: client sent resume{}", sessionId,
-                turn == null ? ", no turn to resume" : "");
+        if (logs("resume")) {
+            log.info("Voice conversation in session {}: client sent resume{}", sessionId,
+                    turn == null ? ", no turn to resume" : "");
+        }
         if (turn != null) turn.resume();
     }
 
@@ -189,9 +202,18 @@ public final class VoiceConversation {
         Object[] values = {sessionId, tally == null ? "-" : tally.label(), what, sequence, readable(reason, 80)};
         if (firstTrouble) {
             log.warn(line, values);
-        } else {
+        } else if (logs("client_event " + (KNOWN_CLIENT_EVENTS.contains(what) ? what : "other"))) {
             log.info(line, values);
         }
+    }
+
+    /**
+     * Whether a message of this kind from the client is told in a line of its own: the first few of each
+     * kind in a turn are, the rest only counted for the turn's summary, so a client cannot flood the log.
+     */
+    private boolean logs(String kind) {
+        VoiceTurnTally tally = turn != null ? turn.tally() : playing != null ? playing : tallyOutsideATurn;
+        return tally.logsClientMessage(kind);
     }
 
     private VoiceTurnTally reportsGoTo() {
@@ -218,13 +240,24 @@ public final class VoiceConversation {
         return kept.length() <= longest ? kept : kept.substring(0, longest) + "…";
     }
 
-    public synchronized void close(String why) {
+    /**
+     * @param code    the close code of the connection
+     * @param reason  the close reason, as the client may have set it, or {@code null}
+     * @param saidBye why the client said bye, or {@code null} for a connection closed without one
+     */
+    public synchronized void close(int code, String reason, String saidBye) {
+        String why = "code " + code + (reason == null || reason.isBlank() ? "" : " " + readable(reason, 80))
+                + (saidBye == null ? ", without a bye" : ", the client said bye: " + readable(saidBye, 80));
         VoiceTurn running = turn;
         log.info("Voice conversation closed: session {} for {} after {} s ({}){}", sessionId, user,
                 (System.nanoTime() - openedAt) / 1_000_000_000L, why,
                 running != null && running.unfinished() ? ", its running turn is cancelled" : "");
         stop("conversation closed, " + why);
         tellReportedLate();
+        String outside = tallyOutsideATurn.reportedLate();
+        if (outside != null) {
+            log.info("Voice conversation in session {}: outside a turn the client sent {}", sessionId, outside);
+        }
         if (session != null) session.close();
     }
 

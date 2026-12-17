@@ -102,6 +102,16 @@ class VoiceWebSocketHandlerTest {
     }
 
     @Test
+    void a_client_event_that_names_no_event_is_a_bad_message_and_the_connection_stays() throws Exception {
+        handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\"}"));
+        handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\" \"}"));
+
+        assertThat(events).extracting(event -> event.path("code").asText())
+                .containsExactly("bad_message", "bad_message");
+        assertThat(closed).isEmpty();
+    }
+
+    @Test
     void a_message_of_a_type_the_server_does_not_know_is_a_bad_message_and_the_connection_stays() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"something_new\",\"x\":1}"));
 
