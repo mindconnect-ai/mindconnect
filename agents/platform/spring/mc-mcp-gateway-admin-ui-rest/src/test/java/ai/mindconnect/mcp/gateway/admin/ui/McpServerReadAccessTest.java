@@ -109,7 +109,7 @@ class McpServerReadAccessTest {
                             .content("{\"displayName\":\"mine\",\"toolNamePrefix\":\"secret\","
                                     + "\"target\":\"{\\\"type\\\":\\\"http\\\",\\\"url\\\":\\\"http://localhost:2/mcp\\\"}\"}"))
                     .andExpect(status().isNotFound())
-                    .andExpect(content().string("There is no MCP server secret"));
+                    .andExpect(content().string("MCP server not found: secret"));
 
             secretHidden = false;
             assertThat(admin.findById(McpServerId.of("secret"))).get()
