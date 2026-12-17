@@ -16,6 +16,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The runtime's session store, put together from the sessions and their
@@ -117,7 +118,7 @@ public final class DefaultSessionStore implements SessionStore {
         sessionRepository.findById(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
-    private static IllegalArgumentException missing(SessionId sessionId) {
-        return new IllegalArgumentException("There is no session " + sessionId.value());
+    private static NotFoundException missing(SessionId sessionId) {
+        return new NotFoundException("There is no session " + sessionId.value());
     }
 }

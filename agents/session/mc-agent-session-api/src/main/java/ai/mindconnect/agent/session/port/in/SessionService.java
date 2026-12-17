@@ -34,7 +34,7 @@ public interface SessionService {
      * its sub-agent sessions, which the fork cannot reach. Metadata a plugin keeps about the
      * conversation, such as a summary, goes along as the spec carries it.
      *
-     * @throws IllegalArgumentException if the spec names a source and there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if the spec names a source and there is no such session
      */
     Session createSession(SessionSpec spec);
 
@@ -72,7 +72,7 @@ public interface SessionService {
      * Gives the session another agent: the turns accepted from now on run
      * as it. A turn underway or waiting keeps the agent it started with.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     Session changeAgent(SessionId sessionId, AgentDefinition agent);
 

@@ -22,7 +22,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
@@ -64,7 +64,7 @@ public class AgentDetailLoader {
 
     public ManagedAgent findAgent(String agentId) {
         return agentManagement.findAgentById(AgentId.of(agentId))
-                .orElseThrow(() -> DomainException.notFound("Agent", agentId));
+                .orElseThrow(() -> NotFoundException.of("Agent", agentId));
     }
 
     public Set<String> derivedTools() {
@@ -92,7 +92,7 @@ public class AgentDetailLoader {
 
     public UiPatch deleteSession(String agentId, String sessionId, UserId user) {
         ownership.openForWriting(SessionId.of(sessionId), user)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionId)).delete();
+                .orElseThrow(() -> NotFoundException.of("Session", sessionId)).delete();
         return of(findAgent(agentId), user).refreshSessions();
     }
 }

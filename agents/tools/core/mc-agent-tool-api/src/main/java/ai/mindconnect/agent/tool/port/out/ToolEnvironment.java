@@ -29,6 +29,12 @@ public interface ToolEnvironment {
         return findString(setting.key()).map(setting.parser()).orElse(setting.defaultValue());
     }
 
+    /**
+     * The service of this type.
+     *
+     * @throws IllegalStateException if the environment has none: a wiring error of the program, not a
+     *         {@code NotFoundException} of something a caller names
+     */
     default <T> T get(Class<T> type) {
         return find(type).orElseThrow(() ->
                 new IllegalStateException("ToolEnvironment is missing required service: " + type.getName()));

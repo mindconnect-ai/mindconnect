@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 import ai.mindconnect.user.domain.UserToolChange;
@@ -37,18 +38,31 @@ public interface OwnToolService {
     UserTool create(NewUserTool tool);
 
     /**
-     * As {@link UserToolService#update}; empty when the id is not the user's.
+     * As {@link UserToolService#update}.
      *
+     * @throws NotFoundException when the id is not the user's
      * @throws IllegalArgumentException when the name it would appear under is already taken
      */
-    Optional<UserTool> update(UserToolId id, UserToolChange change);
+    UserTool update(UserToolId id, UserToolChange change);
 
-    /** As {@link UserToolService#updateMembers}; empty when the id is not the user's. */
-    Optional<UserTool> updateMembers(UserToolId id, Map<String, UserTool.Member> members);
+    /**
+     * As {@link UserToolService#updateMembers}.
+     *
+     * @throws NotFoundException when the id is not the user's
+     */
+    UserTool updateMembers(UserToolId id, Map<String, UserTool.Member> members);
 
-    /** As {@link UserToolService#delete}; false when the id is not the user's. */
-    boolean delete(UserToolId id);
+    /**
+     * As {@link UserToolService#delete}.
+     *
+     * @throws NotFoundException when the id is not the user's
+     */
+    void delete(UserToolId id);
 
-    /** As {@link UserToolService#setEnabled}. */
-    Optional<UserTool> setEnabled(UserToolId id, boolean enabled);
+    /**
+     * As {@link UserToolService#setEnabled}.
+     *
+     * @throws NotFoundException when the id is not the user's
+     */
+    UserTool setEnabled(UserToolId id, boolean enabled);
 }

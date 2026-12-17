@@ -11,6 +11,7 @@ import ai.mindconnect.agent.voice.VoiceOutput;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
+import ai.mindconnect.common.NotFoundException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -106,6 +107,8 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             handle(session, connection.conversation, json.readValue(command, VoiceCommand.class));
         } catch (JsonProcessingException e) {
             refuse(session, reply, Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage());
+        } catch (NotFoundException e) {
+            refuse(session, reply, Code.NOT_FOUND, e.getMessage());
         } catch (IllegalArgumentException e) {
             refuse(session, reply, Code.BAD_REQUEST, e.getMessage());
         } catch (AccessDeniedException e) {

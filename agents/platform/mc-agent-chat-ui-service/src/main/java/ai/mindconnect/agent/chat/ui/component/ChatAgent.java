@@ -7,7 +7,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 
 import java.time.Instant;
 import java.util.List;
@@ -27,7 +27,7 @@ public final class ChatAgent {
     }
 
     public static ManagedAgent effective(SessionManagement sessionManagement, AgentManagement agentManagement, ManagedSession chat) {
-        AgentDefinition agentDefinition = sessionManagement.findAgent(chat.id()).orElseThrow(() -> DomainException.notFound(
+        AgentDefinition agentDefinition = sessionManagement.findAgent(chat.id()).orElseThrow(() -> NotFoundException.of(
                 "AgentDefinition", chat.agentId().map(id -> id.value()).orElse(chat.id().value())));
         String id = agentDefinition.metadata().get(AgentDefinition.AGENT_ID) instanceof String stored ? stored
                 : chat.agentId().map(named -> named.value()).orElse(null);

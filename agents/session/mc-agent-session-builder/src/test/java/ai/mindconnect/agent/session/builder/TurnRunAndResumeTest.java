@@ -14,7 +14,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -45,6 +44,7 @@ import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Waiting for a turn: run and resume come back once the turn stands still, however it stopped, and
@@ -94,7 +94,7 @@ class TurnRunAndResumeTest {
     void a_turn_in_a_session_that_is_not_there_is_refused_where_it_is_submitted() {
         try (SessionRuntime runtime = runtime()) {
             assertThatThrownBy(() -> runtime.turnService().submit(TurnRequest.text(SessionId.of("gone"), "Hi"), TurnListener.NOBODY))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
+                    .isInstanceOf(NotFoundException.class).hasMessageContaining("gone");
         }
     }
 

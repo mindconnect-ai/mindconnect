@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.common.NotFoundException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -146,7 +147,7 @@ class RepositorySessionManagementTest {
         assertThat(management.findSession(id)).contains(management.getSession(id));
         assertThat(management.findSession(SessionId.of("gone"))).isEmpty();
         assertThatThrownBy(() -> management.getSession(SessionId.of("gone")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no session gone");
+                .isInstanceOf(NotFoundException.class).hasMessage("There is no session gone");
     }
 
     @Test
@@ -174,7 +175,7 @@ class RepositorySessionManagementTest {
                 .isEqualTo(SessionDirectories.NONE);
         assertThat(runtime.findById(id).orElseThrow().metadata()).doesNotContainKey(Session.WORKING_DIRECTORY);
         assertThatThrownBy(() -> management.rename(SessionId.of("unknown"), "x"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -470,7 +471,7 @@ class RepositorySessionManagementTest {
         assertThatThrownBy(() -> management.deleteMessagesFrom(id, "no-such-message"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
         assertThatThrownBy(() -> management.deleteMessagesFrom(SessionId.of("gone"), second))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -498,7 +499,7 @@ class RepositorySessionManagementTest {
         management.delete(SessionId.of("never-there"));
 
         assertThat(management.getSessions(ADA)).extracting(session -> session.id().value()).containsExactly("other");
-        assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(NotFoundException.class);
         // Whoever keeps something per session hears of each one that went, the one under it first.
         assertThat(cleanedUp).extracting(session -> session.id().value()).containsExactly("child", "top");
         assertThat(messages.findBySession(child)).isEmpty();
@@ -614,6 +615,6 @@ class RepositorySessionManagementTest {
                 new SessionLifecycleEvent.Renamed(id, "Owls at night"),
                 new SessionLifecycleEvent.Deleted(id));
         assertThat(bob).isEmpty();
-        assertThatThrownBy(() -> telling.getSession(id)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> telling.getSession(id)).isInstanceOf(NotFoundException.class);
     }
 }

@@ -9,6 +9,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The installation's {@link AccessGuard} asked about a session by its id, as the checked session services ask
@@ -31,7 +32,7 @@ final class SessionGuard {
      * Lets the call on {@code sessionId} pass where the current work may do {@code action} with it, or where
      * there is no such session.
      *
-     * @throws IllegalArgumentException for a session it may not read, as for one that does not exist
+     * @throws ai.mindconnect.common.NotFoundException for a session it may not read, as for one that does not exist
      * @throws AccessDeniedException    for one it may read but not do {@code action} with
      */
     void require(SessionId sessionId, AccessAction action) {
@@ -40,7 +41,7 @@ final class SessionGuard {
             return;
         }
         if (!guard.allows(AccessAction.READ, found.get())) {
-            throw new IllegalArgumentException("There is no session " + sessionId.value());
+            throw new NotFoundException("There is no session " + sessionId.value());
         }
         if (action != AccessAction.READ) {
             guard.require(action, found.get());

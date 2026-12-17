@@ -43,6 +43,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.management.skill.adapter.memory.InMemorySkillRepository;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -117,8 +118,8 @@ class SessionRetentionTest {
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(23)))).isZero();
             assertThat(sweep().sweep(Instant.now().plus(Duration.ofHours(25)))).isEqualTo(1);
 
-            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(NotFoundException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(NotFoundException.class);
             assertThat(registry.get(SessionService.class).findSession(idle.id())).isEmpty();
             assertThat(runtime.in(Scope.local()).sessionManagement().getSession(waiting.id())).isNotNull();
             // The sweep of this hour was queued at the start, in the installation's namespace.
@@ -164,12 +165,12 @@ class SessionRetentionTest {
             assertThat(runtime.in(Scope.local()).sessionManagement().getSession(root.id())).isNotNull();
             assertThat(runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isNotNull();
             assertThat(deleted).isEqualTo(1);
-            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(idle.id())).isInstanceOf(NotFoundException.class);
             assertThat(registry.get(SessionService.class).findSession(idle.id())).isEmpty();
 
             assertThat(sweep().sweep(childActive.plus(Duration.ofHours(1)).plusMillis(1))).isEqualTo(1);
-            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(root.id())).isInstanceOf(IllegalArgumentException.class);
-            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(root.id())).isInstanceOf(NotFoundException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local()).sessionManagement().getSession(child.id())).isInstanceOf(NotFoundException.class);
         }
     }
 

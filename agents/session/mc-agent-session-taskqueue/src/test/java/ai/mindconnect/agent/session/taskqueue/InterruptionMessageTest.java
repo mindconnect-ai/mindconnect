@@ -81,6 +81,7 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -880,7 +881,7 @@ class InterruptionMessageTest {
         assertThat(ends).singleElement().satisfies(ended -> assertThat(ended.text()).isEqualTo("Done."));
         following.close();
         assertThatThrownBy(() -> turns.listen(TurnId.of("no-such-turn"), TurnListener.NOBODY))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test

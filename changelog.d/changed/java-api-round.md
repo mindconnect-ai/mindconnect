@@ -10,3 +10,9 @@
     `overridesSchema(toolName)` answering `Optional<Schema>`; `ToolFactory.of(tool)` → `ToolProvider.of(tool)`;
     `ToolFactorySource.factories()` (`mc-agent-plugin-toolregistry`) → `ToolProviderSource.providers()`
     (`mc-agent-tool-api`). A provider whose bind throws is tried again; one that binds unavailable is not.
+  - one `ai.mindconnect.common.NotFoundException` (a `DomainException`, code `NOT_FOUND`, REST `404 not_found`)
+    for an unknown id: `DomainException.notFound(entity, id)` → `NotFoundException.of(entity, id)`; thrown instead
+    of `IllegalArgumentException` for an unknown session or turn (`SessionManagement.getSession` and the other
+    session calls, `SessionService`, `TurnService`, the handles); `AgentManagement.delete` of an unknown agent
+    throws it too; `OwnToolService.update`/`updateMembers`/`setEnabled` answer `UserTool` and `delete` is `void`,
+    each throwing it for an unknown id. `PluginRegistry.get`/`ToolEnvironment.get` stay `IllegalStateException`.

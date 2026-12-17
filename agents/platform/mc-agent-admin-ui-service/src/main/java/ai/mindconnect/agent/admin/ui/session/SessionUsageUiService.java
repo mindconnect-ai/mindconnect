@@ -14,7 +14,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiQuery;
@@ -46,10 +46,10 @@ public class SessionUsageUiService {
     public UiResponse sessionUsage(String sessionId, @UiQuery boolean dialog) {
         SessionId id = SessionId.of(sessionId);
         if (sessionAccess.findForInspecting(id).isEmpty()) {
-            throw DomainException.notFound("Session", sessionId);
+            throw NotFoundException.of("Session", sessionId);
         }
         SessionCost cost = sessionCostService.costOf(id)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionId));
+                .orElseThrow(() -> NotFoundException.of("Session", sessionId));
         UiPage page = page("/admin/sessions/" + id.value() + "/usage",
                 new SessionUsageComponent("session-usage-" + id.value(),
                         "This session and its sub-agents", cost));
@@ -61,7 +61,7 @@ public class SessionUsageUiService {
     public UiPatch agentUsage(String id, @UiValue UserId user) {
         AgentId agentId = AgentId.of(id);
         ManagedAgent agent = agentManagement.findAgentById(agentId)
-                .orElseThrow(() -> DomainException.notFound("Agent", id));
+                .orElseThrow(() -> NotFoundException.of("Agent", id));
         List<ManagedSession> listed = sessionManagement.getSessions(user, agentId);
         SessionCost cost = sessionCostService.costOf(listed);
         UiPage page = page("/admin/agents/" + agentId.value() + "/usage",

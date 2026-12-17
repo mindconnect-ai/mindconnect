@@ -17,6 +17,7 @@ import ai.mindconnect.agent.session.domain.TurnInput;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Decides what a turn is before it runs: whether it may start at all and
@@ -43,7 +44,7 @@ public final class TurnAcceptor {
     /** Refuses at once what can be known at once: a session or an agent that does not exist, input a guard rejects. */
     public Accepted accept(TurnRequest submitted) {
         Session session = sessionStore.findById(submitted.sessionId()).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + submitted.sessionId().value()));
+                new NotFoundException("There is no session " + submitted.sessionId().value()));
         TurnAdmission admission = hookRunner.run(SessionHook.TURN_INPUT, new TurnInput(session, submitted),
                 input -> TurnAdmission.admit(input.request()));
         if (admission instanceof TurnAdmission.Refused refused) {

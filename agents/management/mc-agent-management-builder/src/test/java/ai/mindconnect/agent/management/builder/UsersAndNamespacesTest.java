@@ -28,6 +28,7 @@ import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.domain.NewUserTool;
@@ -142,7 +143,7 @@ class UsersAndNamespacesTest {
 
             assertThatThrownBy(() -> runtime.scopeSupplier().runIn(Scope.of(GLOBEX, ANNA),
                     () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(NotFoundException.class);
             assertThat(runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> runtime.get(SessionManagement.class).getSession(inAcme.id())))
                     .isNotNull();
         }
@@ -182,7 +183,7 @@ class UsersAndNamespacesTest {
                     .isNotNull();
             assertThatThrownBy(() -> runtime.scopeSupplier().runIn(Scope.of(ACME),
                     () -> runtime.get(SessionManagement.class).getSession(unscoped.id())))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOf(NotFoundException.class);
         }
     }
 

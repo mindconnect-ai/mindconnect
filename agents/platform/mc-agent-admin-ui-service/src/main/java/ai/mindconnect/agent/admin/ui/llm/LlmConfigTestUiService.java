@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.common.DomainException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
@@ -80,7 +80,7 @@ public class LlmConfigTestUiService {
 
     private LlmConfig config(String id) {
         return llmConfigService.findConfig(LlmConfigId.of(id))
-                .orElseThrow(() -> DomainException.notFound("LLM config", id));
+                .orElseThrow(() -> NotFoundException.of("LLM config", id));
     }
 
     private LlmConfigType typeOfConfigBehindAnyAlias(LlmConfig config) {

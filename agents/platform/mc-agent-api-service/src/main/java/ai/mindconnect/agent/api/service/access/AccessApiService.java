@@ -11,6 +11,7 @@ import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 
@@ -35,7 +36,7 @@ public final class AccessApiService {
     public Group getGroup(String name) {
         Set<Email> members = access().getGroups().get(name);
         if (members == null) {
-            throw DomainException.notFound("Group", name);
+            throw NotFoundException.of("Group", name);
         }
         return group(name, members);
     }

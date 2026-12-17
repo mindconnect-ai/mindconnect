@@ -22,6 +22,7 @@ import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -134,7 +135,7 @@ class RepositoryAgentManagementTest {
                 .containsExactly("researcher", "writer", "writer-copy", "writer-copy-2");
 
         agents.delete(writer.id());
-        agents.delete(AgentId.of("never-there"));
+        assertThatThrownBy(() -> agents.delete(AgentId.of("never-there"))).isInstanceOf(NotFoundException.class);
 
         assertThat(agents.findAgentById(writer.id())).isEmpty();
         assertThat(agents.getAgents()).hasSize(3);

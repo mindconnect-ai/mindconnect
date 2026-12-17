@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.port.in.UserService;
@@ -234,7 +235,7 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     /** A handle on a session just created, read once through the session management as the scope may read it. */
     private ManagedSessionHandle handOut(ScopedManagementRuntime over, SessionId sessionId) {
         return handOut(over, sessionManagement().findSession(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value())));
+                .orElseThrow(() -> new NotFoundException("There is no session " + sessionId.value())));
     }
 
     /** A handle on {@code session} over {@code over}; the listeners of its user hear it from its first turn on. */

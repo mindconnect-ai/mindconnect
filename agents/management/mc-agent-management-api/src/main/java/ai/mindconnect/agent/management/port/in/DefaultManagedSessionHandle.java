@@ -31,6 +31,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The {@link ManagedSessionHandle} of every {@link ManagementRuntime}: each method is one call on a service
@@ -309,7 +310,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
 
     private ManagedSessionHandle handOut(SessionId opened) {
         return runtime.openExistingSession(opened).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + opened.value()));
+                new NotFoundException("There is no session " + opened.value()));
     }
 
     /**

@@ -39,6 +39,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -122,9 +123,9 @@ class SessionFileReadTest {
     void another_user_and_nobody_find_no_session() {
         for (Scope stranger : List.of(AS_BEN, AS_NOBODY)) {
             assertThatThrownBy(() -> as(stranger, () -> attachmentService.findFile(annas, attached)))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no session " + annas.value());
+                    .isInstanceOf(NotFoundException.class).hasMessage("There is no session " + annas.value());
             assertThatThrownBy(() -> as(stranger, () -> content(annas, attached)))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no session " + annas.value());
+                    .isInstanceOf(NotFoundException.class).hasMessage("There is no session " + annas.value());
         }
     }
 

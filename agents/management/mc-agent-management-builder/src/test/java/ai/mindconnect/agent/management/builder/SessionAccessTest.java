@@ -16,6 +16,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDecision;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.access.port.in.AccessPolicy;
 import ai.mindconnect.agent.access.port.out.AccessAuditListener;
@@ -95,7 +96,7 @@ class SessionAccessTest {
                     () -> sessions.findAgent(annas),
                     () -> sessions.rename(annas, "Mine now"), () -> sessions.fork(annas),
                     () -> sessions.deleteMessagesFrom(annas, 0))) {
-                assertThatThrownBy(call::run).isInstanceOf(IllegalArgumentException.class)
+                assertThatThrownBy(call::run).isInstanceOf(NotFoundException.class)
                         .isNotInstanceOf(AccessDeniedException.class)
                         .hasMessage("There is no session " + annas.value());
             }

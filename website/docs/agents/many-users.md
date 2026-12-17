@@ -92,7 +92,8 @@ runtime, which refuses what the caller may not do (`AccessDeniedException`); who
 binds no scope.
 `openSession(agentName)` opens the scope user's session on the stored agent of that name.
 `openExistingSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
-sees only that user's sessions — another user's is not found, as one that does not exist — and a
+sees only that user's sessions — another user's is not found, as one that does not exist (a `find…` answers empty; a `get…`, an update
+or a delete throws `ai.mindconnect.common.NotFoundException`, in the REST API `404 not_found`) — and a
 scope without a user, as an admin or a job acts, every session of the namespace. Closing a
 handle ends the listeners put through it; closing the runtime ends all listeners.
 

@@ -34,6 +34,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.domain.StoredMessage;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * What every {@link SessionStore} does, whatever holds the messages. A store
@@ -332,9 +333,9 @@ public abstract class SessionStoreContract {
         assertThat(store.findById(missing)).isEmpty();
         assertThat(store.findMessages(missing)).isEmpty();
         assertThatThrownBy(() -> store.append(missing, List.of(TurnMessage.assistant("lost"))))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> store.updateMessageMetadata(missing, "m1", metadata -> metadata))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThat(store.update(missing, s -> s)).isEmpty();
     }
 
@@ -457,7 +458,7 @@ public abstract class SessionStoreContract {
 
         assertThatThrownBy(() -> store.updateSteering(SessionId.of("nobody"),
                 steering -> steering.with(aSteering("m1", "t1", "lost"))))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test

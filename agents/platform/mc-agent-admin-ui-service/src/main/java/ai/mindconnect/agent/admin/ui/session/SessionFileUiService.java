@@ -20,7 +20,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPath;
@@ -84,7 +84,7 @@ public class SessionFileUiService {
         SessionId id = SessionId.of(sessionId);
         Optional<SessionFileBrowser> directories = owned(id);
         if (directories.isEmpty() || directories.get().list(root, path).isEmpty()) {
-            throw DomainException.notFound("Folder", path);
+            throw NotFoundException.of("Folder", path);
         }
         return new SessionFileListPage(id, directories.get()).expanded(root, path);
     }
@@ -94,7 +94,7 @@ public class SessionFileUiService {
                               @UiQuery(required = true) String path, @UiQuery boolean download) throws IOException {
         Optional<SessionFileBrowser> directories = owned(SessionId.of(sessionId));
         SessionFileBrowser.Content file = (directories.isEmpty() ? Optional.<SessionFileBrowser.Content>empty()
-                : directories.get().open(root, path)).orElseThrow(() -> DomainException.notFound("File", path));
+                : directories.get().open(root, path)).orElseThrow(() -> NotFoundException.of("File", path));
         String viewAs = download ? null : VIEW_TYPE_BY_EXTENSION.get(extension(file.name()));
         var answer = UiResponse.file(file.name(), viewAs == null ? OCTET_STREAM : viewAs, file.size(), file::stream);
         return viewAs == null ? answer : answer.inline();
@@ -156,7 +156,7 @@ public class SessionFileUiService {
     }
 
     private SessionFileBrowser browserOfOwned(SessionId sessionId) {
-        return owned(sessionId).orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
+        return owned(sessionId).orElseThrow(() -> NotFoundException.of("Session", sessionId.value()));
     }
 
     private Optional<SessionFileBrowser> owned(SessionId sessionId) {

@@ -38,7 +38,7 @@ public interface AgentManagement {
      * Changes an agent that is still the version the change was made from.
      *
      * @param expectedVersion the version the caller read
-     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent, NAME_TAKEN if the
+     * @throws ai.mindconnect.common.NotFoundException if there is no such agent; DomainException NAME_TAKEN if the
      *         change gives it a name another agent has
      * @throws ai.mindconnect.common.StaleVersionException if the agent was
      *         changed since: the caller reads it again and decides
@@ -49,7 +49,7 @@ public interface AgentManagement {
      * Changes the agent as stored now, whatever version that is: read, changed and written as one step,
      * so that no save in between is lost.
      *
-     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent, NAME_TAKEN if the
+     * @throws ai.mindconnect.common.NotFoundException if there is no such agent; DomainException NAME_TAKEN if the
      *         change gives it a name another agent has
      */
     ManagedAgent update(AgentId id, UnaryOperator<ManagedAgent> change);
@@ -57,10 +57,14 @@ public interface AgentManagement {
     /**
      * A new agent like this one, under a name that is free.
      *
-     * @throws ai.mindconnect.common.DomainException NOT_FOUND if there is no such agent
+     * @throws ai.mindconnect.common.NotFoundException if there is no such agent
      */
     ManagedAgent copy(AgentId id);
 
-    /** Deletes the agent; one that is not there is none. Sessions that carry its definition keep it. */
+    /**
+     * Deletes the agent. Sessions that carry its definition keep it.
+     *
+     * @throws ai.mindconnect.common.NotFoundException if there is no such agent
+     */
     void delete(AgentId id);
 }

@@ -13,6 +13,7 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The agent management as whoever the current work runs for may use it — the user of the thread's scope, or
@@ -78,11 +79,9 @@ final class AccessCheckedAgentManagement implements AgentManagement {
     /** Nothing happens for an agent the current work may not read, as for one that does not exist. */
     @Override
     public void delete(AgentId id) {
-        Optional<ManagedAgent> found = agentManagement.findAgentById(id);
-        if (found.isPresent() && !reads(found.get())) {
-            return;
-        }
-        write.delete(found.map(AccessCheckedAgentManagement::resource), () -> agentManagement.delete(id));
+        ManagedAgent found = agentManagement.findAgentById(id).filter(this::reads)
+                .orElseThrow(() -> NotFoundException.of("Agent", id.value()));
+        write.delete(Optional.of(resource(found)), () -> agentManagement.delete(id));
     }
 
     /**
@@ -94,7 +93,7 @@ final class AccessCheckedAgentManagement implements AgentManagement {
     private Optional<AccessResource.Agent> readable(AgentId id) {
         Optional<ManagedAgent> found = agentManagement.findAgentById(id);
         if (found.isPresent() && !reads(found.get())) {
-            throw DomainException.notFound("Agent", id.value());
+            throw NotFoundException.of("Agent", id.value());
         }
         return found.map(AccessCheckedAgentManagement::resource);
     }

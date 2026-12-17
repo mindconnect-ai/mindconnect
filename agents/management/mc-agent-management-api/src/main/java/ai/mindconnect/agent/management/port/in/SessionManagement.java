@@ -19,6 +19,7 @@ import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * What is done with sessions beside running turns in them. A session is
@@ -69,7 +70,7 @@ public interface SessionManagement {
      *
      * <p>Whoever may read the source may fork it: the caller checks that, as for {@link #getSession}.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     ManagedSession fork(SessionId sessionId);
 
@@ -111,11 +112,11 @@ public interface SessionManagement {
     /**
      * As {@link #findSession}, for a session that has to be there.
      *
-     * @throws IllegalArgumentException here and below, if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException here and below, if there is no such session
      */
     default ManagedSession getSession(SessionId sessionId) {
         return findSession(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()));
+                new NotFoundException("There is no session " + sessionId.value()));
     }
 
     ManagedSession rename(SessionId sessionId, String title);
@@ -182,7 +183,7 @@ public interface SessionManagement {
      * an answer is thrown away to be given again.
      *
      * @return how many were deleted
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
     default int deleteMessagesFrom(SessionId sessionId, long sequence) {
@@ -194,7 +195,7 @@ public interface SessionManagement {
      * a client holds the message, not where it stands.
      *
      * @return how many were deleted
-     * @throws IllegalArgumentException if there is no such session, or no such message in it
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no such message
      * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
     default int deleteMessagesFrom(SessionId sessionId, String messageId) {
@@ -215,7 +216,7 @@ public interface SessionManagement {
      * ({@code TurnService.cancel}, {@code TurnService.awaitStandstill}).
      *
      * @return how many were deleted
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      * @throws IllegalStateException    if a message in the range was written by the session's turn
      *                                  that has not ended; nothing is deleted
      */
