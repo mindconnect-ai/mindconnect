@@ -45,7 +45,7 @@ class MailFolderAndQueryTest {
     }
 
     private static MailMessage message(String subject, String from, Instant at, boolean seen, String body) {
-        return new MailMessage(subject, new Location("acct", "INBOX"), subject, from, List.of(), at, seen, false,
+        return new MailMessage(subject, new Location("acct", "INBOX"), subject, from, List.of(), List.of(), at, seen, false,
                 List.of(), body, false);
     }
 }

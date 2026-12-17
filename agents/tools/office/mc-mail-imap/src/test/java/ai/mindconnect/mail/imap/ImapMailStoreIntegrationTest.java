@@ -6,6 +6,8 @@ import ai.mindconnect.mail.domain.Outcome;
 import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailFolder;
 import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.SavedDraft;
 import ai.mindconnect.mail.MailAccounts;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.agent.UserId;
@@ -46,6 +48,8 @@ class ImapMailStoreIntegrationTest {
     private static final String ADDRESS = "alice@example.com";
     private static final String PASSWORD = "s3cret";
     private static final UserId ALICE = UserId.of("alice");
+    private static final MailFile OFFER_PDF = new MailFile("Angebot für Bob.pdf", "application/pdf",
+            "%PDF-1.7 offer".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
     private MailAccounts accounts;
 
@@ -179,6 +183,21 @@ class ImapMailStoreIntegrationTest {
     }
 
     @Test
+    void a_sent_message_carries_its_attachment_with_name_type_and_bytes() throws Exception {
+        try (MailStore store = accounts.open(ALICE, "email.privat")) {
+            store.send(new MailDraft(List.of("bob@example.com"), List.of(), "Offer", "Attached.", null,
+                    List.of(OFFER_PDF)));
+        }
+        assertThat(MAIL.waitForIncomingEmail(5_000, 1)).isTrue();
+        jakarta.mail.internet.MimeMessage received = MAIL.getReceivedMessagesForDomain("bob@example.com")[0];
+        jakarta.mail.Multipart parts = (jakarta.mail.Multipart) received.getContent();
+        jakarta.mail.BodyPart file = parts.getBodyPart(1);
+        assertThat(jakarta.mail.internet.MimeUtility.decodeText(file.getFileName())).isEqualTo(OFFER_PDF.name());
+        assertThat(file.getContentType()).startsWith("application/pdf");
+        assertThat(file.getInputStream().readAllBytes()).isEqualTo(OFFER_PDF.data());
+    }
+
+    @Test
     void a_sent_message_is_kept_in_the_sent_folder_marked_read() throws Exception {
         // SMTP only delivers; without this the sent folder stayed empty of
         // everything this client sent.
@@ -200,20 +219,32 @@ class ImapMailStoreIntegrationTest {
     void a_draft_is_kept_in_the_drafts_folder_flagged_as_a_draft_and_not_sent() throws Exception {
         folder("Drafts");
 
-        MailMessage.Ref saved;
+        SavedDraft saved;
         try (MailStore store = accounts.open(ALICE, "email.privat")) {
-            saved = store.saveDraft(new MailDraft(List.of("bob@example.com"), List.of(), "Offer", "Dear Bob"), null);
+            saved = store.saveDraft(new MailDraft(List.of("bob@example.com"), List.of("carol@example.com"), "Offer",
+                    "Dear Bob", null, List.of(OFFER_PDF)), null);
         }
 
         assertThat(saved.location().folderId()).isEqualTo("Drafts");
         assertThat(saved.id()).isNotNull();
-        assertThat(draftFlags()).singleElement().satisfies(flags ->
-                assertThat(flags.contains(jakarta.mail.Flags.Flag.DRAFT)).isTrue());
+        assertThat(saved.replacedSubject()).isNull();
+        assertThat(draftFlags()).singleElement().satisfies(flags -> {
+            assertThat(flags.contains(jakarta.mail.Flags.Flag.DRAFT)).isTrue();
+            assertThat(flags.contains(jakarta.mail.Flags.Flag.SEEN)).isTrue();
+        });
         try (MailStore store = accounts.open(ALICE, "email.privat")) {
             MailMessage draft = store.read("Drafts", saved.id());
             assertThat(draft.subject()).isEqualTo("Offer");
             assertThat(draft.to()).containsExactly("bob@example.com");
+            assertThat(draft.cc()).containsExactly("carol@example.com");
             assertThat(draft.body()).contains("Dear Bob");
+            assertThat(store.attachments("Drafts", saved.id())).singleElement().satisfies(attachment -> {
+                assertThat(attachment.name()).isEqualTo(OFFER_PDF.name());
+                assertThat(store.attachment("Drafts", saved.id(), attachment.id())).satisfies(file -> {
+                    assertThat(file.contentType()).startsWith("application/pdf");
+                    assertThat(file.data()).isEqualTo(OFFER_PDF.data());
+                });
+            });
         }
         assertThat(delivered("bob@example.com")).isZero();
     }
@@ -225,10 +256,11 @@ class ImapMailStoreIntegrationTest {
         try (MailStore store = accounts.open(ALICE, "email.privat")) {
             String old = store.saveDraft(new MailDraft(List.of("bob@example.com"), List.of(), "Offer", "First"), null)
                     .id();
-            MailMessage.Ref replaced = store.saveDraft(
+            SavedDraft replaced = store.saveDraft(
                     new MailDraft(List.of("carol@example.com"), List.of(), "Offer v2", "Second"), old);
 
             assertThat(replaced.id()).isNotNull().isNotEqualTo(old);
+            assertThat(replaced.replacedSubject()).isEqualTo("Offer");
             assertThat(store.list("Drafts", 0, 10, false, null).messages()).singleElement().satisfies(m -> {
                 assertThat(m.id()).isEqualTo(replaced.id());
                 assertThat(m.subject()).isEqualTo("Offer v2");

@@ -5,6 +5,7 @@ import ai.mindconnect.mail.domain.MailDraft;
 import ai.mindconnect.mail.domain.MailFile;
 import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.domain.SavedDraft;
 import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.domain.MailMessage;
 import jakarta.mail.Transport;
@@ -246,7 +247,8 @@ public final class Mailbox implements AutoCloseable {
     }
 
     /**
-     * Puts an unsent message into the drafts folder, flagged {@code \\Draft},
+     * Puts an unsent message into the drafts folder, flagged {@code \\Draft}
+     * and {@code \\Seen} — the user wrote it, so it is not unread —
      * for the user to finish and send from their own client — in place of the
      * draft {@code replacedDraftId} names, when it names one.
      *
@@ -257,11 +259,12 @@ public final class Mailbox implements AutoCloseable {
      * else, so this removes no other mail.
      *
      * @param replacedDraftId the id of a draft in the drafts folder, or null for a new draft
-     * @return where the draft is now; its id is null when the server did not say and it could not be found
+     * @return where the draft is now — its id null when the server did not say and it could not be
+     *         found — and the replaced draft's subject
      * @throws MailConfigurationException when the mailbox has no drafts folder
      * @throws NoSuchMessageException     when the drafts folder has no message {@code replacedDraftId}
      */
-    public static MailMessage.Ref saveDraft(MailAccount account, MailDraft draft, String replacedDraftId) {
+    public static SavedDraft saveDraft(MailAccount account, MailDraft draft, String replacedDraftId) {
         String drafts = drafts(account);
         if (drafts == null) {
             throw new MailConfigurationException("This mailbox has no drafts folder, so the draft was not "
@@ -271,19 +274,20 @@ public final class Mailbox implements AutoCloseable {
             if (replacedDraftId != null) mailbox.find(replacedDraftId);
             MimeMessage message = MailSender.message(Session.getInstance(account.storeProperties()), account, draft);
             String newId = mailbox.appendDraft(message);
-            if (replacedDraftId != null) mailbox.delete(replacedDraftId);
-            return new MailMessage.Ref(mailbox.here(), newId);
+            String replacedSubject = replacedDraftId == null ? null : mailbox.delete(replacedDraftId);
+            return new SavedDraft(mailbox.here(), newId, replacedSubject);
         }
     }
 
     /**
-     * Appends {@code message} to this folder flagged {@code \\Draft}, and
+     * Appends {@code message} to this folder flagged {@code \\Draft} and {@code \\Seen}, and
      * says the id it has here: from the server's {@code APPENDUID} with
      * UIDPLUS, else found again by its {@code Message-ID}.
      */
     private String appendDraft(MimeMessage message) {
         try {
             message.setFlag(Flags.Flag.DRAFT, true);
+            message.setFlag(Flags.Flag.SEEN, true);
             if (folder instanceof org.eclipse.angus.mail.imap.IMAPFolder imap && hasCapability("UIDPLUS")) {
                 org.eclipse.angus.mail.imap.AppendUID[] answered = imap.appendUIDMessages(new Message[] {message});
                 if (answered.length == 1 && answered[0] != null) {
@@ -427,6 +431,7 @@ public final class Mailbox implements AutoCloseable {
             String cut = MailText.truncate(text, maxChars);
             return new MailMessage(id, here(), message.getSubject(), addresses(message.getFrom()),
                     addressList(message.getRecipients(Message.RecipientType.TO)),
+                    addressList(message.getRecipients(Message.RecipientType.CC)),
                     received(message), seen(message), !extract.attachments().isEmpty(),
                     extract.attachments(), cut, cut != null && !cut.equals(text));
         } catch (MessagingException | IOException e) {
@@ -793,7 +798,7 @@ public final class Mailbox implements AutoCloseable {
 
     private MailMessage summary(Message message) throws MessagingException {
         return new MailMessage(idOf(message), here(), message.getSubject(), addresses(message.getFrom()),
-                addressList(message.getRecipients(Message.RecipientType.TO)), received(message), seen(message),
+                addressList(message.getRecipients(Message.RecipientType.TO)), List.of(), received(message), seen(message),
                 false, List.of(), null, false);
     }
 

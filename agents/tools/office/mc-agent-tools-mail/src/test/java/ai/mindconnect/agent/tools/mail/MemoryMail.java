@@ -17,6 +17,7 @@ import ai.mindconnect.mail.domain.MailQuery;
 import ai.mindconnect.mail.port.out.MailStore;
 import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.SavedDraft;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ final class MemoryMail {
         final Map<String, List<MailFile>> files = new LinkedHashMap<>();
         /** The sizes the store claims, by message id — may differ from the bytes, to test a limit. */
         final Map<String, List<Long>> sizes = new LinkedHashMap<>();
-        /** What was sent from this box; nothing leaves memory, but a test can see whether anything tried. */
+        /** What was sent from this box. */
         final List<MailDraft> sent = new ArrayList<>();
         /** True to have the next draft refused, after the old one was found and before anything changed. */
         boolean draftsFail;
@@ -77,7 +78,7 @@ final class MemoryMail {
         Box box = boxes.get(key);
         String id = String.valueOf(box.next++);
         box.folders.get(folder).add(new MailMessage(id, new Location(PROVIDER + "." + key, folder), subject, from,
-                List.of("me@example.com"), at, false, false, List.of(), null, false));
+                List.of("me@example.com"), List.of(), at, false, false, List.of(), null, false));
         return id;
     }
 
@@ -90,7 +91,7 @@ final class MemoryMail {
         box.files.computeIfAbsent(id, k -> new ArrayList<>()).add(file);
         box.sizes.computeIfAbsent(id, k -> new ArrayList<>()).add(claimedSize);
         box.folders.get(folder).replaceAll(m -> !m.id().equals(id) ? m : new MailMessage(m.id(), m.location(),
-                m.subject(), m.from(), m.to(), m.receivedAt(), m.seen(), true, List.of(), m.body(), m.truncated()));
+                m.subject(), m.from(), m.to(), m.cc(), m.receivedAt(), m.seen(), true, List.of(), m.body(), m.truncated()));
     }
 
     /** A file attached to a message, its own size claimed. */
@@ -224,34 +225,43 @@ final class MemoryMail {
                 from.remove(found);
                 String newId = String.valueOf(box.next++);
                 Location there = new Location(account, target);
-                to.add(new MailMessage(newId, there, found.subject(), found.from(), found.to(), found.receivedAt(),
+                to.add(new MailMessage(newId, there, found.subject(), found.from(), found.to(), found.cc(), found.receivedAt(),
                         found.seen(), false, List.of(), found.body(), false));
                 out.add(new Outcome.Moved(id, there, newId));
             }
             return out;
         }
 
-        @Override public boolean canSend() { return false; }
+        /** Sending keeps the draft in {@link Box#sent}; nothing leaves memory. */
+        @Override public boolean canSend() { return true; }
         @Override public String send(MailDraft draft) {
             box.sent.add(draft);
-            throw new MailStoreException("Memory mail cannot send.");
+            return "me@example.com";
         }
 
         /**
          * Into a folder called Drafts, when the box has one; a replaced draft is looked up there
          * first and taken out after the new one is in, as at IMAP.
          */
-        @Override public MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+        @Override public SavedDraft saveDraft(MailDraft draft, String replacedDraftId) {
             List<MailMessage> drafts = box.folders.get("Drafts");
             if (drafts == null) throw new MailStoreException("This mailbox has no drafts folder.");
-            if (replacedDraftId != null) read("Drafts", replacedDraftId);
+            String replacedSubject = replacedDraftId == null ? null : read("Drafts", replacedDraftId).subject();
             if (box.draftsFail) throw new MailStoreException("The server refused the draft.");
             String id = String.valueOf(box.next++);
             Location there = new Location(account, "Drafts");
-            drafts.add(new MailMessage(id, there, draft.subject(), "me@example.com", draft.to(), Instant.now(),
-                    true, false, List.of(), draft.body(), false));
-            if (replacedDraftId != null) drafts.removeIf(m -> m.id().equals(replacedDraftId));
-            return new MailMessage.Ref(there, id);
+            drafts.add(new MailMessage(id, there, draft.subject(), "me@example.com", draft.to(), draft.cc(),
+                    Instant.now(), true, !draft.attachments().isEmpty(),
+                    draft.attachments().stream().map(MailFile::name).toList(), draft.body(), false));
+            if (!draft.attachments().isEmpty()) {
+                box.files.put(id, new ArrayList<>(draft.attachments()));
+                box.sizes.put(id, new ArrayList<>(draft.attachments().stream().map(MailFile::size).toList()));
+            }
+            if (replacedDraftId != null) {
+                drafts.removeIf(m -> m.id().equals(replacedDraftId));
+                box.files.remove(replacedDraftId);
+            }
+            return new SavedDraft(there, id, replacedSubject);
         }
 
         @Override public void close() { }

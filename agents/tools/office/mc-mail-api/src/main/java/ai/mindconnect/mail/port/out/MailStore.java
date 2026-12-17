@@ -9,6 +9,7 @@ import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
 import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.SavedDraft;
 
 import ai.mindconnect.mail.domain.MailMessage;
 
@@ -201,11 +202,10 @@ public interface MailStore extends AutoCloseable {
      *
      * @param replacedDraftId the id of a draft in the drafts folder, or null for a new one
      * @return where the draft is now — the folder, and its id there, which a
-     *         replaced draft does not keep; the id is null when the provider
-     *         did not say
+     *         replaced draft does not keep — and the replaced draft's subject
      * @throws MailStoreException when the mailbox has no drafts folder, or no draft {@code replacedDraftId}
      */
-    default MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+    default SavedDraft saveDraft(MailDraft draft, String replacedDraftId) {
         throw new MailStoreException("This mailbox cannot keep drafts.");
     }
 

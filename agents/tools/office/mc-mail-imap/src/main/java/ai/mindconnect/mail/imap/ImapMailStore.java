@@ -12,6 +12,7 @@ import ai.mindconnect.mail.domain.MailAttachment;
 import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.Location;
 import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.SavedDraft;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -266,7 +267,7 @@ public final class ImapMailStore implements MailStore {
     }
 
     @Override
-    public MailMessage.Ref saveDraft(MailDraft draft, String replacedDraftId) {
+    public SavedDraft saveDraft(MailDraft draft, String replacedDraftId) {
         return Mailbox.saveDraft(account, draft, replacedDraftId);
     }
 
