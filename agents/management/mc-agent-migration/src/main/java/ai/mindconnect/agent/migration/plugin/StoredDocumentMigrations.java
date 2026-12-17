@@ -4,6 +4,7 @@ import java.util.List;
 
 import ai.mindconnect.agent.migration.Migration;
 import ai.mindconnect.agent.migration.keys.InlineMediaKeysMigration;
+import ai.mindconnect.agent.migration.keys.RememberSessionMigration;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
 import ai.mindconnect.agent.migration.keys.StoredKeysMigration;
 import ai.mindconnect.agent.migration.keys.ToolCallKeysMigration;
@@ -24,6 +25,7 @@ final class StoredDocumentMigrations {
         return List.of(
                 new StoredKeysMigration(stored),
                 new ToolCallKeysMigration(stored),
+                new RememberSessionMigration(stored),
                 new WorkflowStepTypesMigration(stored),
                 new FormWindowMemoryMigration(stored),
                 new TurnTaskKeysMigration(stored),

@@ -36,7 +36,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
     /** What was said — a rejection's note, the user's reply, a colleague's answer. Stored under this key. */
     private static final String TEXT = "text";
     /** What {@link #of} takes. */
-    private static final String SHAPE = "An answer is a decision on an approval (approved; remember with true, "
+    private static final String SHAPE = "An answer is a decision on an approval (approved; remember with session, "
             + "text as the note with false) or a reply in words (text)";
 
     public InterruptionAnswer {
@@ -61,7 +61,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
      * Answers a tool approval; no answer to any other question.
      */
     public static InterruptionAnswer approveForSession(String interruptionId) {
-        return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true, REMEMBER, true));
+        return new InterruptionAnswer(interruptionId, Map.of(APPROVED, true, REMEMBER, Remember.SESSION.wireName()));
     }
 
     /**
@@ -77,20 +77,20 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
 
     /**
      * The answer to a tool approval as a client takes it — allowed or not, and whether for the session:
-     * {@link #approveForSession} when {@code approved} and {@code remember}, {@link #approve} when only
-     * {@code approved}, else {@link #reject} without a note; {@code remember} counts only with
+     * {@link #approveForSession} when {@code approved} and remembered for the session, {@link #approve} when
+     * only {@code approved}, else {@link #reject} without a note; {@code remember} counts only with
      * {@code approved}.
      */
-    public static InterruptionAnswer approval(String interruptionId, boolean approved, boolean remember) {
+    public static InterruptionAnswer approval(String interruptionId, boolean approved, Optional<Remember> remember) {
         if (!approved) {
             return reject(interruptionId, "");
         }
-        return remember ? approveForSession(interruptionId) : approve(interruptionId);
+        return remember.isPresent() ? approveForSession(interruptionId) : approve(interruptionId);
     }
 
     /**
      * The answer as a client sends it, checked: a decision — {@code approved}, with {@code remember}
-     * only when it is {@code true}, with {@code text} as its note only when it is {@code false} — or,
+     * ({@code session}, {@link Remember#wireName()}) only when it is {@code true}, with {@code text} as its note only when it is {@code false} — or,
      * without {@code approved}, a reply in words: {@code text}. A key without a value counts as absent.
      *
      * @throws IllegalArgumentException if the answer is neither, has a key of the other, or one besides these
@@ -107,7 +107,7 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         Object text = answer.get(TEXT);
         if (!Set.of(APPROVED, REMEMBER, TEXT).containsAll(answer.keySet())
                 || (approved != null && !(approved instanceof Boolean))
-                || (remember != null && !(remember instanceof Boolean))
+                || (remember != null && Remember.ofWireName(remember).isEmpty())
                 || (text != null && !(text instanceof String))) {
             throw new IllegalArgumentException(SHAPE + " — not " + answer.keySet());
         }
@@ -117,13 +117,13 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
             }
             return text(interruptionId, (String) text);
         }
-        if (Boolean.TRUE.equals(approved) ? text != null : Boolean.TRUE.equals(remember)) {
+        if (Boolean.TRUE.equals(approved) ? text != null : remember != null) {
             throw new IllegalArgumentException(SHAPE);
         }
         if (!(Boolean) approved) {
             return reject(interruptionId, (String) text);
         }
-        return Boolean.TRUE.equals(remember) ? approveForSession(interruptionId) : approve(interruptionId);
+        return remember != null ? approveForSession(interruptionId) : approve(interruptionId);
     }
 
     /** A reply in words — to a question, a hand-off — which becomes the call's result. No answer to a tool approval. */
@@ -147,9 +147,9 @@ public record InterruptionAnswer(String interruptionId, Map<String, Object> answ
         return Boolean.TRUE.equals(answer.get(APPROVED));
     }
 
-    /** Whether the tool is not to be asked about again in the session: {@code true} for {@link #approveForSession}. */
-    public boolean remember() {
-        return Boolean.TRUE.equals(answer.get(REMEMBER));
+    /** How long the approval holds beyond its call: {@link Remember#SESSION} for {@link #approveForSession}, else empty. */
+    public Optional<Remember> remember() {
+        return Remember.ofWireName(answer.get(REMEMBER));
     }
 
     /**

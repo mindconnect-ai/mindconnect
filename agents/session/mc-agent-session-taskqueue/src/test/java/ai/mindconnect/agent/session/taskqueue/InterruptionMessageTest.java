@@ -420,7 +420,7 @@ class InterruptionMessageTest {
         assertThat(question.metadata()).containsOnlyKeys("callId", "toolName", "kind", "details", "answer", "answerId", "answeredAt", "timedOut")
                 .containsEntry("callId", "c1").containsEntry("toolName", "bash").containsEntry("kind", "tool_approval")
                 .containsEntry("details", Map.of("tool", "bash", "arguments", Map.of("command", "ls"), "forSession", false))
-                .containsEntry("answer", Map.of("approved", true, "remember", true)).containsEntry("timedOut", false);
+                .containsEntry("answer", Map.of("approved", true, "remember", "session")).containsEntry("timedOut", false);
         assertThat(question.interruptionAnsweredAt().orElseThrow()).isBeforeOrEqualTo(Instant.now());
         assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
         assertThat(model.requests).isNotEmpty().allSatisfy(request ->

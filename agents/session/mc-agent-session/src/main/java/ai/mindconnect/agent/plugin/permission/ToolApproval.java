@@ -31,7 +31,7 @@ final class ToolApproval {
         // Remembered by the tool, as rules name it: an approval holds under every name the tool is offered by.
         String tool = invocation.call().tool();
         if (invocation.answer().isPresent()) {
-            if (rememberedCounts && invocation.answer().get().remember()) {
+            if (rememberedCounts && invocation.answer().get().remember().isPresent()) {
                 approvals.get().remember(session.id(), tool);
             }
             return BeforeOutcome.proceed(invocation);

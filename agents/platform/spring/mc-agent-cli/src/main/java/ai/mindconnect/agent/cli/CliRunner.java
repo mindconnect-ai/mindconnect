@@ -5,6 +5,7 @@ import ai.mindconnect.agent.UserId;
 
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Remember;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -571,7 +572,8 @@ public class CliRunner implements CommandLineRunner {
             String line = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
             char key = line.isEmpty() ? ' ' : line.charAt(0);
             return key == 'y' || key == 'a' || key == 'n'
-                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n', key == 'a'))
+                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n',
+                            key == 'a' ? Optional.of(Remember.SESSION) : Optional.empty()))
                     : Optional.empty();
         }
         System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())

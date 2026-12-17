@@ -77,3 +77,7 @@
   `toolNames()`, `overridesSchema(name)` → `Optional<Schema>`, `subgroupOf(name)` → `Optional<String> subgroup(name)`,
   `connectionSpecOf/connectionProvidersOf/connectionTesterOf` → `connectionSpec/connectionProviders/connectionTester`.
   The workflow `ToolInvoker.knownToolNames()` is `toolNames()` too.
+- **agents:** `remember` is an enum in Java too, `ai.mindconnect.agent.loop.domain.Remember` (`SESSION`):
+  `InterruptionAnswer.remember()` → `Optional<Remember>`, `approval(id, approved, boolean)` →
+  `approval(id, approved, Optional<Remember>)`; `AnswerInterruptionRequest.Remember` is gone. Stored answers say
+  `"remember": "session"`, as the wire does; a migration rewrites the stored `true`.

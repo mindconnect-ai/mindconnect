@@ -31,10 +31,8 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
 import com.fasterxml.jackson.databind.ser.std.StdSerializer;
 
-import ai.mindconnect.agent.api.service.session.AnswerInterruptionRequest;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnMessageConverter;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
@@ -137,21 +135,6 @@ public final class WireJson {
                 Map<String, Object> json = new LinkedHashMap<>(MESSAGES.toJson(message));
                 json.put("type", wireName(message.type()));
                 json.put("content", wireParts(message.content()));
-                if (message.metadata().get("answer") instanceof Map<?, ?> answer) {
-                    Map<String, Object> metadata = new LinkedHashMap<>(message.metadata());
-                    metadata.put("answer", wireAnswer(answer));
-                    json.put("metadata", metadata);
-                }
-                provider.defaultSerializeValue(json, out);
-            }
-        });
-        module.addSerializer(InterruptionAnswer.class, new StdSerializer<>(InterruptionAnswer.class) {
-            @Override
-            public void serialize(InterruptionAnswer answer, JsonGenerator out, SerializerProvider provider)
-                    throws IOException {
-                Map<String, Object> json = new LinkedHashMap<>();
-                json.put("interruptionId", answer.interruptionId());
-                json.put("answer", wireAnswer(answer.answer()));
                 provider.defaultSerializeValue(json, out);
             }
         });
@@ -179,15 +162,6 @@ public final class WireJson {
             }
         });
         return module;
-    }
-
-    /** An answer as the wire spells it: {@code remember: true} as {@code "session"}. */
-    private static Map<Object, Object> wireAnswer(Map<?, ?> answer) {
-        Map<Object, Object> wire = new LinkedHashMap<>(answer);
-        if (Boolean.TRUE.equals(wire.get("remember"))) {
-            wire.put("remember", wireName(AnswerInterruptionRequest.Remember.SESSION));
-        }
-        return wire;
     }
 
     /** An interruption with its {@link Interruption#id()}, which names it in an answer. */

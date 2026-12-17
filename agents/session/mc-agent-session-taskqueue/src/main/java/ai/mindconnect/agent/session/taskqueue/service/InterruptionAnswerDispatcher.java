@@ -203,7 +203,7 @@ final class InterruptionAnswerDispatcher {
         Set<String> named = new HashSet<>();
         answers.forEach(answer -> named.add(answer.interruptionId()));
         for (InterruptionAnswer answer : answers) {
-            if (!answer.remember()) continue;
+            if (answer.remember().isEmpty()) continue;
             open.stream().filter(asked -> asked.id().equals(answer.interruptionId()) && asked.approvableForSession())
                     .findFirst()
                     .ifPresent(asked -> open.stream()

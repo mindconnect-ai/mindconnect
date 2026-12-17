@@ -189,7 +189,7 @@ class AgentClientTest {
         });
         assertThat(deployed).hasValue(0);
 
-        assertThat(answer(client, lead, InterruptionAnswer.approval("d1", true, false))).isEmpty();
+        assertThat(answer(client, lead, InterruptionAnswer.approve("d1"))).isEmpty();
 
         assertThat(turns.awaitIdle(lead, Duration.ofSeconds(10))).isEqualTo(SessionStatus.IDLE);
         assertThat(deployed).hasValue(1);
