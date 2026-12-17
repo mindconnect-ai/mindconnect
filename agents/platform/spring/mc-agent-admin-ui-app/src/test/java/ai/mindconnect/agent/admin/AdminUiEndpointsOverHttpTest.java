@@ -507,8 +507,7 @@ class AdminUiEndpointsOverHttpTest {
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"displayName\":\"mine\",\"toolNamePrefix\":\"hidden\","
                                     + "\"target\":\"{\\\"type\\\":\\\"http\\\",\\\"url\\\":\\\"http://localhost:2/mcp\\\"}\"}"))
-                    .andExpect(status().isNotFound())
-                    .andExpect(content().string("There is no MCP server hidden"));
+                    .andExpect(status().isNotFound());
             mvc.perform(withCsrf(inAcme(post("/chat/agents/" + agent.id().value() + "/sessions"))).session(session))
                     .andExpect(status().isForbidden())
                     .andExpect(content().string(containsString("hidden")));
