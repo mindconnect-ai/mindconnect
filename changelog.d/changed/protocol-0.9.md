@@ -70,3 +70,4 @@
   `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.
 - **agents:** the LLM config test answers `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), and leaves it out where there is none (was `STOP`, `""`).
 - **agents:** a chat part's `kind` is read as written, `image` or `file` (`IMAGE`, `document` are refused), as is `shared` in `?agentId=`; an unknown `fileId` in a part is a 404 `not_found`, as when attaching or ingesting it (was 400).
+- **agents:** `/v1`: an unknown or foreign `conversation` or `previous_response_id` answers 404 `invalid_request_error` with `param` (was a new session without history); not found is `invalid_request_error` (was `not_found`), a refusal 403 `permission_error`, both in OpenAI's shape.

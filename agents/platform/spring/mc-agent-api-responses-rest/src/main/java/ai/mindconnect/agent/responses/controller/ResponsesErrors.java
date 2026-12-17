@@ -1,9 +1,14 @@
 package ai.mindconnect.agent.responses.controller;
 
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.responses.ModelResolver;
+import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.session.domain.TurnRefusedException;
+import ai.mindconnect.common.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -11,6 +16,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 /**
  * Failures in the shape an OpenAI client can read.
@@ -25,6 +31,7 @@ import java.util.Map;
  * handling, which speaks to its own clients.
  */
 @RestControllerAdvice(basePackageClasses = ResponsesController.class)
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class ResponsesErrors {
 
     private static final Logger log = LoggerFactory.getLogger(ResponsesErrors.class);
@@ -45,11 +52,30 @@ public class ResponsesErrors {
     public ResponseEntity<Map<String, Object>> status(ResponseStatusException e) {
         String type = switch (e.getStatusCode().value()) {
             case 401 -> "authentication_error";
-            case 404 -> "not_found";
+            case 403 -> "permission_error";
             default -> e.getStatusCode().is5xxServerError() ? "server_error" : "invalid_request_error";
         };
         String message = e.getReason() != null ? e.getReason() : e.getStatusCode().toString();
         return ResponseEntity.status(e.getStatusCode()).body(error(type, message, null));
+    }
+
+    /** A conversation or previous response the request names that is not there for the caller. */
+    @ExceptionHandler(SessionBinder.UnknownConversationException.class)
+    public ResponseEntity<Map<String, Object>> unknownConversation(SessionBinder.UnknownConversationException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(error("invalid_request_error", e.getMessage(), e.param()));
+    }
+
+    /** What the caller may not see is missing, as on {@code /api}. */
+    @ExceptionHandler({NotFoundException.class, NoSuchElementException.class})
+    public ResponseEntity<Map<String, Object>> notFound(RuntimeException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error("invalid_request_error", e.getMessage(), null));
+    }
+
+    /** What the caller may see but not do. */
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<Map<String, Object>> denied(AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(error("permission_error", e.getMessage(), null));
     }
 
     /** What the user sent was refused by a guard before a turn existed: the client's request, so a bad one. */

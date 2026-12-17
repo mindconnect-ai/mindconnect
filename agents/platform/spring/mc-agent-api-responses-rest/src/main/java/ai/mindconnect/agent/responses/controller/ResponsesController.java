@@ -144,14 +144,14 @@ public class ResponsesController {
         return backend.responses().get(id)
                 .<ResponseEntity<?>>map(r -> ResponseEntity.ok(mapper.toDto(r, r.agentName())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(error("not_found", "No response with id '" + id + "'.")));
+                        .body(error("invalid_request_error", "No response with id '" + id + "'.")));
     }
 
     @PostMapping(value = "/responses/{id}/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> cancel(@PathVariable String id) {
         if (!backend.responses().cancel(id)) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(error("not_found", "No cancellable response with id '" + id + "'."));
+                    .body(error("invalid_request_error", "No cancellable response with id '" + id + "'."));
         }
         return get(id);
     }

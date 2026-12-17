@@ -285,8 +285,10 @@ made in.
 
 Responses, conversations and files belong to the authenticated caller, as on
 `/api`: someone else's response or file answers `404` with
-`{"error": {"type": "not_found", …}}`, and a `previous_response_id` or
-`conversation` that is not the caller's is treated like an unknown one.
+`{"error": {"type": "invalid_request_error", …}}`, and so does a
+`previous_response_id` or `conversation` that is unknown or not the caller's,
+with `param` naming it — no new session is started for it. What the caller
+may see but not do is a `403` `permission_error`.
 
 Not supported: client-side function tools — this runtime executes tools
 inside the turn instead of handing them back to the caller —, `instructions`
