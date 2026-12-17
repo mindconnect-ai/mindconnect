@@ -11,6 +11,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -143,9 +144,10 @@ public class WorkflowApiController {
 
     /** Errors surface both as a step event with state {@code error} and in the result. */
     @Operation(summary = "Run a workflow (SSE progress stream)",
-            description = "Like run, but streams progress as Server-Sent Events: one "
-                    + "'step' event per executed step (name, type, state), then a final "
-                    + "'result' event with the RunResult.")
+            description = "Like run, but streams progress as Server-Sent Events, each frame "
+                    + "{event: {type, …}} as every stream of /api sends it: one {type: 'step', step, "
+                    + "stepType, state, error?} per executed step, then {type: 'result', outcome, "
+                    + "instanceId, result, error} with the RunResult.")
     @PostMapping(value = "/api/workflows/{id}/run/stream",
             produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter streaming(
@@ -160,13 +162,12 @@ public class WorkflowApiController {
             private void send(String state, StepInstance<?> step, String error) {
                 try {
                     var payload = workflowMapper.createObjectNode()
+                            .put("type", "step")
                             .put("step", step.getConfig().getName())
-                            .put("type", step.getConfig().getType())
+                            .put("stepType", step.getConfig().getType())
                             .put("state", state);
                     if (error != null) payload.put("error", error);
-                    emitter.send(SseEmitter
-                            .event().name("step").data(payload.toString(),
-                                    MediaType.APPLICATION_JSON));
+                    emitter.send(frame(payload));
                 } catch (Exception ignored) {
                     // Client gone; the run itself continues.
                 }
@@ -180,10 +181,9 @@ public class WorkflowApiController {
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
                 WorkflowRunner.RunReport report = service.run(id, wf, params, progress, persist);
-                emitter.send(SseEmitter
-                        .event().name("result").data(
-                                workflowMapper.writeValueAsString(toResult(report)),
-                                MediaType.APPLICATION_JSON));
+                var result = workflowMapper.createObjectNode().put("type", "result");
+                result.setAll((ObjectNode) workflowMapper.valueToTree(toResult(report)));
+                emitter.send(frame(result));
                 emitter.complete();
             } catch (Exception e) {
                 emitter.completeWithError(e);
@@ -242,6 +242,12 @@ public class WorkflowApiController {
     @ExceptionHandler(DomainException.class)
     public ResponseEntity<Map<String, String>> invalid(DomainException e) {
         return ResponseEntity.badRequest().body(Map.of("error", e.getMessage(), "code", e.code().toLowerCase(Locale.ROOT)));
+    }
+
+    /** A frame as every stream of {@code /api} sends one: {@code {event: {type, …}}}, without an SSE event name. */
+    private SseEmitter.SseEventBuilder frame(JsonNode event) {
+        return SseEmitter.event().data(workflowMapper.createObjectNode().set("event", event).toString(),
+                MediaType.APPLICATION_JSON);
     }
 
     private WorkflowData workflow(String id) {
