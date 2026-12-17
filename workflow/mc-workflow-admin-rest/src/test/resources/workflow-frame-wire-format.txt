@@ -1,0 +1,5 @@
+step running: {"event":{"type":"step","step":"wait","stepType":"halt","state":"running"}}
+step finished: {"event":{"type":"step","step":"wait","stepType":"halt","state":"finished"}}
+step error: {"event":{"type":"step","step":"compute","stepType":"script","state":"error","error":"boom"}}
+result: {"event":{"type":"result","outcome":"halted","instanceId":"r1","result":null,"error":null}}
+result error: {"event":{"type":"result","outcome":"error","instanceId":null,"result":null,"error":"boom"}}

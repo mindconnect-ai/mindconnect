@@ -7,11 +7,11 @@ import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
 import ai.mindconnect.workflow.persist.WorkflowInstanceSnapshot;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -159,31 +159,26 @@ public class WorkflowApiController {
         var emitter = new SseEmitter(0L);
 
         var progress = new WorkflowEventListener() {
-            private void send(String state, StepInstance<?> step, String error) {
+            private void send(WorkflowFrame.State state, StepInstance<?> step, String error) {
                 try {
-                    var payload = workflowMapper.createObjectNode()
-                            .put("type", "step")
-                            .put("step", step.getConfig().getName())
-                            .put("stepType", step.getConfig().getType())
-                            .put("state", state);
-                    if (error != null) payload.put("error", error);
-                    emitter.send(frame(payload));
+                    emitter.send(frame(WorkflowFrame.Step.of(step.getConfig().getName(),
+                            step.getConfig().getType(), state, error)));
                 } catch (Exception ignored) {
                     // Client gone; the run itself continues.
                 }
             }
-            @Override public void onStepStarting(StepInstance<?> s) { send("running", s, null); }
-            @Override public void onStepFinished(StepInstance<?> s)  { send("finished", s, null); }
-            @Override public void onStepFailed(StepInstance<?> s, Exception e) { send("error", s, e.getMessage()); }
+            @Override public void onStepStarting(StepInstance<?> s) { send(WorkflowFrame.State.RUNNING, s, null); }
+            @Override public void onStepFinished(StepInstance<?> s)  { send(WorkflowFrame.State.FINISHED, s, null); }
+            @Override public void onStepFailed(StepInstance<?> s, Exception e) {
+                send(WorkflowFrame.State.ERROR, s, e.getMessage());
+            }
         };
 
         // The run is synchronous, so a worker runs it while the emitter streams.
         Thread.ofVirtual().name("wf-run-stream-" + id).start(runContext.carry(() -> {
             try {
                 WorkflowRunner.RunReport report = service.run(id, wf, params, progress, persist);
-                var result = workflowMapper.createObjectNode().put("type", "result");
-                result.setAll((ObjectNode) workflowMapper.valueToTree(toResult(report)));
-                emitter.send(frame(result));
+                emitter.send(frame(WorkflowFrame.Result.of(toResult(report))));
                 emitter.complete();
             } catch (Exception e) {
                 emitter.completeWithError(e);
@@ -245,8 +240,8 @@ public class WorkflowApiController {
     }
 
     /** A frame as every stream of {@code /api} sends one: {@code {event: {type, …}}}, without an SSE event name. */
-    private SseEmitter.SseEventBuilder frame(JsonNode event) {
-        return SseEmitter.event().data(workflowMapper.createObjectNode().set("event", event).toString(),
+    private SseEmitter.SseEventBuilder frame(WorkflowFrame event) throws JsonProcessingException {
+        return SseEmitter.event().data(new WorkflowFrame.Envelope(event).toJson(workflowMapper),
                 MediaType.APPLICATION_JSON);
     }
 
