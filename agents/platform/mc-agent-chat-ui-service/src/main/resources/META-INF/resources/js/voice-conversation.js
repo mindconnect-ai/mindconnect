@@ -442,10 +442,6 @@ export function installVoiceConversation(bus) {
                 c.detector.reset();
                 disarm(c);
                 break;
-            case "done":
-                // The turn came to its end, also when its question was answered in the chat.
-                c.state.answering = false;
-                break;
             case "answered":
                 // What the user said answered the question: the turn goes on and is spoken.
                 c.state.answering = false;
@@ -453,24 +449,25 @@ export function installVoiceConversation(bus) {
                 c.state.accepting = true;
                 break;
             case "turn_done":
-                c.state.turnOpen = false;
-                c.state.transcribing = false;
+                // An utterance still being transcribed steers or starts a turn: until it is heard, one is open.
+                c.turnWasOpen = false;
+                c.state.turnOpen = c.state.transcribing;
                 c.state.queued = false;
                 break;
             case "error":
                 if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
-                if (UNHEARD.includes(event.code)) Object.assign(c.state, { transcribing: false, accepting: true });
+                if (UNHEARD.includes(event.code)) {
+                    Object.assign(c.state, { transcribing: false, accepting: true, turnOpen: c.turnWasOpen });
+                }
                 if (event.code === "nothing_heard") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
-                    c.state.accepting = true;
-                    c.state.turnOpen = c.turnWasOpen;
                     note(c, "Nothing heard — try again");
                 } else {
                     toast(event.message || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
                 }
                 break;
             default:
-                break; // token: the chat page draws the turn from the session's stream
+                break; // token, done: the chat page draws the turn from the session's stream
         }
         show(c);
     }
@@ -566,9 +563,11 @@ export function installVoiceConversation(bus) {
         // The user answered what the agent asked (in the chat): the turn goes on or is over, listen again.
         c.onUserEvent = (e) => {
             const event = e.detail;
-            if (!c.state.waiting || !event || event.type !== "session_status" || event.sessionId !== sessionId) return;
+            if (!(c.state.waiting || c.state.answering) || !event || event.type !== "session_status"
+                || event.sessionId !== sessionId) return;
             if (ASKING.includes(event.status)) return;
             c.state.waiting = false;
+            c.state.answering = false;
             show(c);
         };
         document.addEventListener("mc-user-event", c.onUserEvent);
