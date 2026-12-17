@@ -43,3 +43,6 @@
     the condition class itself is no longer public.
   - `ai.mindconnect.workflow.admin.ui.ParamFormFields` (`mc-workflow-step-form`) →
     `ai.mindconnect.workflow.step.form.ParamFormFields`, the package of its module.
+  - stated in the Javadoc and on the upgrade page: the sealed event families and the switched-over enums may
+    grow in a minor release (write a `default` branch); record constructors and deconstruction patterns are not
+    stable API (use `of` and `with…`).

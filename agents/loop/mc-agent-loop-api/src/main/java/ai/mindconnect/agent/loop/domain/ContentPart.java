@@ -14,6 +14,9 @@ import java.util.Locale;
  * it carries them from the {@code TurnJournal} to the {@code ModelGateway},
  * which renders each for its model or replaces it with a placeholder when
  * the model cannot read that kind.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface ContentPart {
 

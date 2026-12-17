@@ -32,6 +32,19 @@ change. This page lists everything that changed between the tag `v0.8.4` and
 7. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
 8. Start once, read the log for the migration lines and warnings.
 
+## What a minor release may change
+
+Two promises hold from 0.9.0 on, so code written against it keeps compiling and running:
+
+- **Event families and enums grow.** The sealed event families (`TurnStreamEvent`, `SessionStreamEvent`,
+  `SessionLifecycleEvent`, `ResponseEvent`, `ConversationItem`, `LlmChatStreamChunk`, `ContentPart`) and the
+  enums a caller switches over (`SessionStatus`, `TurnStatus`, `PermissionMode`) may get a new member in a
+  minor release. A `switch` over one in your code needs a `default` branch.
+- **Records are built with `of` and changed with `with…`.** A record's canonical constructor and its
+  components in a deconstruction pattern (`case TurnEvent(var kind, var id, ...)`) are not stable API: a minor
+  release may add a component. Build a record with its `of` factory, change it with its `with…` methods,
+  and read it through its accessors.
+
 ## Dependencies
 
 Import the BOM and add one bundle per use case. A bundle has no code, only

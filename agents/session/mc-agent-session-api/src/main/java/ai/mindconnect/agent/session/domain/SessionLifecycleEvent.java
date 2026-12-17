@@ -6,6 +6,9 @@ import ai.mindconnect.agent.SessionId;
  * What changed about a session as a whole, coarse enough for a list of sessions: it was opened,
  * renamed or deleted, or its tree is busy, waiting or idle now. What its turns say is the other
  * family, {@link TurnEvent} and {@link TurnDelta}.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface SessionLifecycleEvent {
 

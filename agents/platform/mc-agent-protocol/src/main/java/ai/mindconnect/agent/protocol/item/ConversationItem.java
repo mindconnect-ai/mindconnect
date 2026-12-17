@@ -21,6 +21,9 @@ import java.util.Map;
  * <p><b>Derived openness:</b> a {@link FunctionCall} or {@link AgentCall}
  * without a matching {@link FunctionCallOutput} (same {@code callId}) is
  * <em>open</em>.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface ConversationItem {
 
