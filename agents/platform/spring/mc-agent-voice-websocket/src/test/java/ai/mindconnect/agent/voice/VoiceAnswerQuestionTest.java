@@ -312,7 +312,7 @@ class VoiceAnswerQuestionTest {
                     case "submit" -> {
                         TurnId id = submitted.incrementAndGet() == 1 ? TURN : TurnId.of("t" + submitted.get());
                         TurnListener listener = (TurnListener) args[1];
-                        listener.listening(id, () -> { });
+                        listener.onListening(id, () -> { });
                         following = listener;
                         if (id.equals(TURN)) {
                             open.addAll(asks);
@@ -324,7 +324,7 @@ class VoiceAnswerQuestionTest {
                     }
                     case "listen" -> {
                         following = (TurnListener) args[1];
-                        following.listening((TurnId) args[0], () -> { });
+                        following.onListening((TurnId) args[0], () -> { });
                         yield (Subscription) () -> { };
                     }
                     case "submitResume" -> {
@@ -359,15 +359,15 @@ class VoiceAnswerQuestionTest {
 
     private void standStill(TurnListener listener) {
         current = stood(TURN, TurnStatus.INTERRUPTED);
-        listener.waiting(current);
+        listener.onWaiting(current);
     }
 
     private void end(TurnListener listener, TurnId id, String text) {
-        listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(), text));
-        listener.event(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+        listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(), text));
+        listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
                 new SessionStreamEvent.Done(TurnStatus.COMPLETED, text, Optional.empty(), Optional.empty())));
         current = stood(id, TurnStatus.COMPLETED);
-        listener.ended(current);
+        listener.onEnded(current);
     }
 
     private static Turn stood(TurnId id, TurnStatus status) {

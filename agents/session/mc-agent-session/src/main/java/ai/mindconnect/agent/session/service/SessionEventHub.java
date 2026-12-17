@@ -14,7 +14,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
-import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
@@ -137,7 +136,7 @@ public final class SessionEventHub implements SessionEventPublisher, AutoCloseab
                     switch (carried.value()) {
                         case Told told -> feed.event(told.event());
                         case Written written -> feed.delta(written.delta());
-                        case Changed changed -> listener.session(changed.event());
+                        case Changed changed -> listener.onEvent(changed.event());
                     }
                 }))::close);
     }
@@ -189,7 +188,7 @@ public final class SessionEventHub implements SessionEventPublisher, AutoCloseab
             feed.close();
             onStream.get().close();
         });
-        TurnListenerFeed.tell(() -> listener.listening(turnId, place));
+        TurnListenerFeed.tell(() -> listener.onListening(turnId, place));
         onStream.set(channel.subscribe(channel.lastSeq(), carried -> carried.turns().contains(turnId),
                 asSubscriber(carried -> {
                     if (carried.value() instanceof Told told) {
@@ -237,7 +236,7 @@ public final class SessionEventHub implements SessionEventPublisher, AutoCloseab
     /** A piece the turn's model writes; {@code turns} as for {@link #publish(Session, List, TurnEvent)}. */
     public void publish(Session session, List<TurnId> turns, TurnDelta delta) {
         contributed.sessionListeners().get().forEach(listener ->
-                TurnListenerFeed.tell(() -> listener.delta(delta)));
+                TurnListenerFeed.tell(() -> listener.onDelta(delta)));
         streamChannel(ancestry.rootOf(session)).publish(
                 new Written(session, ancestry.above(session), List.copyOf(turns), delta));
     }
@@ -245,9 +244,9 @@ public final class SessionEventHub implements SessionEventPublisher, AutoCloseab
     @Override
     public void publish(SessionLifecycleEvent event) {
         contributed.sessionListeners().get().forEach(listener ->
-                TurnListenerFeed.tell(() -> listener.session(event)));
+                TurnListenerFeed.tell(() -> listener.onEvent(event)));
         contributed.lifecycleListeners().get().forEach(listener ->
-                TurnListenerFeed.tell(() -> listener.session(event)));
+                TurnListenerFeed.tell(() -> listener.onEvent(event)));
         ancestry.find(event.sessionId()).ifPresent(session -> streamChannel(ancestry.rootOf(session))
                 .publish(new Changed(session, ancestry.above(session), event)));
     }

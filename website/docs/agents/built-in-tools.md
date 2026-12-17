@@ -6,13 +6,13 @@ sidebar_position: 9
 # Built-in tools
 
 Tools are the capabilities you grant to an agent. Most ship in a
-`mc-agent-tools-*` module and register via the `ToolFactory` SPI — add the
+`mc-agent-tools-*` module and register via the `ToolProvider` SPI — add the
 module to the runtime and the tool is available to assign. Some come with a
 capability of the runtime — `ask_user`, `skill`, `run_agent`/`run_agents` and
 `tool_search` with the skills, sub-agents and tool search of
 `mc-agent-session`, `fetch_tool_result` with the plugins of
-`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools use
-the second SPI, `MultiToolProvider`. This page lists the built-in tools, what
+`mc-agent-plugins-standard` — and dynamic bundles like Gmail or workflow tools come from
+one `ToolProvider` that names many. This page lists the built-in tools, what
 they do, and any configuration or environment keys they need.
 
 Most tools need **no** configuration. The ones that do are called out in the
@@ -39,7 +39,7 @@ The whole rule is on [Approvals and questions](./approvals.md#which-calls-ask).
 | `file_write`, `file_edit`, `document_write` | write a file |
 | `process_kill` (also the virtual environment's) | ends a running process |
 | `code_execute` (container or virtual environment) | runs a program that may write to the session's directories |
-| `mail_send`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox |
+| `mail_send`, `mail_draft`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox; `mail_send` and `mail_draft` attach files from the working directory (at most 20 MB together), which the approval card lists under Parameters |
 | `mail_attachment_fetch` | writes an attachment into the working directory, replacing a file of that name |
 | `calendar_create`, `calendar_update`, `calendar_delete` | change an appointment and may tell its attendees |
 | `vector_upsert`, `vector_ingest_file`, `vector_delete_file` | change what a vector store holds, which everyone who searches it reads |
@@ -167,9 +167,9 @@ file tools).
 |------|-------------|
 | `document_outline` | Returns the structural outline of a long document (PDF / `.docx`). |
 | `document_sections` | Lists a document's sections. |
-| `read_document` | Reads a specific page range from a long document. |
-| `read_document_section` | Reads one section by reference. |
-| `grep_document` | Searches inside a single long document for a regex pattern. |
+| `document_read` | Reads a specific page range from a long document. |
+| `document_section_read` | Reads one section by reference. |
+| `document_grep` | Searches inside a single long document for a regex pattern. |
 | `document_file_read` | Reads a document file from the base directory. |
 | `document_write` | Writes a document file. |
 

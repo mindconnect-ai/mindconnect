@@ -1,11 +1,12 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.util.Optional;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.ServiceLoader;
@@ -80,12 +81,12 @@ class ProcessListToolTest {
 
     @Test
     void isRegisteredNextToProcessKill() {
-        var factories = ServiceLoader.load(ToolFactory.class).stream().map(ServiceLoader.Provider::get).toList();
+        var factories = ServiceLoader.load(ToolProvider.class).stream().map(ServiceLoader.Provider::get).toList();
 
-        assertThat(factories).filteredOn(f -> f.name().equals("process_list")).singleElement()
+        assertThat(factories).filteredOn(f -> f.toolNames().contains("process_list")).singleElement()
                 .satisfies(f -> {
                     assertThat(f.group()).isEqualTo("files");
-                    assertThat(f.create(null, Optional.empty())).isInstanceOf(ProcessListTool.class);
+                    assertThat(f.create(ToolRequest.of(ToolBinding.of("process_list"))).orElseThrow()).isInstanceOf(ProcessListTool.class);
                 });
     }
 }

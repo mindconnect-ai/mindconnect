@@ -1,0 +1,1 @@
+- **agents:** **a short "Ja" answers a question asked aloud.** While the agent waits for a spoken answer, the voice page sends even a one-word reply instead of taking it for noise, and after "Nothing heard" it shows that it listens again.

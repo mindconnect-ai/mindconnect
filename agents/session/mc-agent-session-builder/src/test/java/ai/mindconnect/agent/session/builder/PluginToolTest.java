@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
@@ -16,12 +15,11 @@ import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
@@ -38,8 +36,7 @@ class PluginToolTest {
 
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             return LlmAnswer.of(List.of(TurnMessage.assistant("Hi.")), Usage.of(1, 1));
         }
 

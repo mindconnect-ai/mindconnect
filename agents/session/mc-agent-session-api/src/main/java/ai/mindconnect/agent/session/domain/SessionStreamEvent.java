@@ -21,6 +21,9 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
  * kind the runtime does not know — a plugin's — is an {@link Other}, read in
  * its typed form with {@link TurnEvent#as} and the plugin's
  * {@link EventType}.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface SessionStreamEvent extends StreamEvent {
 

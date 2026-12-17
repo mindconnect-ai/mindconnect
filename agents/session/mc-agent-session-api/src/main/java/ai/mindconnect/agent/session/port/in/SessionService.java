@@ -34,7 +34,7 @@ public interface SessionService {
      * its sub-agent sessions, which the fork cannot reach. Metadata a plugin keeps about the
      * conversation, such as a summary, goes along as the spec carries it.
      *
-     * @throws IllegalArgumentException if the spec names a source and there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if the spec names a source and there is no such session
      */
     Session createSession(SessionSpec spec);
 
@@ -72,7 +72,7 @@ public interface SessionService {
      * Gives the session another agent: the turns accepted from now on run
      * as it. A turn underway or waiting keeps the agent it started with.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     Session changeAgent(SessionId sessionId, AgentDefinition agent);
 
@@ -95,12 +95,16 @@ public interface SessionService {
     Subscription listen(SessionId sessionId, SessionListener listener);
 
     /**
-     * What the model calls of the session's turns used, in all and per model and day: each round of
-     * each turn, as the message it produced records it. With {@code withChildSessions} together with
-     * that of every session under this one, however deep — the sessions of its sub-agents and its
-     * forks taken as children —, without it the session's own turns alone. Not the history a fork
-     * started with, which its source's turns wrote; not what the runtime asks on its own, such as a
-     * session's title, which writes no message.
+     * What the model calls of the session's own turns used, in all and per model and day: each round of
+     * each turn, as the message it produced records it. Not the history a fork started with, which its
+     * source's turns wrote; not what the runtime asks on its own, such as a session's title, which writes
+     * no message. {@link #getUsageWithChildSessions} adds the sessions under it.
      */
-    SessionUsage getUsage(SessionId sessionId, boolean withChildSessions);
+    SessionUsage getUsage(SessionId sessionId);
+
+    /**
+     * {@link #getUsage}, together with that of every session under this one, however deep — the sessions
+     * of its sub-agents and its forks taken as children.
+     */
+    SessionUsage getUsageWithChildSessions(SessionId sessionId);
 }

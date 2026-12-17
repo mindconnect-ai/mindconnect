@@ -42,6 +42,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -91,7 +92,7 @@ class PropertyLlmConfigTest {
                     public void install(PluginRegistry registry) {
                         registry.provide(LlmChatGateway.class, () -> new DefaultLlmChatGateway(
                                 registry.get(LlmConfigRepository.class),
-                                Map.of(StandardLlmModelProvider.OPENAI.providerId(), openAi),
+                                Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), openAi),
                                 registry.get(SecretResolver.class)));
                     }
                 });

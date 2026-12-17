@@ -3,6 +3,9 @@ package ai.mindconnect.agent.session.domain;
 /**
  * Where a turn stands. Kept by name with a finished turn and sent with its end, so the names stay
  * as they are. {@link Turn#waitsForAnswer()} is the reader for {@link #INTERRUPTED}.
+ *
+ * <p>May grow in a minor release: a new constant may join. A {@code switch} over it outside this SDK
+ * should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public enum TurnStatus {
 

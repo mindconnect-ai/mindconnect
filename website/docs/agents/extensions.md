@@ -102,7 +102,7 @@ java -cp mc-agent-admin-ui-app-*-exec.jar \
 | `requires.extensions[]` | Other extensions this one builds on; a missing one is a problem unless `optional`. |
 | `enabledByDefault` | Whether a namespace that never decided has the extension on. Default `true`. |
 | `permissions[]` | What the extension asks for — shown to the admin; the host enforces nothing from it yet. |
-| `contributes.tools.providers[]` | The `ToolFactory` / `MultiToolProvider` classes the classpath finds. A provider named here is managed wherever its jar is. |
+| `contributes.tools.providers[]` | The `ToolProvider` classes the classpath finds. A provider named here is managed wherever its jar is. |
 | `contributes.tools.names[]` | The tool names the extension carries, as patterns (`acme_*`, `crm_export`). **This is what a namespace that switched the extension off stops seeing.** |
 | `contributes.features[]` | The runtime plugins the jar brings — classes implementing `ai.mindconnect.plugin.Plugin`, registered in `META-INF/services/ai.mindconnect.plugin.Plugin` — like the providers above. |
 | `contributes.content` | Agents, skills and workflows the jar seeds (`initial-data/**`), by name — installed into every namespace where the extension is on; see [Content per namespace](#content-per-namespace). |

@@ -5,19 +5,16 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
@@ -40,8 +37,7 @@ class SessionRuntimeBuilderModelTest {
 
     private final ModelGateway modelGateway = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             throw new AssertionError("not asked");
         }
 

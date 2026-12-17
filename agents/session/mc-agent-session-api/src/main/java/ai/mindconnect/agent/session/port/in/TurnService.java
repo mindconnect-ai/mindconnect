@@ -47,7 +47,7 @@ public interface TurnService {
      * wrong. A program whose turns may ask answers on the spot with
      * {@link #ask(SessionId, String, Function)}, or uses {@link #run} to answer later.
      *
-     * @throws IllegalArgumentException if there is no such session, or it has no agent
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, String message) {
@@ -64,7 +64,7 @@ public interface TurnService {
      *
      * @param answerer what to answer to an interruption: {@link InterruptionAnswer#approve},
      *                 {@link InterruptionAnswer#reject}, {@link InterruptionAnswer#text} and the like
-     * @throws IllegalArgumentException if there is no such session, or it has no agent
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent
      * @throws TurnRefusedException if a guard refuses the message
      */
     default String ask(SessionId sessionId, String message,
@@ -77,7 +77,7 @@ public interface TurnService {
      * ({@link TurnRequest#withAnswerType}): a record or class of strings, numbers, booleans, enums and
      * lists. A turn that asks is thrown, as {@link #ask(SessionId, String)} throws it.
      *
-     * @throws IllegalArgumentException if there is no such session, it has no agent, or no schema
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent or no schema
      *                                  describes {@code answerType}
      * @throws TurnFailedException if the turn failed, also when it gives no answer that fits the type
      * @throws TurnNotCompletedException as {@link #ask(SessionId, String)} throws it
@@ -91,7 +91,7 @@ public interface TurnService {
      * As {@link #ask(SessionId, String, Function)}, with the answer as a value of {@code answerType}
      * ({@link TurnRequest#withAnswerType}): a record or class of strings, numbers, booleans, enums and lists.
      *
-     * @throws IllegalArgumentException if there is no such session, it has no agent, or no schema
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent or no schema
      *                                  describes {@code answerType}
      * @throws TurnFailedException if the turn failed, also when it gives no answer that fits the type
      * @throws TurnNotCompletedException as {@link #ask(SessionId, String, Function)} throws it
@@ -127,7 +127,7 @@ public interface TurnService {
      * stands in line behind it and this call waits that long. A request asked for a typed answer
      * ({@link TurnRequest#withAnswerType}) gives it with {@link Turn#answer(Class)}.
      *
-     * @throws IllegalArgumentException if there is no such session, or it has no agent
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent
      * @throws TurnRefusedException if a guard refuses the request; no turn exists then
      * @throws IllegalStateException if the waiting thread is interrupted
      */
@@ -143,9 +143,9 @@ public interface TurnService {
      *
      * <p>The listener is in place before the turn is set going and hears it, and the turns under
      * it, to its end, where it is let go, as it is when the runtime is closed: each standstill with a question as
-     * {@link TurnListener#waiting}, the end once as {@link TurnListener#ended}, on a thread of its
+     * {@link TurnListener#onWaiting}, the end once as {@link TurnListener#onEnded}, on a thread of its
      * own after everything the turn said up to that stop. It is told its turn and its place first
-     * ({@link TurnListener#listening}). Listening is of this process: of a turn another process
+     * ({@link TurnListener#onListening}). Listening is of this process: of a turn another process
      * runs a listener hears nothing, its stops included, and a listener does not outlive the
      * process; how such a turn stands is asked with {@link #findTurn} and waited for with
      * {@link #awaitStandstill}, and a session is listened to with {@link SessionService#listen}.
@@ -166,15 +166,15 @@ public interface TurnService {
 
     /**
      * Hears a turn that exists, as the listener given with {@link #submit} hears the turn it sets
-     * going: in place from the moment this returns, told {@link TurnListener#listening} first, on
-     * the caller's thread, then every {@link TurnListener#event} and {@link TurnListener#delta} of
-     * the turn and of the turns under it, each {@link TurnListener#waiting} of the turn and its
-     * {@link TurnListener#ended}, where it is let go. Nothing said before is told: whoever answers
+     * going: in place from the moment this returns, told {@link TurnListener#onListening} first, on
+     * the caller's thread, then every {@link TurnListener#onEvent} and {@link TurnListener#onDelta} of
+     * the turn and of the turns under it, each {@link TurnListener#onWaiting} of the turn and its
+     * {@link TurnListener#onEnded}, where it is let go. Nothing said before is told: whoever answers
      * what a turn asks listens first, and misses nothing of how it goes on. Of a turn that has ended
      * nothing more is heard. Listening is of this process, as with {@link #submit}.
      *
      * @return the listener's place: closing it lets go of the listener before the turn's end
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws ai.mindconnect.common.NotFoundException if there is no such turn
      */
     Subscription listen(TurnId turnId, TurnListener listener);
 
@@ -195,7 +195,7 @@ public interface TurnService {
      * @return {@link Steering#TURN_NOT_RUNNING} when the turn has ended and
      *         nothing happened, so the caller can {@link #run} or {@link #submit}
      *         the message as a follow-up instead
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws ai.mindconnect.common.NotFoundException if there is no such turn
      */
     Steering steer(TurnId turnId, List<ContentPart> content);
 
@@ -268,7 +268,7 @@ public interface TurnService {
      * question — which {@link #submitResume(TurnId, List)} reports and this does not. With no
      * answers nothing is set going, and a turn that stands still already is returned at once.
      *
-     * @throws IllegalArgumentException if there is no such turn, or for an answer to a call the
+     * @throws ai.mindconnect.common.NotFoundException if there is no such turn; IllegalArgumentException for an answer to a call the
      *         turn never had; nothing is delivered then
      * @throws IllegalStateException if the waiting thread is interrupted
      */
@@ -307,7 +307,7 @@ public interface TurnService {
      * @return what arrived: the turns that took the answers and go on, in the order they first took
      *         one, and those of {@code answers} that were not delivered, in the order they were
      *         given — see {@link AnswerDelivery}
-     * @throws IllegalArgumentException if there is no such turn, or for an answer to a call the turn
+     * @throws ai.mindconnect.common.NotFoundException if there is no such turn; IllegalArgumentException for an answer to a call the turn
      *         never had; nothing is delivered then
      */
     AnswerDelivery submitResume(TurnId turnId, List<InterruptionAnswer> answers);
@@ -361,7 +361,7 @@ public interface TurnService {
      * this process ends the wait as soon as it is told, one made in another process within moments.
      * A standstill someone answers before the wait has seen it is passed over.
      *
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws ai.mindconnect.common.NotFoundException if there is no such turn
      * @throws IllegalStateException    if the waiting thread is interrupted
      */
     Turn awaitStandstill(TurnId turnId);

@@ -59,8 +59,11 @@ class ResponsesMapperTest {
     @Test
     void anAnswerIsAnInputItemWithADecisionOrAReplyInWords() throws Exception {
         assertThat(mapper.toItems(JSON.readTree("""
-                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": true}]""")))
+                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": "session"}]""")))
                 .containsExactly(new ConversationItem.InterruptionResponse("call_1", true, true, null, null));
+        assertThatThrownBy(() -> mapper.toItems(JSON.readTree("""
+                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": true}]""")))
+                .as("as on /api: the session is named").isInstanceOf(IllegalArgumentException.class);
         assertThat(mapper.toItems(JSON.readTree("""
                 [{"type": "interruption_response", "id": "call_2", "text": "On staging"}]""")))
                 .containsExactly(ConversationItem.InterruptionResponse.reply("call_2", "On staging"));

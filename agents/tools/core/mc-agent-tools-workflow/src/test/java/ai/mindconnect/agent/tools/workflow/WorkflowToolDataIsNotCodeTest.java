@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.workflow;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import java.util.Optional;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.loop.port.out.Tool;
@@ -24,6 +24,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -61,8 +62,7 @@ class WorkflowToolDataIsNotCodeTest {
     }
 
     private Tool tool(String workflowId) {
-        return provider.create("workflow_" + workflowId, ToolBinding.of("workflow_" + workflowId),
-                Optional.of(ToolCallScope.NONE)).orElseThrow();
+        return provider.create(new ToolRequest(ToolBinding.of("workflow_" + workflowId), Optional.of(ToolCallScope.NONE))).orElseThrow();
     }
 
     /** A workflow whose result is its input {@code text}, untouched. */

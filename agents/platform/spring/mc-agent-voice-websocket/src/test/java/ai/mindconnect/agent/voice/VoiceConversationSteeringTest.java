@@ -61,6 +61,8 @@ class VoiceConversationSteeringTest {
     /** What the next recording transcribes to. */
     private volatile String heard = "Mach es kürzer";
     private volatile Double confidence;
+    /** Who listens to the running turn. */
+    private volatile TurnListener listener;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -206,19 +208,20 @@ class VoiceConversationSteeringTest {
                     case "submit" -> {
                         submitted.incrementAndGet();
                         TurnListener listener = (TurnListener) args[1];
-                        listener.listening(id, () -> { });
+                        this.listener = listener;
+                        listener.onListening(id, () -> { });
                         Thread.ofVirtual().start(() -> {
-                            listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
+                            listener.onDelta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
                                     "Es war einmal"));
                             try {
                                 finish.await(10, TimeUnit.SECONDS);
                             } catch (InterruptedException e) {
                                 Thread.currentThread().interrupt();
                             }
-                            listener.event(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+                            listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
                                     new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Es war einmal",
                                             Optional.empty(), Optional.empty())));
-                            listener.ended(running);
+                            listener.onEnded(running);
                         });
                         yield id;
                     }
@@ -226,6 +229,9 @@ class VoiceConversationSteeringTest {
                         @SuppressWarnings("unchecked")
                         List<ContentPart> content = (List<ContentPart>) args[1];
                         steered.add(content);
+                        // Taken up before the model is asked again, as the runtime tells it.
+                        listener.onEvent(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+                                new SessionStreamEvent.Steered("m2", ((ContentPart.Text) content.getFirst()).text())));
                         yield Steering.ACCEPTED;
                     }
                     case "cancel" -> {

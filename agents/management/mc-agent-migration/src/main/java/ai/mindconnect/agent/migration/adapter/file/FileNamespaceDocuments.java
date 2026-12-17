@@ -35,6 +35,13 @@ public final class FileNamespaceDocuments implements NamespaceDocuments {
 
     @Override
     public Map<String, ObjectNode> withOwnerOrMembers() {
+        Map<String, ObjectNode> found = new LinkedHashMap<>(all());
+        found.values().removeIf(object -> !object.has("owner") && !object.has("members"));
+        return found;
+    }
+
+    @Override
+    public Map<String, ObjectNode> all() {
         Path directory = directory();
         Map<String, ObjectNode> found = new LinkedHashMap<>();
         if (!Files.isDirectory(directory)) {
@@ -43,7 +50,7 @@ public final class FileNamespaceDocuments implements NamespaceDocuments {
         try (Stream<Path> files = Files.list(directory)) {
             for (Path file : files.filter(FileNamespaceDocuments::isDocument).sorted().toList()) {
                 JsonNode document = json.readTree(file.toFile());
-                if (document instanceof ObjectNode object && (object.has("owner") || object.has("members"))) {
+                if (document instanceof ObjectNode object) {
                     String name = file.getFileName().toString();
                     found.put(name.substring(0, name.length() - ".json".length()), object);
                 }

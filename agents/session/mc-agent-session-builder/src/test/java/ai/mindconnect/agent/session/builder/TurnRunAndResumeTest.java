@@ -13,8 +13,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -26,8 +24,8 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnNotCompletedException;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
@@ -41,10 +39,10 @@ import org.junit.jupiter.api.Timeout;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
-import java.util.function.BooleanSupplier;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Waiting for a turn: run and resume come back once the turn stands still, however it stopped, and
@@ -63,8 +61,7 @@ class TurnRunAndResumeTest {
     private final Deque<Object> script = new ArrayDeque<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events, BooleanSupplier cancelRequested) {
+        public synchronized LlmAnswer ask(ModelRequest request) {
             try {
                 Thread.sleep(200);
             } catch (InterruptedException e) {
@@ -94,7 +91,7 @@ class TurnRunAndResumeTest {
     void a_turn_in_a_session_that_is_not_there_is_refused_where_it_is_submitted() {
         try (SessionRuntime runtime = runtime()) {
             assertThatThrownBy(() -> runtime.turnService().submit(TurnRequest.text(SessionId.of("gone"), "Hi"), TurnListener.NOBODY))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
+                    .isInstanceOf(NotFoundException.class).hasMessageContaining("gone");
         }
     }
 
@@ -373,18 +370,18 @@ class TurnRunAndResumeTest {
         private final BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             kinds.add(event.kind());
         }
 
         @Override
-        public void waiting(Turn turn) {
+        public void onWaiting(Turn turn) {
             kindsAtStop.add(List.copyOf(kinds));
             waits.add(turn);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             kindsAtStop.add(List.copyOf(kinds));
             ends.add(turn);
         }

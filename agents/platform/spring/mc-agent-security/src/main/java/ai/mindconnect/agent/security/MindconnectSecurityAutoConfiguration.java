@@ -2,7 +2,7 @@ package ai.mindconnect.agent.security;
 
 import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnUserStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.user.port.in.ApiTokenService;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
@@ -15,7 +15,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
-import org.springframework.context.annotation.Conditional;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -34,7 +33,7 @@ import java.util.List;
 /**
  * The parts apps compose their security from: the record of who signed in ({@link UserRecorder}),
  * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}, on the runtime's
- * users and API tokens. There where the persistence starter keeps the users ({@link UserStoreCondition}).
+ * users and API tokens. There where the persistence starter keeps the users ({@link ConditionalOnUserStore}).
  * Filter chains are each app's, since which paths take a browser login, a bearer token or nothing is
  * the app's decision — all but the version's, which is open on every host ({@link #apiVersionFilterChain}).
  *
@@ -48,7 +47,7 @@ import java.util.List;
  */
 @AutoConfiguration
 @ConditionalOnClass(HttpSecurity.class)
-@Conditional(UserStoreCondition.class)
+@ConditionalOnUserStore
 public class MindconnectSecurityAutoConfiguration {
 
     @Bean

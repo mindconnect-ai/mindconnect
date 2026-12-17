@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -142,7 +144,7 @@ class VectorToolsPgVectorTest {
     private Tool tool(VectorTools.BaseFactory factory) {
         factory.bind(env);
         assertThat(factory.isAvailable()).as("the vector stores are bound").isTrue();
-        return factory.create(null, Optional.empty());
+        return factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.empty())).orElseThrow();
     }
 
     private static boolean reachable() {

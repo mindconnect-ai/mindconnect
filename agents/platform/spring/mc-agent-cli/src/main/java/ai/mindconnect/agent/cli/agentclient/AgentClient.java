@@ -156,8 +156,8 @@ public class AgentClient {
         }
 
         @Override
-        public void listening(TurnId turnId, Subscription place) {
-            super.listening(turnId, place);
+        public void onListening(TurnId turnId, Subscription place) {
+            super.onListening(turnId, place);
             this.place = place;
             started.accept(turnId);
         }
@@ -170,12 +170,12 @@ public class AgentClient {
         }
 
         @Override
-        public void waiting(Turn stopped) {
-            ended(stopped);
+        public void onWaiting(Turn stopped) {
+            onEnded(stopped);
         }
 
         @Override
-        public void ended(Turn stopped) {
+        public void onEnded(Turn stopped) {
             place.close();
             standstill.complete(stopped);
         }

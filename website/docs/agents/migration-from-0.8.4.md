@@ -34,6 +34,19 @@ change. This page lists everything that changed between the tag `v0.8.4` and
 8. Update REST and SSE clients for the [changed shapes](#rest-and-sse).
 9. Start once, read the log for the migration lines and warnings.
 
+## What a minor release may change
+
+Two promises hold from 0.9.0 on, so code written against it keeps compiling and running:
+
+- **Event families and enums grow.** The sealed event families (`TurnStreamEvent`, `SessionStreamEvent`,
+  `SessionLifecycleEvent`, `ResponseEvent`, `ConversationItem`, `LlmChatStreamChunk`, `ContentPart`) and the
+  enums a caller switches over (`SessionStatus`, `TurnStatus`, `PermissionMode`) may get a new member in a
+  minor release. A `switch` over one in your code needs a `default` branch.
+- **Records are built with `of` and changed with `with…`.** A record's canonical constructor and its
+  components in a deconstruction pattern (`case TurnEvent(var kind, var id, ...)`) are not stable API: a minor
+  release may add a component. Build a record with its `of` factory, change it with its `with…` methods,
+  and read it through its accessors.
+
 ## Dependencies
 
 Import the BOM and add one bundle per use case. A bundle has no code, only
@@ -138,7 +151,7 @@ The types most programs name:
 | `LlmProvider` | `ai.mindconnect.llm.domain` | `LlmModelProvider` / `StandardLlmModelProvider` in `ai.mindconnect.llm.management.domain` |
 | `LlmGateway` | `ai.mindconnect.llm.port.out` | `LlmChatModel` in `ai.mindconnect.llm.model.port.out` (a provider connection); the gateway a caller holds is `LlmChatGateway` |
 | `Tool` (plugin tool) | `ai.mindconnect.agent.tool` | the loop's `ai.mindconnect.agent.loop.port.out.Tool` |
-| `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | `ai.mindconnect.agent.tool.port.out` |
+| `ToolFactory`, `MultiToolProvider` | `ai.mindconnect.agent.tool` | one interface, `ToolProvider` in `ai.mindconnect.agent.tool.port.out` |
 | `ToolEnvironment` | `ai.mindconnect.agent.tool`; `get`, `getString` (`Optional`), `require`, `requireString` (throw) | `ai.mindconnect.agent.tool.port.out`; `find`, `findString` (`Optional`), `get`, `getString` (throw) |
 | `ToolAdvisor` | `ai.mindconnect.agent.tool` | gone: a `before`, `after` or `around` hook on `SessionHook.TOOL_CALL` ([hooks](./guards-and-hooks.md)) |
 | `AgentTool` | `ai.mindconnect.agent.tool` | `ToolBinding` in `ai.mindconnect.agent.loop.domain` |
@@ -165,11 +178,14 @@ The types most programs name:
 | `SharedLockStore` | `ai.mindconnect.taskqueue` (`mc-task-queue`) | `ai.mindconnect.sharedlock` (`mc-shared-lock`) |
 | `WorkflowMutator.StepLocation` | `container()` | `siblings()` |
 
-A tool factory changes its signature: `Tool create(AgentTool, ToolCallScope)`
-is `Tool create(ToolBinding binding, Optional<ToolCallScope> caller)`, and
-`MultiToolProvider.create(String, AgentTool, ToolCallScope)` is
-`create(String, ToolBinding, Optional<ToolCallScope>)`. What the factory read
-of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
+`ToolFactory` and `MultiToolProvider` are one interface, `ToolProvider`: it names its tools in
+`toolNames()` (was `name()` of a factory) and builds one with `Optional<Tool> create(ToolRequest)`,
+where `request.toolName()`, `request.binding()` and `request.caller()` (an
+`Optional<ToolCallScope>`) replace the `AgentTool` and `ToolCallScope` parameters; a provider of one
+tool returns `Optional.of(tool)`. `subgroup(toolName)` answers an `Optional<String>`,
+`overridesSchema(toolName)` an `Optional<Schema>` (`mc-schema`), and `ToolFactory.of(tool)` is
+`ToolProvider.of(tool)`; `ToolFactorySource` is `ToolProviderSource` (`providers()`) in
+`mc-agent-tool-api`. What the factory read of the `AgentTool` it reads of the binding (`overrides()`, `description()` as
 `Optional`, `needsApproval()`, `maxResultChars()` as `OptionalInt`). An
 extension jar with tools is rebuilt against `mc-agent-tool-api`.
 
@@ -200,8 +216,8 @@ Rename a service file of your own:
 | 0.8.4 `META-INF/services/…` | @mc.version@ `META-INF/services/…` |
 |---|---|
 | `ai.mindconnect.agent.runtime.feature.RuntimeFeature` | `ai.mindconnect.plugin.Plugin` (implement `Plugin`) |
-| `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolFactory` |
-| `ai.mindconnect.agent.tool.MultiToolProvider` | `ai.mindconnect.agent.tool.port.out.MultiToolProvider` |
+| `ai.mindconnect.agent.tool.ToolFactory` | `ai.mindconnect.agent.tool.port.out.ToolProvider` |
+| `ai.mindconnect.agent.tool.MultiToolProvider` | `ai.mindconnect.agent.tool.port.out.ToolProvider` |
 | `ai.mindconnect.filestore.FileStoreBackend` | `ai.mindconnect.filestore.port.out.FileStoreBackend` |
 | `ai.mindconnect.mail.MailProvider` | `ai.mindconnect.mail.port.out.MailProvider` |
 | `ai.mindconnect.calendar.CalendarProvider` | `ai.mindconnect.calendar.port.out.CalendarProvider` |
@@ -216,9 +232,13 @@ data class there, and override `getType()` with a fixed id, so a stored workflow
 names the step by that id instead of by its class name (see
 [Custom steps](../workflow/custom-steps.md#as-json)).
 
-In a Spring Boot application an extension's `Plugin` may also be a bean; an
-own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean
-(`mc-jackson-plugin`), since the runtime's mapper is the application's.
+In a Spring Boot application an extension's `Plugin` may also be a bean. The
+starter no longer makes the runtime's mapper the application's `ObjectMapper`:
+the application keeps Spring Boot's (or its own bean), and a bean that wants
+the runtime's mapper, with the ids and messages of the runtime as its modules
+write them, asks for it with
+`@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`; a `JsonMapperCustomizer`
+bean (`mc-jackson-plugin`) still changes the runtime's mapper.
 
 The runtime's services are no Spring beans. The starter's beans are
 `LocalManagementRuntime` (also injected as `ManagementRuntime`),

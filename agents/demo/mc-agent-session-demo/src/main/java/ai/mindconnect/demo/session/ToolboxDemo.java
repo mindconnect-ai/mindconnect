@@ -75,12 +75,12 @@ public final class ToolboxDemo {
                 CompletableFuture<Turn> over = new CompletableFuture<>();
                 session.submit(SessionTurnRequest.text(question), new TurnListener() {
                     @Override
-                    public void event(TurnEvent event) {
+                    public void onEvent(TurnEvent event) {
                         print(event);
                     }
 
                     @Override
-                    public void delta(TurnDelta delta) {
+                    public void onDelta(TurnDelta delta) {
                         if (delta.kind() == TurnDelta.Kind.TEXT) {
                             System.out.print(delta.text());
                         }
@@ -88,12 +88,12 @@ public final class ToolboxDemo {
 
                     // Told after everything the turn said up to its stop; the answers set it going again.
                     @Override
-                    public void waiting(Turn turn) {
+                    public void onWaiting(Turn turn) {
                         session.submitResume(turn.interruptions().stream().map(ToolboxDemo::answer).toList());
                     }
 
                     @Override
-                    public void ended(Turn turn) {
+                    public void onEnded(Turn turn) {
                         over.complete(turn);
                     }
                 });

@@ -38,10 +38,10 @@ public interface ToolRegistry {
      */
     default Map<String, Set<String>> toolNamesByGroup() {
         Set<String> names = knownToolNames();
-        return names.isEmpty() ? Map.of() : Map.of(ToolFactory.DEFAULT_GROUP, names);
+        return names.isEmpty() ? Map.of() : Map.of(ToolProvider.DEFAULT_GROUP, names);
     }
 
-    /** The overrides schema the tool declares ({@code ToolFactory.overridesSchema()}); empty when none. */
+    /** The overrides schema the tool declares ({@code ToolProvider.overridesSchema()}); empty when none. */
     default Map<String, Object> overridesSchema(String toolName) { return Map.of(); }
 
     /** The finer rubric inside the tool's group, or null when it comes from a single source. */

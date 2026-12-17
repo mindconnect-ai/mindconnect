@@ -28,8 +28,9 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
  * The stored sessions, messages, steering, managed agents and workflows on files, in the namespace's folder
  * under the data directory: {@code sessions/{id}/runtime-session.json},
  * {@code sessions/{id}/messages/*.json} (the message under the file's {@code message}),
- * {@code sessions/{id}/steering.json}, {@code managed-agents/{id}.json} and {@code workflows/{id}.json};
- * and the tasks of the installation in {@code task-queue/tasks/{id}.json} beside the namespaces. Written as
+ * {@code sessions/{id}/steering.json}, {@code managed-agents/{id}.json}, {@code system/skills/{id}.json} and
+ * {@code workflows/{id}.json}; the tasks of the installation in {@code task-queue/tasks/{id}.json} beside the
+ * namespaces, and the tools users keep in {@code system/user-tools/{id}.json}. Written as
  * their stores write them: compact, a workflow and a task indented.
  *
  * <p>The task store reads every task when it opens and holds the folder's {@code .lock} from then on: the
@@ -40,6 +41,9 @@ public final class FileStoredDocuments implements StoredDocuments {
 
     /** Where the task store keeps the tasks, under the data directory. */
     static final String TASKS = "task-queue/tasks";
+
+    /** Where the user tool store keeps the tools users keep, in the installation's system folder. */
+    static final String USER_TOOLS = "user-tools";
 
     private final Path base;
     private final ObjectMapper json;
@@ -57,6 +61,10 @@ public final class FileStoredDocuments implements StoredDocuments {
 
     @Override
     public int rewrite(Kind kind, Set<String> keys, Change change) {
+        if (kind == Kind.USER_TOOL) {
+            Path tools = FileRepo.open(base, FileRepo.SYSTEM_PARTITION).root().resolve(USER_TOOLS);
+            return rewrite(kind, list(tools).stream().filter(FileStoredDocuments::isDocument).toList(), keys, change);
+        }
         if (kind != Kind.TASK) {
             return rewrite(kind, files(kind), keys, change);
         }
@@ -141,7 +149,9 @@ public final class FileStoredDocuments implements StoredDocuments {
                     .filter(FileStoredDocuments::isDocument).toList();
             case WORKFLOW -> list(namespace.resolve("workflows")).stream()
                     .filter(FileStoredDocuments::isDocument).toList();
-            case TASK -> throw new IllegalArgumentException("Tasks are no namespace's");
+            case SKILL -> list(namespace.resolve("system/skills")).stream()
+                    .filter(FileStoredDocuments::isDocument).toList();
+            case TASK, USER_TOOL -> throw new IllegalArgumentException(kind + " is no namespace's");
         };
     }
 

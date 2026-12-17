@@ -102,8 +102,14 @@ final class AccessCheckedSessionService implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
+    public SessionUsage getUsage(SessionId sessionId) {
         sessionGuard.require(sessionId, AccessAction.READ);
-        return sessionService.getUsage(sessionId, withChildSessions);
+        return sessionService.getUsage(sessionId);
+    }
+
+    @Override
+    public SessionUsage getUsageWithChildSessions(SessionId sessionId) {
+        sessionGuard.require(sessionId, AccessAction.READ);
+        return sessionService.getUsageWithChildSessions(sessionId);
     }
 }

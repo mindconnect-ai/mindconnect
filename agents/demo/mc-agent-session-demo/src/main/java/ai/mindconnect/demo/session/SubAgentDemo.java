@@ -98,7 +98,7 @@ public final class SubAgentDemo {
             // The turn's listener hears the sub-agents the turn waits for too, each in its own session.
             session.submit(SessionTurnRequest.text(question), new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     boolean fromAssistant = event.sessionId().equals(session.sessionId());
                     switch (event.event()) {
                         case TurnStreamEvent.ToolCallStarted call when fromAssistant ->
@@ -114,14 +114,14 @@ public final class SubAgentDemo {
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT && !delta.ofSubAgent()) {
                         System.out.print(delta.text());
                     }
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     over.complete(turn);
                 }
             });

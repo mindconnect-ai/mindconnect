@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.calendar;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -97,7 +99,7 @@ class CalendarDeleteToolTest {
         };
         return (ToolOutput.Completed) new CalendarToolProvider()
                 .bind(new CalendarAccounts(connections, List.of(calendar)), UserTimeZone.fixed(ZoneOffset.UTC))
-                .create(name, null, Optional.of(ToolCallScope.detached(ME))).orElseThrow()
+                .create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.detached(ME)))).orElseThrow()
                 .execute(ToolCall.of("c", name, args));
     }
 

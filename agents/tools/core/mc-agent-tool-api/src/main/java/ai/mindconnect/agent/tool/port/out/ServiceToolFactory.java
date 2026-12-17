@@ -6,7 +6,7 @@ package ai.mindconnect.agent.tool.port.out;
  *
  * @param <S> the service the tool works on
  */
-public abstract class ServiceToolFactory<S> implements ToolFactory {
+public abstract class ServiceToolFactory<S> implements ToolProvider {
 
     private final Class<S> serviceType;
     private final String installedBy;

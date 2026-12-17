@@ -55,7 +55,7 @@ class SessionUsageTest {
 
         runtime.turnService().ask(session.id(), "Two?");
 
-        SessionUsage usage = sessionService.getUsage(session.id(), false);
+        SessionUsage usage = sessionService.getUsage(session.id());
         assertThat(usage.total()).isEqualTo(Usage.of(300, 30));
         assertThat(usage.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName, SessionUsage.ModelUsage::usage)
                 .containsExactly(tuple("fast", Usage.of(100, 10)), tuple("strong", Usage.of(200, 20)));
@@ -71,8 +71,8 @@ class SessionUsageTest {
 
         runtime.turnService().ask(session.id(), "Where is SUP-42?");
 
-        assertThat(sessionService.getUsage(session.id(), false).total()).isEqualTo(Usage.of(200, 20));
-        SessionUsage withChildren = sessionService.getUsage(session.id(), true);
+        assertThat(sessionService.getUsage(session.id()).total()).isEqualTo(Usage.of(200, 20));
+        SessionUsage withChildren = sessionService.getUsageWithChildSessions(session.id());
         assertThat(withChildren.total()).isEqualTo(Usage.of(250, 25));
         assertThat(withChildren.byModel()).extracting(SessionUsage.ModelUsage::llmConfigName)
                 .containsExactly("fast", "small");
@@ -87,7 +87,7 @@ class SessionUsageTest {
 
         runtime.turnService().ask(fork.id(), "After?");
 
-        assertThat(sessionService.getUsage(fork.id(), false).total()).isEqualTo(Usage.of(100, 10));
-        assertThat(sessionService.getUsage(source.id(), false).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(sessionService.getUsage(fork.id()).total()).isEqualTo(Usage.of(100, 10));
+        assertThat(sessionService.getUsage(source.id()).total()).isEqualTo(Usage.of(100, 10));
     }
 }

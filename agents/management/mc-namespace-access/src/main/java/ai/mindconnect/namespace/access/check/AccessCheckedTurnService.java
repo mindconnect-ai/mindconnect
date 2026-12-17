@@ -21,6 +21,7 @@ import ai.mindconnect.agent.session.domain.WaitingMessage;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The turns as whoever the current work runs for may reach them, asked of the session they run in: starting,
@@ -171,7 +172,7 @@ final class AccessCheckedTurnService implements TurnService {
      * Lets the call on the turn pass where the current work may do {@code action} with its session, or where
      * there is no such turn.
      *
-     * @throws IllegalArgumentException for a turn of a session it may not read, as for an unknown turn
+     * @throws ai.mindconnect.common.NotFoundException for a turn of a session it may not read, as for an unknown turn
      * @throws AccessDeniedException    for one it may read but not do {@code action} with
      */
     private void requireTurn(TurnId turnId, AccessAction action) {
@@ -180,7 +181,7 @@ final class AccessCheckedTurnService implements TurnService {
             return;
         }
         if (sessionGuard.hides(found.get().sessionId())) {
-            throw new IllegalArgumentException("There is no turn " + turnId);
+            throw new NotFoundException("There is no turn " + turnId);
         }
         sessionGuard.require(found.get().sessionId(), action);
     }

@@ -15,6 +15,7 @@ import java.util.List;
  * @param subject     never null; an empty subject becomes "(no subject)"
  * @param from        the sender, as written
  * @param to          the recipients, as written
+ * @param cc          the recipients in copy, as written; empty where the store does not read them
  * @param receivedAt  when the server received it; null when it did not say
  * @param seen        whether the mailbox has it flagged as read (always false on POP3)
  * @param hasAttachments whether at least one part is an attachment
@@ -28,6 +29,7 @@ public record MailMessage(
         String subject,
         String from,
         List<String> to,
+        List<String> cc,
         Instant receivedAt,
         boolean seen,
         boolean hasAttachments,
@@ -42,6 +44,7 @@ public record MailMessage(
 
     public MailMessage {
         to = to == null ? List.of() : List.copyOf(to);
+        cc = cc == null ? List.of() : List.copyOf(cc);
         attachments = attachments == null ? List.of() : List.copyOf(attachments);
         if (subject == null || subject.isBlank()) subject = "(no subject)";
     }
@@ -56,19 +59,19 @@ public record MailMessage(
      */
     public MailMessage withPreview(String preview) {
         if (preview == null || preview.isBlank()) return this;
-        return new MailMessage(id, location, subject, from, to, receivedAt, seen, hasAttachments,
+        return new MailMessage(id, location, subject, from, to, cc, receivedAt, seen, hasAttachments,
                 attachments, preview, true);
     }
 
     /** The same message, read or unread — what a flag change leaves behind in a window. */
     public MailMessage withSeen(boolean seen) {
-        return new MailMessage(id, location, subject, from, to, receivedAt, seen, hasAttachments,
+        return new MailMessage(id, location, subject, from, to, cc, receivedAt, seen, hasAttachments,
                 attachments, body, truncated);
     }
 
     /** The same message, lying somewhere else — after a move. */
     public MailMessage at(Location where) {
-        return new MailMessage(id, where, subject, from, to, receivedAt, seen, hasAttachments,
+        return new MailMessage(id, where, subject, from, to, cc, receivedAt, seen, hasAttachments,
                 attachments, body, truncated);
     }
 

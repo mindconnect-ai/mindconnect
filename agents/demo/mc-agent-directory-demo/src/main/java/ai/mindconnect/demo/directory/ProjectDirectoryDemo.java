@@ -113,7 +113,7 @@ public final class ProjectDirectoryDemo {
             Map<SessionId, String> agentBySession = new ConcurrentHashMap<>(Map.of(session.sessionId(), coder.name()));
             session.listen(new SessionListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     event.as(SkillPlugin.SKILL_LOADED).ifPresent(skill -> System.out.printf("[%s loaded skill] %s from %s%n",
                             agentBySession.get(event.sessionId()), skill.name(), skill.origin()));
                     switch (event.event()) {
@@ -129,7 +129,7 @@ public final class ProjectDirectoryDemo {
                 }
 
                 @Override
-                public void session(SessionLifecycleEvent event) {
+                public void onEvent(SessionLifecycleEvent event) {
                     // Opened, renamed, status changed: what a list of sessions would show, not this demo.
                 }
             });

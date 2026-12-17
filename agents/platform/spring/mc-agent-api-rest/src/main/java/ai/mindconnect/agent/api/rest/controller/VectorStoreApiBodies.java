@@ -37,11 +37,12 @@ public final class VectorStoreApiBodies {
     public record DocumentRequest(List<TextChunk> chunks) {}
 
     /**
-     * A store as the API shows it: the scope as {@code global}, {@code agent} or {@code session} with the
-     * agent's or session's id as {@code scopeRef}.
+     * A store as the API shows it: the {@code template} it was made from, as a request names it, the scope as
+     * {@code global}, {@code agent} or {@code session} with the agent's or session's id as {@code scopeRef}, and the
+     * {@code userId} it belongs to.
      */
-    public record StoreView(String name, String templateName, String embeddingConfig, String ingestionWorkflow,
-                            Map<String, String> metadata, String scope, String scopeRef, String owner,
+    public record StoreView(String name, String template, String embeddingConfig, String ingestionWorkflow,
+                            Map<String, String> metadata, String scope, String scopeRef, String userId,
                             Instant createdAt, String index) {
 
         public static StoreView of(VectorStoreDefinition definition) {

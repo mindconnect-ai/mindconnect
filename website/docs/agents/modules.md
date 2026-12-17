@@ -97,7 +97,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 
 | Module | What it holds | Brings |
 |--------|---------------|--------|
-| `mc-agent-tool-api` | The tool SPI: how a tool is bound and registered, `ToolFactory`, `MultiToolProvider`, `ToolRegistry`, `WorkspaceFiles`. | — |
+| `mc-agent-tool-api` | The tool SPI: how a tool is bound and registered, `ToolProvider`, `ToolRequest`, `ToolRegistry`, `WorkspaceFiles`. | — |
 | `mc-agent-tool` | Its implementation: `SpiToolRegistry`, the configured and overlay registries, the connection decorator, `LocalWorkspaceFiles`. | — |
 | `mc-agent-tool-file` | The operator's tool settings on files, one JSON document per namespace. | Jackson |
 | `mc-agent-tools-builtin` | Files, workspace and bash; no network. | — |
@@ -124,7 +124,7 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway` | The in-process gateway: registrations and discovery cache on files or in memory, the Docker catalog, `McpGatewayPlugin`, `FileMcpStorePlugin`. | Jackson (with YAML) |
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
-| `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `MultiToolProvider`. | — |
+| `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `ToolProvider`. | — |
 | `mc-agent-tools-vector` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`, over the runtime's `VectorStoreService`. | — |
 
 ### `vectorstore/`

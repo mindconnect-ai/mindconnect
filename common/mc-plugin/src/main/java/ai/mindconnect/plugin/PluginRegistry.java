@@ -87,7 +87,12 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <T> void decorate(Class<T> type, UnaryOperator<T> decorator);
 
-    /** The service of the given type; missing is an error, and so is one whose factory needs it itself. */
+    /**
+     * The service of the given type.
+     *
+     * @throws IllegalStateException if nobody provides it, or its factory needs it itself: a wiring error of
+     *         the program, not a {@code NotFoundException} of something a caller names
+     */
     <T> T get(Class<T> type);
 
     <T> Optional<T> find(Class<T> type);

@@ -1,5 +1,7 @@
 package ai.mindconnect.extension.demo;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -37,8 +39,8 @@ class DiceToolTest {
     void the_factory_names_the_tool_and_its_group() {
         DiceToolFactory factory = new DiceToolFactory();
 
-        assertThat(factory.name()).isEqualTo("demo_dice");
+        assertThat(factory.toolNames()).containsExactly("demo_dice");
         assertThat(factory.group()).isEqualTo("demo");
-        assertThat(factory.create(null, Optional.empty()).definition().name()).isEqualTo("demo_dice");
+        assertThat(factory.create(new ToolRequest(ToolBinding.of("demo_dice"), Optional.empty())).orElseThrow().definition().name()).isEqualTo("demo_dice");
     }
 }

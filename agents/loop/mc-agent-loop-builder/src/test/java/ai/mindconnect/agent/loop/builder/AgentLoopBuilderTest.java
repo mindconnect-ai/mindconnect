@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.loop.builder;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.PermissionMode;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -9,15 +8,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.adapter.memory.InMemoryTurnJournal;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
-import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.SkillDefinition;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
@@ -26,9 +22,9 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.in.AgentLoop;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 
@@ -38,10 +34,9 @@ class AgentLoopBuilderTest {
     /** Answers with its instructions and the names of the tools it was offered. */
     private final ModelGateway echo = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            return LlmAnswer.of(List.of(TurnMessage.assistant(prompt.instructions() + " "
-                    + prompt.tools().stream().map(ToolDefinition::name).toList())), Usage.of(1, 1));
+        public LlmAnswer ask(ModelRequest request) {
+            return LlmAnswer.of(List.of(TurnMessage.assistant(request.prompt().instructions() + " "
+                    + request.prompt().tools().stream().map(ToolDefinition::name).toList())), Usage.of(1, 1));
         }
 
         @Override

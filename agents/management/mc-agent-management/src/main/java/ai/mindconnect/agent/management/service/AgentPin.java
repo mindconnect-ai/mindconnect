@@ -21,6 +21,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
@@ -134,5 +135,22 @@ final class AgentPin {
     private static Optional<AgentId> agentId(Session session) {
         return session.metadata().get(ManagedSession.AGENT_ID) instanceof String id && !id.isBlank()
                 ? Optional.of(AgentId.of(id)) : Optional.empty();
+    }
+
+    /** The session as management hands it out: with this status and the agent it is pinned to. */
+    ManagedSession managed(Session session, SessionStatus status,
+                                   Function<AgentId, Optional<ManagedAgent>> agents) {
+        return new ManagedSession(
+                session.id(),
+                session.userId(),
+                session.parentId(),
+                agentOf(session, agents),
+                session.metadata().get(ManagedSession.TITLE) instanceof String title ? Optional.of(title)
+                        : Optional.empty(),
+                session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
+                status,
+                session.directories(),
+                session.createdAt(),
+                session.metadata());
     }
 }

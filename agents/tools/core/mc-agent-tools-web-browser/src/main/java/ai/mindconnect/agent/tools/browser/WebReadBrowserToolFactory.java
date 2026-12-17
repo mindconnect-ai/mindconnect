@@ -1,19 +1,19 @@
 package ai.mindconnect.agent.tools.browser;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tools.web.WebReadToolFactory;
 
 import java.util.Optional;
+import java.util.Set;
 
-public final class WebReadBrowserToolFactory implements ToolFactory {
+public final class WebReadBrowserToolFactory implements ToolProvider {
 
     private boolean internalAddresses;
 
-    @Override public String name() { return WebReadBrowserTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(WebReadBrowserTool.NAME); }
 
     @Override public String group() { return "web"; }
 
@@ -24,7 +24,7 @@ public final class WebReadBrowserToolFactory implements ToolFactory {
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new WebReadBrowserTool(internalAddresses);
+    public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new WebReadBrowserTool(internalAddresses));
     }
 }

@@ -28,6 +28,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The session management as whoever the current work runs for may use it — the user of the thread's scope,
@@ -209,7 +210,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
      * Lets the call on {@code sessionId} pass where the current work may do {@code action} with it, or where
      * there is no such session — the call itself answers that.
      *
-     * @throws IllegalArgumentException for a session it may not read, as for one that does not exist
+     * @throws ai.mindconnect.common.NotFoundException for a session it may not read, as for one that does not exist
      * @throws AccessDeniedException    for one it may read but not do {@code action} with
      */
     private void require(SessionId sessionId, AccessAction action) {
@@ -218,7 +219,7 @@ final class AccessCheckedSessionManagement implements SessionManagement {
             return;
         }
         if (!reads(found.get())) {
-            throw new IllegalArgumentException("There is no session " + sessionId.value());
+            throw new NotFoundException("There is no session " + sessionId.value());
         }
         if (action != AccessAction.READ) {
             requireAccess(action, resource(found.get()));

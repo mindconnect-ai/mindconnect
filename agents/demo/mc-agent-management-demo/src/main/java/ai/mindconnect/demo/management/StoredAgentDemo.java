@@ -57,7 +57,7 @@ public final class StoredAgentDemo {
             System.out.println("   its agent: " + ada.sessionManagement().getSession(session.sessionId())
                     .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
             ManagedSessionHandle fork = session.fork();
-            fork.useAgent("explainer");
+            fork.useAgent(agent.id());
             System.out.println("3. new session with the history: " + fork.ask(question));
         }
     }

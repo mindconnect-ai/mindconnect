@@ -78,8 +78,8 @@ public record AgentDefinition(
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException("AgentDefinition is missing: " + String.join(", ", missing));
         }
-        tools = List.copyOf(tools);
-        metadata = Map.copyOf(metadata);
+        tools = tools == null ? List.of() : List.copyOf(tools);
+        metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
         source = source == null ? AgentSource.INLINE : source;
         file = file == null || file.isBlank() ? null : file;
     }

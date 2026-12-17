@@ -32,3 +32,9 @@
   not only after `virtual-env.client.idle-timeout`; deleting a sub-agent's
   session frees nothing, as it works in its chat's. `VirtualEnvWorkspaceProvider`
   is a `SessionCleanup`; its `forget(String)`, which nothing called, is gone.
+- **admin UI:** a live stream (the user's, a chat's) that fails for another
+  reason than a gone client is logged and closed, so the browser reconnects,
+  instead of staying open and silent.
+- **llm:** a transcription job runs in the namespace it was submitted in; it
+  ran in whatever namespace its queue thread happened to carry (on a server the
+  start-up one), not the one the recording was saved in.

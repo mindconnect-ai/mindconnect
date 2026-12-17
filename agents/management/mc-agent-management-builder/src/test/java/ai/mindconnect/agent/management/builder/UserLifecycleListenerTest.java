@@ -37,6 +37,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.scope.Scope;
@@ -158,7 +159,7 @@ class UserLifecycleListenerTest {
                 new SessionLifecycleEvent.Renamed(session.id(), "Owls"),
                 new SessionLifecycleEvent.Opened(fork),
                 new SessionLifecycleEvent.Deleted(session.id()));
-        assertThatThrownBy(() -> management.getSession(session.id())).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> management.getSession(session.id())).isInstanceOf(NotFoundException.class);
     }
 
     @Test

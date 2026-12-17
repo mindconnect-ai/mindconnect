@@ -117,7 +117,7 @@ class InterruptionAnswerTest {
     @Test
     void an_answer_is_written_onto_its_question_in_the_stores_step_and_the_first_one_is_kept() {
         AtomicReference<TurnMessage> stored = new AtomicReference<>(
-                TurnMessage.interruption("c1", "delete_file", Interruption.TOOL_APPROVAL, Map.of()).stored("q1"));
+                TurnMessage.interruption(ToolCall.of("c1", "delete_file", Map.of()), Interruption.TOOL_APPROVAL, Map.of()).stored("q1"));
         BiFunction<String, UnaryOperator<Map<String, Object>>, TurnMessage> update = (id, change) ->
                 stored.updateAndGet(message -> message.withMetadata(change.apply(message.metadata())));
         TurnMessage question = stored.get();

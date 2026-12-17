@@ -23,7 +23,7 @@ import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.workflow.admin.run.RunStore;
 import ai.mindconnect.workflow.admin.run.WorkflowRunService;
 import ai.mindconnect.workflow.admin.ui.ParamCoercion;
-import ai.mindconnect.workflow.admin.ui.ParamFormFields;
+import ai.mindconnect.workflow.step.form.ParamFormFields;
 import ai.mindconnect.workflow.admin.ui.StepFormBuilder;
 import ai.mindconnect.workflow.admin.ui.StepJsonMapper;
 import ai.mindconnect.workflow.admin.ui.StepMapper;

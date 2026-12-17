@@ -13,10 +13,9 @@ import ai.mindconnect.agent.plugin.llm.transcription.Transcription;
  * reason on {@code failed}.
  *
  * @param id              the job's task id
- * @param status          queued, running, completed, failed, cancelled or suspended
+ * @param status          queued, running, completed, failed or cancelled — a job waiting on others is queued
  * @param resultUrl       poll this for the status and, once done, the transcript
- * @param eventsUrl       Server-Sent Events of this job, from its channel
- * @param channelId       the channel the events are published on
+ * @param streamUrl       Server-Sent Events of this job
  * @param text            the transcript
  * @param language        the language the model detected, when it reports one
  * @param durationSeconds length of the recording, when the model reports it
@@ -29,8 +28,7 @@ public record TranscriptionJob(
         String id,
         String status,
         String resultUrl,
-        String eventsUrl,
-        String channelId,
+        String streamUrl,
         String text,
         String language,
         Double durationSeconds,
@@ -45,8 +43,8 @@ public record TranscriptionJob(
 
     /** The job as the runtime has it, with where to fetch and watch it and its recording. */
     public static TranscriptionJob of(Transcription job) {
-        return new TranscriptionJob(job.id(), job.status(), resultUrl(job.id()), eventsUrl(job.id()),
-                Transcription.channelId(job.id()), job.text(), job.language(), job.durationSeconds(),
+        return new TranscriptionJob(job.id(), wireStatus(job.status()), resultUrl(job.id()), streamUrl(job.id()),
+                job.text(), job.language(), job.durationSeconds(),
                 job.inputTokens(), job.outputTokens(), job.error(), job.fileId(), fileUrl(job.fileId()),
                 job.submittedAt(), job.endedAt());
     }
@@ -55,8 +53,13 @@ public record TranscriptionJob(
         return "/api/transcriptions/" + id;
     }
 
-    public static String eventsUrl(String id) {
-        return resultUrl(id) + "/events";
+    public static String streamUrl(String id) {
+        return resultUrl(id) + "/stream";
+    }
+
+    /** The status a client sees: a job suspended until other tasks end is still queued to it. */
+    public static String wireStatus(String status) {
+        return "suspended".equals(status) ? "queued" : status;
     }
 
     /** Where a stored recording is fetched, and deleted. */

@@ -15,7 +15,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -71,6 +71,6 @@ public class AgentToolTestUiService {
 
     private ManagedAgent agent(String idValue) {
         return agentManagement.findAgentById(AgentId.of(idValue))
-                .orElseThrow(() -> DomainException.notFound("Agent", idValue));
+                .orElseThrow(() -> NotFoundException.of("Agent", idValue));
     }
 }

@@ -42,6 +42,7 @@ import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.domain.NewUserTool;
@@ -109,7 +110,7 @@ class StatelessServiceAccessTest {
                         () -> turns.getOpenInterruptions(annas),
                         () -> turns.findUnfinishedTurn(annas),
                         () -> turns.getSessionStatus(annas))) {
-                    assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class)
+                    assertThatThrownBy(call).isInstanceOf(NotFoundException.class)
                             .isNotInstanceOf(AccessDeniedException.class)
                             .hasMessage("There is no session " + annas.value());
                 }
@@ -118,7 +119,7 @@ class StatelessServiceAccessTest {
                         () -> turns.submitResume(running, List.of()),
                         () -> turns.awaitStandstill(done),
                         () -> turns.listen(running, TurnListener.NOBODY))) {
-                    assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class)
+                    assertThatThrownBy(call).isInstanceOf(NotFoundException.class)
                             .isNotInstanceOf(AccessDeniedException.class)
                             .hasMessageStartingWith("There is no turn ");
                 }
@@ -171,7 +172,7 @@ class StatelessServiceAccessTest {
 
             runtime.scopeSupplier().runIn(AS_NOBODY, () -> {
                 assertThatThrownBy(() -> turns.submit(TurnRequest.text(annas, "Anyone?"), TurnListener.NOBODY))
-                        .isInstanceOf(IllegalArgumentException.class);
+                        .isInstanceOf(NotFoundException.class);
                 assertThat(turns.findTurn(owners.id())).isEmpty();
             });
         }
@@ -186,15 +187,15 @@ class StatelessServiceAccessTest {
             runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 assertThat(sessions.findSession(annas)).isEmpty();
                 assertThat(sessions.getSessions(ANNA)).isEmpty();
-                assertThatThrownBy(() -> sessions.getMessages(annas)).isInstanceOf(IllegalArgumentException.class)
+                assertThatThrownBy(() -> sessions.getMessages(annas)).isInstanceOf(NotFoundException.class)
                         .hasMessage("There is no session " + annas.value());
-                assertThatThrownBy(() -> sessions.getUsage(annas, true)).isInstanceOf(IllegalArgumentException.class);
+                assertThatThrownBy(() -> sessions.getUsageWithChildSessions(annas)).isInstanceOf(NotFoundException.class);
                 assertThatThrownBy(() -> sessions.changeAgent(annas, ASSISTANT))
-                        .isInstanceOf(IllegalArgumentException.class);
+                        .isInstanceOf(NotFoundException.class);
                 assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ANNA, ASSISTANT)))
                         .isInstanceOf(AccessDeniedException.class);
                 assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(BEN, ASSISTANT).childOf(annas)))
-                        .isInstanceOf(IllegalArgumentException.class);
+                        .isInstanceOf(NotFoundException.class);
                 assertThat(sessions.createSession(SessionSpec.of(BEN, ASSISTANT)).userId()).isEqualTo(BEN);
             });
             runtime.scopeSupplier().runIn(AS_CAROL, () -> {
@@ -246,12 +247,12 @@ class StatelessServiceAccessTest {
             runtime.scopeSupplier().runIn(AS_ANNA, () -> {
                 assertThat(workspace.getWorkingMemory(annas)).isNotNull();
                 assertThat(workspace.compress(annas)).isGreaterThanOrEqualTo(0);
-                assertThat(workspace.getOwnDirectory(annas)).isEmpty();
+                assertThat(workspace.findOwnDirectory(annas)).isEmpty();
             });
             runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 for (ThrowingCallable call : List.<ThrowingCallable>of(() -> workspace.getWorkingMemory(annas),
-                        () -> workspace.compress(annas), () -> workspace.getOwnDirectory(annas))) {
-                    assertThatThrownBy(call).isInstanceOf(IllegalArgumentException.class)
+                        () -> workspace.compress(annas), () -> workspace.findOwnDirectory(annas))) {
+                    assertThatThrownBy(call).isInstanceOf(NotFoundException.class)
                             .hasMessage("There is no session " + annas.value());
                 }
             });
@@ -260,7 +261,7 @@ class StatelessServiceAccessTest {
                 assertThatThrownBy(() -> workspace.compress(annas)).isInstanceOf(AccessDeniedException.class);
             });
             runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> workspace.compress(annas))
-                    .isInstanceOf(IllegalArgumentException.class));
+                    .isInstanceOf(NotFoundException.class));
         }
     }
 
@@ -296,7 +297,7 @@ class StatelessServiceAccessTest {
             SessionId annas = annasSession(runtime);
             SessionDirectories given = runtime.scopeSupplier().runIn(AS_ANNA, () -> sessions.getSession(annas).directories());
             Optional<String> own = runtime.scopeSupplier().runIn(AS_ANNA, () ->
-                    runtime.get(SessionWorkspaceManagement.class).getOwnDirectory(annas));
+                    runtime.get(SessionWorkspaceManagement.class).findOwnDirectory(annas));
             assertThat(own).isPresent();
 
             Supplier<Object> none = () -> sessions.changeDirectories(annas, SessionDirectories.NONE);

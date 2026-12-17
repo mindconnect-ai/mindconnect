@@ -1,55 +1,33 @@
 package ai.mindconnect.llm.model.port.out;
 
 import java.util.Map;
-import java.util.Optional;
 
 import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 
 /**
- * The models one jar contributes, such as our standard ones or one's own: the
- * chat model of each provider it serves, and an embedding, a transcription
- * and a speech model if it has them. They come as one bundle because they share what they
- * hold — an HTTP client with its threads — which the bundle closes in
- * {@link #close()}; whoever it is given to closes it when done.
+ * The models one jar contributes, such as our standard ones or one's own: for each provider it serves, by the
+ * provider's id, its chat model and, if it has them, its embedding, transcription and speech model. The gateway
+ * hands a config to the model registered under the id its provider names. They come as one bundle because they
+ * share what they hold — an HTTP client with its threads — which the bundle closes in {@link #close()}; whoever
+ * it is given to closes it when done.
  */
 public interface LlmModelBundle extends AutoCloseable {
 
-    /**
-     * The chat model of each provider served, by the provider's id: the gateway
-     * hands a config to the model registered under the id its provider names.
-     */
-    Map<LlmModelProviderId, LlmChatModel> chatModel();
+    /** The chat model of each provider served, by the provider's id. */
+    Map<LlmModelProviderId, LlmChatModel> chatModels();
 
-    /** The model embeddings go through, if this bundle has one. */
-    default Optional<LlmEmbeddingModel> embedding() {
-        return Optional.empty();
-    }
-
-    /** The model transcriptions go through, if this bundle has one. */
-    default Optional<LlmTranscriptionModel> transcription() {
-        return Optional.empty();
-    }
-
-    /**
-     * Transcription models that serve only the providers they are keyed by, such as AssemblyAI, whose API
-     * is none of the OpenAI-compatible one: a speech-to-text config of such a provider goes through its
-     * model here, a config of any other provider through {@link #transcription()}.
-     */
-    default Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
+    /** The embedding model of each provider served, by the provider's id; none by default. */
+    default Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels() {
         return Map.of();
     }
 
-    /** The model text-to-speech goes through, if this bundle has one. */
-    default Optional<LlmSpeechModel> speech() {
-        return Optional.empty();
+    /** The transcription model of each provider served, by the provider's id; none by default. */
+    default Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels() {
+        return Map.of();
     }
 
-    /**
-     * Speech models that serve only the providers they are keyed by, such as AssemblyAI: a text-to-speech
-     * config of such a provider goes through its model here, a config of any other provider through
-     * {@link #speech()}.
-     */
-    default Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+    /** The speech model of each provider served, by the provider's id; none by default. */
+    default Map<LlmModelProviderId, LlmSpeechModel> speechModels() {
         return Map.of();
     }
 

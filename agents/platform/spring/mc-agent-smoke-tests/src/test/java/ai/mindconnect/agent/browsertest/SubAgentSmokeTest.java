@@ -46,7 +46,7 @@ class SubAgentSmokeTest extends RunningApplication {
                     "call smoke_change {\"text\":\"x\"}", "answer Sub changed {results}"), false),
                     "answer Lead got: {results}"))) {
                 JsonNode card = turn.await(type("interruption_requested"));
-                turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+                turn.await(type("incomplete"));
                 turn.awaitClosed();
                 callId = eventOf(card).path("interruption").path("call").path("callId").asText();
                 assertThat(eventOf(card).path("interruption").path("sessionId").asText()).as("asked in the sub-agent's session")

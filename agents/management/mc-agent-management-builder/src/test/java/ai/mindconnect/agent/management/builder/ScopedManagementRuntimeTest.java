@@ -422,11 +422,11 @@ class ScopedManagementRuntimeTest {
             TurnHandle running = handle.submit(SessionTurnRequest.text("Again?"), TurnListener.NOBODY);
             running.listen(new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     onTurn.add(turn);
                 }
             });
@@ -449,15 +449,15 @@ class ScopedManagementRuntimeTest {
         final List<Turn> turns = new CopyOnWriteArrayList<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             turns.add(turn);
         }
     }

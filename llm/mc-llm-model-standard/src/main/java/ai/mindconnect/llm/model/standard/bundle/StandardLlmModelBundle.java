@@ -27,7 +27,6 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -84,7 +83,7 @@ public final class StandardLlmModelBundle implements LlmModelBundle {
      * bound to its provider, which decides the quirks of that server.
      */
     @Override
-    public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+    public Map<LlmModelProviderId, LlmChatModel> chatModels() {
         Map<LlmModelProviderId, LlmChatModel> chatModelByProvider = new LinkedHashMap<>();
         for (StandardLlmModelProviderId provider : StandardLlmModelProviderId.values()) {
             chatModelByProvider.put(provider.id(), new OpenAiCompatibleChatModel(http, json, provider.id()));
@@ -96,22 +95,30 @@ public final class StandardLlmModelBundle implements LlmModelBundle {
         return chatModelByProvider;
     }
 
-    /** Embeddings over the OpenAI-compatible endpoint, whatever the provider. */
+    /** Embeddings over the OpenAI-compatible endpoint, for every provider. */
     @Override
-    public Optional<LlmEmbeddingModel> embedding() {
-        return Optional.of(new OpenAiEmbeddingModel(http, json));
+    public Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels() {
+        return forEveryProvider(new OpenAiEmbeddingModel(http, json));
     }
 
-    /** Transcription over the OpenAI-compatible endpoint, whatever the provider. */
+    /** Transcription over the OpenAI-compatible endpoint, for every provider. */
     @Override
-    public Optional<LlmTranscriptionModel> transcription() {
-        return Optional.of(new OpenAiTranscriptionModel(http, json));
+    public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels() {
+        return forEveryProvider(new OpenAiTranscriptionModel(http, json));
     }
 
-    /** Text to speech over the OpenAI-compatible endpoint, whatever the provider. */
+    /** Text to speech over the OpenAI-compatible endpoint, for every provider. */
     @Override
-    public Optional<LlmSpeechModel> speech() {
-        return Optional.of(new OpenAiSpeechModel(http, json));
+    public Map<LlmModelProviderId, LlmSpeechModel> speechModels() {
+        return forEveryProvider(new OpenAiSpeechModel(http, json));
+    }
+
+    private static <M> Map<LlmModelProviderId, M> forEveryProvider(M model) {
+        Map<LlmModelProviderId, M> byProvider = new LinkedHashMap<>();
+        for (StandardLlmModelProviderId provider : StandardLlmModelProviderId.values()) {
+            byProvider.put(provider.id(), model);
+        }
+        return byProvider;
     }
 
     /**

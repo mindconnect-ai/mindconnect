@@ -1,0 +1,52 @@
+- **agents:** **Java API before 0.9.0, old → new:**
+  - listeners say `on…` on every level: `TurnListener.event`/`delta`/`waiting`/`ended`/`listening` →
+    `onEvent`/`onDelta`/`onWaiting`/`onEnded`/`onListening`; `SessionLifecycleListener.session` →
+    `onEvent`; `ToolCallListener.asked`/`ended` → `onAsked`/`onEnded`;
+    `AccessAuditListener.decided`/`changed` → `onDecided`/`onChanged`.
+  - one tool SPI: `ToolFactory` and `MultiToolProvider` → `ToolProvider`
+    (`META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider`): `name()` → `toolNames()`,
+    `create(ToolBinding, Optional<ToolCallScope>)` / `create(String, ToolBinding, Optional<ToolCallScope>)` →
+    `Optional<Tool> create(ToolRequest)`; `subgroup(name)` answers `Optional<String>`, `overridesSchema()` →
+    `overridesSchema(toolName)` answering `Optional<Schema>`; `ToolFactory.of(tool)` → `ToolProvider.of(tool)`;
+    `ToolFactorySource.factories()` (`mc-agent-plugin-toolregistry`) → `ToolProviderSource.providers()`
+    (`mc-agent-tool-api`). A provider whose bind throws is tried again; one that binds unavailable is not.
+  - one `ai.mindconnect.common.NotFoundException` (a `DomainException`, code `NOT_FOUND`, REST `404 not_found`)
+    for an unknown id: `DomainException.notFound(entity, id)` → `NotFoundException.of(entity, id)`; thrown instead
+    of `IllegalArgumentException` for an unknown session or turn (`SessionManagement.getSession` and the other
+    session calls, `SessionService`, `TurnService`, the handles); `AgentManagement.delete` of an unknown agent
+    throws it too; `OwnToolService.update`/`updateMembers`/`setEnabled` answer `UserTool` and `delete` is `void`,
+    each throwing it for an unknown id. `PluginRegistry.get`/`ToolEnvironment.get` stay `IllegalStateException`.
+  - requests as records: `ModelGateway.ask(turnId, sessionId, prompt, listener, cancelRequested)` →
+    `ask(ModelRequest)` (`ModelRequest.of(turnId, sessionId, prompt)`, `withListener`, `withCancelRequested`,
+    `withPrompt`); `LlmEmbeddingModel.embed(endpoint, model, texts)` → `embed(endpoint, LlmEmbeddingModelRequest)`,
+    as transcription and speech.
+  - `SessionHook.TURN_AGENT` is told a `TurnAgentContext` (session id, user, parent, the session's agent;
+    `TurnAgentContext.of(session)`) instead of the whole `Session`.
+  - the Spring starter no longer makes the runtime's mapper the application's `ObjectMapper`: the application
+    keeps Spring Boot's (as `spring.jackson.*` says) or its own bean; the runtime's is the bean
+    `mindconnectObjectMapper` (`SessionAutoConfiguration.OBJECT_MAPPER`, not a default candidate), which the
+    REST API, its streams and the voice socket write with. A bean that wants the runtime's mapper asks with
+    `@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`.
+  - `LlmModelBundle` has one shape for every kind, by provider id: `chatModel()` → `chatModels()`,
+    `embedding()`/`transcription()`/`speech()` and `transcriptionModelByProvider()`/`speechModelByProvider()` →
+    `embeddingModels()`/`transcriptionModels()`/`speechModels()`; the standard bundle keys its OpenAI-compatible
+    models under each of our providers. `LlmGatewayBuilder.embedding/transcription/speech(model)` →
+    `embeddingModel/transcriptionModel/speechModel(provider, model)`; the gateways take the map alone.
+    `LlmModelProvider.providerId()` is gone: `new LlmModelProviderId(provider.id())`.
+  - sessions: `SessionWorkspaceManagement.getOwnDirectory` and `ManagedSessionHandle.getOwnDirectory` →
+    `findOwnDirectory`; `ManagedSessionHandle.useAgent(String agentName)` → `useAgent(AgentId)` (find one by name
+    with `AgentManagement.findAgentByName`); `SessionService.getUsage(id, false)` → `getUsage(id)`,
+    `getUsage(id, true)` → `getUsageWithChildSessions(id)`; `SessionHandle.withdrawAllMessages()` is new, as
+    `TurnService.withdrawAllMessages`.
+  - Spring starter: `@Conditional(UserStoreCondition.class)` → `@ConditionalOnUserStore`;
+    `UserStoreCondition.present(environment, classLoader)` → `PropertySetting.hasUserStore(environment, classLoader)`;
+    the condition class itself is no longer public.
+  - `ai.mindconnect.workflow.admin.ui.ParamFormFields` (`mc-workflow-step-form`) →
+    `ai.mindconnect.workflow.step.form.ParamFormFields`, the package of its module.
+  - stated in the Javadoc and on the upgrade page: the sealed event families and the switched-over enums may
+    grow in a minor release (write a `default` branch); record constructors and deconstruction patterns are not
+    stable API (use `of` and `with…`).
+  - `TranscriptionService.listen(id, afterSeq, Consumer<TranscriptionEvent>)` → `listen(id, afterSeq,
+    ObjLongConsumer<TranscriptionEvent>)`: each event comes with its sequence number.
+  - `TurnMessage.interruption(callId, toolName, kind, details)` → `interruption(ToolCall call, kind, details)`; the
+    message keeps the call's arguments (unless the details hold them already) and `interruptionCall()` reads the call.

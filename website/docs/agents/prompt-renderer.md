@@ -5,8 +5,8 @@ sidebar_position: 5
 
 # Prompt renderer
 
-An agent's `systemPrompt` is a **template**, not a fixed string. Before each
-turn the runtime renders it against a live context — the date, the agent's name,
+An agent's `instructions` (formerly `systemPrompt`) are a **template**, not a fixed string. Before each
+turn the runtime renders them against a live context — the date, the agent's name,
 its tools, the current todo list — so the same definition produces a prompt tailored to the moment.
 
 ## Templating with Pebble

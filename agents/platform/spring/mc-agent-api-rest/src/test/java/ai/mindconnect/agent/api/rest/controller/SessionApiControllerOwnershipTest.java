@@ -74,11 +74,16 @@ class SessionApiControllerOwnershipTest {
     }
 
     @Test
-    void aSessionStartsForTheCallerWhateverTheBodySays() throws Exception {
+    void aSessionStartsForTheCallerAndABodyNamingAnotherUserIsRefused() throws Exception {
         api.actAs(ALICE);
 
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + api.helper.id().value() + "\",\"userId\":\"" + BOB.value() + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith("Unknown key \"userId\"")));
+        mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":\"" + api.helper.id().value() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(ALICE.value()));
 
@@ -223,9 +228,10 @@ class SessionApiControllerOwnershipTest {
         org.mockito.Mockito.when(session.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new TurnRefusedException("no account numbers"));
         TurnFrameStream frameStream = org.mockito.Mockito.mock(TurnFrameStream.class);
-        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
-                    call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
+                    call.<java.util.function.Consumer<TurnListener>>getArgument(1).accept(TurnListener.NOBODY);
                     return null;
                 });
         withoutFileStore(sessions);
@@ -260,11 +266,11 @@ class SessionApiControllerOwnershipTest {
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Hello\"}"),
-                delete("/api/sessions/{id}/chat", sessionId),
+                post("/api/sessions/{id}/cancel", sessionId),
                 get("/api/sessions/{id}/stream", sessionId),
                 get("/api/sessions/{id}/messages", sessionId),
                 delete("/api/sessions/{id}/messages", sessionId).param("fromSequence", "1").param("toSequence", "2"),
-                get("/api/sessions/{id}/memory", sessionId),
+                get("/api/sessions/{id}/working-memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),
                 get("/api/sessions/{id}/interruptions", sessionId),
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")

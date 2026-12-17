@@ -3,8 +3,7 @@ package ai.mindconnect.extension.plugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.extension.adapter.classpath.ClasspathAudit;
 import ai.mindconnect.extension.adapter.classpath.ClasspathManifests;
@@ -57,7 +56,7 @@ public final class ExtensionPlugin implements Plugin {
     private static final Logger log = LoggerFactory.getLogger(ExtensionPlugin.class);
 
     /** The service interfaces the host loads from the classpath — what the audit looks at. */
-    static final List<Class<?>> CLASSPATH_SPIS = List.of(ToolFactory.class, MultiToolProvider.class, Plugin.class);
+    static final List<Class<?>> CLASSPATH_SPIS = List.of(ToolProvider.class, Plugin.class);
 
     /** Whether a problem with a manifest refuses the start. */
     public static final Setting<Boolean> STRICT = Setting.flag("extensions.strict",

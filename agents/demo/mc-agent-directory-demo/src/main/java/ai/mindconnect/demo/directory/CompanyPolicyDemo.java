@@ -101,12 +101,12 @@ public final class CompanyPolicyDemo {
         CompletableFuture<Turn> over = new CompletableFuture<>();
         session.submit(SessionTurnRequest.text(task), new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 print(event);
             }
 
             @Override
-            public void delta(TurnDelta delta) {
+            public void onDelta(TurnDelta delta) {
                 if (delta.kind() == TurnDelta.Kind.TEXT) {
                     System.out.print(delta.text());
                 }
@@ -114,7 +114,7 @@ public final class CompanyPolicyDemo {
 
             // Told after everything the turn said up to its stop; the answers set it going again.
             @Override
-            public void waiting(Turn turn) {
+            public void onWaiting(Turn turn) {
                 List<InterruptionAnswer> answers = new ArrayList<>();
                 for (Interruption waiting : turn.interruptions()) {
                     System.out.println("  asks: " + waiting.call().toolName() + " " + waiting.runsWith()
@@ -125,7 +125,7 @@ public final class CompanyPolicyDemo {
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 over.complete(turn);
             }
         });

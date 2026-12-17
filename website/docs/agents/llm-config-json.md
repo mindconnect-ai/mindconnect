@@ -74,7 +74,7 @@ one:
 | Field | Type | Description |
 |-------|------|-------------|
 | `id` | UUID | Stable identifier. Use a fresh UUID for a new config. |
-| `name` | string | Unique name; what an agent references via `llmConfigName`. |
+| `name` | string | Unique name; what an agent references via `modelSettings.model`. |
 | `provider` | enum | One of `ANTHROPIC`, `OPENAI`, `OPENAI_CHAT_COMPLETIONS`, `AZURE_OPENAI`, `GOOGLE_GEMINI`, `LM_STUDIO`, `GROQ`, `OLLAMA`, `MISTRAL`, `DEEPSEEK`, `XAI` (Grok), `MOONSHOT` (Kimi), `TOGETHER`, `OPENROUTER`, `PERPLEXITY`, `FIREWORKS`, `ASSEMBLYAI` (only for `SPEECH_TO_TEXT` and `TEXT_TO_SPEECH`). |
 | `model` | string | Model id. Supports `${VAR}` / `${VAR:default}`. |
 | `baseUrl` | string | API endpoint. **Optional** — left out, the provider's own endpoint applies (`https://api.openai.com`, `https://api.mistral.ai`, `https://api.groq.com/openai`, `http://localhost:11434` …). Set it for a proxy, a local server, or an Azure resource, which has no default. |

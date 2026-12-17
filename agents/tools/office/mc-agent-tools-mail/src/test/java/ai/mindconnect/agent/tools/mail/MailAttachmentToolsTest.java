@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.SessionId;
@@ -72,7 +74,7 @@ class MailAttachmentToolsTest {
 
     private String call(String tool, Optional<ToolCallScope> scope, Map<String, Object> args) {
         // Through the Tool a turn runs: mail_attachment_fetch comes wrapped, as it needs approval.
-        return ((ToolOutput.Completed) provider().create(tool, null, scope).orElseThrow()
+        return ((ToolOutput.Completed) provider().create(new ToolRequest(ToolBinding.of(tool), scope)).orElseThrow()
                 .execute(ToolCall.of("c1", tool, args))).text();
     }
 
@@ -143,8 +145,8 @@ class MailAttachmentToolsTest {
     void fetch_writes_the_attachment_into_the_working_directory_and_names_the_document_tools() throws IOException {
         String fetched = call("mail_attachment_fetch", session(), Map.of("id", message, "attachment_id", "1"));
 
-        assertThat(fetched).contains("mail/invoice.pdf").contains("document_outline").contains("read_document")
-                .contains("grep_document").contains("file_read");
+        assertThat(fetched).contains("mail/invoice.pdf").contains("document_outline").contains("document_read")
+                .contains("document_grep").contains("file_read");
         assertThat(Files.readString(workingDirectory.resolve("mail/invoice.pdf"))).startsWith("%PDF-1.7");
     }
 

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.calendar;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.UserId;
@@ -135,7 +137,7 @@ class CalendarToolsTest {
             }
         };
         return new CalendarToolProvider().bind(new CalendarAccounts(connections, List.of(calendar)))
-                .create(name, null, Optional.of(ToolCallScope.detached(ME))).orElseThrow();
+                .create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.detached(ME)))).orElseThrow();
     }
 
     private static Map<String, Object> call(Object reminders) {

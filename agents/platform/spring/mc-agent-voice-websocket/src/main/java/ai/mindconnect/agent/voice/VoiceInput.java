@@ -43,24 +43,39 @@ record VoiceInput(byte[] audio, String filename, String contentType, String text
      * transcript the model is less sure of than {@link VoiceConfig#minConfidence()} — words it made up out
      * of noise — is nothing heard: empty.
      */
-    String transcribed(VoiceContext context, SessionId sessionId, String language, String speechToTextConfig) {
+    String transcribed(VoiceContext context, SessionId sessionId, String turnLabel, String language,
+                       String speechToTextConfig) {
         if (text != null) return text;
         var request = new LlmTranscriptionGatewayRequest(speechToTextConfig, audio, filename,
                 contentType, language, null);
-        LlmTranscriptionResult result = context.transcription().transcribe(request);
+        long startedAt = System.nanoTime();
+        LlmTranscriptionResult result;
+        try {
+            result = context.transcription().transcribe(request);
+        } catch (RuntimeException e) {
+            log.warn("Voice conversation in session {} turn {}: speech-to-text '{}' failed after {} ms on {} bytes"
+                            + " of {}: {}", sessionId, turnLabel, speechToTextConfig, millisSince(startedAt),
+                    audio.length, contentType, e.toString());
+            throw e;
+        }
+        long millis = millisSince(startedAt);
         Double confidence = result.confidence();
+        int characters = result.text() == null ? 0 : result.text().strip().length();
+        String shownConfidence = confidence == null ? "none" : String.format(Locale.ROOT, "%.2f", confidence);
         if (confidence != null && confidence < context.config().minConfidence()) {
-            log.info("Voice conversation in session {}: transcript discarded, confidence {} below {} ({} characters)",
-                    sessionId, String.format(Locale.ROOT, "%.2f", confidence), context.config().minConfidence(),
-                    result.text() == null ? 0 : result.text().length());
+            log.info("Voice conversation in session {} turn {}: transcript discarded, confidence {} below {}"
+                            + " ({} characters, {} bytes of {}, speech-to-text {} ms)", sessionId, turnLabel,
+                    shownConfidence, context.config().minConfidence(), characters, audio.length, contentType, millis);
             return "";
         }
-        if (confidence != null) {
-            log.info("Voice conversation in session {}: transcript taken, confidence {} ({} characters)",
-                    sessionId, String.format(Locale.ROOT, "%.2f", confidence),
-                    result.text() == null ? 0 : result.text().length());
-        }
+        log.info("Voice conversation in session {} turn {}: transcript taken, confidence {} ({} characters, {} bytes"
+                        + " of {}, speech-to-text {} ms)", sessionId, turnLabel, shownConfidence, characters,
+                audio.length, contentType, millis);
         return result.text();
+    }
+
+    private static long millisSince(long startedAt) {
+        return (System.nanoTime() - startedAt) / 1_000_000;
     }
 
     /**

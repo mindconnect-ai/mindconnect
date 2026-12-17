@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import ai.mindconnect.agent.SessionId;
@@ -7,10 +8,11 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.code.CodeLanguages.CodeLanguage;
+import ai.mindconnect.schema.Schema;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -18,12 +20,13 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Offers {@code code_execute} only when a container binary answers at bind
  * ({@link ContainerCli#detect}): no runtime installed means no tool, not a broken one.
  */
-public final class CodeExecuteToolFactory implements ToolFactory {
+public final class CodeExecuteToolFactory implements ToolProvider {
 
     private static final Logger log = LoggerFactory.getLogger(CodeExecuteToolFactory.class);
 
@@ -37,9 +40,7 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     private Duration timeout = Duration.ofSeconds(60);
 
     @Override
-    public String name() {
-        return CodeExecuteTool.NAME;
-    }
+    public Set<String> toolNames() { return Set.of(CodeExecuteTool.NAME); }
 
     @Override
     public String group() {
@@ -87,46 +88,36 @@ public final class CodeExecuteToolFactory implements ToolFactory {
     }
 
     @Override
-    public Map<String, Object> overridesSchema() {
-        Map<String, Object> network = new java.util.LinkedHashMap<>();
-        network.put("type", "string");
-        network.put("enum", java.util.List.of("none", "bridge"));
-        network.put("default", defaultNetwork);
-        network.put("description", "Container network mode. 'bridge' enables internet access "
-                + "(HTTP requests, pip/npm installs); 'none' fully isolates the container.");
-        Map<String, Object> mountDir = new java.util.LinkedHashMap<>();
-        mountDir.put("type", "string");
-        mountDir.put("description", "Host directory to mount at " + HostMount.MOUNT_POINT
-                + " so the sandboxed code can read the user's own files. '~' is the user's "
-                + "home directory. Empty = nothing beyond the session scratch space.");
-        Map<String, Object> mountWritable = new java.util.LinkedHashMap<>();
-        mountWritable.put("type", "boolean");
-        mountWritable.put("default", false);
-        mountWritable.put("description", "Mount the directory writable instead of read-only. "
-                + "Model-written code can then change real files — leave this off unless that "
-                + "is the point.");
-        Map<String, Object> props = new java.util.LinkedHashMap<>();
-        props.put("network", network);
-        props.put("mountDir", mountDir);
-        props.put("mountWritable", mountWritable);
-        return Map.of("type", "object", "properties", props);
+    public Optional<Schema> overridesSchema(String toolName) {
+        return Optional.of(Schema.object()
+                .prop("network", Schema.enumOf("none", "bridge").defaultValue(defaultNetwork)
+                        .description("Container network mode. 'bridge' enables internet access "
+                                + "(HTTP requests, pip/npm installs); 'none' fully isolates the container."))
+                .prop("mountDir", Schema.string()
+                        .description("Host directory to mount at " + HostMount.MOUNT_POINT
+                                + " so the sandboxed code can read the user's own files. '~' is the user's "
+                                + "home directory. Empty = nothing beyond the session scratch space."))
+                .prop("mountWritable", Schema.bool().defaultValue(false)
+                        .description("Mount the directory writable instead of read-only. "
+                                + "Model-written code can then change real files — leave this off unless that "
+                                + "is the point.")));
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        if (workspaces.isPresent() && caller.isPresent()) {
-            Optional<CommandRunner> runner = workspaces.get().commands(caller.get(), binding);
+    public Optional<Tool> create(ToolRequest request) {
+        if (workspaces.isPresent() && request.caller().isPresent()) {
+            Optional<CommandRunner> runner = workspaces.get().commands(request.caller().get(), request.binding());
             if (runner.isPresent()) {
-                return new RemoteCodeExecuteTool(runner.get(), timeout);
+                return Optional.of(new RemoteCodeExecuteTool(runner.get(), timeout));
             }
         }
         if (service == null) {
             throw new IllegalStateException("code_execute has no container runtime and no workspace provider for this call");
         }
-        String network = binding == null ? defaultNetwork
-                : networkOrDefault(String.valueOf(binding.overrides().getOrDefault("network", "")), defaultNetwork);
-        return new CodeExecuteTool(service, languages, sessionKey(caller), network, mount(binding),
-                dirs(caller));
+        String network = request.binding() == null ? defaultNetwork
+                : networkOrDefault(String.valueOf(request.binding().overrides().getOrDefault("network", "")), defaultNetwork);
+        return Optional.of(new CodeExecuteTool(service, languages, sessionKey(request.caller()), network, mount(request.binding()),
+                dirs(request.caller())));
     }
 
     /**

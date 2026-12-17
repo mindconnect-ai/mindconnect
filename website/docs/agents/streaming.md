@@ -11,26 +11,26 @@ Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
 
 `session.ask(…)` waits for the answer. A program that shows the turn as it goes takes
 `session.submit(request, listener)`, which returns at once; the `TurnListener` hears each piece the
-model writes (`delta`), each whole step (`event`) and the end (`ended`, with the turn and what it
+model writes (`onDelta`), each whole step (`onEvent`) and the end (`onEnded`, with the turn and what it
 cost). From `StreamingDemo`:
 
 ```java
 CompletableFuture<Turn> over = new CompletableFuture<>();
 session.submit(SessionTurnRequest.text(question), new TurnListener() {
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         // The whole steps come here: a tool call, its result, the complete message.
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (delta.kind() == TurnDelta.Kind.TEXT) {
             System.out.print(delta.text());
         }
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         over.complete(turn);
     }
 });
@@ -46,12 +46,12 @@ asks — and returns the `Turn` as it stands then. What it asks is in `turn.inte
 `session.resume(List.of(InterruptionAnswer.approve(id)))` answers and waits again, see
 [Approvals and questions](./approvals.md#tools-that-need-an-approval). `Turn.outcome()` and
 `Turn.failure()` are `Optional`s: the outcome is there once the turn came to one, the
-failure only for a turn that failed. With `submit`, the listener's `waiting(turn)` is told each time
+failure only for a turn that failed. With `submit`, the listener's `onWaiting(turn)` is told each time
 the turn stands still with what it asks, and `session.submitResume(answers)` sets it going again
 (`ApprovalDemo`).
 
 The `TurnListener` hears the turn to its end, through every wait for an answer, so
-`submitResume` takes none; only `event` has to be written. A listener for a whole session,
+`submitResume` takes none; only `onEvent` has to be written. A listener for a whole session,
 whichever turn runs in it, goes to `session.listen(listener)` (by id
 `sessionService().listen(sessionId, listener)`). Who hears
 what, and what the events are: [Listening](#listening).
@@ -105,20 +105,20 @@ Who listens decides what is heard:
 
 | Who listens | With | Hears |
 |---|---|---|
-| one turn: `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `waiting` and `ended` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
-| one session: `session.listen(listener)` on a `SessionHandle`, until the returned `Subscription` or the handle is closed; by id `sessionService.listen(sessionId, listener)` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `waiting(turn)` and `ended(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
+| one turn: `turnService.submit(request, listener)`, and for a turn that exists `turnService.listen(turnId, listener)` | `TurnListener` | that turn and the turns under it — the sub-agents it called and waits for, which `ofSubAgent()` marks — to its end, through every wait for an answer; `onWaiting` and `onEnded` for that turn alone. Nothing of another turn of the session; of a sub-agent in the background only `sub_agent_started` and `sub_agent_done` |
+| one session: `session.listen(listener)` on a `SessionHandle`, until the returned `Subscription` or the handle is closed; by id `sessionService.listen(sessionId, listener)` | `SessionListener` | every turn of the session and of every session beneath it — its sub-agents' and its forks taken as children — and what changes about those sessions; `onWaiting(turn)` and `onEnded(turn)` for every turn of the tree, also a sub-agent's in the background, which no turn of the session waits for |
 | all sessions of a user: `sessionManagement.listen(userId, listener)` | `SessionLifecycleListener` | what changes about the user's sessions that stand under no other; never what a turn says |
 | all sessions of the caller's user in its namespace: `ManagementRuntime.listen(listener)`, until the returned `Subscription` or the runtime is closed | `SessionListener` | what changes about those sessions and every turn of each one's tree — events, pieces, waits and end — the sessions opened after the call included |
 
 ```java
 public interface TurnListener {
-    void event(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
-    default void listening(TurnId turnId, Subscription place) { }  // told first: the turn heard, and the place to close early
-    default void delta(TurnDelta delta) { }  // a piece of a message while the model writes it
-    default void waiting(Turn turn) { }      // a turn stands still for an answer; again when it stands still anew
-    default void ended(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
+    void onEvent(TurnEvent event);             // a whole step: a tool call, its result, a question, a message, the end
+    default void onListening(TurnId turnId, Subscription place) { }  // told first: the turn heard, and the place to close early
+    default void onDelta(TurnDelta delta) { }  // a piece of a message while the model writes it
+    default void onWaiting(Turn turn) { }      // a turn stands still for an answer; again when it stands still anew
+    default void onEnded(Turn turn) { }        // a turn is over: completed, failed or cancelled; once per turn
 }
-public interface SessionLifecycleListener { void session(SessionLifecycleEvent event); }  // opened, renamed, …
+public interface SessionLifecycleListener { void onEvent(SessionLifecycleEvent event); }  // opened, renamed, …
 public interface SessionListener extends TurnListener, SessionLifecycleListener { }
 ```
 
@@ -129,13 +129,13 @@ What a listener relies on:
   events; a program that reads a turn's stream and then its end gets both in order from the
   listener of `submit`. A listener that throws loses that call and costs the turn nothing.
 - **Stops come last, and carry the turn.** Every event and piece up to a stop has reached the
-  listener before `waiting` or `ended` for that stop. Both carry the turn as the stop told it — a
+  listener before `onWaiting` or `onEnded` for that stop. Both carry the turn as the stop told it — a
   waiting turn with what it asks in `interruptions()` — so the queue forgetting a finished turn
-  under its retention does not matter to them. `ended` is told once per turn.
+  under its retention does not matter to them. `onEnded` is told once per turn.
 - **Standstill.** A turn stands still when nothing of it works any more: it has ended, or every
   call of it — and of the sub-agent turns it waits for — has ended or asks. One call that asks
   while another still runs is no standstill: the question is told as its event at once, and
-  `waiting` follows with all the turn asks. A session listener is then told `waiting` for the
+  `onWaiting` follows with all the turn asks. A session listener is then told `onWaiting` for the
   sub-agent's turn and for every turn above it; the one to answer is the turn without a parent
   (`turn.parentId()`). A sub-agent in the background that asks is no standstill of the turn that
   started it, which runs on: only the session's listener is told, for the sub-agent's turn.
@@ -146,14 +146,14 @@ What a listener relies on:
 - **With what sets the turn going.** A turn's listener is given with `submit`, or put on a
   turn that exists with `turnService.listen` before it is answered, and is in place before the turn
   runs or goes on, so it misses nothing and hears nothing said before. It is told first, on the caller's
-  thread, which turn it hears and its place (`listening(turnId, place)`), and is let go at the
-  turn's end; a host that streams a turn to its first standstill closes the place in `waiting` or
-  `ended`, which come after everything the turn said up to there, and one whose client left closes
+  thread, which turn it hears and its place (`onListening(turnId, place)`), and is let go at the
+  turn's end; a host that streams a turn to its first standstill closes the place in `onWaiting` or
+  `onEnded`, which come after everything the turn said up to there, and one whose client left closes
   it then. Whoever does not listen passes `TurnListener.NOBODY`. A message a guard refuses is
   thrown by `submit` itself, and no listener stays behind.
 - **One process.** Listeners are told inside the process that runs the turn. With a task queue
-  shared by several nodes, a listener on another node hears nothing, a turn's `waiting` and
-  `ended` included; how a turn stands is right on every node (`findUnfinishedTurn`, `findTurn`), and so
+  shared by several nodes, a listener on another node hears nothing, a turn's `onWaiting` and
+  `onEnded` included; how a turn stands is right on every node (`findUnfinishedTurn`, `findTurn`), and so
   are the waits for it ([Waiting until the work is done](#waiting-until-the-work-is-done)).
 
 ### What a turn tells
@@ -182,8 +182,8 @@ question one of its calls asks) and what the runtime adds about the turn as a wh
 
 A `TurnDelta` is a piece of a message while the model writes it: its `kind()` is `TEXT` (the
 answer) or `THINKING` (the model's readable reasoning), `text()` the piece. A listener that does
-not show a message as it grows leaves `delta` alone and misses nothing: the whole message comes as
-the `message` event, a turn's answer with `ended(turn)`.
+not show a message as it grows leaves `onDelta` alone and misses nothing: the whole message comes as
+the `message` event, a turn's answer with `onEnded(turn)`.
 
 Over REST the same steps are the frames of the chat and session streams
 ([REST API](./rest-api.md#chat)). The wire has its own spelling: an enum value is lower case there

@@ -18,8 +18,8 @@ import java.util.concurrent.TimeUnit;
  * {@link #PROVIDER}. Speech goes through {@link AssemblyAiSpeechModel}. For a transcription the config's
  * model picks the interface: a model of
  * {@link AssemblyAiSyncTranscriptionModel#MODELS} goes through the one-call Sync STT API, every other one
- * through the pre-recorded API. It has no chat model, and it leaves the transcription and the speech of every
- * other provider to the bundle that serves them. {@link #close()} stops the HTTP client of a bundle from
+ * through the pre-recorded API. It has no chat model, and it leaves every other provider to the bundle that
+ * serves it. {@link #close()} stops the HTTP client of a bundle from
  * {@link #create()}; one built on a shared client is closed by the client's owner.
  */
 public final class AssemblyAiModelBundle implements LlmModelBundle {
@@ -55,12 +55,12 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
     }
 
     @Override
-    public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+    public Map<LlmModelProviderId, LlmChatModel> chatModels() {
         return Map.of();
     }
 
     @Override
-    public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
+    public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels() {
         LlmTranscriptionModel byModel = (endpoint, request) ->
                 transcriptionModelFor(request.model()).transcribe(endpoint, request);
         return Map.of(PROVIDER, byModel);
@@ -72,7 +72,7 @@ public final class AssemblyAiModelBundle implements LlmModelBundle {
     }
 
     @Override
-    public Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
+    public Map<LlmModelProviderId, LlmSpeechModel> speechModels() {
         return Map.of(PROVIDER, speechModel);
     }
 

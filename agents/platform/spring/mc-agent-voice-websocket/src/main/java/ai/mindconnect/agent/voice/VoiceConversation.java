@@ -6,7 +6,6 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
-import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.scope.Scope;
@@ -19,7 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayOutputStream;
-import java.util.List;
+import java.util.Set;
 
 /**
  * One connection's conversation with one agent session: collects the audio of
@@ -40,6 +39,9 @@ public final class VoiceConversation {
     private final VoiceContext context;
     private final Scope scope;
     private final UserId user;
+    private static final Set<String> KNOWN_CLIENT_EVENTS = Set.of("playback_dropped", "playback_failed",
+            "microphone_stopped", "microphone_resumed", "page_hidden", "page_visible", "utterance_dropped");
+
     private final VoiceOutput output;
     private final ByteArrayOutputStream utterance = new ByteArrayOutputStream();
     private final long openedAt = System.nanoTime();
@@ -51,17 +53,25 @@ public final class VoiceConversation {
     private VoiceTurn turn;
     private Speaker greeting;
     private boolean droppingUtterance;
+    private int utteranceFrames;
+    private long utteranceStartedAt;
+    private int turnsStarted;
+    /** The turn (or greeting) whose speech the client reports on: the last one that sent any. */
+    private VoiceTurnTally playing;
+    /** Counts what the client sends while no turn nor greeting is there to count it. */
+    private final VoiceTurnTally tallyOutsideATurn;
 
     public VoiceConversation(VoiceContext context, Scope scope, UserId user, VoiceOutput output) {
         this.context = context;
         this.scope = scope;
         this.user = user;
         this.output = output;
+        this.tallyOutsideATurn = new VoiceTurnTally("-", output);
     }
 
     public synchronized void start(VoiceCommand.Start command) {
         if (sessionId != null) {
-            output.send(new VoiceEvent.Error(Code.ALREADY_STARTED, "The conversation is already open"));
+            output.send(new VoiceEvent.Error("The conversation is already open", Code.INVALID));
             return;
         }
         context.scope().runIn(scope, () -> {
@@ -70,8 +80,10 @@ public final class VoiceConversation {
             sessionId = session.sessionId();
             findVoiceSetting();
         });
-        log.info("Voice conversation open: session {} for {} (speech {}, speech-to-text '{}', text-to-speech '{}')",
-                sessionId, user, speak ? "on" : "off", voiceSetting.speechToText(), voiceSetting.textToSpeech());
+        log.info("Voice conversation open: session {} for {} (speech {}, speech-to-text '{}', text-to-speech '{}',"
+                        + " input format {}, language {}, first message {} characters)", sessionId, user,
+                speak ? "on" : "off", voiceSetting.speechToText(), voiceSetting.textToSpeech(), command.inputFormat(),
+                language(), command.message() == null ? 0 : command.message().length());
         output.send(new VoiceEvent.Ready(sessionId.value(), speak));
         if (command.message() != null && !command.message().isBlank()) {
             run(VoiceInput.ofText(command.message()));
@@ -83,8 +95,10 @@ public final class VoiceConversation {
     private void greet() {
         String text = voiceSetting.greeting();
         if (!speak || text == null) return;
-        Speaker greeter = new Speaker(context, sessionId, start.voice(), voiceSetting.textToSpeech(), output);
+        VoiceTurnTally tally = new VoiceTurnTally("greeting", output);
+        Speaker greeter = new Speaker(context, sessionId, start.voice(), voiceSetting.textToSpeech(), tally);
         greeter.speakIn(scope);
+        playing = tally;
         greeter.add(text);
         greeter.end();
         greeting = greeter;
@@ -93,8 +107,12 @@ public final class VoiceConversation {
         Thread.ofVirtual().name("voice-greeting-" + sessionId.value()).start(() -> {
             try {
                 greeter.send();
+                log.info("Voice conversation in session {}: greeting over, {}", sessionId, tally.summary());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
+            }
+            synchronized (this) {
+                if (greeting == greeter) greeting = null;
             }
         });
     }
@@ -102,72 +120,158 @@ public final class VoiceConversation {
     private void stopGreeting() {
         Speaker greeter = greeting;
         greeting = null;
-        if (greeter != null) greeter.cancel();
+        if (greeter == null) return;
+        log.info("Voice conversation in session {}: greeting cut off", sessionId);
+        greeter.cancel();
     }
 
     public synchronized void audio(byte[] chunk) {
         if (droppingUtterance) return;
+        if (utteranceFrames++ == 0) utteranceStartedAt = System.nanoTime();
         if (utterance.size() + chunk.length > context.config().maxUtteranceBytes()) {
+            log.warn("Voice conversation in session {}: utterance longer than {} bytes, dropped", sessionId,
+                    context.config().maxUtteranceBytes());
             utterance.reset();
             droppingUtterance = true;
-            output.send(new VoiceEvent.Error(Code.UTTERANCE_TOO_LONG, "The recording is too long for one turn"));
+            output.send(new VoiceEvent.Error("The recording is too long for one turn", Code.TOO_LARGE));
             return;
         }
         utterance.writeBytes(chunk);
     }
 
     public synchronized void endOfUtterance() {
+        int frames = utteranceFrames;
+        long overMillis = frames == 0 ? 0 : (System.nanoTime() - utteranceStartedAt) / 1_000_000;
+        utteranceFrames = 0;
         if (droppingUtterance) {
             droppingUtterance = false;
             return;
         }
         byte[] audio = utterance.toByteArray();
         utterance.reset();
+        log.info("Voice conversation in session {}: client sent audio_end, an utterance of {} bytes in {} binary"
+                + " frames over {} ms", sessionId, audio.length, frames, overMillis);
         if (audio.length == 0) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "No audio arrived for this turn"));
+            output.send(new VoiceEvent.Error("No audio arrived for this turn", Code.NOTHING_HEARD));
             return;
         }
         run(VoiceInput.ofAudio(audio, start == null ? null : start.inputFormat()));
     }
 
     public synchronized void text(String text) {
+        if (logs("text")) {
+            log.info("Voice conversation in session {}: client sent text of {} characters", sessionId,
+                    text == null ? 0 : text.length());
+        }
         if (text == null || text.isBlank()) return;
         run(VoiceInput.ofText(text));
     }
 
     public synchronized void hush() {
+        if (logs("hush")) {
+            log.info("Voice conversation in session {}: client sent hush (barge-in){}", sessionId,
+                    turn == null ? ", no turn to hush" : "");
+        }
         stopGreeting();
         if (turn != null) turn.hush();
     }
 
     public synchronized void resume() {
+        if (logs("resume")) {
+            log.info("Voice conversation in session {}: client sent resume{}", sessionId,
+                    turn == null ? ", no turn to resume" : "");
+        }
         if (turn != null) turn.resume();
     }
 
     public synchronized void cancel() {
-        log.info("Voice conversation in session {}: cancel asked", sessionId);
-        stop();
+        log.info("Voice conversation in session {}: client sent cancel", sessionId);
+        stop("client cancel");
     }
 
-    public synchronized void close(String why) {
+    /**
+     * What the client reports of its side — playback, microphone, page — for the log; it changes nothing.
+     * Playback that started or ended is only counted, for the turn's summary.
+     */
+    public synchronized void clientEvent(String event, Integer index, String reason) {
+        String what = readable(event, 40);
+        VoiceTurnTally tally = reportsGoTo();
+        boolean firstTrouble = tally != null && tally.reported(what);
+        if (what.equals("playback_started") || what.equals("playback_ended")) return;
+        String line = "Voice conversation in session {} turn {}: client reports {} (speech {}, reason {})";
+        Object[] values = {sessionId, tally == null ? "-" : tally.label(), what, index, readable(reason, 80)};
+        if (firstTrouble) {
+            log.warn(line, values);
+        } else if (logs("client_event " + (KNOWN_CLIENT_EVENTS.contains(what) ? what : "other"))) {
+            log.info(line, values);
+        }
+    }
+
+    /**
+     * Whether a message of this kind from the client is told in a line of its own: the first few of each
+     * kind in a turn are, the rest only counted for the turn's summary, so a client cannot flood the log.
+     */
+    private boolean logs(String kind) {
+        VoiceTurnTally tally = turn != null ? turn.tally() : playing != null ? playing : tallyOutsideATurn;
+        return tally.logsClientMessage(kind);
+    }
+
+    private VoiceTurnTally reportsGoTo() {
+        VoiceTurnTally current = turn == null ? null : turn.tally();
+        if (current != null && current != playing && current.sentencesSpoken() > 0) {
+            tellReportedLate();
+            playing = current;
+        }
+        return playing != null ? playing : current;
+    }
+
+    /** What the client reported on the speech of a turn after the turn had ended, in one line. */
+    private void tellReportedLate() {
+        String late = playing == null ? null : playing.reportedLate();
+        if (late != null) {
+            log.info("Voice conversation in session {} turn {}: after it ended, the client reported {}", sessionId,
+                    playing.label(), late);
+        }
+    }
+
+    private static String readable(String fromClient, int longest) {
+        if (fromClient == null) return null;
+        String kept = fromClient.replaceAll("[^A-Za-z0-9_.:-]", "?");
+        return kept.length() <= longest ? kept : kept.substring(0, longest) + "…";
+    }
+
+    /**
+     * @param code    the close code of the connection
+     * @param reason  the close reason, as the client may have set it, or {@code null}
+     * @param saidBye why the client said bye, or {@code null} for a connection closed without one
+     */
+    public synchronized void close(int code, String reason, String saidBye) {
+        String why = "code " + code + (reason == null || reason.isBlank() ? "" : " " + readable(reason, 80))
+                + (saidBye == null ? ", without a bye" : ", the client said bye: " + readable(saidBye, 80));
         VoiceTurn running = turn;
         log.info("Voice conversation closed: session {} for {} after {} s ({}){}", sessionId, user,
                 (System.nanoTime() - openedAt) / 1_000_000_000L, why,
                 running != null && running.unfinished() ? ", its running turn is cancelled" : "");
-        stop();
+        stop("conversation closed, " + why);
+        tellReportedLate();
+        String outside = tallyOutsideATurn.reportedLate();
+        if (outside != null) {
+            log.info("Voice conversation in session {}: outside a turn the client sent {}", sessionId, outside);
+        }
         if (session != null) session.close();
     }
 
-    private void stop() {
+    private void stop(String why) {
         stopGreeting();
-        cancelTurn();
+        cancelTurn(why);
         utterance.reset();
         droppingUtterance = false;
+        utteranceFrames = 0;
     }
 
     private void run(VoiceInput input) {
         if (sessionId == null) {
-            output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
+            output.send(new VoiceEvent.Error("Send a start message first", Code.INVALID));
             return;
         }
         stopGreeting();
@@ -175,11 +279,15 @@ public final class VoiceConversation {
                 context.openForTalking(sessionId, user));
         VoiceTurn running = turn;
         if (running != null && running.asking().isPresent()) {
+            log.info("Voice conversation in session {} turn {}: what was said goes to its question as the answer",
+                    sessionId, running.label());
             Thread.ofVirtual().name("voice-answer-" + sessionId.value())
                     .start(() -> context.scope().runIn(scope, () -> answer(running, input)));
             return;
         }
         if (running != null && running.running()) {
+            log.info("Voice conversation in session {} turn {}: what was said steers the running turn", sessionId,
+                    running.label());
             Thread.ofVirtual().name("voice-steer-" + sessionId.value())
                     .start(() -> context.scope().runIn(scope, () -> steer(running, input)));
             return;
@@ -188,26 +296,27 @@ public final class VoiceConversation {
     }
 
     private void steer(VoiceTurn running, VoiceInput input) {
-        String text = heard(input);
+        String text = heard(input, running.label());
         if (text == null) {
             running.resume();
             return;
         }
-        if (running.steer(List.of(new ContentPart.Text(text))) == Steering.ACCEPTED) {
-            output.send(new VoiceEvent.Steered());
-            return;
-        }
+        Steering steering = running.steer(text);
+        log.info("Voice conversation in session {} turn {}: steering {}", sessionId, running.label(), steering);
+        if (steering == Steering.ACCEPTED) return;
         synchronized (this) {
             if (turn == running) startTurn(VoiceInput.ofText(text));
         }
     }
 
     private void answer(VoiceTurn waiting, VoiceInput input) {
-        String text = heard(input);
+        String text = heard(input, waiting.label());
         if (text == null) return;
         Interruption question = waiting.asking().orElseThrow();
         InterruptionAnswer answer = waiting.answering().answer(question, text);
         if (answer == null && stillOpen(question)) {
+            log.info("Voice conversation in session {} turn {}: the answer was not understood, the question is"
+                    + " asked again", sessionId, waiting.label());
             try {
                 waiting.say(waiting.answering().notUnderstood());
             } catch (InterruptedException e) {
@@ -231,17 +340,17 @@ public final class VoiceConversation {
         return session.getOpenInterruptions().stream().anyMatch(open -> open.id().equals(question.id()));
     }
 
-    private String heard(VoiceInput input) {
+    /** @param turnLabel the turn what was said goes into, for the log */
+    private String heard(VoiceInput input, String turnLabel) {
         String text;
         try {
-            text = input.transcribed(context, sessionId, language(), voiceSetting.speechToText());
+            text = input.transcribed(context, sessionId, turnLabel, language(), voiceSetting.speechToText());
         } catch (RuntimeException e) {
-            log.warn("Voice conversation in session {}: could not transcribe: {}", sessionId, e.getMessage(), e);
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
+            output.send(new VoiceEvent.Error("Could not transcribe: " + e.getMessage(), Code.NOTHING_HEARD));
             return null;
         }
         if (text == null || text.isBlank()) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+            output.send(new VoiceEvent.Error("Nothing was heard in the recording", Code.NOTHING_HEARD));
             return null;
         }
         if (input.text() == null) output.send(new VoiceEvent.Transcript(text.strip()));
@@ -253,13 +362,16 @@ public final class VoiceConversation {
     }
 
     private void startTurn(VoiceInput input) {
+        String label = "#" + ++turnsStarted;
         if (turn != null && turn.unfinished()) {
-            log.info("Voice conversation in session {}: a new turn replaces the one still running", sessionId);
+            log.info("Voice conversation in session {}: turn {} replaces turn {}, which is still running", sessionId,
+                    label, turn.label());
         }
-        cancelTurn();
+        cancelTurn("replaced by turn " + label);
+        tellReportedLate();
         context.scope().runIn(scope, this::findVoiceSetting);
         VoiceTurn next = new VoiceTurn(context, session, input, language(), start.voice(),
-                speak ? voiceSetting : voiceSetting.withTextToSpeech(null), output);
+                speak ? voiceSetting : voiceSetting.withTextToSpeech(null), new VoiceTurnTally(label, output));
         turn = next;
         Thread.ofVirtual().name("voice-turn-" + sessionId.value()).start(() -> context.scope().runIn(scope, next));
     }
@@ -269,9 +381,9 @@ public final class VoiceConversation {
         speak = context.llmConfigRepository().findResolvedByName(voiceSetting.textToSpeech()).isPresent();
     }
 
-    private void cancelTurn() {
+    private void cancelTurn(String why) {
         VoiceTurn running = turn;
-        if (running != null) running.cancel();
+        if (running != null) running.cancel(why);
         turn = null;
     }
 

@@ -116,7 +116,7 @@ public final class ChannelRegistry {
 
     /** Starts a daemon sweeper calling {@link #evictIdle(Duration)} periodically. */
     public ChannelRegistry withIdleEviction(Duration maxIdle) {
-        Thread.ofVirtual().name("channel-eviction").start(() -> {
+        Thread.ofVirtual().name("channel-eviction").inheritInheritableThreadLocals(false).start(() -> {
             long sleepMs = Math.max(1000, maxIdle.toMillis() / 4);
             while (true) {
                 try {

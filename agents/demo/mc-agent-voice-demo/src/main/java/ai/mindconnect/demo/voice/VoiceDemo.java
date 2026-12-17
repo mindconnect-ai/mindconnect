@@ -142,14 +142,14 @@ public final class VoiceDemo {
 
     /** Plays a sentence, or saves it when the JDK cannot play its format. */
     private static void say(Speaker speaker, Spoken spoken, Path folder) {
-        Sound sound = Sound.of(spoken.contentType(), spoken.audio());
+        Sound sound = Sound.of(spoken.mediaType(), spoken.audio());
         if (sound != null) {
             speaker.play(sound);
             return;
         }
         try {
             Path file = Files.write(folder.resolve(spoken.fileName()), spoken.audio());
-            System.out.println("\n(" + spoken.contentType() + " cannot be played by the JDK, saved as " + file
+            System.out.println("\n(" + spoken.mediaType() + " cannot be played by the JDK, saved as " + file
                     + "; set response_format to wav on the text-to-speech LLM config to hear it)");
         } catch (IOException e) {
             System.err.println("Could not save the speech: " + e.getMessage());
@@ -162,11 +162,11 @@ public final class VoiceDemo {
     }
 
     /** One spoken sentence: what the {@code speech} frame announced and the binary frame after it. */
-    record Spoken(int seq, String text, String contentType, byte[] audio) {
+    record Spoken(int index, String text, String mediaType, byte[] audio) {
 
         String fileName() {
-            String subtype = contentType.substring(contentType.indexOf('/') + 1);
-            return "speech-" + System.nanoTime() + "-" + seq + "." + (subtype.equals("mpeg") ? "mp3" : subtype);
+            String subtype = mediaType.substring(mediaType.indexOf('/') + 1);
+            return "speech-" + System.nanoTime() + "-" + index + "." + (subtype.equals("mpeg") ? "mp3" : subtype);
         }
     }
 
@@ -174,8 +174,8 @@ public final class VoiceDemo {
     record Sound(AudioFormat format, byte[] pcm) {
 
         /** The sound in a speech frame's audio, or {@code null} for a format the JDK cannot play (MP3, Opus, AAC). */
-        static Sound of(String contentType, byte[] audio) {
-            return switch (contentType) {
+        static Sound of(String mediaType, byte[] audio) {
+            return switch (mediaType) {
                 case "audio/wav", "audio/wave", "audio/x-wav" -> Wav.read(audio);
                 case "audio/pcm" -> new Sound(RAW_PCM, audio);
                 default -> null;
@@ -254,8 +254,8 @@ public final class VoiceDemo {
                     out.print(event.get("text"));
                     out.flush();
                 }
-                case "speech" -> announced = new Spoken(((Number) event.get("sequence")).intValue(),
-                        (String) event.get("text"), (String) event.get("contentType"), null);
+                case "speech" -> announced = new Spoken(((Number) event.get("index")).intValue(),
+                        (String) event.get("text"), (String) event.get("mediaType"), null);
                 case "done" -> endAnswer();
                 case "incomplete" -> {
                     endAnswer();
@@ -264,7 +264,7 @@ public final class VoiceDemo {
                 case "turn_done" -> out.println(PROMPT);
                 case "error" -> {
                     endAnswer();
-                    out.println("error " + event.get("code") + ": " + event.get("message"));
+                    out.println("error " + event.get("code") + ": " + event.get("error"));
                 }
                 default -> {
                     // A frame this client does not know: a newer server, ignored.
@@ -277,7 +277,7 @@ public final class VoiceDemo {
             Spoken sentence = announced;
             announced = null;
             if (sentence == null || ignoringSpeech) return;
-            speaker.accept(new Spoken(sentence.seq(), sentence.text(), sentence.contentType(), audio));
+            speaker.accept(new Spoken(sentence.index(), sentence.text(), sentence.mediaType(), audio));
         }
 
         /** After {@code cancel}: what is still on its way of the cancelled turn is not played. */

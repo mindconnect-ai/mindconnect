@@ -188,6 +188,58 @@ class UserStreamTest {
     }
 
     @Test
+    void onAStrictServerAStreamAttachedInARequestKeepsHearingTheBoardAndTheUsersSessions() throws Exception {
+        var scope = ScopeSupplier.strict();
+        var namespace = new ai.mindconnect.agent.scope.Namespace("test");
+        TaskMonitor strictMonitor = new TaskMonitor(queue, TaskMonitorTest.runtime(TaskMonitorTest.alicesSession(ALICE_SESSION,
+                ScopeSupplier.withHome(namespace)), registry -> registry.provide(ScopeSupplier.class, () -> scope)));
+        var strictStream = new UserStream(strictMonitor, sessions, new ObjectMapper(), user -> Optional.empty());
+        try {
+            var emitter = new CapturingEmitter();
+            scope.runIn(ai.mindconnect.agent.scope.Scope.of(namespace, UserId.of("alice")),
+                    () -> strictStream.attach(emitter, "alice", namespace));
+
+            String id = queue.submit(TaskSubmission.of("turn",
+                    Map.of("sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"))));
+            assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+            assertThat(emitter.patchArrived.await(5, TimeUnit.SECONDS)).as("the turn start reaches the board").isTrue();
+            assertThat(emitter.frames.stream().filter(f -> f.contains("event: patch")).reduce((a, b) -> b).orElseThrow())
+                    .contains("task-" + id);
+
+            ai.mindconnect.agent.loop.domain.AgentDefinition helper =
+                    ai.mindconnect.agent.loop.domain.AgentDefinition.of("helper", "any")
+                            .withDescription("Helps.").withInstructions("You help.").withMaxRounds(5);
+            sessions.createSession(ai.mindconnect.agent.session.domain.SessionSpec.of(UserId.of("alice"), helper));
+            assertThat(emitter.userArrived.await(5, TimeUnit.SECONDS)).as("her sessions still reach her").isTrue();
+            assertThat(strictStream.subscriberCount()).as("the stream still gets its heartbeats").isEqualTo(1);
+        } finally {
+            strictStream.close();
+            strictMonitor.shutdown();
+        }
+    }
+
+    @Test
+    void aFailureWhileTellingThePageEndsItsStreamSoTheBrowserReconnects() throws Exception {
+        var failing = new UserStream(monitor, sessions, new ObjectMapper(), user -> {
+            throw new IllegalStateException("broken");
+        });
+        try {
+            var emitter = new CapturingEmitter();
+            failing.attach(emitter, "alice");
+            var ended = new CountDownLatch(1);
+            emitter.onClose(ended::countDown);
+
+            queue.submit(TaskSubmission.of("turn",
+                    Map.of("sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"))));
+
+            assertThat(ended.await(5, TimeUnit.SECONDS)).as("the page's stream is closed, not left silent").isTrue();
+            assertThat(failing.subscriberCount()).isZero();
+        } finally {
+            failing.close();
+        }
+    }
+
+    @Test
     void aUserEventBecomesAUserFrameOnThatUsersConnectionOnly() throws Exception {
         var alice = new CapturingEmitter();
         var bob = new CapturingEmitter();

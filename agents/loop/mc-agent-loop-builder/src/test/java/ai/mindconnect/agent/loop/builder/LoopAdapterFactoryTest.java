@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.common.assembly.CloseableGroup;
 import ai.mindconnect.llm.builder.LlmGatewayBuilder;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -37,8 +38,8 @@ class LoopAdapterFactoryTest {
     void an_agent_without_a_model_runs_on_the_default_config_through_the_runtime_behind_it() {
         List<AutoCloseable> closing = new ArrayList<>();
 
-        LlmAnswer answer = echoModel(closing).ask(TurnId.of("r1"), SessionId.of("s1"),
-                new LlmPrompt(ModelSettings.NONE, "", List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { }, () -> false);
+        LlmAnswer answer = echoModel(closing).ask(new ModelRequest(TurnId.of("r1"), SessionId.of("s1"),
+                new LlmPrompt(ModelSettings.NONE, "", List.of(), null, List.of(TurnMessage.user("Hi"))), event -> { }, () -> false));
 
         assertThat(answer.messages()).extracting(TurnMessage::text).containsExactly("gpt-test with secret");
     }

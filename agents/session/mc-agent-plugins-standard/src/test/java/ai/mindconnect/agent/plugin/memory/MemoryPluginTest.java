@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -15,7 +17,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +28,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.BackgroundModel;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
@@ -87,9 +87,8 @@ class MemoryPluginTest {
         });
         registry.provide(ModelGateway.class, () -> new ModelGateway() {
             @Override
-            public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                 BooleanSupplier cancelRequested) {
-                summaryRequests.add(request);
+            public LlmAnswer ask(ModelRequest request) {
+                summaryRequests.add(request.prompt());
                 if (failing) {
                     throw new IllegalStateException("provider unavailable");
                 }
@@ -263,7 +262,7 @@ class MemoryPluginTest {
     @Test
     void what_a_call_asked_somebody_outside_is_neither_shown_as_working_memory_nor_summarised() {
         List<TurnMessage> withQuestion = new ArrayList<>(HISTORY);
-        withQuestion.add(1, TurnMessage.interruption("c1", "bash", "tool_approval", Map.of("tool", "bash"))
+        withQuestion.add(1, TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of()), "tool_approval", Map.of("tool", "bash"))
                 .inTurn(TurnId.of("turn-m1")).stored("q1"));
         history = withQuestion;
         stored = new Session(SESSION.id(), SESSION.userId(), Optional.empty(), AgentDefinition.of("helper", "any")

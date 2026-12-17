@@ -3,20 +3,18 @@ package ai.mindconnect.demo.mcp;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -136,7 +134,7 @@ class UserMcpToolsTest {
     }
 
     private static List<String> offered(PluginRegistry registry, Session session) {
-        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, session, ignored -> ASSISTANT);
+        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, TurnAgentContext.of(session), ignored -> ASSISTANT);
         List<ToolDefinition> named = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(turnAgent, session).toolDefinitions();
         return registry.run(SessionHook.TOOL_OFFER, new AgentContext(session, turnAgent, null),
@@ -146,8 +144,7 @@ class UserMcpToolsTest {
     /** No turn runs here; a model that is asked fails the test. */
     private static final class UnusedModel implements ModelGateway {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             throw new AssertionError("the model was asked");
         }
 

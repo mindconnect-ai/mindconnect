@@ -19,12 +19,12 @@ final class EchoModelBundle implements LlmModelBundle {
     static final AtomicInteger closes = new AtomicInteger();
 
     @Override
-    public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+    public Map<LlmModelProviderId, LlmChatModel> chatModels() {
         LlmChatModel echo = (endpoint, request, handler, cancellation, listener) -> {
             handler.accept(new LlmChatStreamChunk.TextDelta(request.model() + " with " + endpoint.apiKey()));
             handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
         };
-        return Map.of(StandardLlmModelProvider.OPENAI.providerId(), echo);
+        return Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), echo);
     }
 
     @Override

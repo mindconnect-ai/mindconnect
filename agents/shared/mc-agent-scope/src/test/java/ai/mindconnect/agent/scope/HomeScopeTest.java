@@ -37,18 +37,13 @@ class HomeScopeTest {
     }
 
     @Test
-    void a_thread_started_while_bound_works_in_the_home_scope_unless_it_is_handed_the_binding() {
+    void a_thread_started_while_bound_inherits_the_binding() {
         ThreadBoundScopeSupplier scope = ScopeSupplier.withHome(ACME);
         AtomicReference<Scope> seen = new AtomicReference<>();
-        AtomicReference<Scope> handedOver = new AtomicReference<>();
 
-        scope.runIn(Scope.of(ACME, ANNA), () -> {
-            startAndJoin(() -> seen.set(scope.get()));
-            startAndJoin(scope.wrap(() -> handedOver.set(scope.get())));
-        });
+        scope.runIn(Scope.of(ACME, ANNA), () -> startAndJoin(() -> seen.set(scope.get())));
 
-        assertThat(seen.get()).isEqualTo(Scope.system(ACME));
-        assertThat(handedOver.get()).isEqualTo(Scope.of(ACME, ANNA));
+        assertThat(seen.get()).isEqualTo(Scope.of(ACME, ANNA));
     }
 
     @Test

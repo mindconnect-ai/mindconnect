@@ -18,6 +18,7 @@ import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * {@link SessionService} over a {@link SessionStore}: gives a session its id and its time, says
@@ -84,7 +85,7 @@ public final class DefaultSessionService implements SessionService {
     @Override
     public Session changeAgent(SessionId sessionId, AgentDefinition agent) {
         return sessionStore.update(sessionId, session -> session.withAgent(agent)).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId));
+                new NotFoundException("There is no session " + sessionId));
     }
 
     @Override
@@ -93,13 +94,18 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
-        return withChildSessions ? usageReader.usageIncludingChildSessions(sessionId) : usageReader.usage(sessionId);
+    public SessionUsage getUsage(SessionId sessionId) {
+        return usageReader.usage(sessionId);
+    }
+
+    @Override
+    public SessionUsage getUsageWithChildSessions(SessionId sessionId) {
+        return usageReader.usageIncludingChildSessions(sessionId);
     }
 
     private Session existing(SessionId sessionId) {
         return sessionStore.findById(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId));
+                new NotFoundException("There is no session " + sessionId));
     }
 
     private static SessionId newId() {

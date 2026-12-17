@@ -1,17 +1,18 @@
 package ai.mindconnect.agent.tools.usermemory;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
+import java.util.Set;
 
 public final class MemoryDeleteToolFactory extends MemoryToolFactory {
 
-    @Override public String name() { return MemoryDeleteTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(MemoryDeleteTool.NAME); }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new MemoryDeleteTool(service(), caller.flatMap(ToolCallScope::userId).orElse(null), caller.flatMap(ToolCallScope::agentId).orElse(null), MemoryReach.of(binding));
+    public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new MemoryDeleteTool(service(), request.caller().flatMap(ToolCallScope::userId).orElse(null), request.caller().flatMap(ToolCallScope::agentId).orElse(null), MemoryReach.of(request.binding())));
     }
 }

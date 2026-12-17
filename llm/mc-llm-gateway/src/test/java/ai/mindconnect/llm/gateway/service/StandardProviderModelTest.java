@@ -3,6 +3,7 @@ package ai.mindconnect.llm.gateway.service;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.model.assemblyai.AssemblyAiModelBundle;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.standard.StandardLlmModelProviderId;
 import ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -25,7 +26,7 @@ class StandardProviderModelTest {
     void every_provider_an_admin_can_pick_for_chat_has_one_of_our_chat_models() {
         try (StandardLlmModelBundle bundle = new StandardLlmModelBundle(new OkHttpClient(),
                 new ObjectMapper())) {
-            assertThat(bundle.chatModel().keySet()).extracting(Object::toString)
+            assertThat(bundle.chatModels().keySet()).extracting(Object::toString)
                     .containsExactlyInAnyOrder(chatProviderIds());
         }
     }
@@ -43,11 +44,11 @@ class StandardProviderModelTest {
         assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.SPEECH_TO_TEXT)).isTrue();
         assertThat(StandardLlmModelProvider.ASSEMBLYAI.serves(LlmConfigType.TEXT_TO_SPEECH)).isTrue();
         try (AssemblyAiModelBundle bundle = AssemblyAiModelBundle.create()) {
-            assertThat(bundle.transcriptionModelByProvider())
-                    .containsOnlyKeys(StandardLlmModelProvider.ASSEMBLYAI.providerId());
-            assertThat(bundle.speechModelByProvider())
-                    .containsOnlyKeys(StandardLlmModelProvider.ASSEMBLYAI.providerId());
-            assertThat(bundle.chatModel()).isEmpty();
+            assertThat(bundle.transcriptionModels())
+                    .containsOnlyKeys(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()));
+            assertThat(bundle.speechModels())
+                    .containsOnlyKeys(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()));
+            assertThat(bundle.chatModels()).isEmpty();
         }
     }
 

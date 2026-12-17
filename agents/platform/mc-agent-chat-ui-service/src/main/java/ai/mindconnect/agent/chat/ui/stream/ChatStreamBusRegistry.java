@@ -32,11 +32,8 @@ public class ChatStreamBusRegistry implements AutoCloseable {
 
     private final Set<String> busy = ConcurrentHashMap.newKeySet();
 
-    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "chat-stream-heartbeat");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("chat-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public ChatStreamBusRegistry() {
         pulse.scheduleWithFixedDelay(this::beat,
@@ -139,7 +136,7 @@ public class ChatStreamBusRegistry implements AutoCloseable {
             try {
                 bus.ping();
             } catch (RuntimeException e) {
-                log.warn("Heartbeat failed for {}: {}", channelId, e.toString());
+                log.warn("Heartbeat failed for {}: {}", channelId, e.toString(), e);
             }
             if (bus.subscriberCount() == 0 && !busy.contains(channelId) && buses.remove(channelId, bus)) {
                 closeWatch(channelId);
@@ -154,7 +151,7 @@ public class ChatStreamBusRegistry implements AutoCloseable {
         try {
             watch.close();
         } catch (RuntimeException e) {
-            log.warn("Closing the watch of {} failed: {}", channelId, e.toString());
+            log.warn("Closing the watch of {} failed: {}", channelId, e.toString(), e);
         }
     }
 

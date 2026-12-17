@@ -115,8 +115,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public Subscription listen(TurnId turnId, TurnListener listener) {
-        Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId));
+        Turn turn = stopWaiters.existingTurn(turnId);
         return eventHub.follow(turn.sessionId(), turnId, listener);
     }
 
@@ -139,8 +138,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public Steering steer(TurnId turnId, List<ContentPart> content) {
-        return inbox.steer(turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId)), content);
+        return inbox.steer(stopWaiters.existingTurn(turnId), content);
     }
 
     @Override
@@ -175,8 +173,7 @@ public final class DefaultTurnService implements TurnService {
 
     @Override
     public AnswerDelivery submitResume(TurnId turnId, List<InterruptionAnswer> answers) {
-        Turn turn = turnTaskMapper.turn(turnId).orElseThrow(() ->
-                new IllegalArgumentException("There is no turn " + turnId));
+        Turn turn = stopWaiters.existingTurn(turnId);
         // All of them looked up first: an answer to a call nobody made must not leave the ones before it delivered.
         for (InterruptionAnswer given : answers) {
             if (turnTaskMapper.calls(turnId.value(), given.interruptionId()).isEmpty()) {

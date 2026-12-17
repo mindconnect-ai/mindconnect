@@ -3,6 +3,7 @@ package ai.mindconnect.llm.gateway.service;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.domain.LlmParameterMap;
 import ai.mindconnect.llm.model.domain.LlmSpeechModelRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
@@ -29,6 +30,20 @@ public final class LlmModelRequestMapper {
     public static LlmModelEndpoint endpoint(LlmConfig config) {
         String baseUrl = config.provider() == null ? config.baseUrl() : config.provider().baseUrlOr(config.baseUrl());
         return new LlmModelEndpoint(baseUrl, config.apiKey());
+    }
+
+    /**
+     * The model of the config's provider, out of a bundle's models of one kind.
+     *
+     * @throws IllegalStateException if none serves the provider
+     */
+    static <M> M modelOf(Map<LlmModelProviderId, M> models, LlmConfig config, String kind) {
+        M model = config.provider() == null ? null : models.get(new LlmModelProviderId(config.provider().id()));
+        if (model == null) {
+            throw new IllegalStateException("No " + kind + " model serves provider " + config.provider()
+                    + " of LLM config '" + config.name() + "'");
+        }
+        return model;
     }
 
     /** The chat request with the request's temperature, output limit and parameters laid over the config's. */

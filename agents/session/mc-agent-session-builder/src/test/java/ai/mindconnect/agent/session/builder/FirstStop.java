@@ -28,22 +28,22 @@ final class FirstStop implements TurnListener {
     }
 
     @Override
-    public void listening(TurnId turnId, Subscription place) {
+    public void onListening(TurnId turnId, Subscription place) {
         this.place = place;
     }
 
     @Override
-    public void event(TurnEvent event) {
-        listener.event(event);
+    public void onEvent(TurnEvent event) {
+        listener.onEvent(event);
     }
 
     @Override
-    public void waiting(Turn turn) {
-        ended(turn);
+    public void onWaiting(Turn turn) {
+        onEnded(turn);
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         place.close();
         stop.complete(turn);
     }

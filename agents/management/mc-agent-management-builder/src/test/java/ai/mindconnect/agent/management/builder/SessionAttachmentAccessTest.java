@@ -37,6 +37,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
@@ -130,7 +131,7 @@ class SessionAttachmentAccessTest {
                         return null;
                     },
                     () -> attachments.getIndexedChunks(annas))) {
-                assertThatThrownBy(() -> as(stranger, call)).isInstanceOf(IllegalArgumentException.class)
+                assertThatThrownBy(() -> as(stranger, call)).isInstanceOf(NotFoundException.class)
                         .isNotInstanceOf(AccessDeniedException.class)
                         .hasMessage("There is no session " + annas.value());
             }

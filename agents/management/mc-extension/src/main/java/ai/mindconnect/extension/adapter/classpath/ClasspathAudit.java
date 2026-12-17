@@ -54,7 +54,7 @@ public final class ClasspathAudit {
 
     /**
      * @param classLoader where to look
-     * @param spiTypes    the service interfaces the host loads from the classpath ({@code ToolFactory}, …)
+     * @param spiTypes    the service interfaces the host loads from the classpath ({@code ToolProvider}, …)
      * @param registry    the manifests found, whose declared providers are managed wherever they live
      */
     public static List<UnmanagedJar> unmanaged(ClassLoader classLoader, List<Class<?>> spiTypes,

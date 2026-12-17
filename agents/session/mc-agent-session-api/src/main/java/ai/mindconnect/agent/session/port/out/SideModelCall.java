@@ -7,6 +7,7 @@ import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -37,8 +38,8 @@ public final class SideModelCall {
     public static LlmAnswer answer(PluginRegistry registry, AgentContext context, LlmPrompt prompt, String purpose,
                                    String callId) {
         return registry.run(SessionHook.MODEL_CALL, new ModelCall(context, prompt, purpose, event -> { }),
-                call -> registry.get(ModelGateway.class).ask(TurnId.of(callId), context.session().id(),
-                        call.prompt(), call.listener()::accept, () -> false));
+                call -> registry.get(ModelGateway.class).ask(ModelRequest.of(TurnId.of(callId), context.session().id(),
+                        call.prompt()).withListener(call.listener()::accept)));
     }
 
     /** The answer's messages joined by line breaks. */

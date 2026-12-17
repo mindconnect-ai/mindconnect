@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import java.util.List;
-import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,8 +24,9 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestResult;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -57,7 +58,7 @@ public class LlmConfigApiController {
 
     private final LlmConfigApiService llmConfigApiService;
 
-    public LlmConfigApiController(ManagementRuntime runtime, ObjectMapper json) {
+    public LlmConfigApiController(ManagementRuntime runtime, @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
         this.llmConfigApiService = new LlmConfigApiService(new ReadCheckedLlmConfigService(
                 runtime.get(LlmConfigService.class), () -> runtime.find(AccessGuard.class)), runtime,
                 WireJson.of(json));
@@ -125,7 +126,7 @@ public class LlmConfigApiController {
                     + "(aliases followed) and returns the reply with token counts — the "
                     + "same check as the admin UI's Test button.")
     @PostMapping("/{id}/test")
-    public LlmConfigTestService.Result test(@PathVariable String id, @RequestBody TestRequest request) {
+    public LlmConfigTestResult test(@PathVariable String id, @RequestBody TestRequest request) {
         log.info("POST /api/llm-configs/{}/test", id);
         return llmConfigApiService.test(LlmConfigId.of(id), request.message());
     }

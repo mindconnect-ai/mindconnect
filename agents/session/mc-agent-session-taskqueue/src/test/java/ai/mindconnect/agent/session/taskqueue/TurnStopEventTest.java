@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 import java.util.ArrayDeque;
@@ -12,7 +12,6 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -20,7 +19,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionEffect;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -35,7 +33,6 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.PromptRenderer;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -93,8 +90,7 @@ class TurnStopEventTest {
     void assemble_the_engine() {
         ModelGateway model = new ModelGateway() {
             @Override
-            public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                              TurnEventListener events, BooleanSupplier cancelRequested) {
+            public synchronized LlmAnswer ask(ModelRequest request) {
                 Object next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
                 if (next instanceof RuntimeException failure) {
                     throw failure;

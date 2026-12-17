@@ -55,7 +55,7 @@ public final class ManagementPlugin implements Plugin {
                 registry.get(SessionEventPublisher.class), registry.all(SessionCleanup.class)));
         // Hears every session, of whatever namespace: what a user is told is about their sessions everywhere.
         registry.contribute(SessionLifecycleListener.class,
-                event -> registry.get(SessionLifecycle.class).session(event));
+                event -> registry.get(SessionLifecycle.class).onEvent(event));
         registry.provide(AgentManagement.class, () -> new RepositoryAgentManagement(registry.get(AgentRepository.class)));
         registry.provide(SessionManagement.class, () -> new RepositorySessionManagement(
                 registry.get(SessionRepository.class), registry.get(SessionStore.class),

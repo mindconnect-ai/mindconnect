@@ -21,13 +21,13 @@ class EventsTest {
 
     @Test
     void each_binary_frame_is_the_audio_of_the_speech_event_before_it() {
-        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"index\":1,\"text\":\"Hallo.\",\"mediaType\":\"audio/wav\"}");
         events.audio(new byte[] {1});
         events.event("{\"type\":\"token\",\"text\":\"Wie \"}");
-        events.event("{\"type\":\"speech\",\"sequence\":2,\"text\":\"Wie geht's?\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"index\":2,\"text\":\"Wie geht's?\",\"mediaType\":\"audio/wav\"}");
         events.audio(new byte[] {2});
 
-        assertThat(spoken).extracting(Spoken::seq).containsExactly(1, 2);
+        assertThat(spoken).extracting(Spoken::index).containsExactly(1, 2);
         assertThat(spoken).extracting(Spoken::text).containsExactly("Hallo.", "Wie geht's?");
         assertThat(spoken.get(1).audio()).containsExactly(2);
     }
@@ -35,7 +35,7 @@ class EventsTest {
     @Test
     void audio_nobody_announced_is_dropped() {
         events.audio(new byte[] {1});
-        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Hallo.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"index\":1,\"text\":\"Hallo.\",\"mediaType\":\"audio/wav\"}");
         events.audio(new byte[] {2});
         events.audio(new byte[] {3});
 
@@ -46,10 +46,10 @@ class EventsTest {
     @Test
     void after_a_cancel_the_rest_of_the_old_turn_is_not_played() {
         events.ignoreSpeech(true);
-        events.event("{\"type\":\"speech\",\"sequence\":3,\"text\":\"Noch was.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"index\":3,\"text\":\"Noch was.\",\"mediaType\":\"audio/wav\"}");
         events.audio(new byte[] {3});
         events.ignoreSpeech(false);
-        events.event("{\"type\":\"speech\",\"sequence\":1,\"text\":\"Neu.\",\"contentType\":\"audio/wav\"}");
+        events.event("{\"type\":\"speech\",\"index\":1,\"text\":\"Neu.\",\"mediaType\":\"audio/wav\"}");
         events.audio(new byte[] {1});
 
         assertThat(spoken).extracting(Spoken::text).containsExactly("Neu.");
@@ -62,7 +62,7 @@ class EventsTest {
         events.event("{\"type\":\"token\",\"text\":\"Es ist \"}");
         events.event("{\"type\":\"token\",\"text\":\"neun.\"}");
         events.event("{\"type\":\"done\",\"text\":\"Es ist neun.\",\"status\":\"completed\"}");
-        events.event("{\"type\":\"error\",\"code\":\"nothing_heard\",\"message\":\"Nothing was heard\"}");
+        events.event("{\"type\":\"error\",\"error\":\"Nothing was heard\",\"code\":\"nothing_heard\"}");
         events.event("{\"type\":\"something_new\"}");
 
         assertThat(printed.toString(StandardCharsets.UTF_8))

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.calendar;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,14 +23,14 @@ class CalendarToolProviderTest {
         CalendarToolProvider provider = new CalendarToolProvider();
 
         assertThat(provider.group()).isEqualTo("office");
-        assertThat(provider.subgroup("calendar_events")).isEqualTo("Calendar");
+        assertThat(provider.subgroup("calendar_events")).contains("Calendar");
         assertThat(provider.toolNames()).containsExactlyInAnyOrder("calendar_calendars", "calendar_events",
                         "calendar_read", "calendar_create", "calendar_update", "calendar_delete")
                 // Nothing names a provider: CalDAV, Outlook and Google are the same six tools.
                 .noneMatch(n -> n.startsWith("gcalendar_") || n.startsWith("outlook_"));
         // Nothing bound: nothing offered.
         assertThat(provider.isAvailable()).isFalse();
-        assertThat(provider.create("calendar_events", null, Optional.empty())).isEmpty();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("calendar_events"), Optional.empty()))).isEmpty();
     }
 
     @Test
@@ -37,12 +39,12 @@ class CalendarToolProviderTest {
                 .bind(new CalendarAccounts(ConnectionResolver.none(), List.of()));
 
         for (String name : provider.toolNames()) {
-            Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();
+            Tool tool = provider.create(new ToolRequest(ToolBinding.of(name), Optional.empty())).orElseThrow();
             assertThat(tool.definition().name()).isEqualTo(name);
             assertThat(tool.execute(ToolCall.of("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
                     done -> assertThat(done.failed()).isTrue());
         }
-        assertThat(provider.create("calendar_delete", null, Optional.empty()).orElseThrow().needsApproval()).isTrue();
-        assertThat(provider.create("calendar_events", null, Optional.of(ToolCallScope.NONE))).isEmpty();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("calendar_delete"), Optional.empty())).orElseThrow().needsApproval()).isTrue();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("calendar_events"), Optional.of(ToolCallScope.NONE)))).isEmpty();
     }
 }

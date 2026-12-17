@@ -50,7 +50,7 @@ public class WebSearchTool implements Tool {
                                 "type", "string",
                                 "description", "The search query"
                         ),
-                        "max_results", Map.of(
+                        "limit", Map.of(
                                 "type", "integer",
                                 "description", "Maximum number of results to return (default 5, max 10)"
                         ),
@@ -78,7 +78,8 @@ public class WebSearchTool implements Tool {
 
         log.info("web_search query=\"{}\"", query);
         int maxResults = 5;
-        Object maxResultsArg = arguments.get("max_results");
+        // max_results is the name of before 0.9.0, still in agent files and workflow steps.
+        Object maxResultsArg = arguments.getOrDefault("limit", arguments.get("max_results"));
         if (maxResultsArg instanceof Number n) maxResults = Math.min(n.intValue(), 10);
 
         // Tavily already fetched these pages; re-fetching fails on sites that refuse an automated GET.

@@ -80,17 +80,17 @@ class CancelledTurnOnFilesTest {
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .plugin(Plugin.of("listening", registry -> registry.contribute(SessionListener.class, new SessionListener() {
                     @Override
-                    public void event(TurnEvent event) {
+                    public void onEvent(TurnEvent event) {
                         heard(event.kind());
                     }
 
                     @Override
-                    public void delta(TurnDelta delta) {
+                    public void onDelta(TurnDelta delta) {
                         heard("delta");
                     }
 
                     @Override
-                    public void session(SessionLifecycleEvent event) {
+                    public void onEvent(SessionLifecycleEvent event) {
                     }
                 })))
                 .without(SessionTitleGeneratorPlugin.class).build()) {

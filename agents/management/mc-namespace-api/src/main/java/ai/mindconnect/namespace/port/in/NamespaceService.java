@@ -36,8 +36,13 @@ public interface NamespaceService {
     /** What an id may look like: safe as a directory name and as a path segment. */
     Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
 
-    /** Ids no namespace may take: the installation's own directory, and the URL prefixes. */
-    Set<String> RESERVED = Set.of("system", "ns", "api", "admin", "v1");
+    /**
+     * Ids no namespace may take: the URL prefixes, and the directories beside the namespaces' under the data
+     * directory — the installation's {@code system}, the file task queue's {@code task-queue}, the code sandbox's
+     * {@code code-exec}, the {@code tools} a server's tools work in outside a chat, and {@code home}, where
+     * installations put their users. Only creating is refused: a namespace stored under one of them still loads.
+     */
+    Set<String> RESERVED = Set.of("system", "ns", "api", "admin", "v1", "task-queue", "home", "code-exec", "tools");
 
     /** A namespace and whether the call that asked for it is what brought it into being. */
     record Created(NamespaceDefinition namespace, boolean fresh) {

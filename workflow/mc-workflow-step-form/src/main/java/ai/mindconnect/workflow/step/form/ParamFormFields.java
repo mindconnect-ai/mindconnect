@@ -1,4 +1,4 @@
-package ai.mindconnect.workflow.admin.ui;
+package ai.mindconnect.workflow.step.form;
 
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.model.UiAction;

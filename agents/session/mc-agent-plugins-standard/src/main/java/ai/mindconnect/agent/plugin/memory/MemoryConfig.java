@@ -1,9 +1,11 @@
 package ai.mindconnect.agent.plugin.memory;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Collectors;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
@@ -105,19 +107,29 @@ record MemoryConfig(Strategy strategy, double maxConversationRatio, int maxMessa
         }
         return new MemoryConfig(
                 memory.get("strategy") instanceof String strategy
-                        ? Strategy.valueOf(strategy.toUpperCase(Locale.ROOT)) : DEFAULT.strategy(),
+                        ? parsed(Strategy.class, "strategy", strategy) : DEFAULT.strategy(),
                 memory.get("maxConversationRatio") instanceof Number ratio
                         ? ratio.doubleValue() : DEFAULT.maxConversationRatio(),
                 memory.get("maxMessages") instanceof Number messages
                         ? messages.intValue() : DEFAULT.maxMessages(),
                 memory.get("toolResultPruning") instanceof String pruning
-                        ? ToolResultPruning.valueOf(pruning.toUpperCase(Locale.ROOT)) : DEFAULT.toolResultPruning(),
+                        ? parsed(ToolResultPruning.class, "toolResultPruning", pruning) : DEFAULT.toolResultPruning(),
                 memory.get("keepRecentToolResults") instanceof Number kept
                         ? kept.intValue() : DEFAULT.keepRecentToolResults(),
                 memory.get("keepRecentToolTokens") instanceof Number tokens
                         ? tokens.intValue() : DEFAULT.keepRecentToolTokens(),
                 memory.get("summaryPlacement") instanceof String placement
-                        ? SummaryPlacement.valueOf(placement.toUpperCase(Locale.ROOT)) : DEFAULT.summaryPlacement());
+                        ? parsed(SummaryPlacement.class, "summaryPlacement", placement) : DEFAULT.summaryPlacement());
+    }
+
+    /** Any case; a value that is none of the constants is refused, naming them as a person writes them. */
+    private static <E extends Enum<E>> E parsed(Class<E> type, String key, String value) {
+        for (E constant : type.getEnumConstants()) {
+            if (constant.name().equalsIgnoreCase(value.strip())) return constant;
+        }
+        throw new IllegalArgumentException("'" + value + "' is no " + key + " of the memory setting. There are: "
+                + Arrays.stream(type.getEnumConstants()).map(constant -> constant.name().toLowerCase(Locale.ROOT))
+                        .collect(Collectors.joining(", ")));
     }
 
     /**

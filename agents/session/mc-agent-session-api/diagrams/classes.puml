@@ -14,7 +14,8 @@ package "port.in" {
     +getSessions(user: UserId): List<Session>
     +changeAgent(sessionId: SessionId, agent: AgentDefinition): Session
     +listen(sessionId: SessionId, listener: SessionListener): Subscription
-    +getUsage(sessionId: SessionId, withChildSessions: boolean): SessionUsage
+    +getUsage(sessionId: SessionId): SessionUsage
+    +getUsageWithChildSessions(sessionId: SessionId): SessionUsage
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnService.java#TurnService
   interface TurnService {
@@ -42,15 +43,15 @@ package "port.in" {
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnListener.java#TurnListener
   interface TurnListener {
-    +listening(turnId: TurnId, place: Subscription): void
-    +event(event: TurnEvent): void
-    +delta(delta: TurnDelta): void
-    +waiting(turn: Turn): void
-    +ended(turn: Turn): void
+    +onListening(turnId: TurnId, place: Subscription): void
+    +onEvent(event: TurnEvent): void
+    +onDelta(delta: TurnDelta): void
+    +onWaiting(turn: Turn): void
+    +onEnded(turn: Turn): void
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionLifecycleListener.java#SessionLifecycleListener
   interface SessionLifecycleListener {
-    +session(event: SessionLifecycleEvent): void
+    +onEvent(event: SessionLifecycleEvent): void
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionListener.java#SessionListener
   interface SessionListener
@@ -248,7 +249,7 @@ package "hook points" {
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionHook.java#SessionHook
   class SessionHook {
     {static} +TURN_INPUT: HookPoint<TurnInput, TurnAdmission>
-    {static} +TURN_AGENT: HookPoint<Session, AgentDefinition>
+    {static} +TURN_AGENT: HookPoint<TurnAgentContext, AgentDefinition>
     {static} +INSTRUCTIONS: HookPoint<AgentContext, String>
     {static} +TOOL_OFFER: HookPoint<AgentContext, List<ToolDefinition>>
     {static} +MODEL_CALL: HookPoint<ModelCall, LlmAnswer>
@@ -266,6 +267,14 @@ package "hook points" {
   class TurnInput {
     -session: Session
     -request: TurnRequest
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAgentContext.java#TurnAgentContext
+  class TurnAgentContext {
+    -sessionId: SessionId
+    -userId: UserId
+    -parentId: Optional<SessionId>
+    -agent: AgentDefinition
+    {static} +of(session: Session): TurnAgentContext
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAdmission.java#TurnAdmission
   interface TurnAdmission {
@@ -427,7 +436,7 @@ NotDelivered --> NotDeliveredReason : reason
 WaitingMessage --> WaitingMessageKind : kind
 SessionHook --> TurnInput : TURN_INPUT
 SessionHook --> TurnAdmission : TURN_INPUT
-SessionHook --> Session : TURN_AGENT
+SessionHook --> TurnAgentContext : TURN_AGENT
 SessionHook --> AgentContext : INSTRUCTIONS
 SessionHook --> AgentContext : TOOL_OFFER
 SessionHook --> ModelCall : MODEL_CALL

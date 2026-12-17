@@ -20,6 +20,8 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.session.taskqueue.service.SessionTask;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
@@ -106,11 +108,8 @@ public class TaskMonitor implements TaskListener {
 
     private final Channel<Snapshot> channel = new ChannelRegistry().channel(CHANNEL_ID);
     private final AtomicBoolean pending = new AtomicBoolean();
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "task-monitor");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("task-monitor").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public TaskMonitor(LocalTaskQueue queue, LocalManagementRuntime runtime) {
         this.queue = queue;
@@ -214,7 +213,10 @@ public class TaskMonitor implements TaskListener {
         return queue.cancel(taskId) ? CancelResult.CANCELLED : CancelResult.ALREADY_FINISHED;
     }
 
+    /** Hears every new snapshot, delivered in the scope of the subscriber, as a session's listeners are. */
     public Subscription subscribe(Consumer<Channel.Event<Snapshot>> consumer) {
-        return channel.subscribe(channel.lastSeq(), consumer);
+        ScopeSupplier scope = runtime.scopeSupplier();
+        Scope subscriber = scope.get();
+        return channel.subscribe(channel.lastSeq(), event -> scope.runIn(subscriber, () -> consumer.accept(event)));
     }
 }

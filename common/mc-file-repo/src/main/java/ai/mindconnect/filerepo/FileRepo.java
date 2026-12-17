@@ -94,7 +94,7 @@ public class FileRepo {
     private FileRepo(Path root) {
         this.root = root;
         this.processLock = lockAgainstOtherProcesses(root);
-        Thread.ofVirtual().name("mc-file-repo-cleanup").start(() -> deleteTemporaryFilesOlderThan(STALE_TEMPORARY));
+        Thread.ofVirtual().name("mc-file-repo-cleanup").inheritInheritableThreadLocals(false).start(() -> deleteTemporaryFilesOlderThan(STALE_TEMPORARY));
     }
 
     /**

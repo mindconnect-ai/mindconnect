@@ -7,17 +7,20 @@ import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.service.stream.AttachedFrame;
 import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
+import ai.mindconnect.agent.api.service.stream.StreamFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.agent.api.service.stream.UserAttachedFrame;
 import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -40,7 +43,8 @@ final class SessionSse implements AutoCloseable {
     private final ObjectMapper compactMapper;
     private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
-    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, ObjectMapper objectMapper) {
+    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream,
+               @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
         this.runtime = runtime;
         this.frameStream = frameStream;
         this.compactMapper = frames(objectMapper);
@@ -56,12 +60,14 @@ final class SessionSse implements AutoCloseable {
     }
 
     /**
-     * Starts the turn and streams it until it ends. A turn that waits for an answer ends the stream with an
-     * {@code incomplete} frame; the session's stream carries it on once it is answered.
+     * Starts the turn and streams it until it ends, each frame with its number on the session's stream. A turn that
+     * waits for an answer ends the stream with an {@code incomplete} frame; the session's stream carries it on once
+     * it is answered.
      */
     SseEmitter turn(ManagedSessionHandle session, SessionTurnRequest request) {
         SseEmitter emitter = new SseEmitter(0L);
-        var following = frameStream.stream(listener -> session.submit(request, listener), sinkTo(emitter, session));
+        var following = frameStream.stream(session.sessionId(), listener -> session.submit(request, listener),
+                sinkTo(emitter, session));
         heartbeat.keep(emitter, following::close);
         return emitter;
     }
@@ -113,9 +119,8 @@ final class SessionSse implements AutoCloseable {
             }
         });
         try {
-            send(emitter, new AttachedFrame("attached", attachment.firstBufferedSequence(), attachment.latestSequence(),
-                    attachment.liveTurnId(), attachment.liveTurnId() == null ? null : 1,
-                    session.getOpenInterruptions()));
+            send(emitter, StreamFrame.unnumbered(null, AttachedFrame.of(attachment.firstBufferedSequence(),
+                    attachment.latestSequence(), attachment.liveTurnId(), session.getOpenInterruptions())));
         } catch (Exception e) {
             attachment.subscription().close();
             emitter.completeWithError(e);
@@ -144,18 +149,23 @@ final class SessionSse implements AutoCloseable {
     private TurnFrameStream.Sink sinkTo(SseEmitter emitter, ManagedSessionHandle session) {
         return new TurnFrameStream.Sink() {
             @Override
-            public void frame(TurnFrame frame) {
-                sendFrame(emitter, frame);
+            public void frame(long sequence, TurnId turnId, TurnFrame frame) {
+                if ("error".equals(frame.type())) {
+                    log.error("Chat error for session {}: {}", session.sessionId(), frame.error());
+                }
+                sendFrame(emitter, new StreamFrame(sequence, turnId.value(), frame));
             }
 
             @Override
             public void asked(TurnId turnId) {
-                sendFrame(emitter, IncompleteFrame.of(turnId.value(), session.getOpenInterruptions()));
+                sendFrame(emitter, StreamFrame.unnumbered(turnId.value(),
+                        IncompleteFrame.of(session.getOpenInterruptions())));
             }
 
             @Override
-            public void ended(String error) {
-                endStream(emitter, session.sessionId(), error);
+            public void ended() {
+                log.info("Chat stream of session {} ends", session.sessionId());
+                emitter.complete();
             }
         };
     }
@@ -171,24 +181,5 @@ final class SessionSse implements AutoCloseable {
 
     private void send(SseEmitter emitter, Object frame) throws Exception {
         emitter.send(SseEmitter.event().data(compactMapper.writeValueAsString(frame), MediaType.APPLICATION_JSON));
-    }
-
-    /**
-     * Ends the stream of a turn, a failed one after its {@code error} frame. Completed either way: the
-     * failure is the turn's and the client has read it, so it is none of the request's for the
-     * container to answer again.
-     */
-    private void endStream(SseEmitter emitter, SessionId sessionId, String error) {
-        if (error != null) {
-            log.error("Chat error for session {}: {}", sessionId, error);
-            try {
-                send(emitter, TurnFrame.error(error));
-            } catch (Exception gone) {
-                // The client left before the frame: nobody is there to tell, and the stream ends below.
-            }
-        } else {
-            log.info("Chat complete for session {}", sessionId);
-        }
-        emitter.complete();
     }
 }

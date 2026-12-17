@@ -3,7 +3,7 @@ package ai.mindconnect.agent.plugin.llm.transcription;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 
 import ai.mindconnect.channel.Subscription;
 
@@ -38,10 +38,11 @@ public interface TranscriptionService {
 
     /**
      * Hands {@code listener} the job's events after {@code afterSeq}, from the buffer first, then live, until the
-     * subscription is closed: a job that has ended as one event from its record. Each event's sequence number is
-     * the cursor for the next call, so a dropped connection resumes without a gap.
+     * subscription is closed: a job that has ended as one event from its record. Each event comes with its sequence
+     * number, the cursor for the next call, so a dropped connection resumes without a gap; the one event of a job
+     * that had ended carries {@code 0}, as nothing follows it.
      *
      * @return empty for an id no job has
      */
-    Optional<Subscription> listen(String id, long afterSeq, Consumer<TranscriptionEvent> listener);
+    Optional<Subscription> listen(String id, long afterSeq, ObjLongConsumer<TranscriptionEvent> listener);
 }

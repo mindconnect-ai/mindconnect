@@ -149,7 +149,7 @@ class AssemblyAiSyncTranscriptionModelTest {
             assertThat(bundle.transcriptionModelFor("universal-2")).isInstanceOf(AssemblyAiPreRecordedTranscriptionModel.class);
             assertThat(bundle.transcriptionModelFor(null)).isInstanceOf(AssemblyAiPreRecordedTranscriptionModel.class);
 
-            LlmTranscriptionResult result = bundle.transcriptionModelByProvider().get(AssemblyAiModelBundle.PROVIDER)
+            LlmTranscriptionResult result = bundle.transcriptionModels().get(AssemblyAiModelBundle.PROVIDER)
                     .transcribe(endpoint(), utterance("universal-3-6-pro", "de"));
 
             assertThat(result.text()).isEqualTo("Ganz gut, ich war im Park.");

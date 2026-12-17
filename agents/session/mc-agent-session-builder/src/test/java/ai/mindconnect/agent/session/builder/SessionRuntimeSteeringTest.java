@@ -196,7 +196,7 @@ class SessionRuntimeSteeringTest {
         // The listener is told on the session stream's thread, and names the turn by the event it hears.
         runtime.turnService().submit(TurnRequest.text(session.id(), "Compare the vendors."), new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 if (event.event() instanceof TurnStreamEvent.ToolCallResult) {
                     accepted.add(runtime.turnService().steer(event.turnId().orElseThrow(), said("Skip vendor C.")));
                     steered.countDown();
@@ -204,7 +204,7 @@ class SessionRuntimeSteeringTest {
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 started.complete(turn);
             }
         });

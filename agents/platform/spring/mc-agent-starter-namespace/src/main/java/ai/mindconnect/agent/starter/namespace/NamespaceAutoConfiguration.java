@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.starter.session.StrictScope;
-import ai.mindconnect.agent.starter.session.setting.UserStoreCondition;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -36,7 +36,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * {@link NamespacePlugin}, because the runtime resolves a namespace's variables;
  * the runtime installs it with every other. The runtime finds {@link NamespaceToolPaths} on the class path
  * through this starter. A request is somebody's only where the persistence starter keeps the users
- * ({@link UserStoreCondition}).
+ * ({@link PropertySetting#hasUserStore}).
  */
 @AutoConfiguration
 public class NamespaceAutoConfiguration {
@@ -90,7 +90,7 @@ public class NamespaceAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     UserEmailResolver userEmailResolver(ObjectProvider<LocalManagementRuntime> runtime, Environment environment) {
-        boolean users = UserStoreCondition.present(environment, getClass().getClassLoader());
+        boolean users = PropertySetting.hasUserStore(environment, getClass().getClassLoader());
         return id -> Optional.ofNullable(users ? runtime.getIfAvailable() : null)
                 .flatMap(found -> found.userService().findUser(id))
                 .map(User::email)
@@ -118,7 +118,7 @@ public class NamespaceAutoConfiguration {
                                                                   Environment environment,
                                                                   ObjectProvider<HostNamespaceResolver> hosts,
                                                                   ObjectProvider<TokenGroupClaim> tokenGroupClaim) {
-        boolean users = UserStoreCondition.present(environment, getClass().getClassLoader());
+        boolean users = PropertySetting.hasUserStore(environment, getClass().getClassLoader());
         FilterRegistrationBean<ScopeBindingFilter> registration = new FilterRegistrationBean<>(
                 new ScopeBindingFilter(scope, runtime.namespaceService(), users ? runtime.userService() : null,
                         hosts.getIfAvailable(HostNamespaceResolver::none), tokenGroupClaim.getIfAvailable()));

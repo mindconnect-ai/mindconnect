@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -26,6 +28,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.channel.Subscription;
 
 /**
@@ -46,7 +49,8 @@ public class TranscriptionApiController {
     private final TranscriptionApiService transcriptionApiService;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
+    public TranscriptionApiController(ManagementRuntime runtime,
+                                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
         this.transcriptionApiService = new TranscriptionApiService(runtime);
         this.objectMapper = SessionSse.frames(objectMapper);
     }
@@ -93,14 +97,14 @@ public class TranscriptionApiController {
                     + "transcript on completion. The stream starts with the job's state as it is "
                     + "now, so a client that attaches late is not left waiting, and closes when "
                     + "the job ends. 'lastSequence' resumes a dropped connection without a gap.")
-    @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> events(
+    @GetMapping(value = "/{taskId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> stream(
             @PathVariable String taskId,
             @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSequence == null ? 0 : lastSequence,
-                event -> {
-                    send(emitter, event);
+                (event, sequence) -> {
+                    send(emitter, event, sequence);
                     if (event.ended()) emitter.complete();
                 });
         if (watching.isEmpty()) {
@@ -112,11 +116,15 @@ public class TranscriptionApiController {
         return ResponseEntity.ok(emitter);
     }
 
-    private void send(SseEmitter emitter, TranscriptionEvent event) {
+    /** The event as the wire reads it, with its {@code sequence} first: the cursor a dropped connection resumes from. */
+    private void send(SseEmitter emitter, TranscriptionEvent event, long sequence) {
         try {
+            TranscriptionEvent seen = new TranscriptionEvent(TranscriptionJob.wireStatus(event.status()), event.text(),
+                    event.language(), event.error());
             emitter.send(SseEmitter.event()
-                    .name(event.status())
-                    .data(objectMapper.writeValueAsString(event), MediaType.APPLICATION_JSON));
+                    .name(seen.status())
+                    .data(objectMapper.writeValueAsString(objectMapper.createObjectNode().put("sequence", sequence)
+                            .setAll((ObjectNode) objectMapper.valueToTree(seen))), MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             // The client went away, or the connection broke. Nothing to
             // salvage here: the job carries on and its result stays fetchable.

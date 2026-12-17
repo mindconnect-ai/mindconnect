@@ -50,11 +50,8 @@ public final class McpSessionRegistry implements AutoCloseable {
     public McpSessionRegistry(McpProxy proxy, Duration idleTimeout, Duration sweepInterval) {
         this.proxy = proxy;
         this.idleTimeout = idleTimeout;
-        this.sweeper = Executors.newSingleThreadScheduledExecutor(r -> {
-            Thread t = new Thread(r, "mcp-session-idle-sweeper");
-            t.setDaemon(true);
-            return t;
-        });
+        this.sweeper = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("mcp-session-idle-sweeper").daemon(true).inheritInheritableThreadLocals(false).factory());
         long ms = sweepInterval.toMillis();
         sweeper.scheduleWithFixedDelay(this::evictIdle, ms, ms, TimeUnit.MILLISECONDS);
     }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -18,7 +19,6 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -41,7 +41,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.session.domain.Session;
@@ -70,12 +69,11 @@ class TurnAfterRestartTest {
         private final BlockingQueue<TurnMessage> answers = new LinkedBlockingQueue<>();
 
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            if (requestId.value().startsWith("session-title")) {
+        public LlmAnswer ask(ModelRequest request) {
+            if (request.turnId().value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
-            prompts.add(request);
+            prompts.add(request.prompt());
             try {
                 TurnMessage answer = answers.poll(10, TimeUnit.SECONDS);
                 if (answer == null) {

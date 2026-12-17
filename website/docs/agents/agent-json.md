@@ -6,7 +6,11 @@ sidebar_position: 12
 # Agent definition JSON
 
 The format of a file in
-[`initial-data/agent-definitions/`](./initial-data.md). One file per agent.
+[`initial-data/agent-definitions/`](./initial-data.md), one file per agent, and of an agent you
+write by hand. It is the form the store keeps a managed agent in: the keys are the names of the
+Java records (`ManagedAgent`, `AgentDefinition`, `ToolBinding`), so what an export writes reads
+back as it is. Enum values are written in lower snake case (`active`); any case is read, and a
+value that is none of them is refused with the values there are.
 
 This is the earlier flat form, which the seeds are written in. A file with a `definition` object is
 read as the stored form instead, the `ManagedAgent` as the stores keep it and an export writes it
@@ -17,31 +21,33 @@ read as the stored form instead, the `ManagedAgent` as the stores keep it and an
 ```json title="agent-definitions/research-lead.json"
 {
   "id": "00000002-0000-0000-0000-000000000025",
-  "name": "research-lead",
-  "description": "Research orchestrator. Breaks a question into sub-topics…",
-  "systemPrompt": "You are a research lead. …",
-  "welcomeMessage": "Hi! I'm a research lead. Give me a research question…",
-  "llmConfigName": "agent-default",
-  "maxIterations": 10,
-  "status": "ACTIVE",
-  "memoryConfig": {
-    "kind": "auto_compact",
-    "compactAtRatio": 0.8,
-    "summaryPlacement": "USER_MESSAGE"
-  },
-  "responseReviewers": [],
-  "callableAgents": ["web-researcher", "verifier"],
-  "tools": [
-    {
-      "id": "00000003-0000-0000-0000-000000000250",
-      "agentDefinitionId": "00000002-0000-0000-0000-000000000025",
-      "name": "todo_write",
-      "description": "Publishes the plan as a checklist.",
-      "enabled": true
+  "definition": {
+    "name": "research-lead",
+    "description": "Research orchestrator. Breaks a question into sub-topics…",
+    "instructions": "You are a research lead. …",
+    "modelSettings": { "model": "agent-default" },
+    "maxRounds": 10,
+    "tools": [
+      {
+        "name": "todo_write",
+        "deferred": false,
+        "metadata": {
+          "toolBindingId": "00000003-0000-0000-0000-000000000253",
+          "description": "Replaces the working todo list — use it to publish and update your research plan.",
+          "overrides": {}
+        }
+      }
+    ],
+    "metadata": {
+      "id": "00000002-0000-0000-0000-000000000025",
+      "subAgents": ["web-researcher", "verifier"],
+      "memory": { "strategy": "compact", "maxConversationRatio": 0.8, "summaryPlacement": "user_message" }
     }
-  ],
-  "createdAt": "2025-01-01T00:00:00Z",
-  "updatedAt": "2025-01-01T00:00:00Z"
+  },
+  "group": "assistants",
+  "icon": "telescope",
+  "welcomeMessage": "Hi! I'm a research lead. Give me a research question…",
+  "status": "active"
 }
 ```
 
@@ -49,54 +55,42 @@ read as the stored form instead, the `ManagedAgent` as the stores keep it and an
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | UUID | Stable identifier. Use a fresh UUID for a new agent. |
-| `name` | string | Unique agent name; referenced by `run_agent("<name>", …)`. |
-| `description` | string | Short summary shown in lists and to orchestrators. |
-| `group` | string? | The rubric the admin list files the agent under — the seeds use `assistants`, `sub-agents`, `utilities` and `reviewer`; absent means `general`. `reviewer` is the one group with a meaning: only agents filed there are offered as `responseReviewers` in the admin UI. |
-| `systemPrompt` | string | The agent's role and instructions. Supports template vars like `{{ current_date }}`. |
-| `icon` | string? | Optional name of the icon the admin UI shows with the agent. |
+| `id` | UUID | Stable identifier. Use a fresh UUID for a new agent; `definition.metadata.id` repeats it. |
+| `definition.name` | string | Unique agent name; referenced by `run_agent("<name>", …)`. |
+| `definition.description` | string | Short summary shown in lists and to orchestrators. |
+| `definition.instructions` | string | The agent's role and instructions. Supports template vars like `{{ current_date }}` ([prompt templates](./prompt-renderer.md)). |
+| `definition.modelSettings` | object | `model`: which [LLM config](./llm-config-json.md) to use (e.g. `agent-default`); optional `temperature`, `maxOutputTokens`, `reasoningEffort`, `extra`. |
+| `definition.maxRounds` | int | Max tool-loop rounds per turn; 10 when absent. When the cap hits, a note lands in the chat and the agent answers without tools. |
+| `definition.tools` | array | The tools this agent may call (see below). The delegation tools and `tool_search` are never listed here — the runtime adds them. |
+| `definition.metadata` | object | What a capability reads, under its key — see the table below. |
+| `group` | string? | The rubric the admin list files the agent under — the seeds use `assistants`, `sub-agents`, `utilities` and `reviewer`; absent means `general`. `reviewer` is the one group with a meaning: only agents filed there are offered as `reviewers` in the admin UI. |
+| `icon` | string? | The icon of the admin list. |
 | `welcomeMessage` | string? | Optional greeting shown when a session starts. |
-| `llmConfigName` | string | Which [LLM config](./llm-config-json.md) to use (e.g. `agent-default`). |
-| `maxIterations` | int | Max tool-loop rounds per turn (0 means the default of 10). When the cap hits, a note lands in the chat and the agent answers without tools. |
-| `status` | enum | `DRAFT`, `ACTIVE` (usable) or `DEPRECATED`. |
-| `memoryConfig` | object | Working-memory strategy (see below). |
-| `skills` | object? | Optional: `{ "mode": "SPECIFIC", "names": ["weekly-report", …] }` — which [skills](./skills.md) the agent may load. `mode` is `ALL` (the default, also when the field is absent: every skill the installation, the user and the project have), `SPECIFIC` (only `names`) or `NONE` (no `skill` tool, nothing about skills in the prompt). |
-| `callableAgents` | array | The agent's sub-agents: the agents this one may hand work to, by name; stored as `subAgents` of the definition. Naming any gives it `run_agent`, `run_agents` and `list_agents`; empty or absent, it calls no other agent. |
-| `callableByAgents` | boolean? | `false` for agents the runtime calls on its own (title generator, summarizers): no agent is offered them as a sub-agent and `run_agent` refuses them. Absent means `true`. |
-| `responseReviewers` | array | The agents the answer passes through before the user sees it, in order (e.g. `answer-relevance-checker`). Empty for none. The admin UI offers the agents in the `reviewer` group. |
-| `tools` | array | The tools this agent may call (see below). The delegation tools and `tool_search` are never listed here — the runtime adds them (see the table below). |
-| `createdAt` / `updatedAt` | timestamp | Bookkeeping. |
+| `status` | enum | `draft`, `active` (usable) or `deprecated`; `active` when absent. |
 
-### `memoryConfig`
+### `definition.metadata`
 
-Controls how the conversation is kept within the model's context window.
+| Key | Description |
+|-----|-------------|
+| `subAgents` | The agents this one may hand work to, by name. Naming any gives it `run_agent`, `run_agents` and `list_agents`; empty or absent, it calls no other agent. |
+| `callable` | `false` for agents the runtime calls on its own (title generator, summarizers): no agent is offered them as a sub-agent and `run_agent` refuses them. Absent means `true`. |
+| `reviewers` | The agents the answer passes through before the user sees it, in order (e.g. `answer-relevance-checker`). |
+| `skills` | Which [skills](./skills.md) the agent may load, by name: absent is every skill, `[]` none (no `skill` tool, nothing about skills in the prompt). |
+| `memory` | The working-memory setting — see [Memory](./memory.md#setting-reference). Absent, the agent runs with `compact`. A strategy, pruning or placement there is none of is refused when the file is read. |
 
-| Field | Description |
-|-------|-------------|
-| `kind` | One of `none`, `windowed` (the last `windowSize` messages), `summarizing_window`, `auto_compact` (summarize what no longer fits), `full` (keep everything). |
-| `compactAtRatio` | For `auto_compact`: the share of the model's context window the history may take (e.g. `0.8`). `summarizing_window` names it `maxConversationRatio`. |
-| `summaryPlacement` | Where the summary goes — `USER_MESSAGE` or `SYSTEM_PROMPT` (the default). |
-
-This is the flat shape; how each `kind` is read, and the `memory` setting of
-the stored shape, is on the [Memory](./memory.md#setting-reference) page.
-`toolResultEviction` becomes `toolResultPruning: after_turn`; other fields are not read. When
-`memoryConfig` is omitted the agent runs with the `compact` strategy.
-
-### `tools[]`
+### `definition.tools[]`
 
 Each entry grants the agent one tool.
 
 | Field | Description |
 |-------|-------------|
-| `id` | UUID for this tool binding. |
-| `agentDefinitionId` | The owning agent's `id`. Written in the seeds; not read. |
 | `name` | Tool name, e.g. `web_search`, `file_read`. `run_agent`, `run_agents`, `list_agents` and `tool_search` are dropped when the file is read. |
-| `description` | Shown to the model; can override the default description. |
-| `enabled` | `true` to make the tool callable (the default); an entry with `false` is dropped when the file is read. |
-| `overrides` | Optional per-agent config map for the tool, e.g. `{ "baseDir": "/tmp" }`. Which keys a tool accepts is shown in the Admin UI tool catalog. |
 | `deferred` | `true` keeps the tool out of the prompt until the agent finds it with `tool_search` — for large tool sets like MCP bundles. An agent gets `tool_search` as soon as one tool is deferred, and it finds only the deferred ones. Default `false`. |
-| `needsApproval` | `true` requires a human to approve every call before it runs (the turn waits for approval). Default `false`. |
-| `maxResultChars` | Optional. A longer result is handed to the model in [pages](./memory.md#related-how-much-of-a-tool-result-the-model-reads). |
+| `metadata.toolBindingId` | UUID for this tool binding. |
+| `metadata.description` | Shown to the model instead of the tool's own description. |
+| `metadata.needsApproval` | `true` requires a human to approve every call before it runs (the turn waits for approval). Default `false`. |
+| `metadata.maxResultChars` | The most characters of a result the model is sent. |
+| `metadata.overrides` | Per-agent config for the tool, e.g. `{ "baseDir": "/tmp" }`. Which keys a tool accepts is shown in the Admin UI tool catalog. |
 
 #### A tool under another name, with fixed and required parameters
 
@@ -112,9 +106,9 @@ them back with `tool()`, `fixedParameters()` and `requiredParameters()`.
 
 ```json
 { "name": "search_invoices",
-  "overrides": { "tool": "search_archive",
-                 "fixedParameters": { "collection": "invoices" },
-                 "requiredParameters": ["year"] } }
+  "metadata": { "overrides": { "tool": "search_archive",
+                               "fixedParameters": { "collection": "invoices" },
+                               "requiredParameters": ["year"] } } }
 ```
 
 `params` and `requiredParams`, the keys from before @mc.version@, are still read. The keys work the
@@ -123,78 +117,29 @@ same on every level, also for the tools a session brings of its own (`skill`, th
 ([Capabilities: tool bindings](./capabilities.md#tool-bindings)). Permission rules and remembered
 approvals name the tool, never the alias ([who may call a tool](./approvals.md#which-calls-ask)).
 
-## The stored form
+## The earlier flat form
 
-A file with a `definition` object is the stored `ManagedAgent`. The stores keep an agent this way,
-the Admin UI saves it this way, an export writes it, and `POST` and `PATCH /api/agents` take and
-answer it ([REST API](./rest-api.md#agents-and-sessions)). A file and the stores spell an enum value
-as Java does (`"status": "ACTIVE"`, `"source": "MANAGED"`); over REST it is in lower snake case
-(`"active"`, `"managed"`) and read in that spelling alone. The agent above in the stored form:
+A file without `definition` is read in the flat form the seeds had before @mc.version@: its fields
+side by side, under the names they had then. Every key below is still read; write new files in the
+form above.
 
-```json title="research-lead.json"
-{
-  "id": "00000002-0000-0000-0000-000000000025",
-  "definition": {
-    "name": "research-lead",
-    "description": "Research orchestrator. Breaks a question into sub-topics…",
-    "instructions": "You are a research lead. …",
-    "modelSettings": { "model": "agent-default", "temperature": null, "maxOutputTokens": null,
-                       "reasoningEffort": null, "extra": {} },
-    "tools": [
-      { "name": "todo_write", "deferred": false,
-        "metadata": { "toolBindingId": "00000003-0000-0000-0000-000000000250",
-                      "description": "Publishes the plan as a checklist.", "overrides": {} } }
-    ],
-    "maxRounds": 10,
-    "source": "MANAGED",
-    "file": null,
-    "metadata": {
-      "id": "00000002-0000-0000-0000-000000000025",
-      "memory": { "strategy": "compact", "maxConversationRatio": 0.8, "summaryPlacement": "user_message" },
-      "subAgents": ["web-researcher", "verifier"]
-    }
-  },
-  "group": "assistants",
-  "icon": "telescope",
-  "welcomeMessage": "Hi! I'm a research lead. Give me a research question…",
-  "status": "ACTIVE",
-  "createdAt": "2025-01-01T00:00:00Z",
-  "updatedAt": "2025-01-01T00:00:00Z",
-  "version": 0
-}
-```
+| Formerly (flat) | Now |
+|-----------------|-----|
+| `systemPrompt` | `definition.instructions` |
+| `llmConfigName` | `definition.modelSettings.model` |
+| `maxIterations` (0 = 10) | `definition.maxRounds` |
+| `callableAgents` | `definition.metadata.subAgents` |
+| `callableByAgents` | `definition.metadata.callable` |
+| `responseReviewers` | `definition.metadata.reviewers` |
+| `memoryConfig` (`kind` …) | `definition.metadata.memory` — how each `kind` is read: [Memory](./memory.md#memoryconfig-in-agent-files-of-the-flat-shape) |
+| `skills: {"mode": "all"}` / `"none"` / `"specific"` with `names` | `skills` absent / `[]` / the names |
+| `name`, `description` | `definition.name`, `definition.description` |
+| `tools[].id` | `tools[].metadata.toolBindingId` |
+| `tools[].description`, `needsApproval`, `maxResultChars`, `overrides` | the same keys under `tools[].metadata` |
+| `tools[].enabled: false` | the tool left out |
+| `tools[].agentDefinitionId`, `createdAt`, `updatedAt` | not needed |
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | UUID | The agent's id; `null` for an agent not stored yet. |
-| `definition` | object | What a session runs on (the rows below). |
-| `definition.name` | string | Required. Unique agent name. |
-| `definition.description` | string | When to use the agent. Default empty. |
-| `definition.instructions` | string | The flat form's `systemPrompt`. Default empty. |
-| `definition.modelSettings` | object | `model` is required: the name of an [LLM config](./llm-config-json.md), the flat form's `llmConfigName`. `temperature`, `maxOutputTokens`, `reasoningEffort` (`low`, `medium`, `high`) and `extra` (a map only one provider knows) are optional; `null` sets nothing. |
-| `definition.tools` | array | One entry per tool: `name`, `deferred` (default `false`) and `metadata`. `metadata` holds the rest of a flat [`tools[]`](#tools) entry: `toolBindingId` (the flat `id`), `description`, `overrides`, `needsApproval`, `maxResultChars`. An entry with `enabled: false` is not stored. |
-| `definition.maxRounds` | int | The flat form's `maxIterations`. A `POST` without it gets 20; a flat file without `maxIterations` is read as 10. |
-| `definition.source`, `definition.file` | enum, string? | Where the agent came from. Always `MANAGED` and `null` for a stored agent, whatever the file says. |
-| `definition.metadata` | object | What the plugins read (the table below). |
-| `group`, `icon`, `welcomeMessage` | string? | As in the flat form; `null` or absent for none. |
-| `status` | enum | `DRAFT`, `ACTIVE` or `DEPRECATED`. |
-| `createdAt` / `updatedAt` | timestamp? | Set by the store, in ISO-8601. |
-| `version` | long | Raised by every save. A `PATCH` names the version it was made from and is refused with `409` when the stored one is newer ([Concurrent edits](./rest-api.md#concurrent-edits)). |
-
-Each key of `definition.metadata` belongs to the plugin that reads it. An agent without the setting
-has no key.
-
-| Key | Type | Default | Read by |
-|-----|------|---------|---------|
-| `id` | string | set by the store | The agent's id again, for tools that keep something per agent (`memory_*`). |
-| `memory` | object | the `compact` strategy | `MemoryPlugin`: `strategy`, `maxConversationRatio`, `maxMessages`, `toolResultPruning`, `keepRecentToolResults`, `keepRecentToolTokens`, `summaryPlacement` — see [Memory](./memory.md#setting-reference). The flat form's `memoryConfig`. |
-| `maxResultChars` | int | 30,000 | `ToolResultPlugin`: how many characters of one tool result the model is shown at a time — see [Memory](./memory.md#related-how-much-of-a-tool-result-the-model-reads). |
-| `reviewers` | string[] | none | `ResponseReviewPlugin`: the flat form's `responseReviewers` — see [Capabilities](./capabilities.md#sub-agents-and-review). |
-| `subAgents` | string[] | none | The flat form's `callableAgents` — see [Sub-agents](./sub-agents.md). |
-| `skills` | string[] | absent: every skill | The names of the [skills](./skills.md) the agent may load; `[]` is none. The flat form's `{"mode": …}` object is not stored: `ALL` is no key, `NONE` is `[]`, `SPECIFIC` is the names. |
-| `callable` | boolean | `true` | `false` keeps other agents from calling this one; the flat form's `callableByAgents`. |
-| `voice` | object | none | `speechToText`, `textToSpeech` (names of LLM configs), `greeting` and `answerQuestionByVoice` — see [Voice](./voice.md#per-agent). |
-| `uploadIndexing` | string | none | `SEARCH_INDEX` adds files uploaded to the agent's chats to the session's vector store — see [Images and documents](./images-and-documents.md#how-the-agent-learns-about-an-attachment). |
+`status`, `skills.mode`, `memoryConfig.kind` and `summaryPlacement` are read in any case there too.
 
 :::tip Editing in the UI
 You don't have to hand-edit JSON — the [Admin UI → Agents](./admin-ui/agents.md)

@@ -23,6 +23,7 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.out.ChildSessionFactory;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -124,7 +125,7 @@ final class DelegatedCallDispatcher {
             return accepted.isEmpty()
                     ? Optional.of(new ToolOutput.Completed(result(names, sessionNames, Set.copyOf(steered), List.of()), false))
                     : Optional.empty();
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NotFoundException e) {
             return Optional.of(new ToolOutput.Completed("Error: " + e.getMessage(), true));
         }
     }

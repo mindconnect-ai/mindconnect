@@ -52,7 +52,7 @@ public final class PersistentChannels<E> implements AutoCloseable {
         if ((!byAge && !byCount) || sweeper != null) {
             return this;
         }
-        sweeper = Thread.ofVirtual().name("channel-retention").start(() -> {
+        sweeper = Thread.ofVirtual().name("channel-retention").inheritInheritableThreadLocals(false).start(() -> {
             while (open) {
                 try {
                     Thread.sleep(interval);

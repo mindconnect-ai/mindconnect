@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.service.session;
 
 import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ApiError;
@@ -54,8 +53,8 @@ public class RunningTurnApiService {
         return runtime.turnService().getOpenInterruptions(existing(sessionId));
     }
 
-    public AnswerDelivery answerInterruption(SessionId sessionId, String interruptionId, Map<String, Object> answer) {
-        InterruptionAnswer given = InterruptionAnswer.of(interruptionId, answer);
+    public AnswerDelivery answerInterruption(SessionId sessionId, String interruptionId, AnswerInterruptionRequest answer) {
+        InterruptionAnswer given = answer.toAnswer(interruptionId);
         return refuseAnswerOfWrongKind(runtime.turnService().submitResume(existing(sessionId), List.of(given)), given);
     }
 

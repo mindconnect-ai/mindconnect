@@ -39,6 +39,18 @@ public final class PgNamespaceDocuments implements NamespaceDocuments {
     }
 
     @Override
+    public Map<String, ObjectNode> all() {
+        Map<String, ObjectNode> found = new LinkedHashMap<>();
+        if (!Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "mc_namespace"))) {
+            return found;
+        }
+        sql.query("SELECT id, doc::text AS doc FROM mc_namespace ORDER BY id",
+                row -> Map.entry(row.string("id"), object(row.string("doc"))))
+                .forEach(entry -> found.put(entry.getKey(), entry.getValue()));
+        return found;
+    }
+
+    @Override
     public void replace(String id, ObjectNode document) {
         sql.update("UPDATE mc_namespace SET doc = ? WHERE id = ?", Jsonb.of(document.toString()), id);
     }

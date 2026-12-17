@@ -36,6 +36,7 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import java.time.Instant;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -178,9 +179,9 @@ class SessionForkTest {
                 Instant.now());
 
         assertThatThrownBy(() -> runtime.sessionService().createSession(SessionSpec.forkOf(gone)))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("no-such-session");
         assertThatThrownBy(() -> runtime.sessionService().createSession(SessionSpec.forkOf(gone).childOf(gone.id())))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-session");
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("no-such-session");
     }
 
     @Test

@@ -22,7 +22,7 @@ import java.util.Map;
  * section you need.
  */
 public final class ReadDocumentSectionTool implements Tool {
-    public static final String NAME = "read_document_section";
+    public static final String NAME = "document_section_read";
 
 
     private static final Logger log = LoggerFactory.getLogger(ReadDocumentSectionTool.class);
@@ -113,7 +113,7 @@ public final class ReadDocumentSectionTool implements Tool {
                     : section.title();
             return "## " + heading + "\n\n" + section.content();
         } catch (Exception e) {
-            log.warn("read_document_section: failed to parse {}: {}", relative, e.getMessage());
+            log.warn("document_section_read: failed to parse {}: {}", relative, e.getMessage());
             return "Error: could not parse document: " + e.getMessage();
         }
     }

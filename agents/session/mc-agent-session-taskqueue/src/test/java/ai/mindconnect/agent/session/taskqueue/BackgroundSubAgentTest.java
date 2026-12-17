@@ -10,7 +10,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
@@ -28,9 +27,9 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -80,11 +79,10 @@ class BackgroundSubAgentTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            requests.add(request);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            requests.add(request.prompt());
             Deque<TurnMessage> script = scripts.entrySet().stream()
-                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .filter(entry -> request.prompt().instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
                     Usage.of(100, 10));

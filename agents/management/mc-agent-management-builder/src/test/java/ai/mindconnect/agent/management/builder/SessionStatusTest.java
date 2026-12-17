@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -21,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -35,7 +35,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.session.domain.Session;
@@ -65,14 +64,13 @@ class SessionStatusTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request,
-                                          TurnEventListener events, BooleanSupplier cancelRequested) {
-            if (requestId.value().startsWith("session-title")) {
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            if (request.turnId().value().startsWith("session-title")) {
                 return LlmAnswer.of(List.of(TurnMessage.assistant("A title")), Usage.of(1, 1));
             }
-            prompts.add(request);
+            prompts.add(request.prompt());
             Deque<TurnMessage> script = scripts.entrySet().stream()
-                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .filter(entry -> request.prompt().instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()),
                     Usage.of(10, 1));

@@ -82,7 +82,7 @@ public class AdminChatConnectionSource implements ChatConnectionSource {
             if (last != null && last.plus(RECHECK_AFTER).isAfter(now)) continue;
             if (service.findConnectionTester(connection.provider()).isEmpty()) continue;
             tested.put(connection.id(), now);
-            // A thread does not inherit the request's scope: the test is handed it.
+            // The test runs in the scope of the request that asks for it, handed over explicitly.
             running.add(CompletableFuture.runAsync(
                     () -> scope.runIn(caller, () -> service.test(user, connection.id())), testRunner));
         }

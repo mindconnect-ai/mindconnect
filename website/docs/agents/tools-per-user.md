@@ -134,45 +134,46 @@ A connection key is personal: pin it only in an agent that belongs to one person
 
 ## Who the tool works for, and in which time zone
 
-`create(ToolBinding, Optional<ToolCallScope> caller)` runs for every call, so a tool keeps what it
-needs from the caller (user, session, agent, directories) and never asks the thread. A tool that
+`create(ToolRequest)` runs for every call, so a tool keeps what it
+needs from the caller (`request.caller()`: user, session, agent, directories) and never asks the thread. A tool that
 shows local times asks for the user's zone, never `ZoneId.systemDefault()` (excerpt from
 `CurrentDateTimeToolFactory`):
 
 ```java
 @Override public void bind(ToolEnvironment env) { this.userTimeZone = UserTimeZone.of(env); }
 
-@Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+@Override public Optional<Tool> create(ToolRequest request) {
     UserTimeZone resolver = userTimeZone;
-    return new CurrentDateTimeTool(Clock.systemUTC(),
-            () -> resolver.zoneOf(caller.flatMap(ToolCallScope::userId).orElse(null)));
+    return Optional.of(new CurrentDateTimeTool(Clock.systemUTC(),
+            () -> resolver.zoneOf(request.caller().flatMap(ToolCallScope::userId).orElse(null))));
 }
 ```
 
 The caller is empty where nobody calls in particular (a bare loop, the catalog reading a
-description); a tool that needs a user then says so in its result, or its
-`MultiToolProvider` returns `Optional.empty()` from `create` and it is not offered. Where the zone comes from is in
+description); a tool that needs a user then says so in its result, or its provider returns
+`Optional.empty()` and it is not offered. Where the zone comes from is in
 [the user's time zone](./prompt-renderer.md#the-users-time-zone). A tool that has to ask a person
 returns `ToolOutput.interrupt(…)` ([Approvals and questions](./approvals.md#tools-that-need-an-approval));
 one that hands the call to other agents returns `ToolOutput.delegate(new AgentTask(agent, task))`.
 
-## Many tools from one source: `MultiToolProvider`
+## Many tools from one source
 
-A `ToolFactory` serves one tool name. A source of several tools — an MCP bundle sharing one
-connection, or one tool per stored workflow — implements `MultiToolProvider` instead (excerpt):
+A `ToolProvider` serves one tool name or several. A source of several tools — an MCP bundle
+sharing one connection, or one tool per stored workflow — names them all (excerpt):
 
 ```java
-public interface MultiToolProvider {
+public interface ToolProvider {
     Set<String> toolNames();
-    default String group() { return ToolFactory.DEFAULT_GROUP; }
+    default String group() { return ToolProvider.DEFAULT_GROUP; }
+    default Optional<String> subgroup(String toolName) { return Optional.empty(); }
     default void bind(ToolEnvironment env) {}
     default boolean isAvailable() { return true; }
-    Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller);
+    Optional<Tool> create(ToolRequest request);   // request.toolName() says which
 }
 ```
 
-It registers in `META-INF/services/ai.mindconnect.agent.tool.port.out.MultiToolProvider` and has
-the same lifecycle as a factory. What differs:
+It registers in `META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider` like a
+provider of one tool. What to keep in mind:
 
 - `toolNames()` and `isAvailable()` are asked on every lookup, so read the source there and keep
   them cheap (no network). `isAvailable() == false`, or an exception from it, hides the whole bundle.

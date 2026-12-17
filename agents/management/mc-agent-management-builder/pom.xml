@@ -89,7 +89,7 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-toolregistry</artifactId>
         </dependency>
-        <!-- registryTool(Tool...) hands each tool to the registry as a ToolFactory. -->
+        <!-- registryTool(Tool...) hands each tool to the registry as a ToolProvider. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
@@ -182,6 +182,17 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-scripted-model</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- StoredEnumSpellingTest: the enums of registry indexes and extension manifests. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-registry-api</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-api</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

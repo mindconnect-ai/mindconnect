@@ -30,11 +30,15 @@ It is a **library** (a plain `jar`), not a server. The main ports:
   audio (`LlmSpeechResult`), aliases followed. Used by
   [voice conversations](./voice.md).
 - **`LlmChatModel`** (out-port) — the connection to one provider; an
-  `LlmModelBundle` hands out one per provider it serves, by the provider's id.
+  `LlmModelBundle` hands out one per provider it serves, by the provider's id
+  (`chatModels()`), and the same for the other kinds: `embeddingModels()`,
+  `transcriptionModels()`, `speechModels()`. A config goes to the model its provider's id names.
   A model is called with an `LlmModelEndpoint` (base URL and key) and an
   `LlmChatModelRequest` whose values are all resolved; it never sees a config.
 - **`LlmTranscriptionModel`**, **`LlmSpeechModel`** and **`LlmEmbeddingModel`**
-  (out-ports) — the same for speech-to-text, text-to-speech and embeddings.
+  (out-ports) — the same for speech-to-text, text-to-speech and embeddings, each
+  called with an endpoint and its own request (`LlmTranscriptionModelRequest`,
+  `LlmSpeechModelRequest`, `LlmEmbeddingModelRequest`).
   `OpenAiTranscriptionModel` calls the OpenAI-compatible
   `/v1/audio/transcriptions` endpoint, which OpenAI, Groq and a local Whisper
   server all speak; `OpenAiSpeechModel` calls `/v1/audio/speech`.
@@ -131,9 +135,10 @@ endpoint, so a config may leave `baseUrl` out. AssemblyAI is no OpenAI-compatibl
 `AssemblyAiPreRecordedTranscriptionModel` (every other model) and `AssemblyAiSpeechModel` (text to
 speech) live in `mc-llm-model-assemblyai`, and its host follows the interface, so the provider has no
 default base URL. Its `AssemblyAiModelBundle` serves them for that provider alone
-(`LlmModelBundle.transcriptionModelByProvider()`, `speechModelByProvider()`); the gateway sends a
-speech-to-text or text-to-speech config of `ASSEMBLYAI` there and every other one to the OpenAI-compatible
-model.
+(`LlmModelBundle.transcriptionModels()`, `speechModels()`); the gateway sends a
+speech-to-text or text-to-speech config of `ASSEMBLYAI` there, and one of any of our other providers to the
+OpenAI-compatible model the standard bundle keys under each of them. A provider of one's own gets an embedding,
+transcription or speech model only from a bundle that names it.
 The Spring apps take the bundle beside our standard models; with `LlmGatewayBuilder`, add
 `.modelBundle(AssemblyAiModelBundle.create())`. Everything but OpenAI, Anthropic,
 Azure OpenAI and Gemini is served by the OpenAI-compatible chat model, which the apps
@@ -177,7 +182,7 @@ You don't compose them by hand: `DefaultLlmChatGateway` wraps every call as
 
 ## Configuration
 
-A chat model is selected per agent through its `llmConfigName`, which points at an
+A chat model is selected per agent through its `modelSettings.model`, which points at an
 [LLM config](./llm-config-json.md). Switching model or provider — Claude to
 GPT to a local LM Studio model — is a config change, never a code change. See
 the [LLM configs reference](./llm-configs-reference.md) for every field.

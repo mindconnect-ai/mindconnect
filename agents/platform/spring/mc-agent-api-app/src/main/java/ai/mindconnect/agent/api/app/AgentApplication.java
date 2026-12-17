@@ -34,8 +34,8 @@ public class AgentApplication {
     }
 
     /**
-     * This server writes its JSON indented; the runtime builds the mapper, dates as ISO text, and Spring's
-     * ObjectMapper is that one.
+     * This server writes its JSON indented; the runtime builds the mapper, dates as ISO text, and the REST API
+     * writes with it.
      */
     @Bean
     JsonMapperCustomizer jsonMapperCustomizer() {

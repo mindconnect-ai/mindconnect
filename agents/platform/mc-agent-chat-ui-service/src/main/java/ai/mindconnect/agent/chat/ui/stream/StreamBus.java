@@ -5,6 +5,8 @@ import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.ui.endpoint.UiEventSink;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -17,6 +19,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * the live feed — kept per subscriber on a {@link Channel} and dropped once the page's sink is closed.
  */
 public final class StreamBus {
+
+    private static final Logger log = LoggerFactory.getLogger(StreamBus.class);
 
     public static final int BUFFER_SIZE = ChannelRegistry.DEFAULT_BUFFER;
 
@@ -100,7 +104,7 @@ public final class StreamBus {
             try {
                 sink.heartbeat();
             } catch (RuntimeException e) {
-                detach(sink);
+                end(sink, e);
             }
         }
     }
@@ -117,12 +121,24 @@ public final class StreamBus {
         subscriptions.clear();
     }
 
-    private static boolean sendTo(UiEventSink sink, Event event) {
+    private boolean sendTo(UiEventSink sink, Event event) {
         try {
             sink.send(event.name(), event.seq(), event.data());
             return true;
-        } catch (RuntimeException clientGone) {
+        } catch (RuntimeException e) {
+            end(sink, e);
             return false;
+        }
+    }
+
+    /** A page the bus failed for: closed, so the browser sees the stream end (a sink that lost its client does not throw). */
+    private void end(UiEventSink sink, RuntimeException failure) {
+        log.warn("Chat stream ended after a failure: {}", failure.toString(), failure);
+        detach(sink);
+        try {
+            sink.close();
+        } catch (RuntimeException alreadyGone) {
+            // nothing left to end
         }
     }
 }

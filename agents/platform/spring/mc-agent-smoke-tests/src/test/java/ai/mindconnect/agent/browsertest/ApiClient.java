@@ -126,7 +126,7 @@ final class ApiClient {
 
     /** @return the status: 204 a turn was told to stop, 404 none ran */
     int stop(String sessionId) {
-        return status("DELETE", "/api/sessions/" + sessionId + "/chat");
+        return status("POST", "/api/sessions/" + sessionId + "/cancel");
     }
 
     int deleteMessages(String sessionId, long fromSeq, long toSeq) {

@@ -46,9 +46,9 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -81,6 +81,7 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -115,11 +116,10 @@ class InterruptionMessageTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            requests.add(request);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            requests.add(request.prompt());
             Deque<TurnMessage> script = scripts.entrySet().stream()
-                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .filter(entry -> request.prompt().instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
                     Usage.of(100, 10));
@@ -851,17 +851,17 @@ class InterruptionMessageTest {
 
         Subscription following = turns.listen(turnId, new TurnListener() {
             @Override
-            public void listening(TurnId listened, Subscription place) {
+            public void onListening(TurnId listened, Subscription place) {
                 told.add("listening " + listened.equals(turnId));
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ends.add(turn);
             }
         });
@@ -880,7 +880,7 @@ class InterruptionMessageTest {
         assertThat(ends).singleElement().satisfies(ended -> assertThat(ended.text()).isEqualTo("Done."));
         following.close();
         assertThatThrownBy(() -> turns.listen(TurnId.of("no-such-turn"), TurnListener.NOBODY))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test

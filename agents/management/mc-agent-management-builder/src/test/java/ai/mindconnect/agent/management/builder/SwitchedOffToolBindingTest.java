@@ -1,36 +1,35 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.service.ForwardingToolRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -57,6 +56,8 @@ class SwitchedOffToolBindingTest {
             .withToolBindings(ToolBinding.of("lookup"), shaping("bash"));
 
     private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
+    /** What the model answers first, before it answers "Done.". */
+    private final java.util.Queue<TurnMessage> script = new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final Tool lookup = Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found");
 
     @Test
@@ -112,10 +113,30 @@ class SwitchedOffToolBindingTest {
         }
     }
 
+    @Test
+    void a_call_in_the_history_of_a_tool_that_was_renamed_since_leaves_the_next_turns_running() {
+        AgentDefinition analyst = AgentDefinition.of("document-analyst", "any")
+                .withDescription("Reads.")
+                .withInstructions("You read.")
+                .withToolBindings(ToolBinding.of("lookup"), ToolBinding.of("read_document"));
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "read_document", java.util.Map.of("path", "a.pdf")))));
+        try (SessionRuntime runtime = runtime(registry(lookup), analyst)) {
+            Session session = runtime.sessionService().createSession(SessionSpec.of(analyst));
+
+            assertThat(runtime.turnService().run(TurnRequest.text(session.id(), "Read it.")).failure()).isEmpty();
+            Turn next = runtime.turnService().run(TurnRequest.text(session.id(), "And now?"));
+
+            assertThat(next.failure()).isEmpty();
+            assertThat(next.outcome().orElseThrow().text()).isEqualTo("Done.");
+            assertThat(prompts.getLast().history()).anySatisfy(message -> assertThat(message.toolCalls())
+                    .extracting(ToolCall::toolName).containsExactly("read_document"));
+        }
+    }
+
     private static PluginRegistry registry(Tool... tools) {
         PluginRegistry registry = new DefaultPluginRegistry();
         for (Tool tool : tools) {
-            registry.contribute(ToolFactory.class, ToolFactory.of(tool));
+            registry.contribute(ToolProvider.class, ToolProvider.of(tool));
         }
         return registry;
     }
@@ -140,10 +161,10 @@ class SwitchedOffToolBindingTest {
     /** Answers at once; keeps what it was offered. */
     private final class AnsweringModel implements ModelGateway {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            prompts.add(prompt);
-            return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
+        public LlmAnswer ask(ModelRequest request) {
+            prompts.add(request.prompt());
+            TurnMessage scripted = script.poll();
+            return LlmAnswer.of(List.of(scripted == null ? TurnMessage.assistant("Done.") : scripted), Usage.of(1, 1));
         }
 
         @Override

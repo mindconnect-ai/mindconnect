@@ -1,12 +1,11 @@
 package ai.mindconnect.calendar.caldav;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.calendar.domain.UserCalendar;
 
 import java.time.ZoneId;
@@ -21,7 +20,7 @@ import java.util.Set;
  * account at once ({@code mc-agent-tools-calendar}). A provider with no tool
  * names still declares its connection, which is what puts the card there.
  */
-public class CalDavConnectionProvider implements MultiToolProvider {
+public class CalDavConnectionProvider implements ToolProvider {
 
     private final CalDavClient dav = new CalDavClient();
 
@@ -57,7 +56,7 @@ public class CalDavConnectionProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(ToolRequest request) {
         return Optional.empty();
     }
 }

@@ -169,7 +169,7 @@ public final class ChatStreamPublisher {
             drawing.join(turn.getMessages());
             Turn standing = turn.getTurn();
             if (standing.waitsForAnswer()) {
-                drawing.waiting(standing);
+                drawing.onWaiting(standing);
             }
         } else {
             drawing.begin();

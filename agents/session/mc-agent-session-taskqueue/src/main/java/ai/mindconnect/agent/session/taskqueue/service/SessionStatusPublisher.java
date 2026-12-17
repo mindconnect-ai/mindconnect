@@ -52,7 +52,7 @@ final class SessionStatusPublisher implements SessionListener, TaskListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         switch (event.event()) {
             // The model is asked once in every round of every turn: a tree already busy stays busy,
             // so its status is only read anew when it was something else — a turn that begins, a
@@ -69,7 +69,7 @@ final class SessionStatusPublisher implements SessionListener, TaskListener {
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         if (event instanceof SessionLifecycleEvent.Deleted deleted) {
             told.remove(key(deleted.sessionId()));
         }

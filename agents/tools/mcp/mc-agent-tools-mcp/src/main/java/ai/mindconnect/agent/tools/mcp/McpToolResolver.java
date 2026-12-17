@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.mcp;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -81,7 +82,7 @@ public final class McpToolResolver implements ToolResolver, AutoCloseable {
     @Override
     public Optional<Tool> resolve(String name) {
         if (!provider.toolNames().contains(name)) return Optional.empty();
-        return provider.create(name, ToolBinding.of(name), Optional.empty());
+        return provider.create(ToolRequest.of(ToolBinding.of(name)));
     }
 
     /** Releases the tools' connections, then closes the gateway and its connections, each even when one fails. */

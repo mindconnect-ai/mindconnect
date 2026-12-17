@@ -186,10 +186,10 @@ class AccessCheckedAgentManagementTest {
         assertCode(() -> as(BEN, () -> checked.update(secret.id(), secret.version(), stored -> stored)), "NOT_FOUND");
         assertCode(() -> as(BEN, () -> checked.update(secret.id(), stored -> stored)), "NOT_FOUND");
         assertCode(() -> as(BEN, () -> checked.copy(secret.id())), "NOT_FOUND");
-        as(BEN, () -> {
+        assertCode(() -> as(BEN, () -> {
             checked.delete(secret.id());
             return null;
-        });
+        }), "NOT_FOUND");
         assertThat(raw.findAgentById(secret.id())).as("not deleted, and nothing told").isPresent();
     }
 

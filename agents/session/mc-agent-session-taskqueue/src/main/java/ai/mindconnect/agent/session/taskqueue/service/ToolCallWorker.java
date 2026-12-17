@@ -158,7 +158,7 @@ final class ToolCallWorker implements TaskWorker {
             return STOPPED;
         }
         execution.taskContext().updateState(Map.of(ASKS, true));
-        toolCallListener.asked(execution.caller().turnId(), execution.caller().session().id(), execution.call(), question);
+        toolCallListener.onAsked(execution.caller().turnId(), execution.caller().session().id(), execution.call(), question);
         // The question as it is kept, which its time limit is named by and the answer is written onto.
         return TurnHistory.lastInterruption(
                         sessionStore.findMessages(execution.caller().session().id(), execution.caller().turnId()),
@@ -189,7 +189,7 @@ final class ToolCallWorker implements TaskWorker {
         if (execution.taskContext().cancelRequested()) {
             return STOPPED;
         }
-        toolCallListener.ended(execution.caller().turnId(), execution.caller().session().id(), execution.call(), output,
+        toolCallListener.onEnded(execution.caller().turnId(), execution.caller().session().id(), execution.call(), output,
                 ran);
         return ended(output.failed());
     }

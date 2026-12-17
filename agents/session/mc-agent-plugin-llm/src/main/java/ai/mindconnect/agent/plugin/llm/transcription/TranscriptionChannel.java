@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.plugin.llm.transcription;
 
 import java.time.Duration;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 
 import ai.mindconnect.channel.ChannelRegistry;
 import ai.mindconnect.channel.Subscription;
@@ -23,9 +23,12 @@ final class TranscriptionChannel {
         channelRegistry.<TranscriptionEvent>channel(Transcription.channelId(taskId)).publish(event);
     }
 
-    /** The job's events after {@code afterSeq}, from the buffer first, then live, until the subscription is closed. */
-    Subscription subscribe(String taskId, long afterSeq, Consumer<TranscriptionEvent> consumer) {
+    /**
+     * The job's events after {@code afterSeq}, each with its sequence number, from the buffer first, then live, until
+     * the subscription is closed.
+     */
+    Subscription subscribe(String taskId, long afterSeq, ObjLongConsumer<TranscriptionEvent> consumer) {
         return channelRegistry.<TranscriptionEvent>channel(Transcription.channelId(taskId))
-                .subscribe(afterSeq, event -> consumer.accept(event.value()));
+                .subscribe(afterSeq, event -> consumer.accept(event.value(), event.seq()));
     }
 }

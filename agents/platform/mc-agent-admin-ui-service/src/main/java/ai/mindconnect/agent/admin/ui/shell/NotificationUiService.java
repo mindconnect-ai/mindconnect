@@ -6,7 +6,7 @@ import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPost;
@@ -32,7 +32,7 @@ public class NotificationUiService {
     }
 
     private NotificationService notificationsOrNotFound() {
-        return notificationService().orElseThrow(() -> DomainException.notFound("Notifications", "panel"));
+        return notificationService().orElseThrow(() -> NotFoundException.of("Notifications", "panel"));
     }
 
     @UiGet

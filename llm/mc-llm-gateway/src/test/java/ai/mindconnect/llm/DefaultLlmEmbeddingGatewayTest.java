@@ -36,11 +36,11 @@ class DefaultLlmEmbeddingGatewayTest {
     @BeforeEach
     void setUp() {
         repository = new InMemoryLlmConfigRepository(TenantScope.local());
-        LlmEmbeddingModel model = (endpoint, name, texts) -> {
-            models.add(name);
-            return texts.stream().map(text -> new float[] {1f}).toList();
+        LlmEmbeddingModel model = (endpoint, request) -> {
+            models.add(request.model());
+            return request.texts().stream().map(text -> new float[] {1f}).toList();
         };
-        gateway = new DefaultLlmEmbeddingGateway(repository, model,
+        gateway = new DefaultLlmEmbeddingGateway(repository, DefaultLlmSpeechGatewayTest.forEveryProvider(model),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 

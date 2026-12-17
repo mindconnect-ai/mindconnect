@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import java.util.Optional;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -74,7 +75,7 @@ class RunWorkflowToolTest {
         ToolCallScope scope = ToolCallScope.ofSession(UserId.of("u"), SessionId.of("s"), ai.mindconnect.agent.loop.domain.SessionDirectories.of(project));
         RunWorkflowToolFactory factory = new RunWorkflowToolFactory();
         factory.bind(MapToolEnvironment.builder().service(JsonMapperFactory.class, new JsonMapperFactory(List.of())).build());
-        return factory.create(binding, Optional.of(scope));
+        return factory.create(new ToolRequest(binding, Optional.of(scope))).orElseThrow();
     }
 
     private String run(Tool tool, String workflow, Map<String, Object> input) {

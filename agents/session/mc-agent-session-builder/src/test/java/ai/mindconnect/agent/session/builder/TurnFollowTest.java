@@ -13,7 +13,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.AfterEach;
@@ -25,7 +24,6 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -34,8 +32,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -51,6 +49,7 @@ import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -90,10 +89,9 @@ class TurnFollowTest {
     private final Map<String, Deque<Supplier<TurnMessage>>> scripts = new ConcurrentHashMap<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            String agent = request.instructions().startsWith(LEADS) ? LEADS
-                    : request.instructions().startsWith(MANAGES) ? MANAGES : OPERATES;
+        public LlmAnswer ask(ModelRequest request) {
+            String agent = request.prompt().instructions().startsWith(LEADS) ? LEADS
+                    : request.prompt().instructions().startsWith(MANAGES) ? MANAGES : OPERATES;
             Supplier<TurnMessage> next;
             synchronized (scripts) {
                 Deque<Supplier<TurnMessage>> script = scripts.getOrDefault(agent, new ArrayDeque<>());
@@ -193,8 +191,8 @@ class TurnFollowTest {
         });
         SessionRecording tree = new SessionRecording() {
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 operatorAsked.complete(null);
             }
         };
@@ -265,17 +263,17 @@ class TurnFollowTest {
 
         TurnId turnId = turnService.submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
-            public void listening(TurnId heard, Subscription place) {
+            public void onListening(TurnId heard, Subscription place) {
                 told.add("listening " + heard.value());
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 endTold.add(turn);
             }
         });
@@ -289,11 +287,11 @@ class TurnFollowTest {
     private static TurnListener waitsTo(BlockingQueue<Turn> waits) {
         return new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
             }
 
             @Override
-            public void waiting(Turn turn) {
+            public void onWaiting(Turn turn) {
                 waits.add(turn);
             }
         };
@@ -455,7 +453,7 @@ class TurnFollowTest {
         open();
 
         assertThatThrownBy(() -> turnService.awaitStandstill(TurnId.of("unknown")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -467,14 +465,14 @@ class TurnFollowTest {
         BlockingQueue<Turn> endTold = new LinkedBlockingQueue<>();
         SessionRecording heard = new SessionRecording() {
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 waitTold.add(turn);
             }
 
             @Override
-            public void ended(Turn turn) {
-                super.ended(turn);
+            public void onEnded(Turn turn) {
+                super.onEnded(turn);
                 endTold.add(turn);
             }
         };
@@ -504,13 +502,13 @@ class TurnFollowTest {
         AtomicReference<Subscription> place = new AtomicReference<>();
         SessionRecording heard = new SessionRecording() {
             @Override
-            public void listening(TurnId turnId, Subscription given) {
+            public void onListening(TurnId turnId, Subscription given) {
                 place.set(given);
             }
 
             @Override
-            public void waiting(Turn turn) {
-                super.waiting(turn);
+            public void onWaiting(Turn turn) {
+                super.onWaiting(turn);
                 waitTold.add(turn);
             }
         };
@@ -539,12 +537,12 @@ class TurnFollowTest {
         BlockingQueue<Turn> ends = new LinkedBlockingQueue<>();
         runtime.turnService().submit(TurnRequest.text(session.id(), "Hi"), new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 heard.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ends.add(turn);
             }
         });

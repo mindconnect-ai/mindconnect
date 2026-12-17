@@ -1,12 +1,11 @@
 package ai.mindconnect.mail.imap;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 
 import java.util.Optional;
 import java.util.Set;
@@ -16,7 +15,7 @@ import java.util.Set;
  * the {@code mail_*} tools live in mc-agent-tools-mail. A provider with no tool
  * names still declares its connection, which puts the card on every profile.
  */
-public class MailboxConnectionProvider implements MultiToolProvider {
+public class MailboxConnectionProvider implements ToolProvider {
 
     /** The group the card is filed under. */
     static final String GROUP = "email";
@@ -40,7 +39,7 @@ public class MailboxConnectionProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
+    public Optional<Tool> create(ToolRequest request) {
         return Optional.empty();
     }
 }

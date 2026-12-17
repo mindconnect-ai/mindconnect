@@ -116,6 +116,21 @@ A file adapter picks the namespace's directory, and a memory adapter keeps a sep
 namespace. The scope is bound per request and per queued task. Nothing above the repositories names
 a namespace. More in [Many users and namespaces](../many-users.md).
 
+## How an enum is spelled
+
+The stores write their records with the runtime's `ObjectMapper`, and an enum in a stored document is
+its constant name: a managed agent is `"status": "ACTIVE"`, a task `"status": "QUEUED"`. An enum is its
+wire name instead only when it says so with `@JsonByWireName` (`mc-common`) and has a public
+`wireName()` and a public static `fromWire(String)`: `IndexKind` (`"pgvector"`), `EntityType`
+(`"calendar-event"`), `RegistryItemType` (`"llm-config"`) and `ExtensionRuntime` (`"jar"`). The two
+methods alone change nothing, so adding `fromWire` to an enum never changes what is stored. A change of
+spelling needs a [migration](./migrations.md); `StoredEnumSpellingTest` holds every enum of a stored
+document to its spelling.
+
+One enum is spelled two ways: the type of a user memory entry is `"type": "USER"` in the JSON of
+`mc_user_memory`, and `type: user` in the front matter of the Markdown file the file store writes.
+Each store reads its own spelling.
+
 ## Next
 
 - [Choosing where data is stored](./index.md): the guide.

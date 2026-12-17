@@ -22,8 +22,9 @@ import java.util.Optional;
  * <p>How a turn left is what the loop returns, not an event: a caller that
  * keeps turns knows more about their end than the loop does.
  *
- * <p>A closed family, so a {@code switch} over it needs no {@code default}:
- * the records here and the two {@link TurnInterruptionEvent}s.
+ * <p>The family: the records here and the two {@link TurnInterruptionEvent}s. It may grow
+ * in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface TurnStreamEvent extends StreamEvent
         permits TurnStreamEvent.AskingLlm, TurnStreamEvent.TextDelta, TurnStreamEvent.Thinking,

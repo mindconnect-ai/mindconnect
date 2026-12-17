@@ -66,15 +66,15 @@ class StoredSubAgentConversationTest {
             List<Turn> waits = new CopyOnWriteArrayList<>();
             sessions.sessionService().listen(lead.id(), new SessionListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                 }
 
                 @Override
-                public void session(SessionLifecycleEvent event) {
+                public void onEvent(SessionLifecycleEvent event) {
                 }
 
                 @Override
-                public void waiting(Turn turn) {
+                public void onWaiting(Turn turn) {
                     waits.add(turn);
                 }
             });

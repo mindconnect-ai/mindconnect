@@ -71,7 +71,7 @@ public interface SessionAttachmentService {
      * Stores the content as the current user's file and attaches it ({@link #attach}): an upload of the chat and
      * of the REST API alike.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     AttachResult upload(SessionId sessionId, String name, String contentType, InputStream content, Indexing indexing)
             throws IOException;
@@ -81,7 +81,7 @@ public interface SessionAttachmentService {
      * failure comes back as the result and is logged.
      *
      * @return empty for a file that does not exist or the current user may not read
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     Optional<AttachResult> attach(SessionId sessionId, FileId fileId, Indexing indexing);
 
@@ -89,14 +89,14 @@ public interface SessionAttachmentService {
      * Detaches the file of that name. The chunks of a stored file stay in the index for the other chats and stores
      * that list it; the original in the file store is untouched.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     void detach(SessionId sessionId, String name);
 
     /**
      * The searchable chunks of the session's indexed files, by the attached file's id; empty when none is indexed.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     Map<String, Long> getIndexedChunks(SessionId sessionId);
 
@@ -104,7 +104,7 @@ public interface SessionAttachmentService {
      * A stored file the session refers to, as an attachment or in a message.
      *
      * @return empty for a file the session does not refer to or that is gone
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
     Optional<StoredFile> findFile(SessionId sessionId, FileId fileId);
 
@@ -112,7 +112,7 @@ public interface SessionAttachmentService {
      * The content of a stored file the session refers to ({@link #findFile}); the caller closes it.
      *
      * @throws java.nio.file.NoSuchFileException for a file the session does not refer to or that is gone
-     * @throws IllegalArgumentException          if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException          if there is no such session
      */
     InputStream getContent(SessionId sessionId, FileId fileId) throws IOException;
 }

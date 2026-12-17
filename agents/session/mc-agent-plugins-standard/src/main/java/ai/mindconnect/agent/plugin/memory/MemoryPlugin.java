@@ -35,6 +35,7 @@ import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.TokenCounter;
 import ai.mindconnect.agent.session.service.InstructionRenderer;
 import ai.mindconnect.agent.session.service.StoredTurnJournal;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.hook.BeforeOutcome;
@@ -100,7 +101,7 @@ public final class MemoryPlugin implements Plugin {
     private int compact(PluginRegistry registry, SessionStore sessionStore, SessionId sessionId,
                         ConversationSummarizer summarizer) {
         Session session = sessionStore.findById(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()));
+                new NotFoundException("There is no session " + sessionId.value()));
         if (session.agent() == null
                 || MemoryConfig.of(session.agent()).strategy() != MemoryConfig.Strategy.COMPACT) {
             return 0;
@@ -222,7 +223,7 @@ public final class MemoryPlugin implements Plugin {
 
     private WorkingMemory inspect(PluginRegistry registry, SessionId sessionId, ConversationSummarizer summarizer) {
         Session session = registry.get(SessionStore.class).findById(sessionId).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + sessionId.value()));
+                new NotFoundException("There is no session " + sessionId.value()));
         AgentDefinition agent = session.agent();
         if (agent == null) {
             throw new IllegalArgumentException("Session " + sessionId.value() + " has no agent");

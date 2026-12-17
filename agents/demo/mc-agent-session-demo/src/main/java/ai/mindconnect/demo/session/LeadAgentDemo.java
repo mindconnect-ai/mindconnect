@@ -113,7 +113,7 @@ public final class LeadAgentDemo {
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
             session.listen(new SessionListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     boolean fromLead = event.sessionId().equals(session.sessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
@@ -152,14 +152,14 @@ public final class LeadAgentDemo {
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     if (turn.sessionId().equals(session.sessionId())) {
                         System.out.printf("%n[lead's turn %d %s]%n", leadTurns.get(turn.id()), turn.status());
                     }
@@ -167,7 +167,7 @@ public final class LeadAgentDemo {
 
                 // The status is of the whole tree: idle is once nothing works in it any more.
                 @Override
-                public void session(SessionLifecycleEvent event) {
+                public void onEvent(SessionLifecycleEvent event) {
                     if (event instanceof SessionLifecycleEvent.StatusChanged changed
                         && changed.status() == SessionStatus.IDLE) {
                         idle.complete(changed.status());

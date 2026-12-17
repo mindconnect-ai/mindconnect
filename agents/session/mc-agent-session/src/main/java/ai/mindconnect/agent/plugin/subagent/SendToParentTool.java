@@ -14,6 +14,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.common.NotFoundException;
 
 /** Lets a child session tell the session it was started from something, without ending its own work. */
 final class SendToParentTool implements Tool {
@@ -59,7 +60,7 @@ final class SendToParentTool implements Tool {
                             + message))), TurnListener.NOBODY);
             return ToolOutput.ok("The message was delivered; the other session answers it in turn "
                     + turnId.value() + ".");
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException | NotFoundException e) {
             return ToolOutput.failed("Error: the message could not be delivered — " + e.getMessage());
         }
     }

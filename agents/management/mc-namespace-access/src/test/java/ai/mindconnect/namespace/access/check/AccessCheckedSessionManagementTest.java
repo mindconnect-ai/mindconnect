@@ -31,6 +31,7 @@ import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.common.NotFoundException;
 import org.junit.jupiter.api.Test;
 
 import static ai.mindconnect.namespace.access.check.RuleGuard.OVERSEER;
@@ -82,9 +83,9 @@ class AccessCheckedSessionManagementTest {
         assertThat(as(BEN, () -> checked.getSessions())).isEmpty();
         assertThat(as(BEN, () -> checked.getSessions(OWNER))).isEmpty();
         assertThatThrownBy(() -> as(BEN, () -> checked.rename(adas, "Ben's")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("There is no session")
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("There is no session")
                 .isNotInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> as(BEN, () -> checked.getMessages(adas))).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> as(BEN, () -> checked.getMessages(adas))).isInstanceOf(NotFoundException.class);
         as(BEN, () -> {
             checked.delete(adas);
             return null;
@@ -197,7 +198,7 @@ class AccessCheckedSessionManagementTest {
 
         assertThatThrownBy(() -> as(BEN, () -> checked.createSession(childOf(adas, BEN))))
                 .as("one ben may not read does not exist for him")
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("There is no session");
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("There is no session");
         assertThatThrownBy(() -> as(OVERSEER, () -> checked.createSession(childOf(adas, OVERSEER))))
                 .as("one carol may read but not write").isInstanceOf(AccessDeniedException.class);
         assertThat(as(OWNER, () -> checked.createSession(childOf(adas, OWNER))).parentId()).contains(adas);

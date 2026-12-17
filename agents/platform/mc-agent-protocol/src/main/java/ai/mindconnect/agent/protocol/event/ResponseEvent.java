@@ -23,6 +23,9 @@ import java.util.Map;
  * <p>Streams are flat: a sub-agent's events live on the child response's own
  * stream (subscribe by the {@code AgentCall} item's {@code childResponseId}).
  * Aggregation over a tree is a subscription option, not an event structure.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface ResponseEvent {
 

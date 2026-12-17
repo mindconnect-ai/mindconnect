@@ -10,7 +10,7 @@ import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.ui.shared.FormBody;
-import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.llm.management.adapter.memory.ReadOnlyLlmConfigRepository;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -108,7 +108,7 @@ public class LlmConfigUiService {
     @UiPut("/{id}")
     public UiResponse update(String id, Map<String, Object> raw) {
         LlmConfig existing = llmConfigService.findConfig(LlmConfigId.of(id))
-                .orElseThrow(() -> DomainException.notFound("LLM config", id));
+                .orElseThrow(() -> NotFoundException.of("LLM config", id));
         LlmConfig changed;
         try {
             changed = LlmConfigFormReader.toConfig(existing, raw);
@@ -127,7 +127,7 @@ public class LlmConfigUiService {
 
     @UiDelete("/{id}")
     public UiPage delete(String id) {
-        if (!llmConfigService.delete(LlmConfigId.of(id))) throw DomainException.notFound("LLM config", id);
+        if (!llmConfigService.delete(LlmConfigId.of(id))) throw NotFoundException.of("LLM config", id);
         return list();
     }
 

@@ -11,6 +11,9 @@ package ai.mindconnect.agent.session.domain;
  *
  * <p>Derived from the turns in the tree. The names are kept in session metadata by whoever lists
  * sessions, so they stay as they are.
+ *
+ * <p>May grow in a minor release: a new constant may join. A {@code switch} over it outside this SDK
+ * should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public enum SessionStatus {
 

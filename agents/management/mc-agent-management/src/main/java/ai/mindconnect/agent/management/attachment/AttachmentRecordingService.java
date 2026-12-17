@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Records an attached file on its session and, when its copy landed in the session's own directory, that directory as
@@ -33,7 +34,7 @@ final class AttachmentRecordingService {
                         sessionManagement.changeDirectories(sessionId, directories.withAdditionalDirectories(additional));
                     });
             return true;
-        } catch (IllegalArgumentException unknownSession) {
+        } catch (NotFoundException unknownSession) {
             return false;
         }
     }

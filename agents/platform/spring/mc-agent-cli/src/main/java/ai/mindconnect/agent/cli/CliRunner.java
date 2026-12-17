@@ -16,7 +16,9 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
@@ -54,7 +56,7 @@ public class CliRunner implements CommandLineRunner {
                      InitialDataLoader initialDataLoader,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id}") String userId,
-                     ObjectMapper prettyMapper,
+                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper prettyMapper,
                      @Value("${mindconnect.data.base-dir}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;

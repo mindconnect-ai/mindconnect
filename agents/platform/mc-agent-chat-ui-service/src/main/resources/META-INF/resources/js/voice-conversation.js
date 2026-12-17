@@ -35,6 +35,8 @@ export const TUNING = {
     // Quiet this long ends an utterance; less voiced time than minSpeechMs in it was noise.
     silenceMs: 900,
     minSpeechMs: 400,
+    // While the agent waits for a spoken answer, a short "Ja" is one too: whatever started is sent.
+    answerMinSpeechMs: 150,
     maxUtteranceMs: 60000,
     // A recorder that has heard only silence this long starts afresh, so a long pause sends no long file.
     rearmMs: 10000,
@@ -50,9 +52,13 @@ export function createUtteranceDetector(t = TUNING) {
     let floor = 0;
     return {
         get speaking() { return phase === "speaking"; },
+        get voicedMs() { return voiced; },
         reset() { phase = "quiet"; last = 0; },
-        /** @param playing whether the agent's voice is coming out of the speakers */
-        step(level, now, playing) {
+        /**
+         * @param playing     whether the agent's voice is coming out of the speakers
+         * @param shortAnswer whether the agent waits for a spoken answer, which may be one short word
+         */
+        step(level, now, playing, shortAnswer = false) {
             const dt = last ? Math.min(now - last, 250) : 0;
             last = now;
             const threshold = Math.max(playing ? t.playbackThreshold : t.threshold, floor * t.floorFactor);
@@ -73,16 +79,17 @@ export function createUtteranceDetector(t = TUNING) {
             if (loud) { lastVoice = now; voiced += dt; }
             if (now - lastVoice < t.silenceMs && now - since < t.maxUtteranceMs) return null;
             phase = "quiet";
-            return voiced >= t.minSpeechMs ? "end" : "noise";
+            return voiced >= (shortAnswer ? t.answerMinSpeechMs : t.minSpeechMs) ? "end" : "noise";
         },
     };
 }
 
 /**
- * The agent's sentences, played one after the other. {@code play(blob)} starts one and returns
- * {done, stop, pause, resume}; {@code onIdle} runs when the last one has been played out.
+ * The agent's sentences, played one after the other. {@code play(item)} starts one and returns
+ * {done, stop(reason), pause, resume}; {@code onIdle} runs when the last one has been played out,
+ * {@code onDropped(item, reason)} for each one a clear drops before it was played.
  */
-export function createPlaybackQueue(play, onIdle = () => {}) {
+export function createPlaybackQueue(play, onIdle = () => {}, onDropped = () => {}) {
     const waiting = [];
     let current = null;
     let held = false;
@@ -103,12 +110,12 @@ export function createPlaybackQueue(play, onIdle = () => {}) {
         /** Holds the agent back while the user may be speaking; resume() lets it go on. */
         hold() { held = true; if (current) current.pause(); },
         resume() { held = false; if (current) current.resume(); else next(); },
-        clear() {
-            waiting.length = 0;
+        clear(reason) {
+            waiting.splice(0).forEach(item => onDropped(item, reason));
             held = false;
             const playing = current;
             current = null;
-            if (playing) playing.stop();
+            if (playing) playing.stop(reason);
         },
     };
 }
@@ -119,6 +126,7 @@ export function phaseOf(s) {
     if (s.waiting && !s.playing) return "waiting";
     if (s.userSpeaking) return "hearing";
     if (s.playing) return "speaking";
+    if (s.transcribing) return "transcribing";
     if (s.turnOpen) return s.queued ? "queued" : "thinking";
     return "listening";
 }
@@ -127,6 +135,7 @@ const STATUS = {
     connecting: "Voice: connecting…",
     listening: "Listening — just speak",
     hearing: "Listening…",
+    transcribing: "Transcribing…",
     thinking: "Thinking…",
     queued: "Waiting for the running turn to end…",
     speaking: "Speaking — talk to interrupt",
@@ -134,20 +143,84 @@ const STATUS = {
 };
 
 const ASKING = ["needs_approval", "needs_input"];
+/** Errors after which what was said will not be transcribed any more. */
+const UNHEARD = ["nothing_heard", "too_large", "failed"];
 
-function playBlob(blob) {
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
+/** Lets a context made within a tap play from then on, also where sound needs a gesture (iOS). */
+function unlock(context) {
+    const silence = context.createBufferSource();
+    silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+    silence.connect(context.destination);
+    silence.start();
+}
+
+/** Resolves once {@code context} runs; a context the browser holds (it wants a gesture) fails with its state. */
+function running(context) {
+    if (context.state === "running") return Promise.resolve();
+    return Promise.race([context.resume(), new Promise(resolve => setTimeout(resolve, 1000))]).then(() => {
+        if (context.state !== "running") throw Object.assign(new Error(context.state), { name: "audio_context_" + context.state });
+    });
+}
+
+/**
+ * Plays one sentence through the conversation's audio context, which the tap that opened it unlocked;
+ * {@code report(event, reason)} hears that it started, and how it ended.
+ */
+function playDecoded(context, item, report) {
     let finish;
-    const done = new Promise(resolve => { finish = resolve; }).finally(() => URL.revokeObjectURL(url));
-    audio.addEventListener("ended", () => finish());
-    audio.addEventListener("error", () => finish());
-    audio.play().catch(() => finish());
+    let over = false;
+    let started = false;
+    let paused = false;
+    let buffer = null;
+    let source = null;
+    let startedAt = 0;
+    let offset = 0;
+    const done = new Promise(resolve => { finish = resolve; });
+    const end = (event, reason) => {
+        if (over) return;
+        over = true;
+        report(event, reason);
+        finish();
+    };
+    const halt = () => {
+        const playing = source;
+        source = null;
+        if (!playing) return;
+        playing.onended = null;
+        try { playing.stop(); } catch { /* not started */ }
+    };
+    const playFrom = from => {
+        const mine = context.createBufferSource();
+        mine.buffer = buffer;
+        mine.connect(context.destination);
+        mine.onended = () => { if (source === mine) end("playback_ended"); };
+        source = mine;
+        startedAt = context.currentTime - from;
+        mine.start(0, from);
+        if (!started) {
+            started = true;
+            report("playback_started");
+        }
+    };
+    item.blob.arrayBuffer()
+        .then(bytes => context.decodeAudioData(bytes))
+        .then(decoded => { buffer = decoded; return running(context); })
+        .then(() => { if (!over && !paused) playFrom(0); })
+        .catch(e => end("playback_failed", (e && e.name) || "decode_failed"));
     return {
         done,
-        stop() { audio.pause(); finish(); },
-        pause() { audio.pause(); },
-        resume() { audio.play().catch(() => finish()); },
+        stop(reason) { halt(); end("playback_dropped", reason || "stopped"); },
+        pause() {
+            if (paused) return;
+            paused = true;
+            if (source) offset = context.currentTime - startedAt;
+            halt();
+        },
+        resume() {
+            if (!paused) return;
+            paused = false;
+            if (buffer && !over) playFrom(offset);
+        },
     };
 }
 
@@ -159,9 +232,10 @@ function rms(analyser, buffer) {
 }
 
 /** One MediaRecorder run; every utterance gets its own, because only a run's first piece carries the header. */
-function record(stream, format) {
+function record(stream, format, onError) {
     const recorder = new MediaRecorder(stream, { mimeType: format.mime });
     const chunks = [];
+    recorder.addEventListener("error", e => onError((e.error && e.error.name) || "recorder_error"));
     recorder.addEventListener("dataavailable", e => { if (e.data && e.data.size > 0) chunks.push(e.data); });
     const stopped = new Promise(resolve => recorder.addEventListener("stop", resolve));
     recorder.start();
@@ -182,6 +256,24 @@ export function installVoiceConversation(bus) {
 
     function toast(message, level = "ERROR") {
         bus.applyPatch({ toasts: [{ level, title: "Voice conversation", message }] });
+    }
+
+    /** Tells the server what happened here that it cannot see, for its log; it changes nothing there. */
+    function report(c, event, index, reason) {
+        if (conv !== c || c.ws.readyState !== WebSocket.OPEN) return;
+        c.ws.send(JSON.stringify({ type: "client_event", event, index, reason }));
+    }
+
+    function playbackReported(c, item, event, reason) {
+        report(c, event, item.index, reason);
+        if (event !== "playback_failed" || c.toldPlaybackBlocked) return;
+        if (reason === "NotAllowedError" || String(reason).startsWith("audio_context_")) {
+            c.toldPlaybackBlocked = true;
+            toast("The browser paused the agent's voice. Tap the page to hear it again.", "WARN");
+            const again = () => c.audio.resume().catch(() => {});
+            document.addEventListener("click", again, { once: true });
+            document.addEventListener("touchend", again, { once: true });
+        }
     }
 
     function elements(c) {
@@ -218,12 +310,13 @@ export function installVoiceConversation(bus) {
         clearTimeout(c.noteTimer);
         c.observer.disconnect();
         window.removeEventListener("pagehide", c.onPageHide);
+        document.removeEventListener("visibilitychange", c.onVisibility);
         document.removeEventListener("mc-user-event", c.onUserEvent);
-        c.queue.clear();
+        c.queue.clear("conversation_ended");
         if (c.recording) c.recording.discard();
         c.stream.getTracks().forEach(track => track.stop());
         c.audio.close().catch(() => {});
-        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye", why: why || "ended" }));
+        if (c.ws.readyState === WebSocket.OPEN) c.ws.send(JSON.stringify({ type: "bye", reason: why || "ended" }));
         if (c.ws.readyState <= WebSocket.OPEN) c.ws.close();
         const { button, area } = elements(c);
         if (button) {
@@ -246,7 +339,7 @@ export function installVoiceConversation(bus) {
     }
 
     function arm(c) {
-        if (!c.recording) c.recording = record(c.stream, c.format);
+        if (!c.recording) c.recording = record(c.stream, c.format, reason => report(c, "microphone_stopped", undefined, reason));
     }
 
     function disarm(c) {
@@ -259,7 +352,12 @@ export function installVoiceConversation(bus) {
         c.recording = null;
         arm(c);
         const blob = await recording.finish();
-        if (conv !== c || blob.size === 0) return;
+        if (conv !== c) return;
+        if (blob.size === 0) {
+            Object.assign(c.state, { accepting: true, transcribing: false, turnOpen: c.turnWasOpen });
+            note(c, "Nothing heard — try again");
+            return;
+        }
         c.ws.send(blob);
         c.ws.send(JSON.stringify({ type: "audio_end" }));
     }
@@ -268,11 +366,11 @@ export function installVoiceConversation(bus) {
         if (!c.state.connected || c.state.waiting) return;
         const now = performance.now();
         const playing = c.queue.busy;
-        const heard = c.detector.step(rms(c.analyser, c.samples), now, playing);
+        const heard = c.detector.step(rms(c.analyser, c.samples), now, playing, c.state.answering);
         if (heard === "start") {
             if (playing) {
                 // Barge-in: the agent's voice stops at once; its turn goes on and hears what the user says.
-                c.queue.clear();
+                c.queue.clear("hushed");
                 c.ws.send(JSON.stringify({ type: "hush" }));
                 c.hushed = true;
                 c.state.accepting = false;
@@ -282,13 +380,16 @@ export function installVoiceConversation(bus) {
             }
         } else if (heard === "end") {
             // The answer that was coming belongs to what the user said before.
-            c.queue.clear();
+            c.queue.clear("superseded");
             c.state.accepting = false;
+            c.turnWasOpen = c.state.turnOpen;
             c.state.turnOpen = true;
+            c.state.transcribing = true;
             c.state.queued = false;
             c.hushed = false;
             sendUtterance(c);
         } else if (heard === "noise") {
+            report(c, "utterance_dropped", undefined, "too_short_" + Math.round(c.detector.voicedMs) + "ms");
             // A barge-in that was only noise: the agent speaks on from what it writes next.
             if (c.hushed) {
                 c.ws.send(JSON.stringify({ type: "resume" }));
@@ -315,6 +416,7 @@ export function installVoiceConversation(bus) {
                 break;
             case "transcript":
                 c.state.accepting = true;
+                c.state.transcribing = false;
                 break;
             case "queued":
                 c.state.queued = true;
@@ -325,13 +427,15 @@ export function installVoiceConversation(bus) {
                 c.state.accepting = true;
                 break;
             case "speech":
-                c.expectAudio = c.state.accepting ? (event.contentType || "audio/mpeg") : null;
+                c.expectAudio = c.state.accepting ? (event.mediaType || "audio/mpeg") : null;
+                c.expectIndex = event.index;
                 break;
             case "incomplete":
                 // The agent asks. Asked aloud, the next utterance is the answer: listen on. Otherwise the
                 // user answers the card in the chat, so nothing is heard meanwhile.
                 if (event.answerByVoice) {
                     c.state.accepting = true;
+                    c.state.answering = true;
                     break;
                 }
                 c.state.waiting = true;
@@ -340,21 +444,26 @@ export function installVoiceConversation(bus) {
                 break;
             case "answered":
                 // What the user said answered the question: the turn goes on and is spoken.
+                c.state.answering = false;
                 c.state.turnOpen = true;
                 c.state.accepting = true;
                 break;
             case "turn_done":
-                c.state.turnOpen = false;
+                // An utterance still being transcribed steers or starts a turn: until it is heard, one is open.
+                c.turnWasOpen = false;
+                c.state.turnOpen = c.state.transcribing;
                 c.state.queued = false;
                 break;
             case "error":
-                if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
+                if (!c.state.connected) { stop(event.error || "The conversation could not start."); return; }
+                if (UNHEARD.includes(event.code)) {
+                    Object.assign(c.state, { transcribing: false, accepting: true, turnOpen: c.turnWasOpen });
+                }
                 if (event.code === "nothing_heard") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
-                    c.state.accepting = true;
                     note(c, "Nothing heard — try again");
                 } else {
-                    toast(event.message || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
+                    toast(event.error || event.code, event.code === "speech_failed" ? "WARN" : "ERROR");
                 }
                 break;
             default:
@@ -377,20 +486,24 @@ export function installVoiceConversation(bus) {
             toast("This browser cannot record audio.");
             return;
         }
+        // Made in the tap that opens the conversation, before anything is awaited: the agent's voice plays
+        // through it, and on iOS only a context started by a gesture may play without another one.
+        const audio = new AudioContext();
+        audio.resume().catch(() => {});
+        unlock(audio);
         let stream;
         try {
             stream = await navigator.mediaDevices.getUserMedia(
                 { audio: { echoCancellation: true, noiseSuppression: true } });
         } catch (e) {
+            audio.close().catch(() => {});
             toast(e && e.name === "NotAllowedError" ? "The browser blocked the microphone." : "No microphone available.");
             return;
         }
-        if (conv) { stream.getTracks().forEach(track => track.stop()); return; } // a second click won the race
-        const audio = new AudioContext();
+        if (conv) { stream.getTracks().forEach(track => track.stop()); audio.close().catch(() => {}); return; } // a second click won the race
         const analyser = audio.createAnalyser();
         analyser.fftSize = 1024;
         audio.createMediaStreamSource(stream).connect(analyser);
-        audio.resume().catch(() => {});
 
         const ws = new WebSocket(url.href);
         ws.binaryType = "arraybuffer";
@@ -398,14 +511,27 @@ export function installVoiceConversation(bus) {
             formId, sessionId, format, stream, audio, analyser, ws,
             samples: new Float32Array(analyser.fftSize),
             detector: createUtteranceDetector(),
-            state: { connected: false, waiting: false, turnOpen: false, queued: false, accepting: true },
+            state: { connected: false, waiting: false, turnOpen: false, transcribing: false, queued: false, accepting: true,
+                answering: false },
             recording: null,
             hushed: false,
+            turnWasOpen: false,
             expectAudio: null,
             note: null,
         };
-        c.queue = createPlaybackQueue(playBlob, () => { if (conv === c) show(c); });
+        c.queue = createPlaybackQueue(
+            item => playDecoded(audio, item, (event, reason) => playbackReported(c, item, event, reason)),
+            () => { if (conv === c) show(c); },
+            (item, reason) => report(c, "playback_dropped", item.index, reason));
         conv = c;
+        stream.getAudioTracks().forEach(track => {
+            track.addEventListener("ended", () => report(c, "microphone_stopped", undefined, "track_ended"));
+            track.addEventListener("mute", () => report(c, "microphone_stopped", undefined, "track_muted"));
+            track.addEventListener("unmute", () => report(c, "microphone_resumed", undefined, "track_unmuted"));
+        });
+        audio.addEventListener("statechange", () => report(c,
+            audio.state === "running" ? "microphone_resumed" : "microphone_stopped", undefined,
+            "audio_context_" + audio.state));
 
         ws.addEventListener("open", () => ws.send(JSON.stringify(
             { type: "start", sessionId, inputFormat: format.ext })));
@@ -413,8 +539,14 @@ export function installVoiceConversation(bus) {
             if (conv !== c) return;
             if (typeof e.data !== "string") {
                 // The audio of the sentence the last speech frame announced.
-                if (c.expectAudio) c.queue.push(new Blob([e.data], { type: c.expectAudio }));
+                if (c.expectAudio) {
+                    c.queue.push({ blob: new Blob([e.data], { type: c.expectAudio }), index: c.expectIndex });
+                } else {
+                    report(c, "playback_dropped", c.expectIndex,
+                        c.expectIndex === undefined ? "unannounced" : "not_accepting");
+                }
                 c.expectAudio = null;
+                c.expectIndex = undefined;
                 show(c);
                 return;
             }
@@ -431,14 +563,21 @@ export function installVoiceConversation(bus) {
         // The user answered what the agent asked (in the chat): the turn goes on or is over, listen again.
         c.onUserEvent = (e) => {
             const event = e.detail;
-            if (!c.state.waiting || !event || event.type !== "session_status" || event.sessionId !== sessionId) return;
+            if (!(c.state.waiting || c.state.answering) || !event || event.type !== "session_status"
+                || event.sessionId !== sessionId) return;
             if (ASKING.includes(event.status)) return;
             c.state.waiting = false;
+            c.state.answering = false;
             show(c);
         };
         document.addEventListener("mc-user-event", c.onUserEvent);
         c.onPageHide = () => stop(null, "page hidden");
         window.addEventListener("pagehide", c.onPageHide);
+        c.onVisibility = () => {
+            report(c, document.hidden ? "page_hidden" : "page_visible");
+            if (!document.hidden && audio.state !== "running") audio.resume().catch(() => {});
+        };
+        document.addEventListener("visibilitychange", c.onVisibility);
         // Patches replace the composer's buttons; another chat replaces the composer.
         let checking = false;
         c.observer = new MutationObserver(() => {

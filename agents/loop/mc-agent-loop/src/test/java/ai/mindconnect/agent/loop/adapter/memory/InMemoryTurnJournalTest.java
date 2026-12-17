@@ -9,6 +9,7 @@ import java.util.Map;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 
@@ -58,7 +59,7 @@ class InMemoryTurnJournalTest {
     void a_stored_message_is_changed_in_one_step_and_comes_back_as_it_then_stands() {
         InMemoryTurnJournal journal = new InMemoryTurnJournal();
         TurnMessage question = journal.append(List.of(
-                TurnMessage.interruption("c1", "delete_file", "tool_approval", Map.of()))).getFirst();
+                TurnMessage.interruption(ToolCall.of("c1", "delete_file", Map.of()), "tool_approval", Map.of()))).getFirst();
 
         TurnMessage changed = journal.updateMessageMetadata(question.id(), metadata -> {
             Map<String, Object> noted = new HashMap<>(metadata);

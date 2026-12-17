@@ -44,6 +44,6 @@ final class LifecyclePublisher implements SessionEventPublisher {
 
     @Override
     public void publish(SessionLifecycleEvent event) {
-        contributed.get().session(event);
+        contributed.get().onEvent(event);
     }
 }

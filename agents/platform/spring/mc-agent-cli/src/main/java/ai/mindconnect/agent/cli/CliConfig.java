@@ -30,7 +30,8 @@ public class CliConfig {
     }
 
     @Bean
-    InitialDataLoader initialDataLoader(LocalManagementRuntime runtime, ObjectMapper objectMapper) {
+    InitialDataLoader initialDataLoader(LocalManagementRuntime runtime) {
+        ObjectMapper objectMapper = runtime.get(ObjectMapper.class);
         return new InitialDataLoader(runtime.get(LlmConfigRepository.class), runtime.agentManagement(),
                 runtime.get(SkillRepository.class), objectMapper);
     }

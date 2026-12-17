@@ -91,6 +91,18 @@ class ApiFilterChainTest {
     }
 
     @Test
+    void theOpenAiCompatibleApiAnswersItsRefusalInOpenAisShape() throws Exception {
+        mvc.perform(get("/v1/responses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.type").value("authentication_error"))
+                .andExpect(jsonPath("$.error.message").value(ApiErrorResponder.TOKEN_REQUIRED))
+                .andExpect(jsonPath("$.code").doesNotExist());
+        mvc.perform(get("/v1/responses").header("Authorization", "Bearer mct_forged"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.type").value("authentication_error"));
+    }
+
+    @Test
     void anApiTokenRunsTheRequestAsItsOwner() throws Exception {
         String secret = tokens.issue(UserId.of("alice"), "cli", null).secret();
 
@@ -231,7 +243,7 @@ class ApiFilterChainTest {
 
         @Bean
         SecurityFilterChain api(HttpSecurity http, ApiAuthentication api) throws Exception {
-            api.apply(http.securityMatcher("/api/**")
+            api.apply(http.securityMatcher("/api/**", "/v1/**")
                     .authorizeHttpRequests(auth -> auth.anyRequest().authenticated()));
             return http.build();
         }

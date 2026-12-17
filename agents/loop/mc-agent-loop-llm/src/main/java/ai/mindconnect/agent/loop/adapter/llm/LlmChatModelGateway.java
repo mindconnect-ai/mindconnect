@@ -8,7 +8,6 @@ import java.util.OptionalInt;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -26,6 +25,7 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.MediaReader;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.model.domain.Cancellation;
@@ -101,20 +101,20 @@ public final class LlmChatModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener turnEventListener,
-                         BooleanSupplier cancelRequested) {
+    public LlmAnswer ask(ModelRequest request) {
         Cancellation cancellation = new Cancellation();
-        inFlight.put(turnId, cancellation);
-        StreamedAnswer answer = new StreamedAnswer(turnEventListener);
+        inFlight.put(request.turnId(), cancellation);
+        StreamedAnswer answer = new StreamedAnswer(request.listener());
         // The gateway reports on a thread of its own; what it reports is handed on
         // from this one, where the turn's namespace is bound.
         List<LlmCallEvent> reported = new CopyOnWriteArrayList<>();
         try {
             // Read only now that cancel() finds the call: a stop before this line is read here, one after it aborts.
-            if (cancelRequested.getAsBoolean()) {
+            if (request.cancelRequested().getAsBoolean()) {
                 return answer.interrupted();
             }
-            chat.chatStreaming(gatewayRequest(turnId, sessionId, prompt), answer::accept, cancellation, reported::add);
+            chat.chatStreaming(gatewayRequest(request.turnId(), request.sessionId(), request.prompt()), answer::accept,
+                    cancellation, reported::add);
         } catch (RuntimeException e) {
             // A closed connection surfaces as a failed call; for a call that
             // was told to stop it is the expected end, and what arrived
@@ -124,8 +124,8 @@ public final class LlmChatModelGateway implements ModelGateway {
             }
             return namingTheModel(answer.interrupted(), reported);
         } finally {
-            inFlight.remove(turnId);
-            reported.forEach(event -> llmCallTraceListener.onCall(turnId, event));
+            inFlight.remove(request.turnId());
+            reported.forEach(event -> llmCallTraceListener.onCall(request.turnId(), event));
         }
         return namingTheModel(cancellation.isCancelled() ? answer.interrupted() : answer.complete(reported), reported);
     }

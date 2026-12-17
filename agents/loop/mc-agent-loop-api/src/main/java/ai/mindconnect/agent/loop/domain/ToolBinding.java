@@ -55,7 +55,7 @@ public record ToolBinding(String name, boolean deferred, Map<String, Object> met
             FIXED_PARAMETERS, "params", REQUIRED_PARAMETERS, "requiredParams");
 
     public ToolBinding {
-        metadata = Map.copyOf(metadata);
+        metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
     }
 
     /** Whether this agent wants every call of the tool approved, whatever the tool says of itself. */

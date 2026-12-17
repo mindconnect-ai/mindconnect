@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * The deterministic document split: heading-exact sections for Word, markdown
  * headings for text — and the two tools on top ({@code document_sections} as
- * strict JSON, {@code read_document_section} by index or title).
+ * strict JSON, {@code document_section_read} by index or title).
  */
 class DocumentSectionToolsTest {
 
@@ -63,6 +63,30 @@ class DocumentSectionToolsTest {
         assertThat(model.sections().get(1).content()).contains("Intro line one.").contains("Intro line two.");
         assertThat(model.sections().get(2).title()).isEqualTo("Details");
         assertThat(model.sections().get(2).content()).isEqualTo("The details.");
+    }
+
+    @Test
+    void documentReadWithoutAPageRangeReadsFromTheFirstPage() {
+        String text = new ReadDocumentTool(dir, new DocumentReader()).execute(Map.of("path", "spec.docx"));
+
+        assertThat(text).contains("[page 1]").contains("Preamble text").doesNotContain("Error").doesNotContain("Note:");
+        assertThat((String[]) new ReadDocumentTool(dir, new DocumentReader()).definition().parametersSchema().get("required"))
+                .containsExactly("path");
+    }
+
+    @Test
+    void documentGrepIgnoresCaseUnlessToldNotToAndStillReadsTheFormerParameterNames() {
+        GrepDocumentTool grep = new GrepDocumentTool(dir, new DocumentReader());
+
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line"))).contains("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line", "ignore_case", false)))
+                .doesNotContain("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "intro line", "case_sensitive", true)))
+                .doesNotContain("Intro line one.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "details", "context", 0)))
+                .contains("The details.").doesNotContain("Intro line two.");
+        assertThat(grep.execute(Map.of("path", "spec.docx", "pattern", "details", "context_lines", 0)))
+                .doesNotContain("Intro line two.");
     }
 
     @Test

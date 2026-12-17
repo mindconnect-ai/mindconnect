@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.api.rest.config.HostJson;
@@ -20,7 +21,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -40,7 +40,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -51,7 +50,6 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -93,8 +91,7 @@ class SessionApiControllerStreamTest {
     private volatile String broken;
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             if (broken != null) {
                 throw new IllegalStateException(broken);
             }
@@ -102,7 +99,7 @@ class SessionApiControllerStreamTest {
                 TurnMessage message = script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop();
                 if (message.type() == TurnMessage.Type.ASSISTANT) {
                     // Written piece by piece, as a model that streams does.
-                    events.onEvent(new TurnStreamEvent.TextDelta(message.text()));
+                    request.listener().onEvent(new TurnStreamEvent.TextDelta(message.text()));
                 }
                 return LlmAnswer.of(List.of(message), Usage.of(10, 1));
             }
@@ -232,10 +229,52 @@ class SessionApiControllerStreamTest {
         assertThat(isClosed(stream)).as("still open after all of it").isFalse();
         assertThat(isClosed(late)).isFalse();
 
-        lifecycle.forEach(listener -> listener.session(new SessionLifecycleEvent.Deleted(session.id())));
+        lifecycle.forEach(listener -> listener.onEvent(new SessionLifecycleEvent.Deleted(session.id())));
         awaitClosed(stream);
         awaitClosed(late);
         assertThat(lifecycle).as("a closed stream listens no more").isEmpty();
+    }
+
+    @Test
+    void both_streams_wrap_every_frame_and_number_an_event_alike_so_a_dropped_chat_goes_on_on_the_session_stream()
+            throws Exception {
+        Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.assistant("Hello there."));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Hi.\"}")).andExpect(request().asyncStarted()).andReturn();
+        awaitClosed(turn);
+        await(stream, content -> content.contains("\"type\":\"done\""));
+
+        List<String> turnFrames = frames(contentOf(turn));
+        assertThat(turnFrames).allSatisfy(frame -> assertThat(frame).startsWith("{\"sequence\":")
+                .containsPattern("\"turnId\":\"[^\"]+\",\"event\":\\{\"type\":"));
+        assertThat(contentOf(stream)).startsWith("data:{\"event\":{\"type\":\"attached\"")
+                .doesNotContain("\"run\"").doesNotContain("liveRun");
+        String done = turnFrames.stream().filter(frame -> frame.contains("\"type\":\"done\"")).findFirst().orElseThrow();
+        assertThat(frames(contentOf(stream))).as("the same event under the same number on the session stream")
+                .contains(done);
+
+        String token = turnFrames.stream().filter(frame -> frame.contains("\"type\":\"token\"")).findFirst().orElseThrow();
+        MvcResult reattached = mvc.perform(get("/api/sessions/{id}/stream", id)
+                .param("lastSequence", lastSeq(token))).andExpect(request().asyncStarted()).andReturn();
+        await(reattached, content -> content.contains("\"type\":\"done\""));
+        assertThat(frames(contentOf(reattached))).as("what came after the last frame the chat client saw")
+                .doesNotContain(token).contains(done);
+    }
+
+    /** The JSON of every frame of an event stream. */
+    private static List<String> frames(String content) {
+        return content.lines().filter(line -> line.startsWith("data:")).map(line -> line.substring(5)).toList();
+    }
+
+    private static String lastSeq(String frame) {
+        Matcher seq = Pattern.compile("\"sequence\":(\\d+)").matcher(frame);
+        assertThat(seq.find()).isTrue();
+        return seq.group(1);
     }
 
     @Test
@@ -301,6 +340,7 @@ class SessionApiControllerStreamTest {
         mvc.perform(get("/api/sessions/{id}/interruptions", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value("q1"))
                 .andExpect(jsonPath("$.data[0].call.callId").value("q1"))
                 .andExpect(jsonPath("$.data[0].kind").value("user_input"))
                 .andExpect(jsonPath("$.data[0].call.toolName").value("ask_user"))
@@ -322,6 +362,34 @@ class SessionApiControllerStreamTest {
                 .contains("\"toolName\":\"ask_user\",\"result\":\"Berlin\"")
                 .contains("\"type\":\"done\",\"text\":\"Berlin it is.\"");
         mvc.perform(get("/api/sessions/{id}/interruptions", id)).andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void an_approval_for_the_session_is_remember_session_and_reads_back_so() throws Exception {
+        Session session = runtime.sessionService().createSession(SessionSpec.of(OPERATOR));
+        String id = session.id().value();
+        script.add(TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of()))));
+        script.add(TurnMessage.assistant("Ran it."));
+        MvcResult stream = mvc.perform(get("/api/sessions/{id}/stream", id))
+                .andExpect(request().asyncStarted()).andReturn();
+        MvcResult turn = mvc.perform(post("/api/sessions/{id}/chat", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\":\"Run it.\"}")).andExpect(request().asyncStarted()).andReturn();
+        await(turn, content -> content.contains("\"type\":\"incomplete\""));
+
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true,\"remember\":true}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value("\"true\" is no value of \"remember\": one of [session]"));
+        mvc.perform(post("/api/sessions/{id}/interruptions/{interruptionId}/answer", id, "c1")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true,\"remember\":\"session\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notDelivered.length()").value(0));
+
+        await(stream, content -> content.contains("\"type\":\"done\""));
+        mvc.perform(get("/api/sessions/{id}/messages", id))
+                .andExpect(jsonPath("$.data[?(@.message.type == 'interruption')].message.metadata.answer.remember")
+                        .value("session"));
     }
 
     @Test

@@ -1,11 +1,10 @@
 package ai.mindconnect.agent.tools.web;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.plugin.setting.Setting;
 import okhttp3.OkHttpClient;
 
@@ -13,8 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.ServiceLoader;
+import java.util.Set;
 
-public final class WebReadToolFactory implements ToolFactory {
+public final class WebReadToolFactory implements ToolProvider {
 
     /**
      * Whether {@code web_read} and {@code web_read_browser} may read loopback, private-network and
@@ -31,7 +31,7 @@ public final class WebReadToolFactory implements ToolFactory {
     /** Turns what a URL answers with into Markdown; HTML and text only until {@link #bind}. */
     private DocumentTextReader reader = new HtmlTextReader();
 
-    @Override public String name() { return WebReadTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(WebReadTool.NAME); }
 
     @Override public String group() { return "web"; }
 
@@ -48,7 +48,7 @@ public final class WebReadToolFactory implements ToolFactory {
         reader = DocumentTextReader.combined(chain);
     }
 
-    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return new WebReadTool(httpClient, reader, internalAddresses);
+    @Override public Optional<Tool> create(ToolRequest request) {
+        return Optional.of(new WebReadTool(httpClient, reader, internalAddresses));
     }
 }

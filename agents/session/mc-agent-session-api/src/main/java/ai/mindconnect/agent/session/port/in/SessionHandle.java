@@ -56,7 +56,7 @@ public interface SessionHandle extends AutoCloseable {
 
     /**
      * As {@link TurnService#submit}, in this session: the turn is set going and {@code listener} hears
-     * it as it happens, its {@link TurnListener#delta pieces} included; returns at once with the handle
+     * it as it happens, its {@link TurnListener#onDelta pieces} included; returns at once with the handle
      * on the turn.
      */
     TurnHandle submit(SessionTurnRequest request, TurnListener listener);
@@ -103,6 +103,14 @@ public interface SessionHandle extends AutoCloseable {
      * @return whether it was withdrawn
      */
     boolean withdrawMessage(String messageId);
+
+    /**
+     * As {@link TurnService#withdrawAllMessages}: takes back everything that waits in this session; what has
+     * already started goes on.
+     *
+     * @return how many messages were withdrawn
+     */
+    int withdrawAllMessages();
 
     /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
     List<Session> getSubAgentSessions();

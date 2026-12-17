@@ -25,6 +25,9 @@ import java.util.Map;
  * {@code {"error":"…","code":"unauthorized"}}, {@code forbidden} for a 403,
  * {@code invalid} for a malformed {@code Authorization} header. The two keys are
  * written here: this module does not depend on the REST module's error type.
+ * Under {@code /v1}, the OpenAI-compatible API, the refusal is in OpenAI's shape
+ * instead, as every other answer there: {@code {"error":{"type":"authentication_error","message":"…"}}}
+ * ({@code permission_error} for a 403, {@code invalid_request_error} for a malformed header).
  *
  * <p>Without a token the message says what kind of token to send; with a
  * rejected one it repeats why it was rejected, the same text the
@@ -50,7 +53,7 @@ public class ApiErrorResponder implements AuthenticationEntryPoint, AccessDenied
                          AuthenticationException exception) throws IOException {
         // Sets the status (401, or 400 for a malformed Authorization header) and the header.
         unauthorized.commence(request, response, exception);
-        write(response, exception instanceof OAuth2AuthenticationException oauth
+        write(request, response, exception instanceof OAuth2AuthenticationException oauth
                 && oauth.getError().getDescription() != null
                 ? oauth.getError().getDescription()
                 : TOKEN_REQUIRED);
@@ -60,19 +63,35 @@ public class ApiErrorResponder implements AuthenticationEntryPoint, AccessDenied
     public void handle(HttpServletRequest request, HttpServletResponse response,
                        AccessDeniedException exception) throws IOException {
         forbidden.handle(request, response, exception);
-        write(response, ACCESS_DENIED);
+        write(request, response, ACCESS_DENIED);
     }
 
-    private void write(HttpServletResponse response, String message) throws IOException {
+    private void write(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("error", message);
-        body.put("code", switch (response.getStatus()) {
-            case 401 -> "unauthorized";
-            case 403 -> "forbidden";
-            default -> "invalid";
-        });
+        if (openAiCompatible(request)) {
+            Map<String, Object> error = new LinkedHashMap<>();
+            error.put("type", switch (response.getStatus()) {
+                case 401 -> "authentication_error";
+                case 403 -> "permission_error";
+                default -> "invalid_request_error";
+            });
+            error.put("message", message);
+            body.put("error", error);
+        } else {
+            body.put("error", message);
+            body.put("code", switch (response.getStatus()) {
+                case 401 -> "unauthorized";
+                case 403 -> "forbidden";
+                default -> "invalid";
+            });
+        }
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding(StandardCharsets.UTF_8.name());
         response.getWriter().write(json.writeValueAsString(body));
+    }
+
+    /** A request of the OpenAI-compatible API: {@code /v1/…}, also under a namespace. */
+    private static boolean openAiCompatible(HttpServletRequest request) {
+        return request.getRequestURI().substring(request.getContextPath().length()).matches("^(/ns/[^/]+)?/v1(/.*)?$");
     }
 }

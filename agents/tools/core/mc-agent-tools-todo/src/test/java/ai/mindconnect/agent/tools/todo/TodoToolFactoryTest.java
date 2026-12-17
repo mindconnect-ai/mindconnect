@@ -8,7 +8,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 
 /**
  * A runtime without the todo service — a loop, a session runtime without {@code TodoPlugin} — is not
@@ -30,10 +30,10 @@ class TodoToolFactoryTest {
 
     @Test
     void without_the_todo_service_the_tools_are_unavailable_and_say_why() {
-        for (ToolFactory factory : List.of(new TodoWriteToolFactory(), new TodoReadToolFactory())) {
+        for (ToolProvider factory : List.of(new TodoWriteToolFactory(), new TodoReadToolFactory())) {
             factory.bind(WITHOUT_SERVICES);
 
-            assertThat(factory.isAvailable()).as(factory.name()).isFalse();
+            assertThat(factory.isAvailable()).as(factory.toolNames().toString()).isFalse();
             assertThat(factory.unavailableBecause()).contains("TodoListService").contains("TodoPlugin");
         }
     }

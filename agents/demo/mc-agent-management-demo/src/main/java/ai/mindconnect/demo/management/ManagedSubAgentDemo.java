@@ -94,7 +94,7 @@ public final class ManagedSubAgentDemo {
             try (ManagedSessionHandle session = ada.openSession("lead")) {
                 session.listen(new SessionListener() {
                     @Override
-                    public void event(TurnEvent event) {
+                    public void onEvent(TurnEvent event) {
                         switch (event.event()) {
                             case TurnStreamEvent.ToolCallStarted call -> System.out.println(
                                     "  [" + who(event.sessionId()) + "] calls " + call.toolName() + " " + call.arguments());
@@ -107,12 +107,12 @@ public final class ManagedSubAgentDemo {
 
                     // Told for every turn of the tree, the researcher's in the background too.
                     @Override
-                    public void ended(Turn turn) {
+                    public void onEnded(Turn turn) {
                         System.out.println("  [" + who(turn.sessionId()) + "] answers: " + turn.text());
                     }
 
                     @Override
-                    public void session(SessionLifecycleEvent event) {
+                    public void onEvent(SessionLifecycleEvent event) {
                         // Opened, renamed, status changed: what a list of sessions would show, not this demo.
                     }
 

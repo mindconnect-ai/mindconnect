@@ -38,8 +38,11 @@ import ai.mindconnect.plugin.setting.SharedSetting;
 /**
  * Builds the one {@link LocalManagementRuntime} of the application from its settings and hands the application
  * its three beans: the {@link LocalManagementRuntime}, the {@link PluginRegistry} and the scope supplier. Every
- * service of the runtime is asked of them, {@code runtime.get(X.class)}; beside them only Spring's mapper and,
- * under Postgres, the pool are the runtime's own, because Spring itself wants them.
+ * service of the runtime is asked of them, {@code runtime.get(X.class)}; beside them the runtime's mapper, under
+ * the name {@value #OBJECT_MAPPER} and only for whoever asks by that name, and, under Postgres, the pool. The
+ * application's {@link ObjectMapper} stays the application's: Spring Boot's, made as {@code spring.jackson.*}
+ * says, or one of its own; the starter's controllers and converters write with the runtime's, so what goes over
+ * the wire is the same whatever the application sets.
  *
  * <p>What the runtime is made of is said once, in {@link #managementRuntime}; the stores follow
  * {@code mindconnect.persistence.kind} ({@code file}, the default, {@code postgres} or {@code memory}; formerly
@@ -50,9 +53,15 @@ import ai.mindconnect.plugin.setting.SharedSetting;
  * {@link LlmModelBundle} that serves its chat model.
  */
 @AutoConfiguration(
-        // Spring Boot makes an ObjectMapper of its own unless there is one: the runtime's is.
-        beforeName = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
+        // After Spring Boot's mapper, which stays the application's: the runtime's must not make it back off.
+        afterName = "org.springframework.boot.autoconfigure.jackson.JacksonAutoConfiguration")
 public class SessionAutoConfiguration {
+
+    /**
+     * The bean name of the runtime's mapper. Not a default candidate: an injection point of type
+     * {@link ObjectMapper} gets the application's, one with {@code @Qualifier(OBJECT_MAPPER)} the runtime's.
+     */
+    public static final String OBJECT_MAPPER = "mindconnectObjectMapper";
 
     private static final Logger log = LoggerFactory.getLogger(SessionAutoConfiguration.class);
 
@@ -128,9 +137,12 @@ public class SessionAutoConfiguration {
         return runtime::start;
     }
 
-    /** Spring's mapper is the runtime's: built from the modules the plugins contribute, as the application's customizers say. */
-    @Bean
-    ObjectMapper objectMapper(PluginRegistry registry) {
+    /**
+     * The runtime's mapper, built from the modules the plugins contribute, as the application's
+     * {@link JsonMapperCustomizer}s say; neither Spring Boot's mapper nor {@code spring.jackson.*} change it.
+     */
+    @Bean(name = OBJECT_MAPPER, defaultCandidate = false)
+    ObjectMapper mindconnectObjectMapper(PluginRegistry registry) {
         return registry.get(ObjectMapper.class);
     }
 

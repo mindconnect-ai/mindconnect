@@ -45,7 +45,7 @@ public class DocumentFileReadTool implements Tool {
     public ToolDefinition definition() {
         return new ToolDefinition(NAME, "Reads the contents of a file at the given path (relative to the base directory). " +
                "Supports plain text, PDF, Word, HTML, and other document formats via Apache Tika. " +
-               "For large multi-page documents prefer document_outline + read_document for targeted access. " +
+               "For large multi-page documents prefer document_outline + document_read for targeted access. " +
                "A file the user attached to this chat is on the filesystem too when the prompt names " +
                "a path for it — pass that path; without a path use vector_search for it.", Map.of(
                 "type", "object",

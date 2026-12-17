@@ -3,9 +3,7 @@ package ai.mindconnect.agent.session.service;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalInt;
-import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
@@ -13,7 +11,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.ModelCall;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -42,8 +40,8 @@ public final class HookedModelGateway implements ModelGateway {
     }
 
     @Override
-    public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt, TurnEventListener listener,
-                         BooleanSupplier cancelRequested) {
+    public LlmAnswer ask(ModelRequest request) {
+        LlmPrompt prompt = request.prompt();
         String instructions = hookRunner.run(SessionHook.INSTRUCTIONS, context, asked -> prompt.instructions());
         // Starts from what exists and the agent names; who may see what is the hooks' business. The answer
         // tool is the turn's, not the agent's: no hook may take it from a turn that has to give its answer.
@@ -54,8 +52,8 @@ public final class HookedModelGateway implements ModelGateway {
                         .toList())));
         prompt.tools().stream().filter(tool -> tool.name().equals(TurnHistory.ANSWER_TOOL)).forEach(offered::add);
         LlmPrompt hooked = prompt.withInstructions(instructions).withTools(offered);
-        return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, listener::onEvent),
-                call -> gateway.ask(turnId, sessionId, call.prompt(), call.listener()::accept, cancelRequested));
+        return hookRunner.run(SessionHook.MODEL_CALL, new ModelCall(context, hooked, ModelCall.TURN, request.listener()::onEvent),
+                call -> gateway.ask(request.withPrompt(call.prompt()).withListener(call.listener()::accept)));
     }
 
     @Override

@@ -64,11 +64,11 @@ class RefusedToolCardTest {
         List<ManagedMessage> history = List.of(
                 stored(1, TurnMessage.user(List.of(new ContentPart.Text("Search the weather")))),
                 stored(2, TurnMessage.toolCalls(List.of(ToolCall.of("call_1", "web_search", Map.of("query", "x"))))),
-                stored(3, TurnMessage.interruption("call_1", "web_search", Interruption.TOOL_APPROVAL, Map.of())
+                stored(3, TurnMessage.interruption(ToolCall.of("call_1", "web_search", Map.of()), Interruption.TOOL_APPROVAL, Map.of())
                         .withInterruptionAnswer("a1", InterruptionAnswer.reject("call_1", "too late"), Instant.now(), true)),
                 stored(4, TurnMessage.toolResult("call_1", "web_search", timedOut, true).with("durationMs", 0L)),
                 stored(5, TurnMessage.toolCalls(List.of(ToolCall.of("call_2", "web_search", Map.of("query", "x"))))),
-                stored(6, TurnMessage.interruption("call_2", "web_search", Interruption.TOOL_APPROVAL, Map.of())
+                stored(6, TurnMessage.interruption(ToolCall.of("call_2", "web_search", Map.of()), Interruption.TOOL_APPROVAL, Map.of())
                         .withInterruptionAnswer("a2", InterruptionAnswer.reject("call_2", "not today"), Instant.now(), false)),
                 stored(7, TurnMessage.toolResult("call_2", "web_search", REFUSED, true).with("durationMs", 0L)),
                 stored(8, TurnMessage.assistant("Nobody answered, then you said no.")));
