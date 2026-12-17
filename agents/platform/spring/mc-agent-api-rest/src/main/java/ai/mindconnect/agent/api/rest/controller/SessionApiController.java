@@ -156,7 +156,7 @@ public class SessionApiController {
                     + "turn (null when idle) and the questions that wait (interruptions); a "
                     + "firstBufferedSequence beyond lastSequence+1 means the replay has a gap and the client "
                     + "should read the messages anew. Every following frame carries sequence (the "
-                    + "cursor for the next reconnect), turnId and run around the usual event payload. "
+                    + "cursor for the next reconnect) and turnId around the usual event payload. "
                     + "The stream stays open across everything — a turn that waits for an answer, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "

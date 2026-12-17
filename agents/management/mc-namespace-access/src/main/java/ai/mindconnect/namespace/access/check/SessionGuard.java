@@ -9,7 +9,9 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.session.domain.Session;
+import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.common.NotFoundException;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The installation's {@link AccessGuard} asked about a session by its id, as the checked session services ask
@@ -26,6 +28,12 @@ final class SessionGuard {
     SessionGuard(AccessGuard guard, Function<SessionId, Optional<Session>> sessions) {
         this.guard = guard;
         this.sessions = sessions;
+    }
+
+    /** The guard asking about a session as the registry's {@link SessionRepository} stores it. */
+    static SessionGuard of(PluginRegistry registry, AccessGuard guard) {
+        return new SessionGuard(guard, session -> registry.find(SessionRepository.class)
+                .flatMap(sessions -> sessions.findById(session)));
     }
 
     /**

@@ -60,7 +60,7 @@ public class FileApiController {
 
     @Operation(summary = "Upload a file",
             description = "Stores the file as the caller's and returns its metadata; the id is "
-                    + "the handle for chat attach (POST /api/sessions/{id}/files) and vector-store "
+                    + "the handle for chat attach (POST /api/sessions/{id}/attachments) and vector-store "
                     + "ingestion (POST /api/vector-stores/stores/{name}/ingest).")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public FileView upload(@RequestParam("file") MultipartFile file)

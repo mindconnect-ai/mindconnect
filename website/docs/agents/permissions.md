@@ -260,11 +260,13 @@ hands its doors — the Spring beans `llmConfigService` and `workflowDataReposit
 what the caller may `READ` (`ReadCheckedLlmConfigService`, `ReadCheckedWorkflowRepository`); the runtime
 reads the registry's own, so a running session's model, a workflow tool and an ingestion are not filtered.
 What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
-that needs it "not found".
+that needs it "not found". The `SessionRepository` itself is the store below the management and is handed out as it is; a host
+reaches sessions through `runtime.sessionManagement()`.
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ManagementRuntime` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `LlmCallTraceRepository` a host gets with `runtime.get(...)`, the Admin UI's traces | `READ` on the session to see its model calls — a call by its id or turn is left out where it may not —, `DELETE` on it to delete them; writing a call passes | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ManagementRuntime` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
