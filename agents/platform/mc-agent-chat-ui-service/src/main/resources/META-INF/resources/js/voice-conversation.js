@@ -140,30 +140,81 @@ const ASKING = ["NEEDS_APPROVAL", "NEEDS_INPUT"];
 /** Errors after which what was said will not be transcribed any more. */
 const UNHEARD = ["NOTHING_HEARD", "UTTERANCE_TOO_LONG", "TURN_FAILED"];
 
-const MEDIA_ERRORS = { 1: "media_err_aborted", 2: "media_err_network", 3: "media_err_decode", 4: "media_err_src_not_supported" };
+/** Lets a context made within a tap play from then on, also where sound needs a gesture (iOS). */
+function unlock(context) {
+    const silence = context.createBufferSource();
+    silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+    silence.connect(context.destination);
+    silence.start();
+}
 
-/** Plays one sentence; {@code report(event, reason)} hears that it started, and how it ended. */
-function playBlob(item, report) {
-    const url = URL.createObjectURL(item.blob);
-    const audio = new Audio(url);
+/** Resolves once {@code context} runs; a context the browser holds (it wants a gesture) fails with its state. */
+function running(context) {
+    if (context.state === "running") return Promise.resolve();
+    return Promise.race([context.resume(), new Promise(resolve => setTimeout(resolve, 1000))]).then(() => {
+        if (context.state !== "running") throw Object.assign(new Error(context.state), { name: "audio_context_" + context.state });
+    });
+}
+
+/**
+ * Plays one sentence through the conversation's audio context, which the tap that opened it unlocked;
+ * {@code report(event, reason)} hears that it started, and how it ended.
+ */
+function playDecoded(context, item, report) {
     let finish;
     let over = false;
-    const done = new Promise(resolve => { finish = resolve; }).finally(() => URL.revokeObjectURL(url));
+    let started = false;
+    let paused = false;
+    let buffer = null;
+    let source = null;
+    let startedAt = 0;
+    let offset = 0;
+    const done = new Promise(resolve => { finish = resolve; });
     const end = (event, reason) => {
         if (over) return;
         over = true;
         report(event, reason);
         finish();
     };
-    const rejected = e => end("playback_failed", (e && e.name) || "play_rejected");
-    audio.addEventListener("ended", () => end("playback_ended"));
-    audio.addEventListener("error", () => end("playback_failed", MEDIA_ERRORS[audio.error && audio.error.code] || "media_error"));
-    audio.play().then(() => report("playback_started"), rejected);
+    const halt = () => {
+        const playing = source;
+        source = null;
+        if (!playing) return;
+        playing.onended = null;
+        try { playing.stop(); } catch { /* not started */ }
+    };
+    const playFrom = from => {
+        const mine = context.createBufferSource();
+        mine.buffer = buffer;
+        mine.connect(context.destination);
+        mine.onended = () => { if (source === mine) end("playback_ended"); };
+        source = mine;
+        startedAt = context.currentTime - from;
+        mine.start(0, from);
+        if (!started) {
+            started = true;
+            report("playback_started");
+        }
+    };
+    item.blob.arrayBuffer()
+        .then(bytes => context.decodeAudioData(bytes))
+        .then(decoded => { buffer = decoded; return running(context); })
+        .then(() => { if (!over && !paused) playFrom(0); })
+        .catch(e => end("playback_failed", (e && e.name) || "decode_failed"));
     return {
         done,
-        stop(reason) { audio.pause(); end("playback_dropped", reason || "stopped"); },
-        pause() { audio.pause(); },
-        resume() { audio.play().catch(rejected); },
+        stop(reason) { halt(); end("playback_dropped", reason || "stopped"); },
+        pause() {
+            if (paused) return;
+            paused = true;
+            if (source) offset = context.currentTime - startedAt;
+            halt();
+        },
+        resume() {
+            if (!paused) return;
+            paused = false;
+            if (buffer && !over) playFrom(offset);
+        },
     };
 }
 
@@ -209,9 +260,13 @@ export function installVoiceConversation(bus) {
 
     function playbackReported(c, item, event, reason) {
         report(c, event, item.sequence, reason);
-        if (event === "playback_failed" && reason === "NotAllowedError" && !c.toldPlaybackBlocked) {
+        if (event !== "playback_failed" || c.toldPlaybackBlocked) return;
+        if (reason === "NotAllowedError" || String(reason).startsWith("audio_context_")) {
             c.toldPlaybackBlocked = true;
-            toast("The browser did not let the agent's voice play.", "WARN");
+            toast("The browser paused the agent's voice. Tap the page to hear it again.", "WARN");
+            const again = () => c.audio.resume().catch(() => {});
+            document.addEventListener("click", again, { once: true });
+            document.addEventListener("touchend", again, { once: true });
         }
     }
 
@@ -286,12 +341,17 @@ export function installVoiceConversation(bus) {
         c.recording = null;
     }
 
-    async function sendUtterance(c) {
+    async function sendUtterance(c, turnWasOpen) {
         const recording = c.recording;
         c.recording = null;
         arm(c);
         const blob = await recording.finish();
-        if (conv !== c || blob.size === 0) return;
+        if (conv !== c) return;
+        if (blob.size === 0) {
+            Object.assign(c.state, { accepting: true, transcribing: false, turnOpen: turnWasOpen });
+            note(c, "Nothing heard — try again");
+            return;
+        }
         c.ws.send(blob);
         c.ws.send(JSON.stringify({ type: "audio_end" }));
     }
@@ -317,10 +377,11 @@ export function installVoiceConversation(bus) {
             c.queue.clear("superseded");
             c.state.accepting = false;
             c.state.turnOpen = true;
+            const turnWasOpen = c.state.turnOpen;
             c.state.transcribing = true;
             c.state.queued = false;
             c.hushed = false;
-            sendUtterance(c);
+            sendUtterance(c, turnWasOpen);
         } else if (heard === "noise") {
             // A barge-in that was only noise: the agent speaks on from what it writes next.
             if (c.hushed) {
@@ -385,7 +446,7 @@ export function installVoiceConversation(bus) {
                 break;
             case "error":
                 if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
-                if (UNHEARD.includes(event.code)) c.state.transcribing = false;
+                if (UNHEARD.includes(event.code)) Object.assign(c.state, { transcribing: false, accepting: true });
                 if (event.code === "NOTHING_HEARD") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
                     c.state.accepting = true;
@@ -414,20 +475,24 @@ export function installVoiceConversation(bus) {
             toast("This browser cannot record audio.");
             return;
         }
+        // Made in the tap that opens the conversation, before anything is awaited: the agent's voice plays
+        // through it, and on iOS only a context started by a gesture may play without another one.
+        const audio = new AudioContext();
+        audio.resume().catch(() => {});
+        unlock(audio);
         let stream;
         try {
             stream = await navigator.mediaDevices.getUserMedia(
                 { audio: { echoCancellation: true, noiseSuppression: true } });
         } catch (e) {
+            audio.close().catch(() => {});
             toast(e && e.name === "NotAllowedError" ? "The browser blocked the microphone." : "No microphone available.");
             return;
         }
-        if (conv) { stream.getTracks().forEach(track => track.stop()); return; } // a second click won the race
-        const audio = new AudioContext();
+        if (conv) { stream.getTracks().forEach(track => track.stop()); audio.close().catch(() => {}); return; } // a second click won the race
         const analyser = audio.createAnalyser();
         analyser.fftSize = 1024;
         audio.createMediaStreamSource(stream).connect(analyser);
-        audio.resume().catch(() => {});
 
         const ws = new WebSocket(url.href);
         ws.binaryType = "arraybuffer";
@@ -442,7 +507,7 @@ export function installVoiceConversation(bus) {
             note: null,
         };
         c.queue = createPlaybackQueue(
-            item => playBlob(item, (event, reason) => playbackReported(c, item, event, reason)),
+            item => playDecoded(audio, item, (event, reason) => playbackReported(c, item, event, reason)),
             () => { if (conv === c) show(c); },
             (item, reason) => report(c, "playback_dropped", item.sequence, reason));
         conv = c;
@@ -493,7 +558,10 @@ export function installVoiceConversation(bus) {
         document.addEventListener("mc-user-event", c.onUserEvent);
         c.onPageHide = () => stop(null, "page hidden");
         window.addEventListener("pagehide", c.onPageHide);
-        c.onVisibility = () => report(c, document.hidden ? "page_hidden" : "page_visible");
+        c.onVisibility = () => {
+            report(c, document.hidden ? "page_hidden" : "page_visible");
+            if (!document.hidden && audio.state !== "running") audio.resume().catch(() => {});
+        };
         document.addEventListener("visibilitychange", c.onVisibility);
         // Patches replace the composer's buttons; another chat replaces the composer.
         let checking = false;
