@@ -32,8 +32,8 @@ class LlmGatewayPluginTest {
     private final AtomicInteger closed = new AtomicInteger();
     private final LlmModelBundle models = new LlmModelBundle() {
         @Override
-        public Map<LlmModelProviderId, LlmChatModel> chatModel() {
-            return Map.of(StandardLlmModelProvider.OPENAI.providerId(), (endpoint, request, handler, cancellation, listener) -> {
+        public Map<LlmModelProviderId, LlmChatModel> chatModels() {
+            return Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), (endpoint, request, handler, cancellation, listener) -> {
                 handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
                 handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
             });

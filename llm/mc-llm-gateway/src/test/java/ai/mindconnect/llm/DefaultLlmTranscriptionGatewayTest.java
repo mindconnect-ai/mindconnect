@@ -13,6 +13,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.scope.TenantScope;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionModelRequest;
 import ai.mindconnect.llm.model.domain.LlmTranscriptionResult;
@@ -51,7 +52,8 @@ class DefaultLlmTranscriptionGatewayTest {
             used.set(request);
             return LlmTranscriptionResult.of("what the model heard");
         };
-        service = new DefaultLlmTranscriptionGateway(repository, transcriptionModel, Map.of(), new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
+        service = new DefaultLlmTranscriptionGateway(repository,
+                DefaultLlmSpeechGatewayTest.forEveryProvider(transcriptionModel), new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
     @Test
@@ -80,8 +82,8 @@ class DefaultLlmTranscriptionGatewayTest {
             usedByOwn.set(request);
             return LlmTranscriptionResult.of("what AssemblyAI heard");
         };
-        DefaultLlmTranscriptionGateway routing = new DefaultLlmTranscriptionGateway(repository, null,
-                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi),
+        DefaultLlmTranscriptionGateway routing = new DefaultLlmTranscriptionGateway(repository,
+                Map.of(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()), assemblyAi),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
         repository.save(LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "universal-2")
                 .withType(LlmConfigType.SPEECH_TO_TEXT)

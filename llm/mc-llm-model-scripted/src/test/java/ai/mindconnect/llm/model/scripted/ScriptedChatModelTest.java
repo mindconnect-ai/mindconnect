@@ -20,6 +20,7 @@ import ai.mindconnect.llm.model.domain.LlmChatModelRequest;
 import ai.mindconnect.llm.model.domain.LlmChatResponse;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
 import ai.mindconnect.llm.model.domain.LlmMessage;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.domain.LlmProviderException;
 import ai.mindconnect.llm.model.domain.ToolCall;
 import ai.mindconnect.llm.model.domain.ToolChoice;
@@ -111,7 +112,7 @@ class ScriptedChatModelTest {
         assertThat(registry.all(LlmModelProvider.class)).singleElement()
                 .extracting(LlmModelProvider::id).isEqualTo("SCRIPTED");
         assertThat(registry.all(LlmModelBundle.class)).singleElement()
-                .satisfies(bundle -> assertThat(bundle.chatModel()).containsKey(ScriptedModelProvider.SCRIPTED.providerId()));
+                .satisfies(bundle -> assertThat(bundle.chatModels()).containsKey(new LlmModelProviderId(ScriptedModelProvider.SCRIPTED.id())));
     }
 
     private static LlmChatModelRequest request(List<LlmMessage> messages, List<ToolDefinition> tools) {

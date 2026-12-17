@@ -18,28 +18,21 @@ import java.util.function.Consumer;
 /**
  * Routes a transcription by config name, the way
  * {@link DefaultLlmChatGateway} routes a chat: look the name up, follow an
- * alias to the config behind it, hand the call to the transcription model of the config's provider
- * where one serves only that provider (AssemblyAI), else to the OpenAI-compatible one. Callers name
+ * alias to the config behind it, hand the call to the transcription model of the config's provider. Callers name
  * {@code speech-to-text} and an operator decides what that is.
  */
 public class DefaultLlmTranscriptionGateway implements LlmTranscriptionGateway {
 
     private final LlmConfigRepository configRepository;
-    private final LlmTranscriptionModel transcriptionModel;
-    private final Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider;
+    private final Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels;
     private final SecretResolver secretResolver;
 
-    /**
-     * @param transcriptionModel           for a config of any provider not in the map; {@code null} for none
-     * @param transcriptionModelByProvider for a config of a provider it names
-     */
+    /** @param transcriptionModels the transcription model of each provider, by the provider's id */
     public DefaultLlmTranscriptionGateway(LlmConfigRepository configRepository,
-                                          LlmTranscriptionModel transcriptionModel,
-                                          Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider,
+                                          Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels,
                                           SecretResolver secretResolver) {
         this.configRepository = configRepository;
-        this.transcriptionModel = transcriptionModel;
-        this.transcriptionModelByProvider = Map.copyOf(transcriptionModelByProvider);
+        this.transcriptionModels = Map.copyOf(transcriptionModels);
         this.secretResolver = secretResolver;
     }
 
@@ -58,14 +51,7 @@ public class DefaultLlmTranscriptionGateway implements LlmTranscriptionGateway {
     }
 
     private LlmTranscriptionModel transcriptionModelOf(LlmConfig config) {
-        LlmTranscriptionModel own = config.provider() == null ? null
-                : transcriptionModelByProvider.get(config.provider().providerId());
-        if (own != null) return own;
-        if (transcriptionModel == null) {
-            throw new IllegalStateException("No transcription model serves provider " + config.provider()
-                    + " of LLM config '" + config.name() + "'");
-        }
-        return transcriptionModel;
+        return LlmModelRequestMapper.modelOf(transcriptionModels, config, "transcription");
     }
 
     /**

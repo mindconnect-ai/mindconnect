@@ -141,11 +141,10 @@ class AssemblyAiSpeechModelTest {
     @Test
     void theBundleHandsItOutForAssemblyAi() {
         try (AssemblyAiModelBundle bundle = new AssemblyAiModelBundle(new OkHttpClient(), MAPPER)) {
-            LlmSpeechResult result = bundle.speechModelByProvider().get(AssemblyAiModelBundle.PROVIDER)
+            LlmSpeechResult result = bundle.speechModels().get(AssemblyAiModelBundle.PROVIDER)
                     .synthesize(endpoint(), sentence(null, null, Map.of()));
 
-            assertThat(bundle.speechModelByProvider()).containsOnlyKeys(AssemblyAiModelBundle.PROVIDER);
-            assertThat(bundle.speech()).as("no model for the other providers").isEmpty();
+            assertThat(bundle.speechModels()).containsOnlyKeys(AssemblyAiModelBundle.PROVIDER);
             assertThat(result.audio()).containsExactly(MP3);
         }
     }

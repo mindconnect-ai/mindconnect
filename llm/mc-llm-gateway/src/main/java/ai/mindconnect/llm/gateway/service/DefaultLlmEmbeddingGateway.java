@@ -5,12 +5,14 @@ import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
 import ai.mindconnect.llm.gateway.domain.UnknownLlmConfigException;
 import ai.mindconnect.llm.model.domain.LlmEmbeddingModelRequest;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.gateway.domain.LlmEmbeddingGatewayRequest;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -23,16 +25,18 @@ public class DefaultLlmEmbeddingGateway implements LlmEmbeddingGateway {
     private static final Logger log = LoggerFactory.getLogger(DefaultLlmEmbeddingGateway.class);
 
     private final LlmConfigRepository configRepository;
-    private final LlmEmbeddingModel embeddingModel;
+    private final Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels;
     private final SecretResolver secretResolver;
 
     /** The configs already warned about as typed CHAT, so the log says it once per config. */
     private final Set<String> warnedChatConfigs = ConcurrentHashMap.newKeySet();
 
-    public DefaultLlmEmbeddingGateway(LlmConfigRepository configRepository, LlmEmbeddingModel embeddingModel,
+    /** @param embeddingModels the embedding model of each provider, by the provider's id */
+    public DefaultLlmEmbeddingGateway(LlmConfigRepository configRepository,
+                                      Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels,
                                       SecretResolver secretResolver) {
         this.configRepository = configRepository;
-        this.embeddingModel = embeddingModel;
+        this.embeddingModels = Map.copyOf(embeddingModels);
         this.secretResolver = secretResolver;
     }
 
@@ -43,7 +47,8 @@ public class DefaultLlmEmbeddingGateway implements LlmEmbeddingGateway {
                 .orElseThrow(() -> new UnknownLlmConfigException(configName));
         checkType(configName, config);
         config = secretResolver.resolve(config);
-        return embeddingModel.embed(LlmModelRequestMapper.endpoint(config),
+        return LlmModelRequestMapper.modelOf(embeddingModels, config, "embedding").embed(
+                LlmModelRequestMapper.endpoint(config),
                 new LlmEmbeddingModelRequest(config.model(), request.texts()));
     }
 

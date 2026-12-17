@@ -17,12 +17,12 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.ApplicationContext;
 
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
 import ai.mindconnect.llm.management.domain.NamedLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
@@ -73,12 +73,12 @@ class HostPluginTest {
 
         named.withBean("echoModel", Plugin.class, () -> Plugin.of("echo-model", registry -> {
             registry.contribute(LlmModelProvider.class, echo);
-            registry.contribute(LlmModelBundle.class, () -> Map.of(echo.providerId(), model));
+            registry.contribute(LlmModelBundle.class, () -> Map.of(new LlmModelProviderId(echo.id()), model));
         })).run(context -> {
             assertThat(context).hasNotFailed();
             PluginRegistry registry = context.getBean(PluginRegistry.class);
             assertThat(registry.get(LlmConfigRepository.class).findByName("echo").orElseThrow().provider()).isEqualTo(echo);
-            assertThat(registry.get(LlmModelBundle.class).chatModel()).containsEntry(echo.providerId(), model);
+            assertThat(registry.get(LlmModelBundle.class).chatModels()).containsEntry(new LlmModelProviderId(echo.id()), model);
         });
         // Read while the runtime is built: a provider no plugin contributes still stops the start.
         named.run(context -> assertThat(context).hasFailed().getFailure()

@@ -69,17 +69,15 @@ public final class LlmGatewayBuilder {
     /** The key of the persistence of the configs and prices: {@code persistence.llm-configs.kind}. */
     private static final String PERSISTENCE = "persistence." + LlmConfigPlugin.STORE + ".kind";
 
-    private final Map<LlmModelProviderId, LlmChatModel> chatModelByProvider = new LinkedHashMap<>();
-    private final Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider = new LinkedHashMap<>();
-    private final Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider = new LinkedHashMap<>();
+    private final Map<LlmModelProviderId, LlmChatModel> chatModels = new LinkedHashMap<>();
+    private final Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels = new LinkedHashMap<>();
+    private final Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels = new LinkedHashMap<>();
+    private final Map<LlmModelProviderId, LlmSpeechModel> speechModels = new LinkedHashMap<>();
     private final List<LlmModelBundle> modelBundles = new ArrayList<>();
     private final List<LlmConfig> configs = new ArrayList<>();
     /** Only what a plugin installed here reads: in memory, the default, no store plugin reads a persistence. */
     private final Map<String, String> settings = new LinkedHashMap<>();
     private final List<Consumer<PluginRegistry>> settingValues = new ArrayList<>();
-    private LlmEmbeddingModel embedding;
-    private LlmTranscriptionModel transcription;
-    private LlmSpeechModel speech;
     private LlmConfigRepository configRepository;
     private LlmPriceRepository priceRepository;
     private DataSource dataSource;
@@ -96,16 +94,16 @@ public final class LlmGatewayBuilder {
     }
 
     /**
-     * Where the chat models come from, such as {@code StandardLlmModelBundle.create()}, and the
-     * transcription and speech models that serve one provider only, such as {@code AssemblyAiModelBundle.create()}; the
-     * gateway bundle closes each when it is closed. A later one wins for a provider an earlier one
+     * Where the models come from, such as {@code StandardLlmModelBundle.create()} and
+     * {@code AssemblyAiModelBundle.create()}; the gateway bundle closes each when it is closed. A later one wins for a provider an earlier one
      * also serves.
      */
     public LlmGatewayBuilder modelBundle(LlmModelBundle... bundle) {
         for (LlmModelBundle given : bundle) {
-            chatModelByProvider.putAll(given.chatModel());
-            transcriptionModelByProvider.putAll(given.transcriptionModelByProvider());
-            speechModelByProvider.putAll(given.speechModelByProvider());
+            chatModels.putAll(given.chatModels());
+            embeddingModels.putAll(given.embeddingModels());
+            transcriptionModels.putAll(given.transcriptionModels());
+            speechModels.putAll(given.speechModels());
             modelBundles.add(given);
         }
         return this;
@@ -123,22 +121,25 @@ public final class LlmGatewayBuilder {
 
     /** The chat model for one provider, with nothing to close; a config whose provider has none fails on call. */
     public LlmGatewayBuilder chatModel(LlmModelProvider provider, LlmChatModel chatModel) {
-        chatModelByProvider.put(provider.providerId(), chatModel);
+        chatModels.put(new LlmModelProviderId(provider.id()), chatModel);
         return this;
     }
 
-    public LlmGatewayBuilder embedding(LlmEmbeddingModel embeddingModel) {
-        this.embedding = embeddingModel;
+    /** The embedding model for one provider, with nothing to close. */
+    public LlmGatewayBuilder embeddingModel(LlmModelProvider provider, LlmEmbeddingModel embeddingModel) {
+        embeddingModels.put(new LlmModelProviderId(provider.id()), embeddingModel);
         return this;
     }
 
-    public LlmGatewayBuilder transcription(LlmTranscriptionModel transcriptionModel) {
-        this.transcription = transcriptionModel;
+    /** The transcription model for one provider, with nothing to close. */
+    public LlmGatewayBuilder transcriptionModel(LlmModelProvider provider, LlmTranscriptionModel transcriptionModel) {
+        transcriptionModels.put(new LlmModelProviderId(provider.id()), transcriptionModel);
         return this;
     }
 
-    public LlmGatewayBuilder speech(LlmSpeechModel speechModel) {
-        this.speech = speechModel;
+    /** The speech model for one provider, with nothing to close. */
+    public LlmGatewayBuilder speechModel(LlmModelProvider provider, LlmSpeechModel speechModel) {
+        speechModels.put(new LlmModelProviderId(provider.id()), speechModel);
         return this;
     }
 
@@ -204,7 +205,8 @@ public final class LlmGatewayBuilder {
             throw new IllegalStateException("config(...) keeps configs in memory; with another store of configs, "
                     + "save them through configService() instead");
         }
-        if (modelBundles.isEmpty() && chatModelByProvider.isEmpty() && STANDARD_MODEL.isPresent()) {
+        if (modelBundles.isEmpty() && chatModels.isEmpty() && embeddingModels.isEmpty() && transcriptionModels.isEmpty()
+                && speechModels.isEmpty() && STANDARD_MODEL.isPresent()) {
             modelBundle(StandardModelBundleFactory.create());
         }
         PluginRegistry registry = new DefaultPluginRegistry();
@@ -212,8 +214,7 @@ public final class LlmGatewayBuilder {
         registry.provide(SettingSource.class, () -> SettingSource.of(source));
         settingValues.forEach(value -> value.accept(registry));
         registry.add(Plugin.of("llm-gateway-builder", new GivenParts(
-                new GivenModelBundle(chatModelByProvider, embedding, transcription, transcriptionModelByProvider, speech,
-                        speechModelByProvider),
+                new GivenModelBundle(chatModels, embeddingModels, transcriptionModels, speechModels),
                 scope, secretResolver, dataSource, configRepository, priceRepository, List.copyOf(configs))));
         switch (settings.getOrDefault(PERSISTENCE, "memory")) {
             case "file" -> StorePlugins.file().forEach(registry::add);

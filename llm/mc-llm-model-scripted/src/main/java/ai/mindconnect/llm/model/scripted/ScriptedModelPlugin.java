@@ -5,6 +5,7 @@ import java.util.Map;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmModelProvider;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -26,6 +27,6 @@ public final class ScriptedModelPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         ScriptedChatModel model = new ScriptedChatModel(new JsonMapperFactory(List.of()).create());
         registry.contribute(LlmModelProvider.class, ScriptedModelProvider.SCRIPTED);
-        registry.contribute(LlmModelBundle.class, () -> Map.of(ScriptedModelProvider.SCRIPTED.providerId(), model));
+        registry.contribute(LlmModelBundle.class, () -> Map.of(new LlmModelProviderId(ScriptedModelProvider.SCRIPTED.id()), model));
     }
 }

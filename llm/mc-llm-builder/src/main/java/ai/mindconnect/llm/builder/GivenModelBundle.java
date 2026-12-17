@@ -8,38 +8,22 @@ import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 
 import java.util.Map;
-import java.util.Optional;
 
 /**
- * The models given to the builder as the one bundle the gateway takes: each provider's chat model, the
- * embedding, the transcription and the speech model — one for every provider, and those of a single provider. It closes nothing: the bundles the models came from are the
- * gateway bundle's to close, which reports a failing one where the plugin registry would only log it.
+ * The models given to the builder as the one bundle the gateway takes: each provider's chat, embedding,
+ * transcription and speech model. It closes nothing: the bundles the models came from are the gateway bundle's to
+ * close, which reports a failing one where the plugin registry would only log it.
  */
-record GivenModelBundle(Map<LlmModelProviderId, LlmChatModel> chatModel, LlmEmbeddingModel embeddingModel,
-                        LlmTranscriptionModel transcriptionModel,
-                        Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider,
-                        LlmSpeechModel speechModel,
-                        Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider)
+record GivenModelBundle(Map<LlmModelProviderId, LlmChatModel> chatModels,
+                        Map<LlmModelProviderId, LlmEmbeddingModel> embeddingModels,
+                        Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels,
+                        Map<LlmModelProviderId, LlmSpeechModel> speechModels)
         implements LlmModelBundle {
 
     GivenModelBundle {
-        chatModel = Map.copyOf(chatModel);
-        transcriptionModelByProvider = Map.copyOf(transcriptionModelByProvider);
-        speechModelByProvider = Map.copyOf(speechModelByProvider);
-    }
-
-    @Override
-    public Optional<LlmEmbeddingModel> embedding() {
-        return Optional.ofNullable(embeddingModel);
-    }
-
-    @Override
-    public Optional<LlmTranscriptionModel> transcription() {
-        return Optional.ofNullable(transcriptionModel);
-    }
-
-    @Override
-    public Optional<LlmSpeechModel> speech() {
-        return Optional.ofNullable(speechModel);
+        chatModels = Map.copyOf(chatModels);
+        embeddingModels = Map.copyOf(embeddingModels);
+        transcriptionModels = Map.copyOf(transcriptionModels);
+        speechModels = Map.copyOf(speechModels);
     }
 }

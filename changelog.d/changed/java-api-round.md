@@ -27,3 +27,9 @@
     `mindconnectObjectMapper` (`SessionAutoConfiguration.OBJECT_MAPPER`, not a default candidate), which the
     REST API, its streams and the voice socket write with. A bean that wants the runtime's mapper asks with
     `@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`.
+  - `LlmModelBundle` has one shape for every kind, by provider id: `chatModel()` → `chatModels()`,
+    `embedding()`/`transcription()`/`speech()` and `transcriptionModelByProvider()`/`speechModelByProvider()` →
+    `embeddingModels()`/`transcriptionModels()`/`speechModels()`; the standard bundle keys its OpenAI-compatible
+    models under each of our providers. `LlmGatewayBuilder.embedding/transcription/speech(model)` →
+    `embeddingModel/transcriptionModel/speechModel(provider, model)`; the gateways take the map alone.
+    `LlmModelProvider.providerId()` is gone: `new LlmModelProviderId(provider.id())`.

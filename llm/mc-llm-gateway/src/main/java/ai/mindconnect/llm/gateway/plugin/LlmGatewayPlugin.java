@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.gateway.plugin;
 
+import java.util.Map;
 import java.util.Set;
 
 import ai.mindconnect.llm.gateway.configtest.DefaultLlmConfigTestService;
@@ -14,8 +15,10 @@ import ai.mindconnect.llm.gateway.service.DefaultLlmSpeechGateway;
 import ai.mindconnect.llm.gateway.service.DefaultLlmTranscriptionGateway;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.SecretResolver;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
+import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
 import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -55,27 +58,23 @@ public final class LlmGatewayPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         registry.provide(DefaultLlmChatGateway.class, () -> new DefaultLlmChatGateway(
-                registry.get(LlmConfigRepository.class), modelBundle(registry).chatModel(), registry.get(SecretResolver.class)));
+                registry.get(LlmConfigRepository.class), modelBundle(registry).chatModels(), registry.get(SecretResolver.class)));
         // A default: the one seam a host or a test speaks to its own model through.
         registry.provideDefault(LlmChatGateway.class, () -> registry.get(DefaultLlmChatGateway.class));
-        registry.provide(LlmEmbeddingModel.class, () -> modelBundle(registry).embedding().orElse(null));
-        registry.provide(LlmEmbeddingGateway.class, () -> registry.find(LlmEmbeddingModel.class)
-                .map(embedding -> new DefaultLlmEmbeddingGateway(registry.get(LlmConfigRepository.class), embedding,
-                        registry.get(SecretResolver.class)))
-                .orElse(null));
-        registry.provide(LlmTranscriptionModel.class, () -> modelBundle(registry).transcription().orElse(null));
+        registry.provide(LlmEmbeddingGateway.class, () -> {
+            Map<LlmModelProviderId, LlmEmbeddingModel> models = modelBundle(registry).embeddingModels();
+            return models.isEmpty() ? null : new DefaultLlmEmbeddingGateway(registry.get(LlmConfigRepository.class),
+                    models, registry.get(SecretResolver.class));
+        });
         registry.provide(LlmTranscriptionGateway.class, () -> {
-            LlmModelBundle bundle = modelBundle(registry);
-            return bundle.transcription().isEmpty() && bundle.transcriptionModelByProvider().isEmpty() ? null
-                    : new DefaultLlmTranscriptionGateway(registry.get(LlmConfigRepository.class),
-                            bundle.transcription().orElse(null), bundle.transcriptionModelByProvider(),
-                            registry.get(SecretResolver.class));
+            Map<LlmModelProviderId, LlmTranscriptionModel> models = modelBundle(registry).transcriptionModels();
+            return models.isEmpty() ? null : new DefaultLlmTranscriptionGateway(
+                    registry.get(LlmConfigRepository.class), models, registry.get(SecretResolver.class));
         });
         registry.provide(LlmSpeechGateway.class, () -> {
-            LlmModelBundle bundle = modelBundle(registry);
-            return bundle.speech().isEmpty() && bundle.speechModelByProvider().isEmpty() ? null
-                    : new DefaultLlmSpeechGateway(registry.get(LlmConfigRepository.class), bundle.speech().orElse(null),
-                            bundle.speechModelByProvider(), registry.get(SecretResolver.class));
+            Map<LlmModelProviderId, LlmSpeechModel> models = modelBundle(registry).speechModels();
+            return models.isEmpty() ? null : new DefaultLlmSpeechGateway(registry.get(LlmConfigRepository.class),
+                    models, registry.get(SecretResolver.class));
         });
         registry.provide(LlmConfigTestService.class, () -> new DefaultLlmConfigTestService(
                 registry.get(LlmChatGateway.class), registry.find(LlmEmbeddingGateway.class),
