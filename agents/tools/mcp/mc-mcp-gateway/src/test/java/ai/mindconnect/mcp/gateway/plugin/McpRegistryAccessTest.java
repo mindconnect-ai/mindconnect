@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -19,6 +18,7 @@ import ai.mindconnect.agent.access.domain.AccessPrincipal;
 import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.domain.McpTarget;
@@ -177,7 +177,7 @@ class McpRegistryAccessTest {
 
             assertThatThrownBy(() -> admin.save(new McpServerRegistration(McpServerId.of("secret"), "mine", null,
                     true, "mine", new McpTarget.Http(URI.create("http://localhost:1/mcp"), Map.of()), null)))
-                    .isInstanceOf(NoSuchElementException.class).hasMessage("There is no MCP server secret");
+                    .isInstanceOf(NotFoundException.class).hasMessage("MCP server not found: secret");
             admin.refresh(McpServerId.of("secret"));
             admin.delete(McpServerId.of("secret"));
 

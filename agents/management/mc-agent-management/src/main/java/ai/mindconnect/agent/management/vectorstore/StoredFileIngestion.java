@@ -13,6 +13,7 @@ import ai.mindconnect.agent.management.attachment.IngestionWorkflow;
 import ai.mindconnect.agent.management.attachment.VectorStoreUploadSpool;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tools.vector.FileTextReader;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -39,11 +40,11 @@ final class StoredFileIngestion {
         this.fileText = FileTextReader.chained(registry.find(DocumentTextReader.class));
     }
 
-    /** @throws IllegalArgumentException for no such file, or one the caller may not read */
+    /** @throws NotFoundException for no such file, or one the caller may not read */
     String ingest(VectorStoreService vectorStoreService, String storeName, String fileId) throws IOException {
         FileStore fileStore = registry.get(FileStore.class);
         StoredFile stored = fileStore.find(FileId.of(fileId))
-                .orElseThrow(() -> new IllegalArgumentException("No such file: " + fileId));
+                .orElseThrow(() -> NotFoundException.of("File", fileId));
         // Refused before anything is spooled for a caller who may not write into the store.
         VectorStore store = vectorStoreService.getOrCreate(storeName, VectorStoreSpec.of());
         VectorStoreUploadSpool spool = VectorStoreUploadSpool.of(registry);

@@ -16,6 +16,7 @@ import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.IndexDefinition;
 import ai.mindconnect.vectorstore.domain.IndexView;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
@@ -36,7 +37,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 /**
  * External REST API for vector stores, a thin shell over {@link VectorStoreApiService}.
@@ -106,7 +106,7 @@ public class VectorStoreApiController {
     @GetMapping("/stores/{name}")
     public StoreView getStore(@PathVariable String name) {
         return service.getStore(name).map(StoreView::of)
-                .orElseThrow(() -> new NoSuchElementException("There is no vector store '" + name + "'"));
+                .orElseThrow(() -> new NotFoundException("There is no vector store '" + name + "'"));
     }
 
     @Operation(summary = "Create a store",
@@ -186,12 +186,7 @@ public class VectorStoreApiController {
         if (request.fileId() == null || request.fileId().isBlank()) {
             throw new IllegalArgumentException("A fileId is needed — upload via POST /api/files first.");
         }
-        try {
-            return new IngestResult(request.fileId(), service.ingest(name, request.fileId()));
-        } catch (IllegalArgumentException unknown) {
-            // A file the caller may not read, as one that does not exist.
-            throw new NoSuchElementException(unknown.getMessage());
-        }
+        return new IngestResult(request.fileId(), service.ingest(name, request.fileId()));
     }
 
     @Operation(summary = "Write a document",

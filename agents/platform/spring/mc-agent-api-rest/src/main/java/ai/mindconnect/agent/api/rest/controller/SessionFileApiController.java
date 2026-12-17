@@ -3,7 +3,6 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.List;
-import java.util.NoSuchElementException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -31,6 +30,7 @@ import ai.mindconnect.agent.api.service.session.AttachedFile;
 import ai.mindconnect.agent.api.service.session.AttachFileRequest;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Attaches files to a chat session, Responses-API-style: multipart for
@@ -89,7 +89,7 @@ public class SessionFileApiController {
             throw new IllegalArgumentException("A fileId is needed — upload via POST /api/files first.");
         }
         return attached(sessionFileApiService.attachExisting(SessionId.of(sessionId), fileId, body.indexing())
-                .orElseThrow(() -> new NoSuchElementException("There is no file " + fileId)));
+                .orElseThrow(() -> new NotFoundException("There is no file " + fileId)));
     }
 
     @Operation(tags = "Sessions", summary = "List the files attached to a chat",

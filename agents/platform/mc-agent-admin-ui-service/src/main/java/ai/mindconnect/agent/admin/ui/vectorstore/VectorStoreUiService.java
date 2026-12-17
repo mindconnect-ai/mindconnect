@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
@@ -25,7 +26,6 @@ import ai.mindconnect.vectorstore.port.in.VectorStore;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.function.Supplier;
 
 /** Vector stores screen: the overview with its tabs, the stores and their contents. */
@@ -200,7 +200,7 @@ public class VectorStoreUiService {
     private UiPage onStore(String name, Supplier<UiPage> body) {
         try {
             return body.get();
-        } catch (NoSuchElementException e) {
+        } catch (NotFoundException e) {
             return overview("stores").toast(UiToast.error("There is no store '" + name + "'."));
         } catch (AccessDeniedException e) {
             return overview("stores").toast(UiToast.error("You may not "

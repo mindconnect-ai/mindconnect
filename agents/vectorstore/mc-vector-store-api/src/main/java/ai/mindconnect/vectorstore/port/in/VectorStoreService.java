@@ -32,7 +32,10 @@ import java.util.Optional;
 public interface VectorStoreService {
 
     /**
-     * The store by its definition as it is — registered or the default template's — registering nothing.
+     * The store by its definition as it is, registering nothing. A name nobody registered is a store of the
+     * default template that holds nothing yet — on purpose: a chat's own store is searched before its first
+     * upload, and reading never creates a store. So an unknown name is no error here; a host that must tell a
+     * typo from an empty store asks {@link #findDefinition} first, and {@link #getOrCreate} registers one.
      *
      * @throws ai.mindconnect.common.NotFoundException for a store the caller may not read
      */

@@ -16,6 +16,7 @@ import java.util.function.UnaryOperator;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.common.PageRequest;
 import ai.mindconnect.conversation.domain.ContentPart;
 import ai.mindconnect.conversation.domain.Conversation;
@@ -143,7 +144,7 @@ class ConversationServiceTest {
         assertThatThrownBy(() -> service.post(opened.id(), ada.id(), ContentPart.text("still here?"), Map.of()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> service.post(ConversationId.random(), ada.id(), ContentPart.text("?"), Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThat(service.find(opened.id()).orElseThrow().participant(ada.id()).orElseThrow().leftAt())
                 .isEqualTo(NOW.instant());
     }
@@ -151,7 +152,7 @@ class ConversationServiceTest {
     @Test
     void a_conversation_opens_only_in_a_channel_there_is() {
         assertThatThrownBy(() -> service.open("Team chat", "teams", Map.of()))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test

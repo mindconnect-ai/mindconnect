@@ -7,6 +7,9 @@ import java.util.Map;
  * What became of running a tool. Sealed because the executor has to know
  * every way a call can end: a result, a question that holds the call open,
  * or a hand-over to other agents.
+ *
+ * <p>The three cases are closed: hosts switch over them without a default,
+ * so a fourth would break their build and comes only with a major release.
  */
 public sealed interface ToolOutput {
 

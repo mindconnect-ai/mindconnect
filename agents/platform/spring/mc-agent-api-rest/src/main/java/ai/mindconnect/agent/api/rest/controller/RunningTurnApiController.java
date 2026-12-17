@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import java.util.NoSuchElementException;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ApiList;
@@ -9,6 +8,7 @@ import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import ai.mindconnect.agent.api.service.session.SubmitTurnRequest;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.common.NotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,7 +72,7 @@ public class RunningTurnApiController {
     public ResponseEntity<Void> withdrawMessage(@PathVariable String sessionId, @PathVariable String messageId) {
         boolean withdrawn = runningTurnApiService.withdrawMessage(SessionId.of(sessionId), messageId);
         log.info("DELETE /api/sessions/{}/waiting-messages/{} → withdrawn={}", sessionId, messageId, withdrawn);
-        if (!withdrawn) throw new NoSuchElementException("No message " + messageId + " waits in session " + sessionId);
+        if (!withdrawn) throw new NotFoundException("No message " + messageId + " waits in session " + sessionId);
         return ResponseEntity.noContent().build();
     }
 }

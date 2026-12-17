@@ -2,8 +2,6 @@ package ai.mindconnect.agent.api.service.llm;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.NoSuchElementException;
-import java.util.Optional;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -13,6 +11,7 @@ import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.api.service.ConflictException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.MergePatch;
 import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.AdditionalParamSpec;
@@ -96,8 +95,8 @@ public class LlmConfigApiService {
         return llmConfigService.findConfig(id).orElseThrow(() -> notFound(id));
     }
 
-    private static NoSuchElementException notFound(LlmConfigId id) {
-        return new NoSuchElementException("There is no LLM config " + id.value());
+    private static NotFoundException notFound(LlmConfigId id) {
+        return new NotFoundException("There is no LLM config " + id.value());
     }
 
     private static <T> T changing(Supplier<T> change) {

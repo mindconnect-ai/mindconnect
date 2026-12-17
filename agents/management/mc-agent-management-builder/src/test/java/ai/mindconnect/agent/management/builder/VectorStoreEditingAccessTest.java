@@ -155,13 +155,13 @@ class VectorStoreEditingAccessTest {
         assertThat(as(AS_ANNA, () -> editing.ingest("notes", annas.id().value()))).isEqualTo("annas.txt: ingested");
         assertThat(as(AS_SYSTEM, () -> editing.ingest("notes", annas.id().value()))).isEqualTo("annas.txt: ingested");
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.ingest("handbook", annas.id().value())))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.ingest("notes", bens.id().value())))
                 .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_ANNA, () -> editing.ingest("handbook", annas.id().value())))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> as(AS_NOBODY, () -> editing.ingest("notes", annas.id().value())))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThat(runs).hasSize(2).allSatisfy(params -> assertThat(params)
                 .containsEntry("store", "notes").containsEntry("file_id", annas.id().value())
                 .containsEntry("file", "vector-store-uploads/notes/annas.txt"));

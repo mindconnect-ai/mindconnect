@@ -280,7 +280,7 @@ reaches sessions through `runtime.sessionManagement()`.
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |
 | The MCP servers as the Admin UI lists and opens them | `READ` on the server, with how it runs; the gateway resolving the servers for a running agent asks nothing here — each tool is asked for `USE` | not listed, not opened |
-| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NoSuchElementException`), a delete does nothing; `AccessDeniedException` |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NotFoundException`), a delete does nothing; `AccessDeniedException` |
 | The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store; `MANAGE` on the namespace to purge it | not found (`NotFoundException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill, for the session's user; the stored skills are read as the system | the skill is not there |
 
@@ -450,7 +450,7 @@ not found answers 404, its `AccessDeniedException` 403 — a store granted to so
 caller's list, and its detail and entries are 404. So do the skills, LLM configs and workflows: one the
 caller may not read is not listed, and reading, changing, deleting, testing or running it answers 404, as
 does a workflow run the caller may not see and changing an MCP server the caller may not read; a
-`NotFoundException` that reaches the REST API is a 404, as a `NoSuchElementException` is (`ApiErrorAdvice`). In the Admin UI every
+`NotFoundException` that reaches the REST API is a 404 `not_found` (`ApiErrorAdvice`). In the Admin UI every
 write of a definition asks the policy for `MANAGE` through the same checked services — the app wraps
 nothing a second time; changing or deleting an agent the caller may not read answers 404 there and in the
 REST API alike; only the routes (`NamespaceAccessInterceptor`) still ask the role.
