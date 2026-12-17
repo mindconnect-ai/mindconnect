@@ -58,7 +58,7 @@ final class MemoryMail {
         Box box = boxes.get(key);
         String id = String.valueOf(box.next++);
         box.folders.get(folder).add(new MailMessage(id, new Location(PROVIDER + "." + key, folder), subject, from,
-                List.of("me@example.com"), at, false, false, List.of(), null, false));
+                List.of("me@example.com"), List.of(), at, false, false, List.of(), null, false));
         return id;
     }
 
@@ -167,7 +167,7 @@ final class MemoryMail {
                 from.remove(found);
                 String newId = String.valueOf(box.next++);
                 Location there = new Location(account, target);
-                to.add(new MailMessage(newId, there, found.subject(), found.from(), found.to(), found.receivedAt(),
+                to.add(new MailMessage(newId, there, found.subject(), found.from(), found.to(), found.cc(), found.receivedAt(),
                         found.seen(), false, List.of(), found.body(), false));
                 out.add(new Outcome.Moved(id, there, newId));
             }

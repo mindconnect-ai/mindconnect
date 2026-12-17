@@ -25,7 +25,7 @@ import java.util.Set;
  * The mail tools: one set for every mailbox a user connected, whatever kind
  * it is — {@code mail_folders}, {@code mail_list}, {@code mail_read},
  * {@code mail_mark_read}, {@code mail_move}, {@code mail_delete},
- * {@code mail_send}, for attachments {@code mail_attachment_read} and
+ * {@code mail_send}, {@code mail_draft}, for attachments {@code mail_attachment_read} and
  * {@code mail_attachment_fetch}, and with a host that keeps views
  * {@code mail_list_add}, {@code mail_list_remove}, {@code mail_list_show} and
  * {@code mail_view_current}.
@@ -50,22 +50,27 @@ import java.util.Set;
 public class MailToolProvider implements MultiToolProvider {
 
     /** The tools that change a mailbox, send from it or write a file. */
-    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE, MailTools.SEND,
-            MailAttachmentTools.FETCH);
+    static final Set<String> CHANGING = Set.of(MailTools.MARK_READ, MailTools.MOVE, MailTools.DELETE,
+            MailSendingTools.SEND, MailSendingTools.DRAFT, MailAttachmentTools.FETCH);
 
     private MailTools mail;
+    /** mail_send and mail_draft, beside the mail tools whenever those are there. */
+    private MailSendingTools sending;
     /** The attachment tools, beside the mail tools whenever those are there. */
     private MailAttachmentTools attachments;
     /** The list tools — only with a host that keeps views; a bare runtime has the mail tools alone. */
     private MailListTools lists;
     /** Where the host shows one mail; null when it has no screen for it, and the tools list no links. */
     private MailLink link;
+    /** The session's working directory as the file tools find it: where attachments are read and fetched to. */
+    private Workspace workspace = Workspace.local();
     /** The kinds of mailbox the tools reach; empty until bound. */
     private Set<String> providers = Set.of();
 
     @Override
     public Set<String> toolNames() {
         Set<String> all = new java.util.LinkedHashSet<>(MailTools.NAMES);
+        all.addAll(MailSendingTools.NAMES);
         all.addAll(MailAttachmentTools.NAMES);
         if (lists != null) all.addAll(MailListTools.NAMES);
         return all;
@@ -89,13 +94,14 @@ public class MailToolProvider implements MultiToolProvider {
     @Override
     public void bind(ToolEnvironment env) {
         link = env.find(MailLink.class).orElse(null);
+        workspace = Workspace.of(env);
         MailAccounts accounts = env.find(MailAccounts.class)
                 .orElseGet(() -> env.find(ConnectionResolver.class).map(MailAccounts::new).orElse(null));
         bind(accounts, env.find(MailListViews.class).orElse(null),
                 env.find(CurrentView.class).orElseGet(CurrentView.Memory::new),
                 env.find(MailIndex.class).orElse(null), UserTimeZone.of(env));
         if (accounts != null) {
-            attachments = new MailAttachmentTools(accounts, reader(env.find(DocumentTextReader.class)), Workspace.of(env));
+            attachments = new MailAttachmentTools(accounts, reader(env.find(DocumentTextReader.class)), workspace);
         }
     }
 
@@ -134,8 +140,9 @@ public class MailToolProvider implements MultiToolProvider {
                                  UserTimeZone userTimeZone) {
         this.mail = accounts == null ? null
                 : new MailTools(accounts, userTimeZone == null ? UserTimeZone.system() : userTimeZone, index, link);
+        this.sending = accounts == null ? null : new MailSendingTools(accounts, index, workspace);
         this.attachments = accounts == null ? null
-                : new MailAttachmentTools(accounts, reader(Optional.empty()), Workspace.local());
+                : new MailAttachmentTools(accounts, reader(Optional.empty()), workspace);
         this.lists = accounts == null || views == null ? null
                 : new MailListTools(accounts, views, current == null ? new CurrentView.Memory() : current, index, link);
         this.providers = accounts == null ? Set.of() : Set.copyOf(accounts.providers());
@@ -160,6 +167,7 @@ public class MailToolProvider implements MultiToolProvider {
         Optional<Tool> made = (lists != null && MailListTools.NAMES.contains(toolName)
                 ? lists.create(toolName, user, caller.flatMap(ToolCallScope::sessionId).map(SessionId::value).orElse(null))
                 : MailAttachmentTools.NAMES.contains(toolName) ? attachments.create(toolName, user, binding, caller)
+                : MailSendingTools.NAMES.contains(toolName) ? sending.create(toolName, user, binding, caller)
                 : mail.create(toolName, user))
                 .map(tool -> CHANGING.contains(toolName) ? Tool.needingApproval(tool) : tool);
         // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.

@@ -34,7 +34,7 @@ The whole rule is on [Approvals and questions](./approvals.md#which-calls-ask).
 | `file_write`, `file_edit`, `document_write` | write a file |
 | `process_kill` (also the virtual environment's) | ends a running process |
 | `code_execute` (container or virtual environment) | runs a program that may write to the session's directories |
-| `mail_send`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox |
+| `mail_send`, `mail_draft`, `mail_delete`, `mail_move`, `mail_mark_read` | send from or change a mailbox; `mail_send` and `mail_draft` attach files from the working directory (at most 20 MB together), which the approval card lists under Parameters |
 | `mail_attachment_fetch` | writes an attachment into the working directory, replacing a file of that name |
 | `calendar_create`, `calendar_update`, `calendar_delete` | change an appointment and may tell its attendees |
 | `vector_upsert`, `vector_ingest_file`, `vector_delete_file` | change what a vector store holds, which everyone who searches it reads |

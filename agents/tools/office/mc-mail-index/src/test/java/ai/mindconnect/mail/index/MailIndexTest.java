@@ -225,7 +225,7 @@ class MailIndexTest {
         MailMessage build(int i, String subject, boolean seen) {
             return new MailMessage(String.valueOf(i), INBOX, subject,
                     i % 10 == 0 ? "InfoQ <newsletter@infoq.com>" : "Anna <anna@example.com>",
-                    List.of("me@example.com"), receivedAt(i), seen, false, List.of(), "preview " + i, true);
+                    List.of("me@example.com"), List.of(), receivedAt(i), seen, false, List.of(), "preview " + i, true);
         }
 
         Instant receivedAt(int i) { return T0.minus(Duration.ofMinutes(3_000L - i)); }
@@ -237,7 +237,7 @@ class MailIndexTest {
         void markSeen(String id) { messages.replaceAll(m -> m.id().equals(id) ? m.withSeen(true) : m); }
         void rename(java.util.function.UnaryOperator<String> name) {
             messages.replaceAll(m -> new MailMessage(name.apply(m.id()), m.location(), m.subject(), m.from(), m.to(),
-                    m.receivedAt(), m.seen(), m.hasAttachments(), m.attachments(), m.body(), m.truncated()));
+                    m.cc(), m.receivedAt(), m.seen(), m.hasAttachments(), m.attachments(), m.body(), m.truncated()));
         }
 
         @Override public MailPage list(String folderId, int skip, int limit, MailQuery query) {

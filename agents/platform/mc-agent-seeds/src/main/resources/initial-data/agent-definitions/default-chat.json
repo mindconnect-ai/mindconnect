@@ -369,6 +369,15 @@
       "needsApproval": true
     },
     {
+      "id": "00000003-0000-0000-0000-0000000000b4",
+      "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
+      "name": "mail_draft",
+      "description": null,
+      "enabled": true,
+      "deferred": true,
+      "needsApproval": true
+    },
+    {
       "id": "00000003-0000-0000-0000-00000000009c",
       "agentDefinitionId": "00000002-0000-0000-0000-000000000012",
       "name": "mail_list_add",

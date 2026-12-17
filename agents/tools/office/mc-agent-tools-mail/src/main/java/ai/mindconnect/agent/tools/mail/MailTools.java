@@ -9,7 +9,6 @@ import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.Outcome;
 import ai.mindconnect.mail.domain.ConnectedMailbox;
 import ai.mindconnect.mail.MailAccounts;
-import ai.mindconnect.mail.domain.MailDraft;
 import ai.mindconnect.mail.domain.MailFolder;
 import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
@@ -33,9 +32,9 @@ import static ai.mindconnect.agent.tools.mail.OfficeTool.*;
  * Outlook, Gmail — named by account, or {@code all} for the listing.
  *
  * <p>Reading and changing are separate tools on purpose. Approval is set per
- * tool name on an agent's binding, so {@code mail_send}, {@code mail_delete},
- * {@code mail_move} and {@code mail_mark_read} can each be bound to ask first
- * while listing and reading run freely.
+ * tool name on an agent's binding, so {@code mail_delete}, {@code mail_move},
+ * {@code mail_mark_read} and {@link MailSendingTools}' {@code mail_send} and
+ * {@code mail_draft} can each be bound to ask first while listing and reading run freely.
  */
 final class MailTools {
 
@@ -45,9 +44,8 @@ final class MailTools {
     static final String MARK_READ = "mail_mark_read";
     static final String MOVE = "mail_move";
     static final String DELETE = "mail_delete";
-    static final String SEND = "mail_send";
 
-    static final Set<String> NAMES = Set.of(FOLDERS, LIST, READ, MARK_READ, MOVE, DELETE, SEND);
+    static final Set<String> NAMES = Set.of(FOLDERS, LIST, READ, MARK_READ, MOVE, DELETE);
 
     static final int DEFAULT_LIMIT = 20;
     static final int MAX_LIMIT = 200;
@@ -97,7 +95,6 @@ final class MailTools {
             case MARK_READ -> markRead(user, accounts);
             case MOVE -> move(user, accounts);
             case DELETE -> delete(user, accounts);
-            case SEND -> send(user, accounts);
             default -> null;
         });
     }
@@ -339,6 +336,7 @@ final class MailTools {
                         StringBuilder out = new StringBuilder(line(new Row(box.id(), folder, m), false,
                                 userTimeZone.zoneOf(user)));
                         if (m.to() != null && !m.to().isEmpty()) out.append("  to: ").append(String.join(", ", m.to())).append('\n');
+                        if (!m.cc().isEmpty()) out.append("  cc: ").append(String.join(", ", m.cc())).append('\n');
                         out.append(attachments(store, folder, m));
                         out.append('\n').append(cut(m.body(), max));
                         return out.toString();
@@ -441,32 +439,6 @@ final class MailTools {
                 });
     }
 
-    private Tool send(UserId user, Accounts<ConnectedMailbox> accounts) {
-        return new OfficeTool(SEND,
-                "Send an e-mail from one of the user's mailboxes. It leaves at once and cannot be called "
-                        + "back — write exactly what the user asked for.",
-                object(props(
-                        "account", account(accounts, false),
-                        "to", strings("Recipient addresses."),
-                        "cc", strings("Addresses in copy."),
-                        "subject", string("The subject line."),
-                        "body", string("The text of the message."),
-                        "html", string("The same message as simple HTML, when it should be formatted.")),
-                        "to", "subject", "body"),
-                args -> {
-                    ConnectedMailbox box = accounts.one(args);
-                    List<String> to = list(args, "to");
-                    if (to.isEmpty()) throw new Refused("\"to\" needs at least one address.");
-                    MailDraft draft = new MailDraft(to, list(args, "cc"), required(args, "subject"),
-                            required(args, "body"), str(args, "html"));
-                    try (MailStore store = mail.open(user, box.id())) {
-                        if (!store.canSend()) throw new Refused(box.id() + " cannot send mail.");
-                        store.send(draft);
-                    }
-                    return "Sent from " + box.id() + " to " + String.join(", ", to) + ".";
-                });
-    }
-
     /**
      * What a move or a delete did, into the window index: the messages that
      * left {@code at} (or were not there any more) are taken out of its
@@ -500,7 +472,7 @@ final class MailTools {
                 return;
             }
             MailMessage was = head.value();
-            MailMessage now = new MailMessage(moved.newId(), to, was.subject(), was.from(), was.to(),
+            MailMessage now = new MailMessage(moved.newId(), to, was.subject(), was.from(), was.to(), was.cc(),
                     was.receivedAt(), was.seen(), was.hasAttachments(), was.attachments(), was.body(),
                     was.truncated());
             writeThrough(user, to, () -> index.arrived(user, to, now));
