@@ -20,10 +20,12 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+import org.springframework.web.servlet.mvc.method.annotation.ExceptionHandlerExceptionResolver;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.module.SimpleModule;
@@ -34,6 +36,7 @@ import io.swagger.v3.oas.models.media.StringSchema;
 
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import ai.mindconnect.agent.api.rest.controller.ApiErrorResolver;
 import ai.mindconnect.agent.api.rest.controller.WireJson;
 import ai.mindconnect.agent.api.service.ApiError;
 import ai.mindconnect.agent.loop.domain.ContentPart;
@@ -134,6 +137,19 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
         public boolean canWrite(Type type, Class<?> clazz, MediaType mediaType) {
             return ours(clazz) && super.canWrite(type, clazz, mediaType);
         }
+    }
+
+    /**
+     * What no advice answered under {@code /api} as {@code {error, code}} ({@link ApiErrorResolver}): after the
+     * advices, before Spring's own resolvers, which would hand it to the host's error page.
+     */
+    @Override
+    public void extendHandlerExceptionResolvers(List<HandlerExceptionResolver> resolvers) {
+        int advices = 0;
+        for (int i = 0; i < resolvers.size(); i++) {
+            if (resolvers.get(i) instanceof ExceptionHandlerExceptionResolver) advices = i + 1;
+        }
+        resolvers.add(advices, new ApiErrorResolver());
     }
 
     static SimpleModule pathsAsText() {

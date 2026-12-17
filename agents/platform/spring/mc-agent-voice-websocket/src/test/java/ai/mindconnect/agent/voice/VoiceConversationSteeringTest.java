@@ -61,6 +61,8 @@ class VoiceConversationSteeringTest {
     /** What the next recording transcribes to. */
     private volatile String heard = "Mach es kürzer";
     private volatile Double confidence;
+    /** Who listens to the running turn. */
+    private volatile TurnListener listener;
 
     private final VoiceOutput output = new VoiceOutput() {
         @Override
@@ -206,6 +208,7 @@ class VoiceConversationSteeringTest {
                     case "submit" -> {
                         submitted.incrementAndGet();
                         TurnListener listener = (TurnListener) args[1];
+                        this.listener = listener;
                         listener.listening(id, () -> { });
                         Thread.ofVirtual().start(() -> {
                             listener.delta(new TurnDelta(TurnDelta.Kind.TEXT, SESSION, id, Optional.empty(),
@@ -226,6 +229,9 @@ class VoiceConversationSteeringTest {
                         @SuppressWarnings("unchecked")
                         List<ContentPart> content = (List<ContentPart>) args[1];
                         steered.add(content);
+                        // Taken up before the model is asked again, as the runtime tells it.
+                        listener.event(TurnEvent.of(SESSION, Optional.of(id), Optional.empty(),
+                                new SessionStreamEvent.Steered("m2", ((ContentPart.Text) content.getFirst()).text())));
                         yield Steering.ACCEPTED;
                     }
                     case "cancel" -> {

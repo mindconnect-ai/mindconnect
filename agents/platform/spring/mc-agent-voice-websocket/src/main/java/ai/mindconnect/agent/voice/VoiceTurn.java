@@ -105,7 +105,7 @@ final class VoiceTurn implements Runnable {
             String message = input.text() != null ? input.text() : transcribe();
             if (cancelled) return;
             if (message == null || message.isBlank()) {
-                output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+                output.send(new VoiceEvent.Error("Nothing was heard in the recording", Code.NOTHING_HEARD));
                 output.send(new VoiceEvent.TurnDone());
                 ended = true;
                 tellEnded("with nothing heard, no turn submitted");
@@ -131,7 +131,7 @@ final class VoiceTurn implements Runnable {
             if (cancelled) return;
             log.warn("Voice conversation in session {} turn {} failed at stage {}: {}", sessionId, label, stage,
                     e.getMessage(), e);
-            output.send(new VoiceEvent.Error(Code.TURN_FAILED, e.getMessage()));
+            output.send(new VoiceEvent.Error(e.getMessage(), Code.FAILED));
             output.send(new VoiceEvent.TurnDone());
             tellEnded("failed: " + e.getClass().getSimpleName());
         } finally {
@@ -322,7 +322,7 @@ final class VoiceTurn implements Runnable {
         String how;
         if (failure != null) {
             how = "with the failure of the session turn";
-            output.send(new VoiceEvent.Error(Code.TURN_FAILED, failure));
+            output.send(new VoiceEvent.Error(failure, Code.FAILED));
         } else if (asked) {
             List<Interruption> open = session.getOpenInterruptions();
             boolean answerable = !open.isEmpty() && open.stream().allMatch(AnswerQuestionByVoice::answerable);
@@ -382,10 +382,13 @@ final class VoiceTurn implements Runnable {
             } else if (PAUSES.contains(frame.type())) {
                 stage = frame.type();
                 speakPending();
-            } else if ("steered".equals(frame.type()) && speaker.hushed()) {
-                // What it wrote before it took up what was said belongs to what the caller talked over.
-                splitter.flush();
-                speaker.resume();
+            } else if ("steered".equals(frame.type())) {
+                output.send(new VoiceEvent.Steered(frame.messageId(), frame.text()));
+                if (speaker.hushed()) {
+                    // What it wrote before it took up what was said belongs to what the caller talked over.
+                    splitter.flush();
+                    speaker.resume();
+                }
             }
         }
 

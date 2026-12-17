@@ -215,26 +215,35 @@ refused when one of that name exists already.
 
 ### Refusals
 
-A refused change to an agent or a skill answers with one body, whatever it is about:
+Every refusal under `/api` answers with one body, whatever it is about — an endpoint's own refusal, an
+address no endpoint has, a method or media type an endpoint does not take, a failure of the server:
 
 ```json
 {"error": "Agent planner was changed meanwhile (edited version 3, stored version 5)",
- "code": "STALE_VERSION", "expectedVersion": 3, "storedVersion": 5}
+ "code": "stale_version", "expectedVersion": 3, "storedVersion": 5}
 ```
 
-`expectedVersion` and `storedVersion` are `null` for every code but `STALE_VERSION`. Every
-`409 Conflict` of the API has this body too.
+`expectedVersion` and `storedVersion` come with `stale_version` alone. The voice socket's `error` event
+and the chat stream's `error` frame carry `error` and `code` the same way.
 
 | status | `code` | |
 |---|---|---|
-| 400 | `INVALID` | a value the agent or skill cannot be saved with: a field it does not have or a value of the wrong type, a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with |
-| 403 | `FORBIDDEN` | the access policy does not let the caller do this |
-| 404 | `NOT_FOUND` | there is none, or none the caller may see |
-| 409 | `STALE_VERSION` | the object was saved since you read it; nothing was written |
-| 409 | `NAME_TAKEN` | another agent or skill has the name |
-| 409 | `READ_ONLY` | the LLM config comes from the application's configuration, the skill from the caller's own `SKILL.md` files; each is changed there |
-| 409 | `UNFINISHED_TURN` | the messages to delete belong to a turn that has not ended; cancel the turn first |
-| 409 | `WRONG_KIND` | the answer is of another kind than the question, which stays open |
+| 400 | `invalid` | a value that cannot be used: a key the body does not take, a value of the wrong type, a name, a model or a setting cleared that cannot be, a skill's instructions left empty, a memory setting no turn could run with; also a method (405), an `Accept` (406) or a media type (415) the endpoint does not take, with that status |
+| 401 | `unauthorized` | the request has no caller: sign in first |
+| 403 | `forbidden` | the access policy does not let the caller do this |
+| 404 | `not_found` | there is none, or none the caller may see; also an address no endpoint has |
+| 404 | `turn_not_running` | no turn runs in the session to steer |
+| 409 | `stale_version` | the object was saved since you read it; nothing was written |
+| 409 | `name_taken` | another agent or skill has the name |
+| 409 | `read_only` | the LLM config comes from the application's configuration, the skill from the caller's own `SKILL.md` files; each is changed there |
+| 409 | `unfinished_turn` | the messages to delete belong to a turn that has not ended; cancel the turn first |
+| 409 | `wrong_kind` | the answer is of another kind than the question, which stays open |
+| 413 | `too_large` | the upload is larger than the server takes |
+| 500 | `failed` | the server could not do it; for a failure it did not expect the message says no more, its log says why |
+| 503 | `not_configured` | the application has the capability not configured: vector stores, memory, attachments |
+
+The OpenAI-compatible `/v1` endpoints answer in OpenAI's shape instead, `{"error": {"type", "message"}}`,
+a refused sign-in there too (`authentication_error`, `permission_error`).
 
 ## OpenAI Responses API
 

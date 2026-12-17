@@ -101,7 +101,7 @@ class VoiceSpeechConfigTest {
 
         talk();
 
-        assertThat(events).contains("ready: true").doesNotContain("TURN_FAILED");
+        assertThat(events).contains("ready: true").doesNotContain("FAILED");
         assertThat(transcribedWith).containsExactly("speech-to-text");
         assertThat(spokenWith).isNotEmpty().allMatch("text-to-speech"::equals);
     }

@@ -77,9 +77,9 @@ public class LlmConfigApiService {
         if (!changing(() -> llmConfigService.delete(id))) throw notFound(id);
     }
 
-    public LlmConfigTestService.Result test(LlmConfigId id, String message) {
+    public LlmConfigTestResult test(LlmConfigId id, String message) {
         if (message == null || message.isBlank()) throw DomainException.invalid("A test needs a message");
-        return runtime.get(LlmConfigTestService.class).test(stored(id), message);
+        return LlmConfigTestResult.of(runtime.get(LlmConfigTestService.class).test(stored(id), message));
     }
 
     /** Saves the config, refusing a name another config has, and answers it as now stored. */

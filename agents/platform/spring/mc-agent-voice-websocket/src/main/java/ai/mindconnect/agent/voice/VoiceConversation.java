@@ -71,7 +71,7 @@ public final class VoiceConversation {
 
     public synchronized void start(VoiceCommand.Start command) {
         if (sessionId != null) {
-            output.send(new VoiceEvent.Error(Code.ALREADY_STARTED, "The conversation is already open"));
+            output.send(new VoiceEvent.Error("The conversation is already open", Code.INVALID));
             return;
         }
         context.scope().runIn(scope, () -> {
@@ -133,7 +133,7 @@ public final class VoiceConversation {
                     context.config().maxUtteranceBytes());
             utterance.reset();
             droppingUtterance = true;
-            output.send(new VoiceEvent.Error(Code.UTTERANCE_TOO_LONG, "The recording is too long for one turn"));
+            output.send(new VoiceEvent.Error("The recording is too long for one turn", Code.TOO_LARGE));
             return;
         }
         utterance.writeBytes(chunk);
@@ -152,7 +152,7 @@ public final class VoiceConversation {
         log.info("Voice conversation in session {}: client sent audio_end, an utterance of {} bytes in {} binary"
                 + " frames over {} ms", sessionId, audio.length, frames, overMillis);
         if (audio.length == 0) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "No audio arrived for this turn"));
+            output.send(new VoiceEvent.Error("No audio arrived for this turn", Code.NOTHING_HEARD));
             return;
         }
         run(VoiceInput.ofAudio(audio, start == null ? null : start.inputFormat()));
@@ -193,13 +193,13 @@ public final class VoiceConversation {
      * What the client reports of its side — playback, microphone, page — for the log; it changes nothing.
      * Playback that started or ended is only counted, for the turn's summary.
      */
-    public synchronized void clientEvent(String event, Integer sequence, String reason) {
+    public synchronized void clientEvent(String event, Integer index, String reason) {
         String what = readable(event, 40);
         VoiceTurnTally tally = reportsGoTo();
         boolean firstTrouble = tally != null && tally.reported(what);
         if (what.equals("playback_started") || what.equals("playback_ended")) return;
-        String line = "Voice conversation in session {} turn {}: client reports {} (sequence {}, reason {})";
-        Object[] values = {sessionId, tally == null ? "-" : tally.label(), what, sequence, readable(reason, 80)};
+        String line = "Voice conversation in session {} turn {}: client reports {} (speech {}, reason {})";
+        Object[] values = {sessionId, tally == null ? "-" : tally.label(), what, index, readable(reason, 80)};
         if (firstTrouble) {
             log.warn(line, values);
         } else if (logs("client_event " + (KNOWN_CLIENT_EVENTS.contains(what) ? what : "other"))) {
@@ -271,7 +271,7 @@ public final class VoiceConversation {
 
     private void run(VoiceInput input) {
         if (sessionId == null) {
-            output.send(new VoiceEvent.Error(Code.NOT_STARTED, "Send a start message first"));
+            output.send(new VoiceEvent.Error("Send a start message first", Code.INVALID));
             return;
         }
         stopGreeting();
@@ -303,10 +303,7 @@ public final class VoiceConversation {
         }
         Steering steering = running.steer(text);
         log.info("Voice conversation in session {} turn {}: steering {}", sessionId, running.label(), steering);
-        if (steering == Steering.ACCEPTED) {
-            output.send(new VoiceEvent.Steered());
-            return;
-        }
+        if (steering == Steering.ACCEPTED) return;
         synchronized (this) {
             if (turn == running) startTurn(VoiceInput.ofText(text));
         }
@@ -349,11 +346,11 @@ public final class VoiceConversation {
         try {
             text = input.transcribed(context, sessionId, turnLabel, language(), voiceSetting.speechToText());
         } catch (RuntimeException e) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Could not transcribe: " + e.getMessage()));
+            output.send(new VoiceEvent.Error("Could not transcribe: " + e.getMessage(), Code.NOTHING_HEARD));
             return null;
         }
         if (text == null || text.isBlank()) {
-            output.send(new VoiceEvent.Error(Code.NOTHING_HEARD, "Nothing was heard in the recording"));
+            output.send(new VoiceEvent.Error("Nothing was heard in the recording", Code.NOTHING_HEARD));
             return null;
         }
         if (input.text() == null) output.send(new VoiceEvent.Transcript(text.strip()));

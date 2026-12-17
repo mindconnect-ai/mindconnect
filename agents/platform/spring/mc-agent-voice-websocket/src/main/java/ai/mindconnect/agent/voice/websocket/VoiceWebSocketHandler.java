@@ -10,6 +10,7 @@ import ai.mindconnect.agent.voice.VoiceConversation;
 import ai.mindconnect.agent.voice.VoiceOutput;
 import ai.mindconnect.agent.voice.protocol.VoiceCommand;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent;
+import ai.mindconnect.agent.api.rest.controller.ApiErrorAdvice;
 import ai.mindconnect.agent.voice.protocol.VoiceEvent.Error.Code;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -97,17 +98,17 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
         if (!connection.collect(message.getPayload(), message.isLast())) return;
         String command = connection.takeCommand();
         if (command == null) {
-            connection.output.send(new VoiceEvent.Error(Code.MESSAGE_TOO_LONG,
-                    "A message may carry at most " + COMMAND_CHARS + " characters"));
+            connection.output.send(new VoiceEvent.Error(
+                    "A message may carry at most " + COMMAND_CHARS + " characters", Code.TOO_LARGE));
             return;
         }
         VoiceOutput reply = connection.output;
         try {
             handle(session, connection.conversation, json.readValue(command, VoiceCommand.class));
         } catch (JsonProcessingException e) {
-            refuse(session, reply, Code.BAD_MESSAGE, "Unreadable message: " + e.getOriginalMessage());
+            refuse(session, reply, Code.INVALID, ApiErrorAdvice.unreadableBody(e));
         } catch (IllegalArgumentException e) {
-            refuse(session, reply, Code.BAD_REQUEST, e.getMessage());
+            refuse(session, reply, Code.INVALID, e.getMessage());
         } catch (AccessDeniedException e) {
             refuse(session, reply, Code.FORBIDDEN, e.getMessage());
         } catch (RequestRefusedException e) {
@@ -119,7 +120,7 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
 
     private static void refuse(WebSocketSession session, VoiceOutput reply, Code code, String message) {
         log.warn("Voice connection {}: a command was refused with {}", session.getId(), code);
-        reply.send(new VoiceEvent.Error(code, message));
+        reply.send(new VoiceEvent.Error(message, code));
     }
 
     private static void handle(WebSocketSession session, VoiceConversation conversation, VoiceCommand command)
@@ -132,9 +133,9 @@ public final class VoiceWebSocketHandler extends AbstractWebSocketHandler {
             case VoiceCommand.Resume ignored -> conversation.resume();
             case VoiceCommand.Cancel ignored -> conversation.cancel();
             case VoiceCommand.ClientEvent event ->
-                    conversation.clientEvent(event.event(), event.sequence(), event.reason());
+                    conversation.clientEvent(event.event(), event.index(), event.reason());
             case VoiceCommand.Bye bye -> {
-                session.getAttributes().put(SAID_BYE, bye.why() == null ? "" : bye.why());
+                session.getAttributes().put(SAID_BYE, bye.reason() == null ? "" : bye.reason());
                 session.close(CloseStatus.NORMAL);
             }
         }

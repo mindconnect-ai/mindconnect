@@ -28,9 +28,9 @@ class JsonTest {
     @Test
     void an_event_is_read_with_its_numbers_flags_and_nested_values() {
         Map<String, Object> speech = Json.object(
-                "{ \"type\" : \"speech\", \"sequence\": 2, \"text\": \"Gr\\u00fc\\u00df dich.\", \"contentType\": \"audio/wav\" }");
-        assertThat(speech).containsEntry("type", "speech").containsEntry("sequence", 2L)
-                .containsEntry("text", "Grüß dich.").containsEntry("contentType", "audio/wav");
+                "{ \"type\" : \"speech\", \"index\": 2, \"text\": \"Gr\\u00fc\\u00df dich.\", \"mediaType\": \"audio/wav\" }");
+        assertThat(speech).containsEntry("type", "speech").containsEntry("index", 2L)
+                .containsEntry("text", "Grüß dich.").containsEntry("mediaType", "audio/wav");
 
         Map<String, Object> incomplete = Json.object("{\"type\":\"incomplete\",\"turnId\":\"t1\","
                 + "\"interruptions\":[{\"id\":\"i1\",\"args\":{}},[]],\"ok\":true,\"none\":null,\"cost\":-1.5e-3}");

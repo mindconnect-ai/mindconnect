@@ -44,3 +44,13 @@
 - **agents:** **REST request bodies are read strictly:** a key an endpoint does not take answers `400 invalid`
   naming it (a `userId` in `POST /api/sessions` was ignored); a body that cannot be read no longer echoes the
   JSON library's message.
+- **agents:** **one error shape everywhere:** the voice socket's `error` is `{type, error, code}` (was `message`)
+  with the REST codes — `bad_message`, `bad_request`, `not_started`, `already_started` are `invalid`,
+  `message_too_long` and `utterance_too_long` `too_large`, `turn_failed` `failed`; `nothing_heard` and
+  `speech_failed` stay. `POST /api/llm-configs/{id}/test` answers `error` and `durationMillis` (were
+  `errorMessage`, `durationMs`). Under `/api` every refusal is `{error, code}`, also an unknown address, a
+  method or media type an endpoint does not take, and a server failure (`500 failed`, its cause only in the
+  log). Under `/v1` a refused sign-in is OpenAI's `{error: {type, message}}`.
+- **agents:** **voice socket names:** `speech` carries `index` and `mediaType` (were `sequence`, `contentType`),
+  `client_event` `index`, `bye` `reason` (was `why`); `steered` carries `messageId` and `text` and comes when
+  the turn takes the utterance up.

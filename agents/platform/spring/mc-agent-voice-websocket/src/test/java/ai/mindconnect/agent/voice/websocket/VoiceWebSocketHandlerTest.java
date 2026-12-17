@@ -78,7 +78,7 @@ class VoiceWebSocketHandlerTest {
 
         assertThat(events).singleElement().satisfies(event -> {
             assertThat(event.path("code").asText()).isEqualTo("not_found");
-            assertThat(event.path("message").asText()).isEqualTo("No such session");
+            assertThat(event.path("error").asText()).isEqualTo("No such session");
         });
     }
 
@@ -94,7 +94,7 @@ class VoiceWebSocketHandlerTest {
     @Test
     void what_the_client_reports_is_read_and_answered_with_nothing_even_before_the_start() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\"playback_failed\","
-                + "\"sequence\":2,\"reason\":\"NotAllowedError\"}"));
+                + "\"index\":2,\"reason\":\"NotAllowedError\"}"));
         handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\"page_hidden\"}"));
 
         assertThat(events).isEmpty();
@@ -102,21 +102,21 @@ class VoiceWebSocketHandlerTest {
     }
 
     @Test
-    void a_client_event_that_names_no_event_is_a_bad_message_and_the_connection_stays() throws Exception {
+    void a_client_event_that_names_no_event_is_invalid_and_the_connection_stays() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\"}"));
         handler.handleMessage(session, new TextMessage("{\"type\":\"client_event\",\"event\":\" \"}"));
 
         assertThat(events).extracting(event -> event.path("code").asText())
-                .containsExactly("bad_message", "bad_message");
+                .containsExactly("invalid", "invalid");
         assertThat(closed).isEmpty();
     }
 
     @Test
-    void a_message_of_a_type_the_server_does_not_know_is_a_bad_message_and_the_connection_stays() throws Exception {
+    void a_message_of_a_type_the_server_does_not_know_is_invalid_and_the_connection_stays() throws Exception {
         handler.handleMessage(session, new TextMessage("{\"type\":\"something_new\",\"x\":1}"));
 
         assertThat(events).singleElement()
-                .satisfies(event -> assertThat(event.path("code").asText()).isEqualTo("bad_message"));
+                .satisfies(event -> assertThat(event.path("code").asText()).isEqualTo("invalid"));
         assertThat(closed).isEmpty();
     }
 
@@ -142,7 +142,7 @@ class VoiceWebSocketHandlerTest {
         handler.handleMessage(session, new TextMessage("{\"type\":\"text\",\"text\":\"Hallo\"}"));
 
         assertThat(events).extracting(event -> event.path("code").asText())
-                .containsExactly("message_too_long", "not_started");
+                .containsExactly("too_large", "invalid");
     }
 
     /**
@@ -179,7 +179,7 @@ class VoiceWebSocketHandlerTest {
         turnSide.join(5_000);
 
         assertThat(mostAtOnce.get()).isEqualTo(1);
-        assertThat(sent).containsExactly("not_started", "bad_message");
+        assertThat(sent).containsExactly("invalid", "invalid");
     }
 
     /** What a test session does with a text frame. */

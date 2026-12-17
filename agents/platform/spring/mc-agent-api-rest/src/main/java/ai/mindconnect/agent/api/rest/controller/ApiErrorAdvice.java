@@ -100,7 +100,8 @@ public class ApiErrorAdvice {
         return answer(ApiError.of(ApiError.Code.INVALID, unreadableBody(e.getMostSpecificCause())));
     }
 
-    static String unreadableBody(Throwable cause) {
+    /** What a body that cannot be read is told, in the API's words; the voice socket tells its commands so too. */
+    public static String unreadableBody(Throwable cause) {
         if (cause instanceof UnrecognizedPropertyException unknown) {
             return "Unknown key \"" + where(unknown) + "\"" + (unknown.getKnownPropertyIds() == null ? ""
                     : "; the keys there are " + unknown.getKnownPropertyIds().stream().map(String::valueOf).sorted()
@@ -147,6 +148,11 @@ public class ApiErrorAdvice {
             HttpMediaTypeNotSupportedException.class, MissingServletRequestPartException.class})
     public ResponseEntity<ApiError> refusedAroundTheController(Exception e) {
         ErrorResponse refusal = (ErrorResponse) e;
+        return ResponseEntity.status(refusal.getStatusCode()).body(refusalOf(refusal));
+    }
+
+    /** One of Spring's refusals as the API's, by its status: 405, 406, 415 and the like are {@code invalid}. */
+    static ApiError refusalOf(ErrorResponse refusal) {
         HttpStatusCode status = refusal.getStatusCode();
         ApiError.Code code = switch (status.value()) {
             case 401 -> ApiError.Code.UNAUTHORIZED;
@@ -157,8 +163,7 @@ public class ApiErrorAdvice {
             default -> status.is5xxServerError() ? ApiError.Code.FAILED : ApiError.Code.INVALID;
         };
         String detail = refusal.getBody().getDetail();
-        return ResponseEntity.status(status).body(ApiError.of(code,
-                detail != null ? detail : HttpStatus.valueOf(status.value()).getReasonPhrase()));
+        return ApiError.of(code, detail != null ? detail : HttpStatus.valueOf(status.value()).getReasonPhrase());
     }
 
     /** The status of a refusal by its code. */

@@ -24,8 +24,8 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
+import ai.mindconnect.agent.api.service.llm.LlmConfigTestResult;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -125,7 +125,7 @@ public class LlmConfigApiController {
                     + "(aliases followed) and returns the reply with token counts — the "
                     + "same check as the admin UI's Test button.")
     @PostMapping("/{id}/test")
-    public LlmConfigTestService.Result test(@PathVariable String id, @RequestBody TestRequest request) {
+    public LlmConfigTestResult test(@PathVariable String id, @RequestBody TestRequest request) {
         log.info("POST /api/llm-configs/{}/test", id);
         return llmConfigApiService.test(LlmConfigId.of(id), request.message());
     }

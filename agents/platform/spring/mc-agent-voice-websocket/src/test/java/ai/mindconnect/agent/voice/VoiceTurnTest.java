@@ -506,12 +506,12 @@ class VoiceTurnTest {
     private static String describe(VoiceEvent event) {
         return switch (event) {
             case VoiceEvent.Token token -> token.text();
-            case VoiceEvent.Speech speech -> speech.sequence() + " " + speech.text();
+            case VoiceEvent.Speech speech -> speech.index() + " " + speech.text();
             case VoiceEvent.Done done -> done.text() + " " + done.status();
             case VoiceEvent.Incomplete incomplete -> incomplete.turnId() + " " + incomplete.interruptions().size();
             case VoiceEvent.Queued queued -> queued.turnId();
             case VoiceEvent.Transcript transcript -> transcript.text();
-            case VoiceEvent.Error error -> error.code() + " " + error.message();
+            case VoiceEvent.Error error -> error.code() + " " + error.error();
             default -> "";
         };
     }

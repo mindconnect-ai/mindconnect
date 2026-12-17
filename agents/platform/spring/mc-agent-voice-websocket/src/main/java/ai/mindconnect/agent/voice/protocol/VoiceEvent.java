@@ -28,9 +28,10 @@ public sealed interface VoiceEvent {
 
     /**
      * What was just said went into the running turn, as the typed chat steers one: no new turn, the
-     * answer goes on and takes it up.
+     * answer goes on with it. {@code messageId} and {@code text} are the user's message, as the REST
+     * chat stream's {@code steered} frame carries them.
      */
-    record Steered() implements VoiceEvent {
+    record Steered(String messageId, String text) implements VoiceEvent {
         public String type() { return "steered"; }
     }
 
@@ -44,8 +45,11 @@ public sealed interface VoiceEvent {
         public String type() { return "token"; }
     }
 
-    /** One spoken sentence; its audio follows in the next binary frame. */
-    record Speech(int sequence, String text, String contentType) implements VoiceEvent {
+    /**
+     * One spoken sentence; its audio, of {@code mediaType}, follows in the next binary frame. {@code index}
+     * counts the turn's sentences from 1.
+     */
+    record Speech(int index, String text, String mediaType) implements VoiceEvent {
         public String type() { return "speech"; }
     }
 
@@ -79,32 +83,30 @@ public sealed interface VoiceEvent {
         public String type() { return "turn_done"; }
     }
 
-    /** Something went wrong; {@code code} is stable, {@code message} is for people. */
-    record Error(Code code, String message) implements VoiceEvent {
+    /**
+     * Something went wrong: {@code error} is for people, {@code code} for a program — the REST API's codes, and
+     * two of the voice's own.
+     */
+    record Error(String error, Code code) implements VoiceEvent {
         public String type() { return "error"; }
 
         /** What went wrong, for a program. */
         public enum Code {
-            /** The command was no JSON the server reads. */
-            BAD_MESSAGE,
-            /** The command was read, but asks for something that cannot be. */
-            BAD_REQUEST,
-            /** A text frame longer than a command may be; it was dropped. */
-            MESSAGE_TOO_LONG,
+            /**
+             * The command cannot be used: no JSON the server reads, a request that cannot be, one that needs an
+             * open conversation before {@code start}, a second {@code start}.
+             */
+            INVALID,
+            /** A text frame longer than a command may be, dropped; a recording longer than one utterance may be. */
+            TOO_LARGE,
             /** The session does not exist, or the caller may not see it. */
             NOT_FOUND,
             /** The caller may see what they named, but not do this with it. */
             FORBIDDEN,
-            /** A command that needs an open conversation came before {@code start}. */
-            NOT_STARTED,
-            /** A second {@code start} on the same connection. */
-            ALREADY_STARTED,
+            /** The turn could not be run, or failed. */
+            FAILED,
             /** No audio arrived, or nothing was heard in it. */
             NOTHING_HEARD,
-            /** The recording is longer than one utterance may be; the rest of it is dropped. */
-            UTTERANCE_TOO_LONG,
-            /** The turn could not be run, or failed. */
-            TURN_FAILED,
             /** One sentence could not be spoken; the turn goes on, the answer arrives as text. */
             SPEECH_FAILED
         }
