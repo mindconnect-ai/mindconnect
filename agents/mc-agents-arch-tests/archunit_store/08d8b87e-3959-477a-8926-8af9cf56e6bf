@@ -64,7 +64,6 @@ ai.mindconnect.mail.view.AgentView has 2 constructors
 ai.mindconnect.mail.view.AgentView$Factory has 2 constructors
 ai.mindconnect.mail.view.AllInboxesView has 2 constructors
 ai.mindconnect.mail.view.AllInboxesView$Factory has 2 constructors
-ai.mindconnect.mail.view.FolderView has 2 constructors
 ai.mindconnect.mail.view.FolderView$Factory has 2 constructors
 ai.mindconnect.mail.view.PgViewStore has 2 constructors
 ai.mindconnect.mcp.gateway.domain.McpGatewayException has 2 constructors

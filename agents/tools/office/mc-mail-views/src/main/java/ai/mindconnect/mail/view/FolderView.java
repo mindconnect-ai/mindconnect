@@ -47,19 +47,19 @@ public final class FolderView implements MailListView {
     /** The mailbox's folders as read when the view was opened. */
     private final List<MailFolder> folders;
 
-    FolderView(ViewId id, UserId owner, String account, String folderId, String folderName,
-               boolean organises, ViewState state, MailAccounts accounts, MailIndex index,
-               List<MailFolder> folders) {
+    FolderView(ViewId id, UserId owner, String account, String folderId, List<MailFolder> folders,
+               boolean organises, ViewState state, MailAccounts accounts, MailIndex index) {
         this.id = Objects.requireNonNull(id, "id");
         this.owner = Objects.requireNonNull(owner, "owner");
         this.account = Objects.requireNonNull(account, "account");
         this.folderId = Objects.requireNonNull(folderId, "folderId");
-        this.folderName = folderName == null ? folderId : folderName;
         this.organises = organises;
         this.state = state == null ? ViewState.EMPTY : state;
         this.accounts = Objects.requireNonNull(accounts, "accounts");
         this.index = index;
         this.folders = folders == null ? List.of() : List.copyOf(folders);
+        this.folderName = this.folders.stream().filter(f -> f.id().equals(folderId))
+                .map(MailFolder::name).findFirst().orElse(folderId);
     }
 
     @Override public ViewId id() { return id; }
@@ -121,7 +121,7 @@ public final class FolderView implements MailListView {
 
     @Override
     public MailListView withState(ViewState state) {
-        return new FolderView(id, owner, account, folderId, folderName, organises, state, accounts, index, folders);
+        return new FolderView(id, owner, account, folderId, folders, organises, state, accounts, index);
     }
 
     /** Builds folder views from their id; the folder's name comes from the mailbox. */
@@ -148,27 +148,23 @@ public final class FolderView implements MailListView {
             String account = id.account();
             String folderId = id.folderId();
             if (account == null || folderId == null) throw new NoSuchViewException(id);
-            String name = folderId;
             boolean organises = true;
             List<MailFolder> folders;
             try (MailStore store = accounts.open(user, account)) {
                 folders = store.folders();
-                boolean found = false;
-                for (MailFolder folder : folders) {
-                    if (folder.id().equals(folderId)) { name = folder.name(); found = true; break; }
-                }
+                String asked = folderId;
+                boolean found = folders.stream().anyMatch(f -> f.id().equals(asked));
                 // "INBOX" is how a screen names an account's inbox before it
                 // knows the account; to Graph the inbox has an id of its own.
                 // Every store lists its inbox first.
                 Optional<MailFolder> inbox = MailFolder.inbox(folders);
                 if (!found && "inbox".equalsIgnoreCase(folderId) && inbox.isPresent()) {
                     folderId = inbox.get().id();
-                    name = inbox.get().name();
                 }
                 organises = store.canOrganise();
             }
-            return new FolderView(id, user, account, folderId, name, organises,
-                    stored == null ? ViewState.EMPTY : stored.state(), accounts, index, folders);
+            return new FolderView(id, user, account, folderId, folders, organises,
+                    stored == null ? ViewState.EMPTY : stored.state(), accounts, index);
         }
     }
 }
