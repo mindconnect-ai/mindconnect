@@ -30,6 +30,9 @@
         <module>../common/mc-arch-rules</module>
         <module>../common/mc-common</module>
         <module>../common/mc-jackson</module>
+        <module>../common/mc-jdbc</module>
+        <!-- the demo apps import it: the versions of the mindconnect modules -->
+        <module>../mc-bom</module>
         <module>mc-task-queue</module>
         <module>mc-task-queue-schedule</module>
         <module>mc-task-queue-jdbc</module>
