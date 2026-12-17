@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import io.swagger.v3.oas.annotations.Operation;
 
@@ -102,8 +103,8 @@ public class TranscriptionApiController {
             @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
         Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSequence == null ? 0 : lastSequence,
-                event -> {
-                    send(emitter, event);
+                (event, sequence) -> {
+                    send(emitter, event, sequence);
                     if (event.ended()) emitter.complete();
                 });
         if (watching.isEmpty()) {
@@ -115,13 +116,15 @@ public class TranscriptionApiController {
         return ResponseEntity.ok(emitter);
     }
 
-    private void send(SseEmitter emitter, TranscriptionEvent event) {
+    /** The event as the wire reads it, with its {@code sequence} first: the cursor a dropped connection resumes from. */
+    private void send(SseEmitter emitter, TranscriptionEvent event, long sequence) {
         try {
             TranscriptionEvent seen = new TranscriptionEvent(TranscriptionJob.wireStatus(event.status()), event.text(),
                     event.language(), event.error());
             emitter.send(SseEmitter.event()
                     .name(seen.status())
-                    .data(objectMapper.writeValueAsString(seen), MediaType.APPLICATION_JSON));
+                    .data(objectMapper.writeValueAsString(objectMapper.createObjectNode().put("sequence", sequence)
+                            .setAll((ObjectNode) objectMapper.valueToTree(seen))), MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             // The client went away, or the connection broke. Nothing to
             // salvage here: the job carries on and its result stays fetchable.

@@ -3,7 +3,7 @@ package ai.mindconnect.namespace.access.check;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -49,7 +49,7 @@ final class AccessCheckedTranscriptionService implements TranscriptionService {
     }
 
     @Override
-    public Optional<Subscription> listen(String id, long afterSeq, Consumer<TranscriptionEvent> listener) {
+    public Optional<Subscription> listen(String id, long afterSeq, ObjLongConsumer<TranscriptionEvent> listener) {
         if (transcriptionService.findTranscription(id, Duration.ZERO).filter(this::reads).isEmpty()) {
             return Optional.empty();
         }

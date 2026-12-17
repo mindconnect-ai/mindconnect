@@ -701,11 +701,11 @@ of the job — `status` one of `queued`, `running`, `delta`, `completed`, `faile
 (a job waiting on other tasks is `queued`):
 
 ```
-event:queued    data:{"status":"queued"}
-event:running   data:{"status":"running"}
-event:delta     data:{"status":"delta","text":"The"}
-event:delta     data:{"status":"delta","text":" quick"}
-event:completed data:{"status":"completed","text":"The quick brown fox …"}
+event:queued    data:{"sequence":1,"status":"queued"}
+event:running   data:{"sequence":2,"status":"running"}
+event:delta     data:{"sequence":3,"status":"delta","text":"The"}
+event:delta     data:{"sequence":4,"status":"delta","text":" quick"}
+event:completed data:{"sequence":5,"status":"completed","text":"The quick brown fox …"}
 ```
 
 A `delta` carries a fragment, not the whole: append them as they come. How
@@ -720,9 +720,9 @@ The stream opens with the job's state as it is now, so attaching late tells
 you what you missed instead of leaving you waiting, and it closes when the
 job ends. `?lastSequence=` resumes a dropped connection after the event of that number,
 without a gap — though a very long transcript can push the earliest deltas
-out of the replay buffer, which is why `completed` repeats the whole text. The frames do
-not carry their number yet; until they do, a client that lost the connection attaches
-again from the start, which opens with the job's state as it is.
+out of the replay buffer, which is why `completed` repeats the whole text. Each frame
+carries its `sequence`: hand back the last one you saw as `lastSequence`. A job that had already
+ended answers with its one final frame, numbered `0`.
 
 A config can turn the asking off with the provider parameter `stream: off`,
 for an endpoint that rejects fields it does not know.

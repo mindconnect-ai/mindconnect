@@ -6,6 +6,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.channel.Subscription;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,6 +37,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -134,13 +136,50 @@ class DefaultTranscriptionServiceTest {
         CountDownLatch finished = new CountDownLatch(1);
         String taskId = submit().id();
 
-        assertThat(service.listen(taskId, 0, event -> {
+        assertThat(service.listen(taskId, 0, (event, sequence) -> {
             seen.add(event);
             if ("completed".equals(event.status())) finished.countDown();
         })).isPresent();
 
         assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
         assertThat(seen).extracting(TranscriptionEvent::status).endsWith("completed");
+    }
+
+    @Test
+    void aListenerThatComesBackAfterTheSequenceItSawMissesNothingAndGetsNothingTwice() throws Exception {
+        CountDownLatch release = new CountDownLatch(1);
+        gateway = request -> {
+            try {
+                release.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            return new LlmTranscriptionResult("at last", null, null, 0, 0, null);
+        };
+        String taskId = submit().id();
+        AtomicLong lastSequence = new AtomicLong();
+        CountDownLatch running = new CountDownLatch(1);
+        Subscription first = service.listen(taskId, 0, (event, sequence) -> {
+            lastSequence.set(sequence);
+            if ("running".equals(event.status())) running.countDown();
+        }).orElseThrow();
+        assertThat(running.await(5, TimeUnit.SECONDS)).isTrue();
+        first.close();
+
+        List<Long> resumed = new CopyOnWriteArrayList<>();
+        List<String> statuses = new CopyOnWriteArrayList<>();
+        CountDownLatch finished = new CountDownLatch(1);
+        service.listen(taskId, lastSequence.get(), (event, sequence) -> {
+            resumed.add(sequence);
+            statuses.add(event.status());
+            if (event.ended()) finished.countDown();
+        }).orElseThrow();
+        release.countDown();
+
+        assertThat(finished.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(lastSequence.get()).isPositive();
+        assertThat(resumed).allSatisfy(sequence -> assertThat(sequence).isGreaterThan(lastSequence.get()));
+        assertThat(statuses).doesNotContain("queued", "running").endsWith("completed");
     }
 
     @Test
@@ -167,7 +206,7 @@ class DefaultTranscriptionServiceTest {
     @Test
     void anUnknownJobIsEmpty() {
         assertThat(service.findTranscription("task_nobody", Duration.ofMillis(50))).isEmpty();
-        assertThat(service.listen("task_nobody", 0, event -> { })).isEmpty();
+        assertThat(service.listen("task_nobody", 0, (event, sequence) -> { })).isEmpty();
     }
 
     @Test
@@ -185,7 +224,7 @@ class DefaultTranscriptionServiceTest {
         String other = queue.submit(ai.mindconnect.taskqueue.TaskSubmission.of("other", Map.of()));
 
         assertThat(service.findTranscription(other, Duration.ZERO)).isEmpty();
-        assertThat(service.listen(other, 0, event -> { })).isEmpty();
+        assertThat(service.listen(other, 0, (event, sequence) -> { })).isEmpty();
     }
 
     @Test

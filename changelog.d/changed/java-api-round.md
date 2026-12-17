@@ -46,3 +46,5 @@
   - stated in the Javadoc and on the upgrade page: the sealed event families and the switched-over enums may
     grow in a minor release (write a `default` branch); record constructors and deconstruction patterns are not
     stable API (use `of` and `with…`).
+  - `TranscriptionService.listen(id, afterSeq, Consumer<TranscriptionEvent>)` → `listen(id, afterSeq,
+    ObjLongConsumer<TranscriptionEvent>)`: each event comes with its sequence number.

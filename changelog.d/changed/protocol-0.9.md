@@ -66,4 +66,4 @@
   `entityType`); a provider is `provider` (was `name`); `/api/memories` filters with `?agentId=` (was `?agent=`).
 - **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
   `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
-  `queued`, never `suspended`.
+  `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.

@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.service.transcription;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -32,7 +32,7 @@ public class TranscriptionApiService {
         return transcriptions().findTranscription(taskId, wait).map(TranscriptionJob::of);
     }
 
-    public Optional<Subscription> events(String taskId, long afterSeq, Consumer<TranscriptionEvent> consumer) {
+    public Optional<Subscription> events(String taskId, long afterSeq, ObjLongConsumer<TranscriptionEvent> consumer) {
         return transcriptions().listen(taskId, afterSeq, consumer);
     }
 

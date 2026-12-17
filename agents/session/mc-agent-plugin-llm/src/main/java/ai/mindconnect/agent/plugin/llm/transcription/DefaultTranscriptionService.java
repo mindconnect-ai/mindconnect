@@ -8,7 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.function.Consumer;
+import java.util.function.ObjLongConsumer;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -109,11 +109,11 @@ public final class DefaultTranscriptionService implements TranscriptionService {
     }
 
     @Override
-    public Optional<Subscription> listen(String id, long afterSeq, Consumer<TranscriptionEvent> listener) {
+    public Optional<Subscription> listen(String id, long afterSeq, ObjLongConsumer<TranscriptionEvent> listener) {
         Optional<TaskRecord> found = queue.get(id).filter(DefaultTranscriptionService::isTranscription);
         if (found.isEmpty()) return Optional.empty();
         if (TranscriptionRecordReader.hasEnded(found.get())) {
-            listener.accept(reader.asEvent(found.get()));
+            listener.accept(reader.asEvent(found.get()), 0);
             return Optional.of(() -> { });
         }
         return Optional.of(channel.subscribe(id, afterSeq, listener));
