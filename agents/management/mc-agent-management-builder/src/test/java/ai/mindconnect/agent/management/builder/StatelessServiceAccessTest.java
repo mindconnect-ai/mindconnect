@@ -189,7 +189,7 @@ class StatelessServiceAccessTest {
                 assertThat(sessions.getSessions(ANNA)).isEmpty();
                 assertThatThrownBy(() -> sessions.getMessages(annas)).isInstanceOf(NotFoundException.class)
                         .hasMessage("There is no session " + annas.value());
-                assertThatThrownBy(() -> sessions.getUsage(annas, true)).isInstanceOf(NotFoundException.class);
+                assertThatThrownBy(() -> sessions.getUsageWithChildSessions(annas)).isInstanceOf(NotFoundException.class);
                 assertThatThrownBy(() -> sessions.changeAgent(annas, ASSISTANT))
                         .isInstanceOf(NotFoundException.class);
                 assertThatThrownBy(() -> sessions.createSession(SessionSpec.of(ANNA, ASSISTANT)))
@@ -247,11 +247,11 @@ class StatelessServiceAccessTest {
             runtime.scopeSupplier().runIn(AS_ANNA, () -> {
                 assertThat(workspace.getWorkingMemory(annas)).isNotNull();
                 assertThat(workspace.compress(annas)).isGreaterThanOrEqualTo(0);
-                assertThat(workspace.getOwnDirectory(annas)).isEmpty();
+                assertThat(workspace.findOwnDirectory(annas)).isEmpty();
             });
             runtime.scopeSupplier().runIn(AS_BEN, () -> {
                 for (ThrowingCallable call : List.<ThrowingCallable>of(() -> workspace.getWorkingMemory(annas),
-                        () -> workspace.compress(annas), () -> workspace.getOwnDirectory(annas))) {
+                        () -> workspace.compress(annas), () -> workspace.findOwnDirectory(annas))) {
                     assertThatThrownBy(call).isInstanceOf(NotFoundException.class)
                             .hasMessage("There is no session " + annas.value());
                 }
@@ -297,7 +297,7 @@ class StatelessServiceAccessTest {
             SessionId annas = annasSession(runtime);
             SessionDirectories given = runtime.scopeSupplier().runIn(AS_ANNA, () -> sessions.getSession(annas).directories());
             Optional<String> own = runtime.scopeSupplier().runIn(AS_ANNA, () ->
-                    runtime.get(SessionWorkspaceManagement.class).getOwnDirectory(annas));
+                    runtime.get(SessionWorkspaceManagement.class).findOwnDirectory(annas));
             assertThat(own).isPresent();
 
             Supplier<Object> none = () -> sessions.changeDirectories(annas, SessionDirectories.NONE);

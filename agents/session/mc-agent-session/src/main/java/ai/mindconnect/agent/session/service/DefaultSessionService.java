@@ -94,8 +94,13 @@ public final class DefaultSessionService implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
-        return withChildSessions ? usageReader.usageIncludingChildSessions(sessionId) : usageReader.usage(sessionId);
+    public SessionUsage getUsage(SessionId sessionId) {
+        return usageReader.usage(sessionId);
+    }
+
+    @Override
+    public SessionUsage getUsageWithChildSessions(SessionId sessionId) {
+        return usageReader.usageIncludingChildSessions(sessionId);
     }
 
     private Session existing(SessionId sessionId) {

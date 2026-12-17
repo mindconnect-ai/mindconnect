@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
@@ -128,7 +129,7 @@ class ManagedSessionHandleTest {
 
             ManagedSessionHandle copy = handle.fork();
             ManagedSession renamed = copy.rename("The copy");
-            ManagedSession switched = copy.useAgent("reviewer");
+            ManagedSession switched = copy.useAgent(reviewerOf(runtime));
             ManagedSession attached = copy.attachFile(new SessionAttachment(Optional.empty(), "notes.txt",
                     Optional.of("text/plain"), 5, Optional.empty(), false));
 
@@ -138,7 +139,7 @@ class ManagedSessionHandleTest {
             assertThat(renamed.title()).contains("The copy");
             assertThat(switched.agent().orElseThrow().definition().name()).isEqualTo("reviewer");
             assertThat(attached.attachments()).extracting(SessionAttachment::name).containsExactly("notes.txt");
-            assertThatThrownBy(() -> copy.useAgent("nobody")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> copy.useAgent(AgentId.of("nobody"))).isInstanceOf(IllegalArgumentException.class);
 
             copy.listen(new Heard());
             SessionId gone = copy.sessionId();
@@ -235,7 +236,7 @@ class ManagedSessionHandleTest {
             assertThatThrownBy(() -> handle.listen(new Heard())).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> handle.rename("Too late")).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> handle.useAgent("reviewer")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> handle.useAgent(reviewerOf(runtime))).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(handle::delete).isInstanceOf(IllegalStateException.class);
             handle.close();
             assertThat(handle.getSession().metadata()).as("not renamed").doesNotContainKey(ManagedSession.TITLE);
@@ -249,7 +250,7 @@ class ManagedSessionHandleTest {
             ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
 
             handle.rename("Renamed");
-            handle.useAgent("reviewer");
+            handle.useAgent(reviewerOf(runtime));
 
             assertThat(handle.getSession().metadata()).containsEntry(ManagedSession.TITLE, "Renamed");
             assertThat(handle.getSession().agent().name()).isEqualTo("reviewer");
@@ -325,5 +326,9 @@ class ManagedSessionHandleTest {
             assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
             Thread.sleep(10);
         }
+    }
+
+    private static AgentId reviewerOf(LocalManagementRuntime runtime) {
+        return runtime.in(Scope.system(ACME)).agentManagement().findAgentByName("reviewer").orElseThrow().id();
     }
 }

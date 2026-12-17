@@ -31,10 +31,10 @@ public interface SessionWorkspaceManagement {
     int compress(SessionId sessionId);
 
     /**
-     * The directory the session was given and always keeps, as {@link ManagedSessionHandle#getOwnDirectory()}
+     * The directory the session was given and always keeps, as {@link ManagedSessionHandle#findOwnDirectory()}
      * says; empty where sessions get none of their own.
      *
      * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
-    Optional<String> getOwnDirectory(SessionId sessionId);
+    Optional<String> findOwnDirectory(SessionId sessionId);
 }

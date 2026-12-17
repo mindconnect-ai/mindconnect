@@ -132,6 +132,11 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
+    public int withdrawAllMessages() {
+        return turnService().withdrawAllMessages(sessionId);
+    }
+
+    @Override
     public List<Session> getSubAgentSessions() {
         return sessionService().getSubAgentSessions(sessionId);
     }
@@ -209,8 +214,8 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public Optional<String> getOwnDirectory() {
-        return workspaceManagement().getOwnDirectory(sessionId);
+    public Optional<String> findOwnDirectory() {
+        return workspaceManagement().findOwnDirectory(sessionId);
     }
 
     @Override
@@ -219,11 +224,8 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public ManagedSession useAgent(String agentName) {
-        requireOpen();
-        AgentId agent = runtime.agentManagement().findAgentByName(agentName).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + agentName)).id();
-        return runtime.sessionManagement().useAgent(sessionId, agent);
+    public ManagedSession useAgent(AgentId agent) {
+        return sessionManagement().useAgent(sessionId, agent);
     }
 
     @Override

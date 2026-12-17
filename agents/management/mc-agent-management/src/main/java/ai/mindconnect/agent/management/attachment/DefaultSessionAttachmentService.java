@@ -232,7 +232,7 @@ final class DefaultSessionAttachmentService implements SessionAttachmentService 
     /** The session's own directory, where the copy lies: only a session with a copy needs it. */
     private Optional<Path> ownDirectoryOf(SessionId sessionId, Optional<Path> copy) {
         return copy.isEmpty() ? Optional.empty()
-                : registry.get(SessionWorkspaceManagement.class).getOwnDirectory(sessionId).map(Path::of);
+                : registry.get(SessionWorkspaceManagement.class).findOwnDirectory(sessionId).map(Path::of);
     }
 
     private static AttachResult unknownSession(SessionId sessionId, StoredFile stored) {

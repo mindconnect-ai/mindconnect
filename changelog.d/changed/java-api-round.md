@@ -33,3 +33,8 @@
     models under each of our providers. `LlmGatewayBuilder.embedding/transcription/speech(model)` →
     `embeddingModel/transcriptionModel/speechModel(provider, model)`; the gateways take the map alone.
     `LlmModelProvider.providerId()` is gone: `new LlmModelProviderId(provider.id())`.
+  - sessions: `SessionWorkspaceManagement.getOwnDirectory` and `ManagedSessionHandle.getOwnDirectory` →
+    `findOwnDirectory`; `ManagedSessionHandle.useAgent(String agentName)` → `useAgent(AgentId)` (find one by name
+    with `AgentManagement.findAgentByName`); `SessionService.getUsage(id, false)` → `getUsage(id)`,
+    `getUsage(id, true)` → `getUsageWithChildSessions(id)`; `SessionHandle.withdrawAllMessages()` is new, as
+    `TurnService.withdrawAllMessages`.

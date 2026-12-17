@@ -179,6 +179,12 @@ public class RuntimeSessionHandle implements SessionHandle {
     }
 
     @Override
+    public int withdrawAllMessages() {
+        requireWrite();
+        return turnService.withdrawAllMessages(sessionId);
+    }
+
+    @Override
     public List<Session> getSubAgentSessions() {
         requireOpen();
         return sessionService.getSubAgentSessions(sessionId);

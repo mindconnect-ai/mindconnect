@@ -95,12 +95,16 @@ public interface SessionService {
     Subscription listen(SessionId sessionId, SessionListener listener);
 
     /**
-     * What the model calls of the session's turns used, in all and per model and day: each round of
-     * each turn, as the message it produced records it. With {@code withChildSessions} together with
-     * that of every session under this one, however deep — the sessions of its sub-agents and its
-     * forks taken as children —, without it the session's own turns alone. Not the history a fork
-     * started with, which its source's turns wrote; not what the runtime asks on its own, such as a
-     * session's title, which writes no message.
+     * What the model calls of the session's own turns used, in all and per model and day: each round of
+     * each turn, as the message it produced records it. Not the history a fork started with, which its
+     * source's turns wrote; not what the runtime asks on its own, such as a session's title, which writes
+     * no message. {@link #getUsageWithChildSessions} adds the sessions under it.
      */
-    SessionUsage getUsage(SessionId sessionId, boolean withChildSessions);
+    SessionUsage getUsage(SessionId sessionId);
+
+    /**
+     * {@link #getUsage}, together with that of every session under this one, however deep — the sessions
+     * of its sub-agents and its forks taken as children.
+     */
+    SessionUsage getUsageWithChildSessions(SessionId sessionId);
 }

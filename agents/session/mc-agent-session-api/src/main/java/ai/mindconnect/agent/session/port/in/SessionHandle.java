@@ -104,6 +104,14 @@ public interface SessionHandle extends AutoCloseable {
      */
     boolean withdrawMessage(String messageId);
 
+    /**
+     * As {@link TurnService#withdrawAllMessages}: takes back everything that waits in this session; what has
+     * already started goes on.
+     *
+     * @return how many messages were withdrawn
+     */
+    int withdrawAllMessages();
+
     /** The sessions this session's agent opened for its sub-agents, as {@link SessionService#getSubAgentSessions} lists them. */
     List<Session> getSubAgentSessions();
 
