@@ -70,7 +70,7 @@ class SessionChangeAndMembersOverRestTest {
     }
 
     @Test
-    void a_change_the_session_does_not_take_is_a_bad_request() throws Exception {
+    void a_change_the_session_does_not_take_is_refused() throws Exception {
         String alices = api.sessionOf(ALICE).id().value();
         api.actAs(ALICE);
 
@@ -79,7 +79,7 @@ class SessionChangeAndMembersOverRestTest {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(patch("/api/sessions/{id}", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"agent-nobody-has\"}"))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("invalid"));
+                .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
     }
 
     @Test

@@ -195,8 +195,8 @@ public class SessionApiController {
             description = "Merge patch of the session's title and agentId, keyed as the session answers: "
                     + "{\"title\": \"…\"} renames it, {\"agentId\": \"…\"} has it run on that stored agent "
                     + "from now on, as the agent stands now (its own changes to its copy are dropped). Answers "
-                    + "the session. 400 (invalid) for another key or an agent there is none of, 403 "
-                    + "(forbidden) for a session the caller may read but not change, 404 for one they may not read.")
+                    + "the session. 400 (invalid) for another key, 403 (forbidden) for a session the caller may read "
+                    + "but not change, 404 (not_found) for one they may not read or an agent there is none of.")
     @PatchMapping("/sessions/{sessionId}")
     public SessionSummary changeSession(@PathVariable String sessionId, @RequestBody JsonNode patch) {
         SessionId id = SessionId.of(sessionId);
