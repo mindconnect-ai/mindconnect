@@ -37,6 +37,12 @@ Users, API tokens and the namespaces themselves are installation-wide and live u
 store is wrapped in an `EncryptingLlmConfigRepository` when an encryption key is set. The
 installation's task queue, where it is on files, is under `<data dir>/task-queue/` (below).
 
+Because those folders lie beside the namespaces', no namespace may be created with their names:
+`system`, `task-queue`, `code-exec` (the sandbox of `code_execute`), `tools` (where the `server`
+profile's tools work outside a chat), `home` (where installations put their users' homes), and the
+URL prefixes `ns`, `api`, `admin` and `v1` (`NamespaceService.RESERVED`). A namespace stored under
+one of them before it was reserved still loads.
+
 Every store asks the current scope on every call which namespace to work in, and resolves that
 namespace's folder; nothing above the stores names a namespace. See
 [How persistence works](./how-it-works.md#one-adapter-many-namespaces).

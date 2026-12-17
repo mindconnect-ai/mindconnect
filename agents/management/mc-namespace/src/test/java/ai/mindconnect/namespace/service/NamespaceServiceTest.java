@@ -400,6 +400,21 @@ class NamespaceServiceTest {
     void theInstallationsOwnNamesAreReserved() {
         assertThatThrownBy(() -> service.create("system", null, DAVID)).hasMessageContaining("reserved");
         assertThatThrownBy(() -> service.create("ns", null, DAVID)).hasMessageContaining("reserved");
+        for (String directory : List.of("task-queue", "home", "code-exec", "tools")) {
+            assertThatThrownBy(() -> service.create(directory, null, DAVID)).as(directory).hasMessageContaining("reserved");
+        }
+    }
+
+    @Test
+    void aNamespaceStoredUnderANameReservedSinceStillLoads() {
+        Namespace home = new Namespace("home");
+        repository.save(NamespaceDefinition.create(home, "Home", List.of(DAVIDS), NOW, null));
+
+        assertThat(service.findNamespace(home)).isPresent();
+        assertThat(service.getNamespaces()).extracting(NamespaceDefinition::id).contains(home);
+        assertThat(service.forUser(DAVID)).extracting(NamespaceDefinition::id).contains(home);
+        assertThat(service.canAccess(DAVID, home)).isTrue();
+        assertThat(service.ensure("home", "Home", List.of(DAVIDS)).fresh()).isFalse();
     }
 
     @Test
