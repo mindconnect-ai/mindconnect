@@ -248,7 +248,7 @@ package "hook points" {
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/SessionHook.java#SessionHook
   class SessionHook {
     {static} +TURN_INPUT: HookPoint<TurnInput, TurnAdmission>
-    {static} +TURN_AGENT: HookPoint<Session, AgentDefinition>
+    {static} +TURN_AGENT: HookPoint<TurnAgentContext, AgentDefinition>
     {static} +INSTRUCTIONS: HookPoint<AgentContext, String>
     {static} +TOOL_OFFER: HookPoint<AgentContext, List<ToolDefinition>>
     {static} +MODEL_CALL: HookPoint<ModelCall, LlmAnswer>
@@ -266,6 +266,14 @@ package "hook points" {
   class TurnInput {
     -session: Session
     -request: TurnRequest
+  }
+  ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAgentContext.java#TurnAgentContext
+  class TurnAgentContext {
+    -sessionId: SessionId
+    -userId: UserId
+    -parentId: Optional<SessionId>
+    -agent: AgentDefinition
+    {static} +of(session: Session): TurnAgentContext
   }
   ' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/domain/TurnAdmission.java#TurnAdmission
   interface TurnAdmission {
@@ -427,7 +435,7 @@ NotDelivered --> NotDeliveredReason : reason
 WaitingMessage --> WaitingMessageKind : kind
 SessionHook --> TurnInput : TURN_INPUT
 SessionHook --> TurnAdmission : TURN_INPUT
-SessionHook --> Session : TURN_AGENT
+SessionHook --> TurnAgentContext : TURN_AGENT
 SessionHook --> AgentContext : INSTRUCTIONS
 SessionHook --> AgentContext : TOOL_OFFER
 SessionHook --> ModelCall : MODEL_CALL

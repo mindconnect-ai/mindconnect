@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.Turn;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -52,8 +53,8 @@ public final class TurnAcceptor {
         }
         TurnRequest request = ((TurnAdmission.Admitted) admission).request();
         // Read again: a hook may have brought the session up to date.
-        AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT, sessionStore.findById(session.id()).orElse(session),
-                TurnAcceptor::agentOf);
+        AgentDefinition agent = hookRunner.run(SessionHook.TURN_AGENT,
+                TurnAgentContext.of(sessionStore.findById(session.id()).orElse(session)), TurnAcceptor::agentOf);
         Turn turn = new Turn(TurnId.random(), Optional.empty(), session.id(),
                 agent.withModelSettings(ModelSettingsResolver.effective(agent.modelSettings(), session,
                         modelSettings.get())),
@@ -63,9 +64,9 @@ public final class TurnAcceptor {
     }
 
     /** The session's agent; a session without an agent cannot run a turn. */
-    private static AgentDefinition agentOf(Session session) {
+    private static AgentDefinition agentOf(TurnAgentContext session) {
         if (session.agent() == null) {
-            throw new IllegalArgumentException("Session " + session.id().value() + " has no agent");
+            throw new IllegalArgumentException("Session " + session.sessionId().value() + " has no agent");
         }
         return session.agent();
     }

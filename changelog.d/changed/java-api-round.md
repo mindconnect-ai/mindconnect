@@ -20,3 +20,5 @@
     `ask(ModelRequest)` (`ModelRequest.of(turnId, sessionId, prompt)`, `withListener`, `withCancelRequested`,
     `withPrompt`); `LlmEmbeddingModel.embed(endpoint, model, texts)` → `embed(endpoint, LlmEmbeddingModelRequest)`,
     as transcription and speech.
+  - `SessionHook.TURN_AGENT` is told a `TurnAgentContext` (session id, user, parent, the session's agent;
+    `TurnAgentContext.of(session)`) instead of the whole `Session`.

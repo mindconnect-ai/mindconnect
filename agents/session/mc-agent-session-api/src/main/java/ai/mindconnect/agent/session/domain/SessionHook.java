@@ -27,7 +27,7 @@ public final class SessionHook {
      * {@code after} hook lays over it, such as the tools the session's user keeps. Every later hook of
      * the turn reads this agent as {@link AgentContext#agent()}.
      */
-    public static final HookPoint<Session, AgentDefinition> TURN_AGENT = HookPoint.of("turn.agent");
+    public static final HookPoint<TurnAgentContext, AgentDefinition> TURN_AGENT = HookPoint.of("turn.agent");
 
     /** The agent's instructions are put together. An {@code after} hook adds to them. */
     public static final HookPoint<AgentContext, String> INSTRUCTIONS = HookPoint.of("instructions");

@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import java.util.ArrayList;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -115,7 +115,7 @@ public final class ToolRegistryPlugin implements Plugin {
      * {@code agent} with the tools the session's user keeps laid over its own, in a session that user chats
      * in. A sub-agent keeps its own, since somebody chose them for a narrow job.
      */
-    static AgentDefinition withUserTools(AgentDefinition agent, Session session, UserToolSource userToolSource) {
+    static AgentDefinition withUserTools(AgentDefinition agent, TurnAgentContext session, UserToolSource userToolSource) {
         if (session.parentId().isPresent() || session.userId() == null) {
             return agent;
         }

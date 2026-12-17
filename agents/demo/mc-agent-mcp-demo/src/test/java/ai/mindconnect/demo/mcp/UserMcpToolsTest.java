@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -133,7 +134,7 @@ class UserMcpToolsTest {
     }
 
     private static List<String> offered(PluginRegistry registry, Session session) {
-        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, session, ignored -> ASSISTANT);
+        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, TurnAgentContext.of(session), ignored -> ASSISTANT);
         List<ToolDefinition> named = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(turnAgent, session).toolDefinitions();
         return registry.run(SessionHook.TOOL_OFFER, new AgentContext(session, turnAgent, null),

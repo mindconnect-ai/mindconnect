@@ -26,7 +26,7 @@ In the order a turn passes them:
 | Point | Fires | Receives → returns | A hook may | Used by | Demo |
 |---|---|---|---|---|---|
 | `TURN_INPUT` | once, when a turn is submitted, before it exists | `TurnInput` (session, request) → `TurnAdmission` | `before`: rewrite the request, or stop with `TurnAdmission.refuse(reason)` — the caller gets a `TurnRefusedException` | `InputGuardPlugin`, `AttachmentPlugin` | `GuardDemo` (`inputGuard`) |
-| `TURN_AGENT` | once, when the turn is accepted | `Session` → `AgentDefinition` | `after`: lay something over the session's agent, such as the tools its user keeps; every later hook reads this agent as `AgentContext.agent()` | `ToolRegistryPlugin` | `UserMcpDemo` |
+| `TURN_AGENT` | once, when the turn is accepted | `TurnAgentContext` (session id, user, parent, the session's agent) → `AgentDefinition` | `after`: lay something over the session's agent, such as the tools its user keeps; every later hook reads this agent as `AgentContext.agent()` | `ToolRegistryPlugin` | `UserMcpDemo` |
 | `INSTRUCTIONS` | before each model call of the turn | `AgentContext` (session, agent, turn id) → `String` | `after`: add to the instructions | `DateTimePlugin`, `SkillPlugin`, `UserMemoryPlugin`, `DirectoryPromptPlugin`, `AttachmentPlugin` | — |
 | `TOOL_OFFER` | before each model call of the turn | `AgentContext` → `List<ToolDefinition>`, starting from the tools the agent names | `after`: take tools away or add its own; then the runtime removes what a permission rule denies and keeps the turn's answer tool | `SkillPlugin`, `ToolSearchPlugin`, `SubAgentPlugin`, `ToolResultPlugin`, `ProjectWorkflowPlugin` | `ToolBindingDemo` |
 | `MODEL_CALL` | at every model call the session makes: each round of a turn, and the calls plugins make on their own (`ModelCall.purpose()`: `turn`, `session-title`, `memory`, `response-review`) | `ModelCall` (context, prompt, purpose, listener) → `LlmAnswer` | `before`: rewrite the prompt the model is sent, not what the session keeps; `around`: change the prompt, the answer and the streamed pieces | `MemoryPlugin`, `ToolResultPlugin`, `AttachmentPlugin` | `ModelCallHookDemo`, `RedactionDemo`, `CompanyPolicyDemo` |
@@ -79,5 +79,5 @@ point's identity. `registry.run(point, context, work)` runs the hooks around `wo
 runs two of the session's points itself to show what a session would be offered (excerpt):
 
 ```java
-AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, session, ignored -> agent);
+AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, TurnAgentContext.of(session), ignored -> agent);
 ```
