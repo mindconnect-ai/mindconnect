@@ -166,7 +166,7 @@ class PgMailIndexStoreTest extends MailIndexStoreContract {
         Clock clock = Clock.fixed(Instant.parse("2026-09-23T12:00:00Z"), ZoneOffset.UTC);
         MailIndex index = new MailIndex(store, clock, 300, MailIndex.TTL);
 
-        index.page(ME, mail, ODD, 0, 10, null);
+        index.window(ME, mail, ODD, false);
         index.removed(ME, ODD, List.of("2500"));
 
         FolderWindow read = store.load(ME, ODD).orElseThrow();

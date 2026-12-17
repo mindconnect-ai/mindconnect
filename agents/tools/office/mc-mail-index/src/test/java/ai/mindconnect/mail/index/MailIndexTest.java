@@ -13,6 +13,7 @@ import ai.mindconnect.mail.domain.MailMessage;
 import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
 import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.domain.Outcome;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -27,10 +28,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A folder of 2,500 messages behind a store that counts what it is asked;
- * a window of 1,000 over it.
+ * A folder of 2,500 messages behind a store that counts what it is asked.
  */
 class MailIndexTest {
 
@@ -44,35 +45,37 @@ class MailIndexTest {
     private final MailIndex index = new MailIndex(kept, clock, MailIndex.WINDOW, MailIndex.TTL);
 
     @Test
-    void the_first_look_fills_the_window_in_pages_and_the_next_pages_come_from_it() {
+    void the_first_look_reads_the_page_shown_and_the_next_look_nothing() {
         MailIndex.Slice first = index.page(ME, mail, INBOX, 0, 25, null);
 
         assertThat(first.messages()).hasSize(25);
         assertThat(first.messages().get(0).id()).isEqualTo("2500");   // newest first
         assertThat(first.total()).isEqualTo(2_500);
-        assertThat(first.fetched().get(0).freshness()).isEqualTo(Fetched.Freshness.CACHED);
-        assertThat(mail.lists).isEqualTo(5);   // 1,000 heads in pages of 200
+        // One page of heads, not a window of a thousand: with Gmail each
+        // head is a request of its own.
+        assertThat(mail.lists).isEqualTo(1);
+        assertThat(mail.heads).isEqualTo(25);
 
-        MailIndex.Slice page4 = index.page(ME, mail, INBOX, 75, 25, null);
-        assertThat(page4.messages().get(0).id()).isEqualTo("2425");
-        assertThat(mail.lists).isEqualTo(5);   // no provider call for page 4
-        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(1_000);
+        MailIndex.Slice again = index.page(ME, mail, INBOX, 0, 25, null);
+        assertThat(again.messages().get(0).id()).isEqualTo("2500");
+        assertThat(again.fetched().get(0).freshness()).isEqualTo(Fetched.Freshness.CACHED);
+        assertThat(mail.lists).isEqualTo(1);
+        assertThat(mail.heads).isEqualTo(25);
     }
 
     @Test
     void the_page_right_below_the_window_is_read_live_and_the_window_grows_to_it() {
         index.page(ME, mail, INBOX, 0, 25, null);
-        int before = mail.lists;
 
-        MailIndex.Slice next = index.page(ME, mail, INBOX, 1_000, 25, null);
+        MailIndex.Slice next = index.page(ME, mail, INBOX, 25, 25, null);
 
-        assertThat(next.messages().get(0).id()).isEqualTo("1500");
+        assertThat(next.messages().get(0).id()).isEqualTo("2475");
         assertThat(next.fetched().get(0).freshness()).isEqualTo(Fetched.Freshness.LIVE);
-        assertThat(mail.lists).isEqualTo(before + 1);
-        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(1_025);
+        assertThat(mail.lists).isEqualTo(2);
+        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(50);
         // And from the window now, at the place in the folder it came from.
-        assertThat(index.page(ME, mail, INBOX, 1_000, 25, null).messages().get(0).id()).isEqualTo("1500");
-        assertThat(mail.lists).isEqualTo(before + 1);
+        assertThat(index.page(ME, mail, INBOX, 25, 25, null).messages().get(0).id()).isEqualTo("2475");
+        assertThat(mail.lists).isEqualTo(2);
     }
 
     @Test
@@ -83,11 +86,39 @@ class MailIndexTest {
 
         assertThat(deep.messages().get(0).id()).isEqualTo("1300");
         assertThat(deep.fetched().get(0).freshness()).isEqualTo(Fetched.Freshness.LIVE);
-        // Appended, those 25 would have sat at places 1,000-1,024 of the
-        // window, and the page there would have been messages 1300-1276
-        // instead of 1500-1476.
-        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(1_000);
-        assertThat(index.page(ME, mail, INBOX, 1_000, 25, null).messages().get(0).id()).isEqualTo("1500");
+        // Appended, those 25 would have sat at places 25-49 of the window,
+        // and the page there would have been messages 1300-1276 instead of
+        // 2475-2451.
+        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(25);
+        assertThat(index.page(ME, mail, INBOX, 25, 25, null).messages().get(0).id()).isEqualTo("2475");
+    }
+
+    @Test
+    void an_estimated_total_is_no_count_and_never_makes_the_window_read_again() {
+        // Gmail: 600 messages, "about 1,500".
+        CountingStore gmail = new CountingStore(600).estimating(1_500);
+
+        MailIndex.Slice first = index.page(ME, gmail, INBOX, 0, 25, null);
+        index.page(ME, gmail, INBOX, 0, 25, null);
+        index.page(ME, gmail, INBOX, 0, 25, null);
+
+        assertThat(first.counted()).isFalse();
+        assertThat(gmail.lists).isEqualTo(1);
+        assertThat(gmail.heads).isEqualTo(25);
+        assertThat(kept.load(ME, INBOX).orElseThrow().counted()).isFalse();
+    }
+
+    @Test
+    void a_window_keeps_what_was_read_when_the_provider_fails_further_down() {
+        index.page(ME, mail, INBOX, 0, 25, null);
+        index.page(ME, mail, INBOX, 25, 25, null);
+        mail.failing = true;
+
+        assertThatThrownBy(() -> index.page(ME, mail, INBOX, 50, 25, null)).isInstanceOf(MailStoreException.class);
+
+        assertThat(kept.load(ME, INBOX).orElseThrow().size()).isEqualTo(50);
+        assertThat(index.page(ME, mail, INBOX, 0, 25, null).messages()).hasSize(25);
+        assertThat(index.page(ME, mail, INBOX, 25, 25, null).messages().get(0).id()).isEqualTo("2475");
     }
 
     @Test
@@ -105,10 +136,11 @@ class MailIndexTest {
         assertThat(fresh.messages().get(2).seen()).isTrue();
         assertThat(fresh.total()).isEqualTo(2_500);   // one came, one went
         assertThat(kept.load(ME, INBOX).orElseThrow().has("2499")).isFalse();
+        assertThat(mail.heads).isEqualTo(25 + 25);   // compared as many as the window holds
     }
 
     @Test
-    void a_folder_the_provider_renamed_throughout_is_filled_again() {
+    void a_folder_the_provider_renamed_throughout_starts_over_from_its_top() {
         index.page(ME, mail, INBOX, 0, 25, null);
         // What an IMAP server does when it changes the folder's UIDVALIDITY:
         // the same messages, every one under another id.
@@ -119,26 +151,40 @@ class MailIndexTest {
 
         assertThat(fresh.messages()).extracting(MailMessage::id).containsExactly("7-2500", "7-2499", "7-2498");
         FolderWindow w = kept.load(ME, INBOX).orElseThrow();
-        // Merged, only the newest page would have been renamed, and the 800
-        // below it would have gone on answering to ids that name nothing.
-        assertThat(w.size()).isEqualTo(1_000);
+        assertThat(w.size()).isEqualTo(25);
         assertThat(w.heads()).allMatch(h -> h.id().startsWith("7-"));
     }
 
     @Test
-    void a_search_runs_over_the_window_and_says_how_far_it_reached() {
+    void more_new_mail_than_the_window_holds_starts_it_over_without_a_gap() {
+        index.page(ME, mail, INBOX, 0, 25, null);
+        for (int i = 2_501; i <= 2_530; i++) mail.arrive(String.valueOf(i), "New " + i);
+        clock.advance(Duration.ofMinutes(3));
+
+        index.page(ME, mail, INBOX, 0, 3, null);
+
+        // Merged, 2500-2476 would have sat right below 2530-2506, with the
+        // five between them missing.
+        FolderWindow w = kept.load(ME, INBOX).orElseThrow();
+        assertThat(w.heads()).extracting(MailMessage::id).startsWith("2530").endsWith("2506").hasSize(25);
+    }
+
+    @Test
+    void a_search_grows_the_window_by_a_page_and_says_how_far_it_reached() {
         MailIndex.Found found = index.search(ME, mail, INBOX, new MailQuery(false, "newsletter", null, null, null, null));
 
-        // Every tenth message is a newsletter; 100 of them in the newest 1,000.
-        assertThat(found.matches()).hasSize(100);
-        assertThat(found.coverage().searched()).isEqualTo(1_000);
+        // Every tenth message is a newsletter; 20 of them in the newest 200.
+        assertThat(found.matches()).hasSize(20);
+        assertThat(found.coverage().searched()).isEqualTo(200);
         assertThat(found.coverage().total()).isEqualTo(2_500);
-        assertThat(found.coverage().unsearched()).isEqualTo(1_500);
+        assertThat(found.coverage().unsearched()).isEqualTo(2_300);
         assertThat(found.coverage().whole()).isFalse();
-        assertThat(found.coverage().oldestAt()).isEqualTo(mail.receivedAt(1_501));
+        assertThat(found.coverage().oldestAt()).isEqualTo(mail.receivedAt(2_301));
+        assertThat(mail.lists).isEqualTo(1);
 
         MailIndex.Found bySender = index.search(ME, mail, INBOX, new MailQuery(true, null, "InfoQ", null, null, null));
         assertThat(bySender.matches()).allMatch(m -> m.from().contains("InfoQ") && !m.seen());
+        assertThat(mail.lists).isEqualTo(1);
     }
 
     @Test
@@ -165,7 +211,7 @@ class MailIndexTest {
     void changes_written_through_at_once_are_all_kept(@TempDir Path dir) throws Exception {
         FileMailIndexStore files = new FileMailIndexStore(dir, "local", new JsonMapperFactory(List.of()));
         MailIndex onDisk = new MailIndex(files, clock, 300, MailIndex.TTL);
-        onDisk.page(ME, mail, INBOX, 0, 10, null);
+        onDisk.window(ME, mail, INBOX, false);
 
         // Fifty removals at once, each a read-change-write of the same file:
         // without the lock each saved the window as it had read it, and
@@ -190,7 +236,7 @@ class MailIndexTest {
     void a_window_survives_the_file_store_whole(@TempDir Path dir) {
         FileMailIndexStore files = new FileMailIndexStore(dir, "local", new JsonMapperFactory(List.of()));
         MailIndex onDisk = new MailIndex(files, clock, 300, MailIndex.TTL);
-        onDisk.page(ME, mail, new Location("email.privat", "Kunden/2026 & Co"), 0, 10, null);
+        onDisk.window(ME, mail, new Location("email.privat", "Kunden/2026 & Co"), false);
 
         FolderWindow read = files.load(ME, new Location("email.privat", "Kunden/2026 & Co")).orElseThrow();
         assertThat(read.size()).isEqualTo(300);
@@ -213,10 +259,14 @@ class MailIndexTest {
         @Override public Instant instant() { return now; }
     }
 
-    /** {@code n} messages, id 1..n, newest = n; counts its list calls. */
+    /** {@code n} messages, id 1..n, newest = n; counts its list calls and the heads they return. */
     static final class CountingStore implements MailStore {
         private final List<MailMessage> messages = new ArrayList<>();
         int lists;
+        /** Heads listed: with Gmail, one request each. */
+        int heads;
+        boolean failing;
+        private long estimate = -1;
 
         CountingStore(int n) {
             for (int i = 1; i <= n; i++) messages.add(build(i, i % 10 == 0 ? "Weekly newsletter " + i : "Mail " + i, false));
@@ -232,6 +282,9 @@ class MailIndexTest {
 
         MailMessage message(int i) { return messages.stream().filter(m -> m.id().equals(String.valueOf(i))).findFirst().orElseThrow(); }
 
+        /** Answers with this estimate for a total, as Gmail does. */
+        CountingStore estimating(long estimate) { this.estimate = estimate; return this; }
+
         void arrive(String id, String subject) { messages.add(build(Integer.parseInt(id), subject, false)); }
         void delete(String id) { messages.removeIf(m -> m.id().equals(id)); }
         void markSeen(String id) { messages.replaceAll(m -> m.id().equals(id) ? m.withSeen(true) : m); }
@@ -241,10 +294,13 @@ class MailIndexTest {
         }
 
         @Override public MailPage list(String folderId, int skip, int limit, MailQuery query) {
+            if (failing) throw new MailStoreException("429 slow down");
             lists++;
             List<MailMessage> sorted = new ArrayList<>(messages);
             sorted.sort(MailMessage.NEWEST_FIRST);
-            return MailPage.of(sorted.stream().skip(skip).limit(limit).toList(), sorted.size());
+            List<MailMessage> page = sorted.stream().skip(skip).limit(limit).toList();
+            heads += page.size();
+            return estimate >= 0 ? new MailPage(page, estimate, true) : MailPage.of(page, sorted.size());
         }
         @Override public List<MailFolder> folders() { return List.of(MailFolder.of("INBOX", "Inbox")); }
         @Override public MailMessage read(String folderId, String messageId) { return message(Integer.parseInt(messageId)); }
