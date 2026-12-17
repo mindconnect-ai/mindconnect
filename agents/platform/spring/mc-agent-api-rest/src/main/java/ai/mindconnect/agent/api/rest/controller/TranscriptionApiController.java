@@ -7,6 +7,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -26,6 +27,7 @@ import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.channel.Subscription;
 
 /**
@@ -46,7 +48,8 @@ public class TranscriptionApiController {
     private final TranscriptionApiService transcriptionApiService;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(ManagementRuntime runtime, ObjectMapper objectMapper) {
+    public TranscriptionApiController(ManagementRuntime runtime,
+                                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
         this.transcriptionApiService = new TranscriptionApiService(runtime);
         this.objectMapper = SessionSse.frames(objectMapper);
     }

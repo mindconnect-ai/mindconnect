@@ -92,12 +92,13 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     /** The handler, on the runtime's transcription, speech and LLM configs, acting for whoever is bound. */
     @Bean
     public VoiceWebSocketHandler voiceWebSocketHandler(PluginRegistry registry, LocalManagementRuntime runtime,
-                                                       TurnFrameStream frameStream, ObjectMapper json) {
+                                                       TurnFrameStream frameStream) {
         VoiceConfig config = new VoiceConfig(speechToText, textToSpeech, language, maxUtteranceBytes, minConfidence);
         VoiceContext context = new VoiceContext(registry, runtime, frameStream,
                 runtime.get(LlmTranscriptionGateway.class), runtime.get(LlmSpeechGateway.class),
                 runtime.get(LlmConfigRepository.class), runtime.scopeSupplier(), config);
-        return new VoiceWebSocketHandler(context, json);
+        // The runtime's mapper, not the application's: the socket's frames are the same whatever it sets.
+        return new VoiceWebSocketHandler(context, registry.get(ObjectMapper.class));
     }
 
     @Bean

@@ -182,9 +182,13 @@ data class there, and override `getType()` with a fixed id, so a stored workflow
 names the step by that id instead of by its class name (see
 [Custom steps](../workflow/custom-steps.md#as-json)).
 
-In a Spring Boot application an extension's `Plugin` may also be a bean; an
-own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean
-(`mc-jackson-plugin`), since the runtime's mapper is the application's.
+In a Spring Boot application an extension's `Plugin` may also be a bean. The
+starter no longer makes the runtime's mapper the application's `ObjectMapper`:
+the application keeps Spring Boot's (or its own bean), and a bean that wants
+the runtime's mapper, with the ids and messages of the runtime as its modules
+write them, asks for it with
+`@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`; a `JsonMapperCustomizer`
+bean (`mc-jackson-plugin`) still changes the runtime's mapper.
 
 ## Tools that change things ask first
 

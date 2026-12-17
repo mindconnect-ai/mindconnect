@@ -6,6 +6,8 @@ import java.util.Arrays;
 import java.util.List;
 
 import org.springdoc.core.utils.SpringDocUtils;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.AutoConfigurationExcludeFilter;
@@ -40,6 +42,7 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.jackson.TurnMessageJsonModule;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 
 /**
@@ -68,10 +71,13 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
 
     private final ScopeSupplier scope;
     private final List<String> allowedOrigins;
+    private final ObjectProvider<ObjectMapper> runtimeJson;
 
     public ApiRestAutoConfiguration(ScopeSupplier scope,
-                                    @Value("${mindconnect.cors.allowed-origins:*}") String allowedOrigins) {
+                                    @Value("${mindconnect.cors.allowed-origins:*}") String allowedOrigins,
+                                    @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectProvider<ObjectMapper> runtimeJson) {
         this.scope = scope;
+        this.runtimeJson = runtimeJson;
         this.allowedOrigins = Arrays.stream(allowedOrigins.split(","))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
@@ -84,8 +90,8 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     }
 
     /**
-     * The REST API's bodies in its wire spelling ({@link WireJson}), and only its: one more Jackson converter, put
-     * before the host's, takes a body while the request is handled by a controller of this starter, and an
+     * The REST API's bodies in its wire spelling ({@link WireJson}) over the runtime's mapper, and only its: one
+     * more Jackson converter, put before the host's, takes a body while the request is handled by a controller of this starter, and an
      * {@link ApiError} wherever an advice of this starter answers with one (an upload refused before any controller
      * is chosen). Every other body of the host — its own controllers, the workflow API, the UIs — is the host's
      * converter's, as before the starter was added.
@@ -93,8 +99,8 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
     @Override
     public void extendMessageConverters(List<HttpMessageConverter<?>> converters) {
         for (int i = 0; i < converters.size(); i++) {
-            if (converters.get(i) instanceof MappingJackson2HttpMessageConverter host) {
-                converters.add(i, new ApiBodies(WireJson.of(host.getObjectMapper())));
+            if (converters.get(i) instanceof MappingJackson2HttpMessageConverter) {
+                converters.add(i, new ApiBodies(WireJson.of(runtimeJson.getObject())));
                 return;
             }
         }

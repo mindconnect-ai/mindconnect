@@ -22,3 +22,8 @@
     as transcription and speech.
   - `SessionHook.TURN_AGENT` is told a `TurnAgentContext` (session id, user, parent, the session's agent;
     `TurnAgentContext.of(session)`) instead of the whole `Session`.
+  - the Spring starter no longer makes the runtime's mapper the application's `ObjectMapper`: the application
+    keeps Spring Boot's (as `spring.jackson.*` says) or its own bean; the runtime's is the bean
+    `mindconnectObjectMapper` (`SessionAutoConfiguration.OBJECT_MAPPER`, not a default candidate), which the
+    REST API, its streams and the voice socket write with. A bean that wants the runtime's mapper asks with
+    `@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`.

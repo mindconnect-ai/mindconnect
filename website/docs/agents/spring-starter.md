@@ -123,7 +123,12 @@ Each export is the runtime's own service, `registry.get(X.class)` on the registr
   gateways (`DefaultLlmChatGateway`, `LlmEmbeddingGateway`, `LlmEmbeddingModel`,
   `LlmTranscriptionGateway`), `LocalTaskQueue`, `FileStore`, `VectorStoreService`,
   `WorkflowDataRepository`, `WorkflowInstanceRepository`;
-- JSON: `ObjectMapper`, `JsonMapperFactory`.
+- JSON: `JsonMapperFactory`, and the runtime's `ObjectMapper` under the name `mindconnectObjectMapper`
+  (`SessionAutoConfiguration.OBJECT_MAPPER`), only for an injection point with that `@Qualifier`. The
+  application's `ObjectMapper` stays its own — Spring Boot's, as `spring.jackson.*` says, or a bean of the
+  application — and the starter's controllers and converters write with the runtime's, so the REST API, its
+  streams and the voice socket send the same JSON whatever the application sets. A `JsonMapperCustomizer` bean
+  changes the runtime's mapper.
 
 ## The application's own services
 

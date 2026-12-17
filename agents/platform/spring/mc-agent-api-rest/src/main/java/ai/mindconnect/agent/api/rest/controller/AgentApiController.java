@@ -7,10 +7,12 @@ import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -39,7 +41,7 @@ public class AgentApiController {
 
     private final AgentApiService agentApiService;
 
-    public AgentApiController(ManagementRuntime runtime, ObjectMapper json) {
+    public AgentApiController(ManagementRuntime runtime, @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
         this.agentApiService = new AgentApiService(runtime, WireJson.of(json));
     }
 

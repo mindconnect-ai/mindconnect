@@ -32,7 +32,8 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The real app, started: of the runtime, the context holds the runtime, its registry and its scope
  * supplier, and nothing else of what the runtime provides — every service is asked of the runtime. A bean
  * of a type the registry provides is one of the runtime's services lifted into the context, unless it is
- * listed here: Spring's mapper, which Spring itself wants, or a bean the application hands the runtime.
+ * listed here: the runtime's mapper, which the starter's controllers write with, beside Spring's, or a bean the
+ * application hands the runtime.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
@@ -48,7 +49,7 @@ class TheRuntimeIsThreeBeansTest {
 
     /** Of a type the registry provides, but no service of the runtime lifted into the context. */
     private static final Set<Class<?>> NOT_THE_RUNTIMES = Set.of(
-            // Spring's mapper is the runtime's: Spring MVC and Jackson want it as a bean.
+            // The runtime's mapper, by its name for the starter's controllers, and Spring Boot's, the application's.
             ObjectMapper.class, JsonMapperFactory.class,
             // The namespaces' address book, which the application hands the runtime and may replace.
             UserEmailResolver.class,
@@ -92,7 +93,7 @@ class TheRuntimeIsThreeBeansTest {
         assertThat(services).as("services of the runtime that are beans").isEmpty();
         assertThat(NOT_THE_RUNTIMES).as("each listed one is a bean the registry provides, so the check sees it")
                 .allSatisfy(listed -> assertThat(context.getBeansOfType(listed).values())
-                        .singleElement().matches(bean -> providedBy(registry, bean.getClass())));
+                        .anyMatch(bean -> providedBy(registry, bean.getClass())));
     }
 
     /** A server's scope: strict, no home namespace that an unbound thread would quietly work in. */

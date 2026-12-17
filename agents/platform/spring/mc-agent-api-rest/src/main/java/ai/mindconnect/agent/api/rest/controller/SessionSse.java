@@ -13,11 +13,13 @@ import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -40,7 +42,8 @@ final class SessionSse implements AutoCloseable {
     private final ObjectMapper compactMapper;
     private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
-    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, ObjectMapper objectMapper) {
+    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream,
+               @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
         this.runtime = runtime;
         this.frameStream = frameStream;
         this.compactMapper = frames(objectMapper);

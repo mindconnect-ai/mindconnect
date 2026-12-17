@@ -55,12 +55,13 @@ class RuntimeBeansTest {
             assertThat(context).hasSingleBean(LocalManagementRuntime.class).hasSingleBean(PluginRegistry.class)
                     .hasSingleBean(ThreadBoundScopeSupplier.class);
             PluginRegistry registry = context.getBean(PluginRegistry.class);
-            assertThat(context.getBean(ObjectMapper.class)).isSameAs(registry.get(ObjectMapper.class));
+            assertThat(context.getBean(SessionAutoConfiguration.OBJECT_MAPPER, ObjectMapper.class))
+                    .isSameAs(registry.get(ObjectMapper.class));
             assertThat(context.getBean(JsonMapperFactory.class)).isSameAs(registry.get(JsonMapperFactory.class));
             Map<String, Object> beans = context.getBeansOfType(Object.class);
             assertThat(beans.entrySet()).filteredOn(bean -> providedByTheRegistry(registry, bean.getValue()))
                     .extracting(Map.Entry::getKey)
-                    .isSubsetOf("managementRuntime", "pluginRegistry", "scopeSupplier", "objectMapper",
+                    .isSubsetOf("managementRuntime", "pluginRegistry", "scopeSupplier", SessionAutoConfiguration.OBJECT_MAPPER,
                             "jsonMapperFactory");
         });
     }

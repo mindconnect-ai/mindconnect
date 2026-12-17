@@ -66,7 +66,7 @@ filters, sorts or lists by as ordinary columns beside it — the id, a namespace
 number, a timestamp. The document is the truth and the columns are the index; both are written in
 the same statement. The namespace column is part of every primary key and every query, so two
 processes bound to different namespaces can share one database. A document in the database is the
-same JSON the file store would have written, rendered by the application's `ObjectMapper`.
+same JSON the file store would have written, rendered by the runtime's `ObjectMapper`.
 
 | Table | Holds |
 |-------|-------|

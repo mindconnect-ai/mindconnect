@@ -12,10 +12,12 @@ import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.UrlFetcher;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -102,7 +104,7 @@ public class ResponsesApiConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public ResponsesMapper responsesMapper(ObjectMapper json) {
+    public ResponsesMapper responsesMapper(@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
         return new ResponsesMapper(json, UrlFetcher.allowing(UrlFetcher.hosts(fetchAllowedHosts)));
     }
 }
