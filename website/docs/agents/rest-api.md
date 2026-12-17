@@ -645,7 +645,7 @@ waits. Answer the question, or cancel the turn.
 
 | | |
 |---|---|
-| `GET /api/sessions/{id}/memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
+| `GET /api/sessions/{id}/working-memory` | the prompt-assembly view: which messages are live, compressed or truncated, plus token accounting |
 | `POST /api/sessions/{id}/compress` | summarise older turns to reclaim context |
 | `DELETE /api/sessions/{id}/messages?fromSeq=&toSeq=` | drop a range of messages; `409` while the range holds messages of a turn that has not ended — cancel the turn first |
 
@@ -745,11 +745,18 @@ The same server exposes LLM configurations, skills, what agents remember about
 the caller (`/api/memories`), the file store, session attachments and the vector
 stores under `/api` as well. Those follow plain
 CRUD shapes and are best read in the Swagger UI. One shape worth knowing:
-`GET /api/sessions/{id}/files` lists the attached files with `fileId`,
-`name`, `mediaType`, `sizeBytes` and `chunks` — the searchable chunks an
+`GET /api/sessions/{id}/attachments` lists the attached files with `fileId`,
+`name`, `mediaType`, `sizeBytes`, `indexed` and `chunks` — the searchable chunks an
 ingested file produced, 0 for an image, which goes to the model with the
-next message instead. `DELETE …/files?name=` detaches the file of that
-`name`.
+next message instead. `POST …/attachments` attaches one — multipart `file`, or
+`{"fileId": …, "indexing": …}` — and answers `{file, store, message}`: the file as `/api/files`
+spells it, the vector store it went into (absent where it was not indexed) and what the agent can
+do with it now. A session holds one file of a name, so `DELETE …/attachments/{name}` detaches the
+file of that `name`.
+
+A file is spelled the same wherever the API answers one: `id` (the file's own, under `/api/files`)
+or `fileId` (a reference to it), `name`, `mediaType`, `sizeBytes`, `createdAt`, and `userId`, whom it
+belongs to.
 
 A vector store lists entries — stored files and documents of its own — whose
 chunks live once in the namespace's embedding index.
@@ -762,10 +769,10 @@ ambiguous — and `filters` — `{"key": …, "op": "EQ"|"IN"|"GTE"|"LTE", "valu
 and lists only on metadata fields declared for the entity type (400 otherwise).
 Hits name their entry: `entityType`, `source`, `container`, `entityId`.
 
-A file in the store is its uploader's (`creator` in the file object).
+A file in the store is its uploader's (`userId` in the file object).
 `GET /api/files` lists the caller's own files; by id, a file answers its
 uploader only, and only the uploader deletes it. Files uploaded before
-uploaders were recorded have no `creator`: they stay readable by id — chats
+uploaders were recorded have no `userId`: they stay readable by id — chats
 and transcripts still point at them — but are not listed and cannot be
 deleted through the API. Attaching a file by id, to a chat message or a
 session, works only for a file the caller may read.

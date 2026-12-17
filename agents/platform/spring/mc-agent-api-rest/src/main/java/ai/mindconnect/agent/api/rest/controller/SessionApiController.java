@@ -263,9 +263,9 @@ public class SessionApiController {
             description = "What the model is sent: the instructions and their tokens, the summary that "
                     + "stands for older messages, every message with whether it is sent (sent), the note "
                     + "it is sent as when compressed (sentAs) and its tokens, and the token totals.")
-    @GetMapping("/sessions/{sessionId}/memory")
+    @GetMapping("/sessions/{sessionId}/working-memory")
     public WorkingMemory getWorkingMemory(@PathVariable String sessionId) {
-        log.info("GET /api/sessions/{}/memory", sessionId);
+        log.info("GET /api/sessions/{}/working-memory", sessionId);
         return sessionApiService.getWorkingMemory(SessionId.of(sessionId));
     }
 

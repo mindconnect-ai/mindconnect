@@ -54,13 +54,13 @@ class SessionFileApiControllerIndexingTest {
 
     @Test
     void an_upload_without_indexing_is_attached_and_not_indexed() throws Exception {
-        mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt")))
+        mvc.perform(multipart("/api/sessions/{id}/attachments", session).file(notes("notes.txt")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("completed"))
+                .andExpect(jsonPath("$.status").doesNotExist()).andExpect(jsonPath("$.file.mediaType").value("text/plain"))
                 .andExpect(jsonPath("$.store").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.message").value("notes.txt attached — the agent can read it."));
 
-        mvc.perform(get("/api/sessions/{id}/files", session))
+        mvc.perform(get("/api/sessions/{id}/attachments", session))
                 .andExpect(jsonPath("$.data[0].name").value("notes.txt"))
                 .andExpect(jsonPath("$.data[0].indexed").value(false))
                 .andExpect(jsonPath("$.data[0].chunks").value(0));
@@ -68,15 +68,15 @@ class SessionFileApiControllerIndexingTest {
 
     @Test
     void an_upload_into_the_search_index_that_cannot_be_indexed_stays_attached_and_says_why() throws Exception {
-        mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt"))
+        mvc.perform(multipart("/api/sessions/{id}/attachments", session).file(notes("notes.txt"))
                         .param("indexing", "search_index"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("completed"))
+                .andExpect(jsonPath("$.status").doesNotExist()).andExpect(jsonPath("$.file.mediaType").value("text/plain"))
                 .andExpect(jsonPath("$.store").value(Matchers.nullValue()))
                 .andExpect(jsonPath("$.message").value("notes.txt attached — the agent can read it, but it is not "
                         + "in the search index: the workflow engine is not configured in this application."));
 
-        mvc.perform(get("/api/sessions/{id}/files", session))
+        mvc.perform(get("/api/sessions/{id}/attachments", session))
                 .andExpect(jsonPath("$.data[0].indexed").value(false));
     }
 
@@ -85,11 +85,11 @@ class SessionFileApiControllerIndexingTest {
         StoredFile stored = api.as(ALICE, () -> FileApiControllerOwnershipTest.saved(api.fileStore(), "a.txt",
                 ALICE.value()));
 
-        mvc.perform(post("/api/sessions/{id}/files", session).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/sessions/{id}/attachments", session).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + stored.id().value() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("a.txt attached — the agent can read it."));
-        mvc.perform(post("/api/sessions/{id}/files", session).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/sessions/{id}/attachments", session).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + stored.id().value() + "\",\"indexing\":\"search_index\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
@@ -103,10 +103,10 @@ class SessionFileApiControllerIndexingTest {
                 .create(ManagedAgent.of(definition.withMetadata(Indexing.SEARCH_INDEX.writeTo(definition.metadata()))));
         String indexersSession = api.sessionOf(ALICE, indexer).id().value();
 
-        mvc.perform(multipart("/api/sessions/{id}/files", indexersSession).file(notes("asked.txt")))
+        mvc.perform(multipart("/api/sessions/{id}/attachments", indexersSession).file(notes("asked.txt")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value(Matchers.containsString("not in the search index")));
-        mvc.perform(multipart("/api/sessions/{id}/files", indexersSession).file(notes("plain.txt"))
+        mvc.perform(multipart("/api/sessions/{id}/attachments", indexersSession).file(notes("plain.txt"))
                         .param("indexing", "none"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("plain.txt attached — the agent can read it."));
@@ -115,7 +115,7 @@ class SessionFileApiControllerIndexingTest {
     @Test
     void an_unknown_indexing_or_one_in_upper_case_is_a_bad_request_naming_the_values_there_are() throws Exception {
         for (String indexing : new String[] {"everywhere", "SEARCH_INDEX"}) {
-            mvc.perform(multipart("/api/sessions/{id}/files", session).file(notes("notes.txt"))
+            mvc.perform(multipart("/api/sessions/{id}/attachments", session).file(notes("notes.txt"))
                             .param("indexing", indexing))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("invalid"))

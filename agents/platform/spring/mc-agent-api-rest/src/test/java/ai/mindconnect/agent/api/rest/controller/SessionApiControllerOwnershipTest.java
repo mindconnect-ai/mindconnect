@@ -270,7 +270,7 @@ class SessionApiControllerOwnershipTest {
                 get("/api/sessions/{id}/stream", sessionId),
                 get("/api/sessions/{id}/messages", sessionId),
                 delete("/api/sessions/{id}/messages", sessionId).param("fromSequence", "1").param("toSequence", "2"),
-                get("/api/sessions/{id}/memory", sessionId),
+                get("/api/sessions/{id}/working-memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),
                 get("/api/sessions/{id}/interruptions", sessionId),
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")

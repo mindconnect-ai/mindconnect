@@ -21,6 +21,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.file.FileApiService;
+import ai.mindconnect.agent.api.service.file.FileView;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -62,23 +63,23 @@ public class FileApiController {
                     + "the handle for chat attach (POST /api/sessions/{id}/files) and vector-store "
                     + "ingestion (POST /api/vector-stores/stores/{name}/ingest).")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public StoredFile upload(@RequestParam("file") MultipartFile file)
+    public FileView upload(@RequestParam("file") MultipartFile file)
             throws IOException {
         try (var content = file.getInputStream()) {
-            return fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content);
+            return FileView.of(fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content));
         }
     }
 
     @Operation(summary = "List the caller's files")
     @GetMapping
-    public ApiList<StoredFile> getFiles() {
-        return ApiList.of(fileApiService.getFiles());
+    public ApiList<FileView> getFiles() {
+        return ApiList.of(fileApiService.getFiles().stream().map(FileView::of).toList());
     }
 
     @Operation(summary = "Get file metadata")
     @GetMapping("/{id}")
-    public StoredFile getFile(@PathVariable String id) {
-        return fileApiService.findFile(id).orElseThrow(() -> notFound(id));
+    public FileView getFile(@PathVariable String id) {
+        return fileApiService.findFile(id).map(FileView::of).orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Download the file content")

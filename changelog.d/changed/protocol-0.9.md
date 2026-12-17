@@ -54,3 +54,8 @@
 - **agents:** **voice socket names:** `speech` carries `index` and `mediaType` (were `sequence`, `contentType`),
   `client_event` `index`, `bye` `reason` (was `why`); `steered` carries `messageId` and `text` and comes when
   the turn takes the utterance up.
+- **agents:** **a file has one spelling:** `id` (or `fileId` where referenced), `name`, `mediaType`, `sizeBytes`,
+  `createdAt`, `userId` — `/api/files` answered the store's `contentType`, `size`, `creator`. A session's files
+  are `/api/sessions/{id}/attachments` (was `…/files`), detached with `DELETE …/attachments/{name}` (was
+  `…/files?name=`); attaching answers `{file, store, message}` without the constant `status`. The working memory
+  is `GET /api/sessions/{id}/working-memory` (was `…/memory`).

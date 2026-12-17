@@ -60,7 +60,7 @@ class FileApiControllerOwnershipTest {
         mvc.perform(multipart("/api/files").file(
                         new MockMultipartFile("file", "a.txt", "text/plain", bytes("a"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.creator").value(ALICE.value()));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
         StoredFile bobs = asSystem(store -> store.save("b.txt", "text/plain", in("b"), BOB.value()));
         asSystem(store -> store.save("old.txt", "text/plain", in("old")));
 
