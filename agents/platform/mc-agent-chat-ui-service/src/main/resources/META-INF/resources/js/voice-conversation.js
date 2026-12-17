@@ -120,6 +120,7 @@ export function phaseOf(s) {
     if (s.waiting && !s.playing) return "waiting";
     if (s.userSpeaking) return "hearing";
     if (s.playing) return "speaking";
+    if (s.transcribing) return "transcribing";
     if (s.turnOpen) return s.queued ? "queued" : "thinking";
     return "listening";
 }
@@ -128,6 +129,7 @@ const STATUS = {
     connecting: "Voice: connecting…",
     listening: "Listening — just speak",
     hearing: "Listening…",
+    transcribing: "Transcribing…",
     thinking: "Thinking…",
     queued: "Waiting for the running turn to end…",
     speaking: "Speaking — talk to interrupt",
@@ -135,6 +137,8 @@ const STATUS = {
 };
 
 const ASKING = ["NEEDS_APPROVAL", "NEEDS_INPUT"];
+/** Errors after which what was said will not be transcribed any more. */
+const UNHEARD = ["NOTHING_HEARD", "UTTERANCE_TOO_LONG", "TURN_FAILED"];
 
 const MEDIA_ERRORS = { 1: "media_err_aborted", 2: "media_err_network", 3: "media_err_decode", 4: "media_err_src_not_supported" };
 
@@ -313,6 +317,7 @@ export function installVoiceConversation(bus) {
             c.queue.clear("superseded");
             c.state.accepting = false;
             c.state.turnOpen = true;
+            c.state.transcribing = true;
             c.state.queued = false;
             c.hushed = false;
             sendUtterance(c);
@@ -343,6 +348,7 @@ export function installVoiceConversation(bus) {
                 break;
             case "transcript":
                 c.state.accepting = true;
+                c.state.transcribing = false;
                 break;
             case "queued":
                 c.state.queued = true;
@@ -374,10 +380,12 @@ export function installVoiceConversation(bus) {
                 break;
             case "turn_done":
                 c.state.turnOpen = false;
+                c.state.transcribing = false;
                 c.state.queued = false;
                 break;
             case "error":
                 if (!c.state.connected) { stop(event.message || "The conversation could not start."); return; }
+                if (UNHEARD.includes(event.code)) c.state.transcribing = false;
                 if (event.code === "NOTHING_HEARD") {
                     // A turn still running goes on and is heard again; an idle one gets turn_done next.
                     c.state.accepting = true;
@@ -427,7 +435,7 @@ export function installVoiceConversation(bus) {
             formId, sessionId, format, stream, audio, analyser, ws,
             samples: new Float32Array(analyser.fftSize),
             detector: createUtteranceDetector(),
-            state: { connected: false, waiting: false, turnOpen: false, queued: false, accepting: true },
+            state: { connected: false, waiting: false, turnOpen: false, transcribing: false, queued: false, accepting: true },
             recording: null,
             hushed: false,
             expectAudio: null,
