@@ -272,7 +272,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Set<String> knownToolNames() {
+    public Set<String> toolNames() {
         Set<String> union = new LinkedHashSet<>();
         for (ToolProvider provider : ready()) {
             union.addAll(provider.toolNames());
@@ -290,12 +290,12 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Optional<ConnectionSpec> connectionSpecOf(String toolName) {
+    public Optional<ConnectionSpec> connectionSpec(String toolName) {
         return servingProvider(toolName).flatMap(ToolProvider::connectionSpec);
     }
 
     @Override
-    public Set<String> connectionProvidersOf(String toolName) {
+    public Set<String> connectionProviders(String toolName) {
         return servingProvider(toolName)
                 .map(provider -> provider.connectionSpec().map(spec -> Set.of(spec.provider()))
                         .orElseGet(() -> Set.copyOf(provider.connectionProviders(toolName))))
@@ -303,7 +303,7 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Optional<ConnectionTester> connectionTesterOf(String provider) {
+    public Optional<ConnectionTester> connectionTester(String provider) {
         if (provider == null) return Optional.empty();
         for (ToolProvider source : ready()) {
             if (source.connectionSpec().filter(spec -> provider.equals(spec.provider())).isPresent()
@@ -379,14 +379,13 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Map<String, Object> overridesSchema(String toolName) {
-        return servingProvider(toolName).flatMap(provider -> provider.overridesSchema(toolName))
-                .map(Schema::toMap).orElse(Map.of());
+    public Optional<Schema> overridesSchema(String toolName) {
+        return servingProvider(toolName).flatMap(provider -> provider.overridesSchema(toolName));
     }
 
     @Override
-    public String subgroupOf(String toolName) {
-        return servingProvider(toolName).flatMap(provider -> provider.subgroup(toolName)).orElse(null);
+    public Optional<String> subgroup(String toolName) {
+        return servingProvider(toolName).flatMap(provider -> provider.subgroup(toolName));
     }
 
     /**
@@ -419,7 +418,9 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
     }
 
     @Override
-    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+    public Optional<Tool> resolve(ToolRequest request) {
+        ToolBinding binding = request.binding();
+        Optional<ToolCallScope> caller = request.caller();
         if ("run_agent".equals(binding.name())) {
             return Optional.empty();
         }
@@ -430,7 +431,6 @@ public class SpiToolRegistry implements ToolRegistry, AutoCloseable {
         Optional<ToolProvider> serving = servingProvider(registryName);
         if (serving.isPresent()) {
             ToolProvider provider = serving.get();
-            ToolRequest request = caller.map(ToolRequest.of(binding)::withCaller).orElse(ToolRequest.of(binding));
             Optional<Tool> built = provider.create(request);
             if (built.isEmpty() && caller.flatMap(ToolCallScope::userId).isPresent()) {
                 log.error("ToolProvider {} claimed '{}' but returned empty on create — tool will be unavailable",

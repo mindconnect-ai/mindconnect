@@ -251,7 +251,7 @@ without a value is left out.
 | `incomplete` | `turnId`, `interruptions`, `answerByVoice` | The turn waits for an answer — a tool approval, a question to the user — as the REST chat's `incomplete` frame says it. With `answerByVoice` the agent asks the first of them aloud and the next utterance answers it ([answering by voice](#answering-by-voice)); keep listening. |
 | `answered` | | The last utterance answered what the turn waited for: the turn goes on, and what it says now is spoken. |
 | `turn_done` | | The turn is over; the client may listen again. |
-| `error` | `error`, `code` | Something went wrong, in the shape of a REST refusal. `code` is stable and one of the REST API's: `invalid` (a message the server cannot read or does not know, a command before `start`, a second `start`), `too_large` (a text frame or a recording longer than allowed), `not_found`, `forbidden`, `failed` (the turn could not run or failed) — or one of the voice's own: `nothing_heard`, `speech_failed`. After an `invalid` message the connection stays open. |
+| `error` | `error`, `code` | Something went wrong, in the shape of a REST refusal. `code` is stable and one of the REST API's: `invalid` (a message the server cannot read or does not know, a command before `start`, a second `start`), `too_large` (a text frame or a recording longer than allowed), `not_found`, `forbidden`, `failed` (the turn could not run or failed, or the recording could not be transcribed) — or one of the voice's own: `nothing_heard`, `speech_failed`. After an `invalid` message the connection stays open. |
 
 A turn runs `transcript` (for audio), then tokens and sentences interleaved,
 then `done` (or `incomplete`, or an `error` with `failed`) and

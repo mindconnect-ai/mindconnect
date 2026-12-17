@@ -50,3 +50,35 @@
     ObjLongConsumer<TranscriptionEvent>)`: each event comes with its sequence number.
   - `TurnMessage.interruption(callId, toolName, kind, details)` → `interruption(ToolCall call, kind, details)`; the
     message keeps the call's arguments (unless the details hold them already) and `interruptionCall()` reads the call.
+- **agents:** `ManagedMessage` loses `tokens`, which no store filled.
+- **agents:** not found is `NotFoundException` throughout: a gone session or turn behind a handle, an unknown
+  agent for `openSession`/`useAgent`, `deleteMessagesFrom`, a missing namespace, `VectorStoreService.get` and the
+  access wrappers that hide what one may not read (were `IllegalArgumentException`, `IllegalStateException`,
+  `NoSuchElementException`).
+- **agents:** `ManagementRuntime.openSession(String agentName)` → `openSession(AgentId)`, as `useAgent`; a name is
+  found with `agentManagement().findAgentByName(name)`.
+- **agents:** `VectorStoreService` lists named like the other services: `findDefinitions`, `findTemplates`,
+  `findIndexes`, `findStoresListing` → `getDefinitions`, `getTemplates`, `getIndexes`, `getStoresListing`.
+- **agents:** auto-configurations named `…AutoConfiguration`: `PostgresPersistenceConfig` →
+  `PostgresPersistenceAutoConfiguration`, `ResponsesApiConfiguration` → `ResponsesApiAutoConfiguration`
+  (update `afterName`/`excludeName` strings).
+- **agents:** callbacks named `on…`: `AccessGrantFollower.renamed/deleted/changed` → `onRenamed/onDeleted/onChanged`,
+  `SessionCleanup.deleting/deleted` → `onDeleting/onDeleted`, `WorkflowEventListener.beforeStepExecute/
+  afterStepExecute/onStepExecuteError` → `onStepStarting/onStepFinished/onStepFailed`.
+- **agents:** the tool provider base classes named like `ToolProvider`: `ServiceToolFactory` → `ServiceToolProvider`,
+  `FileRootedToolFactory` → `FileRootedToolProvider`.
+- **agents:** `UserToolService` like `OwnToolService`: `update`, `updateMembers`, `setEnabled` return `UserTool` and
+  `delete` returns nothing; an id that is not the user's throws `NotFoundException` (was `Optional`/`boolean`).
+- **agents:** `PreferenceService` is an interface in `ai.mindconnect.user.port.in` (`mc-user-api`); the class is
+  `ai.mindconnect.user.service.DefaultPreferenceService`. Change the import; `new PreferenceService(repo)` →
+  `new DefaultPreferenceService(repo)`.
+- **agents:** `ToolRegistry` in the form of `ToolProvider`: `resolve(binding, caller)` → `resolve(ToolRequest)`
+  (`new ToolRequest(binding, caller)`, `ToolRequest.of(binding)`), `resolveAll` is gone, `knownToolNames()` →
+  `toolNames()`, `overridesSchema(name)` → `Optional<Schema>`, `subgroupOf(name)` → `Optional<String> subgroup(name)`,
+  `connectionSpecOf/connectionProvidersOf/connectionTesterOf` → `connectionSpec/connectionProviders/connectionTester`.
+  The workflow `ToolInvoker.knownToolNames()` is `toolNames()` too.
+- **agents:** `remember` is an enum in Java too, `ai.mindconnect.agent.loop.domain.Remember` (`SESSION`):
+  `InterruptionAnswer.remember()` → `Optional<Remember>`, `approval(id, approved, boolean)` →
+  `approval(id, approved, Optional<Remember>)`; `AnswerInterruptionRequest.Remember` is gone. Stored answers say
+  `"remember": "session"`, as the wire does; a migration rewrites the stored `true`.
+- **workflow:** a host runs a stored workflow through the interface `WorkflowRunner` (`ai.mindconnect.workflow.run`, in `mc-workflow`): `run(WorkflowRunRequest.of(id, workflow).withParams(…).withStartedBy(user))` instead of `WorkflowRunService.run` with six positional parameters; the report types moved with it (`WorkflowRunner.RunReport`, `.Outcome`, …). `WorkflowRunService` implements it.

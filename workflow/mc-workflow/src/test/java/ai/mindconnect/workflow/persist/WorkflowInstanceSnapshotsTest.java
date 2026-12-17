@@ -183,7 +183,7 @@ public class WorkflowInstanceSnapshotsTest {
         List<String> executed = new ArrayList<>();
         context.addEventListener(new WorkflowEventListener() {
             @Override
-            public void beforeStepExecute(StepInstance<?> instance) {
+            public void onStepStarting(StepInstance<?> instance) {
                 executed.add(instance.getConfig().getName());
             }
         });

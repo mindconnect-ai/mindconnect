@@ -67,7 +67,7 @@ public class VectorStoreUiService {
 
     @UiGet("/stores/new")
     public UiPage newStore() {
-        return new VectorStoreFormPage(vectorStoreService().findTemplates().stream()
+        return new VectorStoreFormPage(vectorStoreService().getTemplates().stream()
                 .map(VectorStoreTemplate::name).toList()).render();
     }
 

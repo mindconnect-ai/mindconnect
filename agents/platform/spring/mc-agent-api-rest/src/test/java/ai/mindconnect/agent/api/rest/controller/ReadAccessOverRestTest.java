@@ -59,11 +59,11 @@ class ReadAccessOverRestTest {
 
     private static final AccessGrantFollower UNFOLLOWED = new AccessGrantFollower() {
         @Override
-        public void renamed(AccessResource from, AccessResource to) {
+        public void onRenamed(AccessResource from, AccessResource to) {
         }
 
         @Override
-        public void deleted(AccessResource what) {
+        public void onDeleted(AccessResource what) {
         }
     };
 

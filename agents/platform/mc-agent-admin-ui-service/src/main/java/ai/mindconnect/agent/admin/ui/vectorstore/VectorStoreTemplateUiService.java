@@ -107,7 +107,7 @@ public class VectorStoreTemplateUiService {
     private UiPage form(VectorStoreTemplate template, boolean builtIn) {
         return new VectorStoreTemplateFormPage(template, builtIn,
                 llmConfigService.getConfigs().stream().map(config -> config.name()).toList(),
-                vectorStoreService().findIndexes().stream().map(i -> i.definition().name()).toList()).render();
+                vectorStoreService().getIndexes().stream().map(i -> i.definition().name()).toList()).render();
     }
 
     private VectorStoreService vectorStoreService() {

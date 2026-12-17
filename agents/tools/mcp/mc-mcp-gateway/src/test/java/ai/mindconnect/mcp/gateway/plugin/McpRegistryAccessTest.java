@@ -63,13 +63,13 @@ class McpRegistryAccessTest {
     /** What keeps the grants with the servers' names: here, what it was told, and whether the guard was asked about just that. */
     private final AccessGrantFollower follower = new AccessGrantFollower() {
         @Override
-        public void renamed(AccessResource from, AccessResource to) {
+        public void onRenamed(AccessResource from, AccessResource to) {
             told.add("renamed " + AccessResource.McpServer.class.cast(from).name() + " to "
                     + AccessResource.McpServer.class.cast(to).name() + asked(from) + asked(to));
         }
 
         @Override
-        public void deleted(AccessResource what) {
+        public void onDeleted(AccessResource what) {
             told.add("deleted " + AccessResource.McpServer.class.cast(what).name() + asked(what));
         }
 

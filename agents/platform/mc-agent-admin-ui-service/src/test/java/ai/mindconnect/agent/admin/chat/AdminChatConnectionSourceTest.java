@@ -7,13 +7,12 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource.Account;
@@ -131,12 +130,11 @@ class AdminChatConnectionSourceTest {
 
     private ToolRegistry toolRegistry() {
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding,
-                    Optional<ToolCallScope> scope) { return Optional.empty(); }
+            @Override public Optional<Tool> resolve(ToolRequest request) { return Optional.empty(); }
             @Override public List<ConnectionSpec> connectionSpecs() {
                 return List.of(ConnectionSpec.form("ssh", "SSH server", Schema.object()));
             }
-            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+            @Override public Optional<ConnectionTester> connectionTester(String provider) {
                 return "ssh".equals(provider) ? Optional.of(connection -> tester.test(connection)) : Optional.empty();
             }
         };

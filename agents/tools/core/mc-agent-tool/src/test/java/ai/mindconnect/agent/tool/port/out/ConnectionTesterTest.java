@@ -39,7 +39,7 @@ class ConnectionTesterTest {
     void byProvider() {
         try (SpiToolRegistry registry = registryOf(List.of(Tested.class))) {
 
-            Optional<ConnectionTester> tester = registry.connectionTesterOf("mailbox");
+            Optional<ConnectionTester> tester = registry.connectionTester("mailbox");
 
             assertThat(tester).isPresent();
             assertThat(tester.get().test(null).message()).isEqualTo("signed in");
@@ -51,9 +51,9 @@ class ConnectionTesterTest {
     void noneWhenNotOffered() {
         try (SpiToolRegistry registry = registryOf(List.of(Untested.class))) {
 
-            assertThat(registry.connectionTesterOf("files")).isEmpty();
-            assertThat(registry.connectionTesterOf("nobody")).isEmpty();
-            assertThat(registry.connectionTesterOf(null)).isEmpty();
+            assertThat(registry.connectionTester("files")).isEmpty();
+            assertThat(registry.connectionTester("nobody")).isEmpty();
+            assertThat(registry.connectionTester(null)).isEmpty();
         }
     }
 

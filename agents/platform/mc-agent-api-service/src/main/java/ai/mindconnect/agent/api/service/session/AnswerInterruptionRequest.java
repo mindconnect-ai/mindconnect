@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Remember;
 
 /**
  * The JSON body of {@code POST /api/sessions/{id}/interruptions/{interruptionId}/answer}: a decision on a tool
@@ -11,11 +12,6 @@ import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
  * words, {@code text}. Without {@code remember} nothing is remembered.
  */
 public record AnswerInterruptionRequest(Boolean approved, Remember remember, String text) {
-
-    /** How long an approval holds beyond its call: for the rest of the {@link #SESSION}. */
-    public enum Remember {
-        SESSION
-    }
 
     /**
      * The answer to {@code interruptionId}.
@@ -25,7 +21,7 @@ public record AnswerInterruptionRequest(Boolean approved, Remember remember, Str
     public InterruptionAnswer toAnswer(String interruptionId) {
         Map<String, Object> answer = new LinkedHashMap<>();
         answer.put("approved", approved);
-        answer.put("remember", remember == Remember.SESSION ? Boolean.TRUE : null);
+        answer.put("remember", remember == null ? null : remember.wireName());
         answer.put("text", text);
         return InterruptionAnswer.of(interruptionId, answer);
     }

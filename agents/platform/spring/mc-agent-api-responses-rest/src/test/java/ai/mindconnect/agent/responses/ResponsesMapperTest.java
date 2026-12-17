@@ -52,7 +52,7 @@ class ResponsesMapperTest {
                 "call_2", "user_input", "ask_user", Map.of("question", "Which stage?"))));
 
         assertThat(JSON.valueToTree(item).toString()).isEqualTo("{\"id\":\"call_2\","
-                + "\"kind\":\"user_input\",\"toolName\":\"ask_user\",\"details\":{\"question\":\"Which stage?\"},"
+                + "\"kind\":\"user_input\",\"name\":\"ask_user\",\"details\":{\"question\":\"Which stage?\"},"
                 + "\"type\":\"interruption_request\"}");
     }
 

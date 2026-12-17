@@ -1,17 +1,16 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.agent.admin.ui.rest.PendingAuthorization;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryOAuthProviderRepository;
@@ -129,7 +128,7 @@ class OAuthCallbackControllerTest {
 
     private static ToolRegistry registry() {
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(GOOGLE); }

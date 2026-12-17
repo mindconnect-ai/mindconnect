@@ -107,7 +107,7 @@ public final class ResponsesMapper {
         if (!answer.decidesApproval()) {
             return ConversationItem.InterruptionResponse.reply(id, answer.text().orElse(""));
         }
-        return new ConversationItem.InterruptionResponse(id, answer.approved(), answer.remember(),
+        return new ConversationItem.InterruptionResponse(id, answer.approved(), answer.remember().isPresent(),
                 answer.approved() ? null : answer.text().orElse(null), null);
     }
 

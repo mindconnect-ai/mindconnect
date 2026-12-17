@@ -15,7 +15,7 @@ import ai.mindconnect.schema.Schema;
 /**
  * Base for providers of tools working under the session's roots, locally or in a bound workspace.
  */
-public abstract class FileRootedToolFactory implements ToolProvider {
+public abstract class FileRootedToolProvider implements ToolProvider {
 
     /** The override naming the directory a tool works in instead of the configured default. */
     public static final String BASE_DIR = "baseDir";

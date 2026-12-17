@@ -127,8 +127,8 @@ public final class ToolPickerComponent {
                                                 Map<String, ? extends Collection<String>> toolNamesByGroup) {
         var subgroups = new HashMap<String, String>();
         toolNamesByGroup.values().forEach(names -> names.forEach(name -> {
-            String subgroup = toolRegistry.subgroupOf(name);
-            if (subgroup != null && !subgroup.isBlank()) subgroups.put(name, subgroup);
+            toolRegistry.subgroup(name).filter(subgroup -> !subgroup.isBlank())
+                    .ifPresent(subgroup -> subgroups.put(name, subgroup));
         }));
         return subgroups;
     }

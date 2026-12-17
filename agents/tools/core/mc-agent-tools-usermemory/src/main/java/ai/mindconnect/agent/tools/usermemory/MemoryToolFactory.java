@@ -4,10 +4,10 @@ import java.util.Optional;
 
 import ai.mindconnect.schema.Schema;
 
-import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolProvider;
 
 /** What the memory tools' providers share: the service, the group and the reach a binding chooses. */
-abstract class MemoryToolFactory extends ServiceToolFactory<UserMemoryService> {
+abstract class MemoryToolFactory extends ServiceToolProvider<UserMemoryService> {
 
     MemoryToolFactory() {
         super(UserMemoryService.class, "UserMemoryPlugin");

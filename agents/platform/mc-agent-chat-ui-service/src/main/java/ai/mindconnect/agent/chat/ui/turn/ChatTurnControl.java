@@ -4,6 +4,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Remember;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
@@ -13,9 +14,8 @@ import ai.mindconnect.ui.model.UiPatch;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
@@ -45,11 +45,10 @@ public final class ChatTurnControl {
         if (approved == null && (text == null || text.isBlank())) {
             return;
         }
-        Map<String, Object> given = new HashMap<>();
-        given.put("approved", approved);
-        given.put("remember", Boolean.TRUE.equals(approved) ? remember : null);
-        given.put("text", approved == null ? text : null);
-        boolean delivered = chat.submitResume(List.of(InterruptionAnswer.of(interruptionId, given))).notDelivered().isEmpty();
+        InterruptionAnswer answer = approved == null ? InterruptionAnswer.text(interruptionId, text)
+                : InterruptionAnswer.approval(interruptionId, approved, approved && Boolean.TRUE.equals(remember)
+                        ? Optional.of(Remember.SESSION) : Optional.empty());
+        boolean delivered = chat.submitResume(List.of(answer)).notDelivered().isEmpty();
         log.info("POST /chat/sessions/{}/interruptions/answer interruption={} approved={} remember={} delivered={}",
                 chat.sessionId().value(), interruptionId, approved, remember, delivered);
     }

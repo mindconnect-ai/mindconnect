@@ -68,3 +68,13 @@
 - **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
   `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
   `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.
+- **agents:** the LLM config test answers `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), and leaves it out where there is none (was `STOP`, `""`).
+- **agents:** a chat part's `kind` is read as written, `image` or `file` (`IMAGE`, `document` are refused), as is `shared` in `?agentId=`; an unknown `fileId` in a part is a 404 `not_found`, as when attaching or ingesting it (was 400).
+- **agents:** `/v1`: an unknown or foreign `conversation` or `previous_response_id` answers 404 `invalid_request_error` with `param` (was a new session without history); not found is `invalid_request_error` (was `not_found`), a refusal 403 `permission_error`, both in OpenAI's shape.
+- **agents:** `/v1`: an `interruption_request` names its tool `name` (was `toolName`); a file's `created_at` is when it was stored (was the time of the request), and its content is served with `X-Content-Type-Options: nosniff`.
+- **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).
+- **agents:** a vector store search takes `limit` (was `topK`); a message of `GET …/messages` no longer has the always-null `tokens` (`ManagedMessage.tokens()` is gone in Java too).
+- **agents:** voice answers a recording that could not be transcribed with `code: "failed"` (was `nothing_heard`, which stays for silence).
+- **agents:** every stream sends the one frame `{sequence?, turnId?, event: {type, …}}`: the user stream's frames are `{event: {type, sessionId, …}}` (were flat), a transcription job's `{sequence, event: {type, text?, language?, error?, code?}}` (were flat, the kind under `status` and as the SSE `event:` name, which no stream sets any more). A transcription job answers `durationMillis`, `createdAt` and with `error` its `code` (were `durationSeconds`, `submittedAt`); its path is `/api/transcriptions/{id}`.
+- **workflow:** `/api/workflows` and `/api/workflow-instances` speak as the rest of `/api`: lists come as `{data, hasMore}`, a run's `outcome`, a run's `status` and a streamed step's `state` in lower case, and errors as `{error, code}` (were empty bodies); resuming a run that is not halted answers 400 `invalid` (was 409), one whose workflow is gone 404.
+- **agents:** `PATCH /api/sessions/{id}` with an `agentId` there is no agent of answers 404 `not_found` (was 400 `invalid`), as an unknown `fileId` does.

@@ -79,7 +79,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     /** Has what works in the session and in those under it stopped, while they are still there. */
     void stop(Session session) {
-        cleanups.forEach(cleanup -> cleanup.deleting(session));
+        cleanups.forEach(cleanup -> cleanup.onDeleting(session));
     }
 
     /** Said while the session is still there: once it is gone, nobody finds whose it was. */
@@ -89,7 +89,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     /** Tells every cleanup that the session is gone, once nothing of it is stored any more. */
     void deleted(Session session) {
-        cleanups.forEach(cleanup -> cleanup.deleted(session));
+        cleanups.forEach(cleanup -> cleanup.onDeleted(session));
     }
 
     Optional<Turn> unfinishedTurn(SessionId sessionId) {

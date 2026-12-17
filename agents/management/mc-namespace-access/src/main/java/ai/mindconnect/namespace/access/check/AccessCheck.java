@@ -12,15 +12,12 @@ import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
-import ai.mindconnect.llm.gateway.configtest.LlmConfigTestService;
-import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
-import ai.mindconnect.llm.management.port.out.LlmPriceRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
 /**
- * The one list of what the registry hands out checked, with {@link SessionAccessCheck} for the sessions: each
+ * The one list of what the registry hands out checked, with {@link SessionAccessCheck} for the sessions and
+ * {@link WorkflowAccessCheck} for the workflows and their runs, {@link LlmAccessCheck} for the LLM configs: each
  * service or store that keeps definitions or sessions, decorated whoever provides it, so that every door — the
  * management API, REST, the UIs, an installer, the runtime — asks the same questions, of the registry's
  * {@link AccessGuard}. The core registers them as they are; without the access plugin nothing here runs and
@@ -30,11 +27,11 @@ public final class AccessCheck {
 
     private static final AccessGrantFollower UNFOLLOWED = new AccessGrantFollower() {
         @Override
-        public void renamed(AccessResource from, AccessResource to) {
+        public void onRenamed(AccessResource from, AccessResource to) {
         }
 
         @Override
-        public void deleted(AccessResource what) {
+        public void onDeleted(AccessResource what) {
         }
     };
 
@@ -59,14 +56,8 @@ public final class AccessCheck {
                 follower.get(), chat -> registry.find(SessionRepository.class).flatMap(sessions -> sessions.findById(chat))
                         .map(Session::userId),
                 () -> registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local).namespace()));
-        registry.decorate(LlmConfigRepository.class, configs -> new AccessCheckedLlmConfigRepository(configs, guard.get(),
-                follower.get()));
-        registry.decorate(LlmConfigTestService.class, tests -> new AccessCheckedLlmConfigTestService(tests,
-                guard.get()));
-        registry.decorate(LlmPriceRepository.class, prices -> new AccessCheckedLlmPriceRepository(prices, guard.get(),
-                follower.get()));
-        registry.decorate(WorkflowDataRepository.class, workflows -> new AccessCheckedWorkflowRepository(workflows, guard.get(),
-                follower.get()));
+        LlmAccessCheck.install(registry, guard, follower);
+        WorkflowAccessCheck.install(registry, guard, follower);
         registry.decorate(TranscriptionService.class, transcriptionService -> new AccessCheckedTranscriptionService(
                 transcriptionService, guard.get(), registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)));
     }

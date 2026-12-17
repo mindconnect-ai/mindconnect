@@ -89,7 +89,7 @@ public class MemoryApiController {
 
     /** {@code null}, blank and {@code shared} mean the shared memory. */
     private static AgentId agentOf(String agent) {
-        if (agent == null || agent.isBlank() || "shared".equalsIgnoreCase(agent.strip())) return null;
+        if (agent == null || agent.isBlank() || "shared".equals(agent.strip())) return null;
         return AgentId.of(agent.strip());
     }
 }

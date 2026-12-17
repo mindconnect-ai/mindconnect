@@ -26,11 +26,11 @@ public final class SkillApiService {
     }
 
     public List<Skill> getSkills() {
-        return editing().getSkills();
+        return editing().getSkills().stream().map(SkillApiService::shown).toList();
     }
 
     public Skill getSkill(SkillId id) {
-        return editing().getSkill(id);
+        return shown(editing().getSkill(id));
     }
 
     public String markdown(SkillId id) {
@@ -53,5 +53,10 @@ public final class SkillApiService {
 
     private SkillEditingService editing() {
         return runtime.get(SkillEditingService.class);
+    }
+
+    /** The skill as a client sees it: without the directory on the server a file of the caller's lies in. */
+    private static Skill shown(Skill skill) {
+        return skill.from(skill.source(), null);
     }
 }

@@ -280,8 +280,10 @@ class StatelessServiceAccessTest {
                 }
             });
             assertThat(runtime.scopeSupplier().runIn(AS_CAROL, () -> tools.getUserTools(ANNA))).isEmpty();
-            assertThat(runtime.scopeSupplier().runIn(AS_CAROL, () -> tools.delete(ANNA, id))).isFalse();
-            assertThat(runtime.scopeSupplier().runIn(AS_SYSTEM, () -> tools.delete(ANNA, id))).isFalse();
+            runtime.scopeSupplier().runIn(AS_CAROL, () -> assertThatThrownBy(() -> tools.delete(ANNA, id))
+                    .isInstanceOf(NotFoundException.class));
+            runtime.scopeSupplier().runIn(AS_SYSTEM, () -> assertThatThrownBy(() -> tools.delete(ANNA, id))
+                    .isInstanceOf(NotFoundException.class));
             runtime.scopeSupplier().runIn(AS_NOBODY, () -> assertThatThrownBy(() -> tools.getUserTools(ANNA))
                     .isInstanceOf(AccessDeniedException.class));
         }

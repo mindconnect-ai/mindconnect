@@ -63,7 +63,7 @@ public class OAuthCallbackController {
                                           @RequestParam(value = "connection", required = false) String connection,
                                           HttpServletRequest request) {
         OAuthConnections service = oauth.orElse(null);
-        ConnectionSpec spec = connectionSpecOf(provider).orElse(null);
+        ConnectionSpec spec = connectionSpec(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
@@ -168,12 +168,12 @@ public class OAuthCallbackController {
     }
 
     private String label(PendingAuthorization pending) {
-        return connectionSpecOf(pending.connectionProvider())
+        return connectionSpec(pending.connectionProvider())
                 .map(ConnectionSpec::title)
                 .orElse(pending.connectionProvider());
     }
 
-    private Optional<ConnectionSpec> connectionSpecOf(String provider) {
+    private Optional<ConnectionSpec> connectionSpec(String provider) {
         return runtime.find(ConnectionService.class).flatMap(service -> service.findConnectionSpec(provider));
     }
 

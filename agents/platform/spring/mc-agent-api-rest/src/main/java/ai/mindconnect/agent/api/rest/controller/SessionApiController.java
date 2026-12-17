@@ -69,7 +69,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "Start a chat session",
             description = "Opens a new session for the agent, owned by the authenticated caller; "
-                    + "the returned id addresses chat, messages, memory and file endpoints. Body "
+                    + "the returned id addresses the chat, messages, working-memory and attachments endpoints. Body "
                     + "{agentId, workingDirectory?, additionalDirectories?}; the session's user is the caller.")
     @PostMapping("/sessions")
     public SessionSummary startSession(@RequestBody StartSessionRequest req) {
@@ -156,7 +156,7 @@ public class SessionApiController {
                     + "turn (null when idle) and the questions that wait (interruptions); a "
                     + "firstBufferedSequence beyond lastSequence+1 means the replay has a gap and the client "
                     + "should read the messages anew. Every following frame carries sequence (the "
-                    + "cursor for the next reconnect), turnId and run around the usual event payload. "
+                    + "cursor for the next reconnect) and turnId around the usual event payload. "
                     + "The stream stays open across everything — a turn that waits for an answer, "
                     + "the answer, the continuation, later turns, turns the server starts itself — "
                     + "until the client disconnects or the session is deleted; after a dropped "
@@ -174,7 +174,7 @@ public class SessionApiController {
 
     @Operation(tags = "Sessions", summary = "List the session's messages",
             description = "Every message with its place (sequence), when it was kept (sentAt), how long "
-                    + "producing it took (durationMillis) and its tokens; the message itself as a session "
+                    + "producing it took (durationMillis); the message itself as a session "
                     + "file keeps it — id, turnId, type, content (parts with kind), toolCalls, metadata.")
     @GetMapping("/sessions/{sessionId}/messages")
     public ApiList<ManagedMessage> getMessages(@PathVariable String sessionId) {
@@ -195,8 +195,8 @@ public class SessionApiController {
             description = "Merge patch of the session's title and agentId, keyed as the session answers: "
                     + "{\"title\": \"…\"} renames it, {\"agentId\": \"…\"} has it run on that stored agent "
                     + "from now on, as the agent stands now (its own changes to its copy are dropped). Answers "
-                    + "the session. 400 (invalid) for another key or an agent there is none of, 403 "
-                    + "(forbidden) for a session the caller may read but not change, 404 for one they may not read.")
+                    + "the session. 400 (invalid) for another key, 403 (forbidden) for a session the caller may read "
+                    + "but not change, 404 (not_found) for one they may not read or an agent there is none of.")
     @PatchMapping("/sessions/{sessionId}")
     public SessionSummary changeSession(@PathVariable String sessionId, @RequestBody JsonNode patch) {
         SessionId id = SessionId.of(sessionId);

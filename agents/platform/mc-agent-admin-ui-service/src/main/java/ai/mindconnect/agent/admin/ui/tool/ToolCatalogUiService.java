@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -25,6 +26,7 @@ import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -163,7 +165,7 @@ public class ToolCatalogUiService {
         String sourceDescription = null;
         Map<String, String> sourceParameters = new LinkedHashMap<>();
         try {
-            var resolved = sourceRegistry.resolve(ToolBinding.of(name), Optional.empty());
+            var resolved = sourceRegistry.resolve(ToolRequest.of(ToolBinding.of(name)));
             if (resolved.isPresent()) {
                 ToolDefinition tool = resolved.get().definition();
                 sourceDescription = tool.description();
@@ -200,11 +202,11 @@ public class ToolCatalogUiService {
 
     private ToolListPage.Entry describe(String group, String name, boolean enabled) {
         ToolBinding ref = ToolBinding.of(name);
-        Object overrides = toolRegistry.overridesSchema(name);
-        String subgroup = toolRegistry.subgroupOf(name);
+        Object overrides = toolRegistry.overridesSchema(name).map(Schema::toMap).orElse(Map.of());
+        String subgroup = toolRegistry.subgroup(name).orElse(null);
         try {
             ToolRegistry registry = enabled ? toolRegistry : sourceRegistry;
-            var resolved = registry.resolve(ref, Optional.empty());
+            var resolved = registry.resolve(ToolRequest.of(ref));
             if (resolved.isPresent()) {
                 ToolDefinition tool = resolved.get().definition();
                 return new ToolListPage.Entry(group, subgroup, name, tool.description(),

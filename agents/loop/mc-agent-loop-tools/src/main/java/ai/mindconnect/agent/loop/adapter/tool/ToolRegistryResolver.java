@@ -9,6 +9,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -67,7 +68,7 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
     }
 
     private List<ToolDefinition> toolDefinitions(Optional<ToolCallScope> caller) {
-        return toolRegistry.knownToolNames().stream()
+        return toolRegistry.toolNames().stream()
                 .map(name -> resolve(name, caller))
                 .flatMap(Optional::stream)
                 .map(Tool::definition)
@@ -76,7 +77,7 @@ public final class ToolRegistryResolver implements ToolResolver, AutoCloseable {
 
     private Optional<Tool> resolve(String name, Optional<ToolCallScope> caller) {
         if (!offered.test(name)) return Optional.empty();
-        return toolRegistry.resolve(ToolBinding.of(name), caller);
+        return toolRegistry.resolve(new ToolRequest(ToolBinding.of(name), caller));
     }
 
     @Override

@@ -145,13 +145,13 @@ class AccessCheckedAgentManagementTest {
         List<String> told = new ArrayList<>();
         AccessGrantFollower follower = new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
                 told.add("renamed " + from + " " + guard.allows(AccessAction.MANAGE, from) + " to " + to + " "
                         + guard.allows(AccessAction.MANAGE, to));
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 told.add("deleted " + what + " " + guard.allows(AccessAction.MANAGE, what));
             }
         };

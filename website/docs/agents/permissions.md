@@ -255,7 +255,7 @@ on what, and what changed; the plugin's audit log writes it at `INFO`.
 With the access plugin the registry hands out only checked services: the `AgentManagement` and
 `SessionManagement` of a `ManagementRuntime`, the agent a session resolves, the `SkillRepository`, the
 `VectorStoreService`, the `LlmConfigRepository` and `LlmPriceRepository` (and the LLM services over them)
-and the `WorkflowDataRepository` ask the policy for each object, for the user of the scope at hand —
+the `WorkflowDataRepository` and the `WorkflowInstanceRepository` (a workflow's runs) ask the policy for each object, for the user of the scope at hand —
 whoever obtains them, the SDK, the REST API, the Admin UI or a tool. Each write of a definition is
 checked and told to the audit in one step: created, changed, renamed, deleted. A test of the builder
 fails when a store that should be checked is handed out unchecked. The LLM configs and workflows a host
@@ -264,16 +264,18 @@ hands its doors — made with `ReadCheckedLlmConfigService.of(registry)` and
 what the caller may `READ`; the runtime
 reads the registry's own, so a running session's model, a workflow tool and an ingestion are not filtered.
 What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
-that needs it "not found".
+that needs it "not found". The `SessionRepository` itself is the store below the management and is handed out as it is; a host
+reaches sessions through `runtime.sessionManagement()`.
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ManagementRuntime` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `LlmCallTraceRepository` a host gets with `runtime.get(...)`, the Admin UI's traces | `READ` on the session to see its model calls — a call by its id or turn is left out where it may not —, `DELETE` on it to delete them; writing a call passes | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ManagementRuntime` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
 | The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
-| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume. In the Admin UI a run is there only under its own workflow's address. Deleting a workflow deletes the runs that name it | not there: not listed, 404; `AccessDeniedException` |
+| A stored workflow's runs, the `WorkflowInstanceRepository` a host gets with `runtime.get(...)` — the REST API's and the Admin UI's too | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume. In the Admin UI a run is there only under its own workflow's address. Deleting a workflow deletes the runs that name it; the system's work sees them all | not there: not listed, 404; `AccessDeniedException` |
 | A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |

@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.document;
 
 import ai.mindconnect.agent.tool.domain.ToolRequest;
-import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.tool.service.FileRootedToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -10,7 +10,7 @@ import java.util.Optional;
 import java.util.Set;
 
 
-public final class DocumentSectionsToolFactory extends FileRootedToolFactory {
+public final class DocumentSectionsToolFactory extends FileRootedToolProvider {
     @Override public Set<String> toolNames() { return Set.of(DocumentSectionsTool.NAME); }
 
     @Override public String group() { return "documents"; }

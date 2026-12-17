@@ -1,6 +1,6 @@
 package ai.mindconnect.namespace.access.check;
 
-import java.util.NoSuchElementException;
+import ai.mindconnect.common.NotFoundException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -54,7 +54,7 @@ class ReadCheckedWorkflowRepositoryTest {
         WorkflowDataRepository workflows = checked(Set.of("secret"), Set.of("secret"));
 
         assertThatThrownBy(() -> workflows.save("secret", new WorkflowData()))
-                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no workflow secret");
+                .isInstanceOf(NotFoundException.class).hasMessage("Workflow not found: secret");
         assertThat(workflows.delete("secret")).isFalse();
         assertThat(stored.exists("secret")).isTrue();
         assertThat(follower.told).isEmpty();

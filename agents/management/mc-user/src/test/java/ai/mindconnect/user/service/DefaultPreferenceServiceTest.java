@@ -2,6 +2,7 @@ package ai.mindconnect.user.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.Preferences;
+import ai.mindconnect.user.port.in.PreferenceService;
 import ai.mindconnect.user.port.out.PreferenceRepository;
 import org.junit.jupiter.api.Test;
 
@@ -16,7 +17,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-class PreferenceServiceTest {
+class DefaultPreferenceServiceTest {
 
     private static final UserId ALICE = UserId.of("alice");
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-09-21T10:00:00Z"), ZoneOffset.UTC);
@@ -33,7 +34,7 @@ class PreferenceServiceTest {
     }
 
     private final Repo repo = new Repo();
-    private final PreferenceService service = new PreferenceService(repo, CLOCK);
+    private final PreferenceService service = new DefaultPreferenceService(repo, CLOCK);
 
     @Test
     void a_scope_that_remembers_nothing_is_empty_not_missing() {

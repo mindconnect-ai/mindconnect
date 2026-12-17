@@ -380,14 +380,15 @@ public final class OpenAiResponsesBackend {
             JsonNode n = http.postMultipart("/files", Map.of("purpose", "user_data"),
                     "file", filename, mediaType, content);
             return new StoredFile(n.path("id").asText(), filename, mediaType,
-                    n.path("bytes").asLong(content.length));
+                    n.path("bytes").asLong(content.length), java.time.Instant.ofEpochSecond(n.path("created_at").asLong()));
         }
 
         @Override
         public Optional<StoredFile> get(String fileId) {
             JsonNode n = http.get("/files/" + fileId);
             return Optional.of(new StoredFile(n.path("id").asText(),
-                    n.path("filename").asText(), null, n.path("bytes").asLong(0)));
+                    n.path("filename").asText(), null, n.path("bytes").asLong(0),
+                    java.time.Instant.ofEpochSecond(n.path("created_at").asLong())));
         }
     };
 

@@ -79,13 +79,13 @@ final class SessionSse implements AutoCloseable {
         var subscription = runtime.sessionManagement().listen(user, event -> {
             try {
                 attachedSent.await();
-                send(emitter, ManagedSessionEvent.of(event));
+                send(emitter, StreamFrame.unnumbered(null, ManagedSessionEvent.of(event)));
             } catch (Exception e) {
                 emitter.completeWithError(e);
             }
         });
         try {
-            send(emitter, UserAttachedFrame.now());
+            send(emitter, StreamFrame.unnumbered(null, UserAttachedFrame.now()));
         } catch (Exception e) {
             subscription.close();
             emitter.completeWithError(e);

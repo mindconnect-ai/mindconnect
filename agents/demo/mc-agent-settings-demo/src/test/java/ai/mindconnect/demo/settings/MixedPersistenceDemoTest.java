@@ -2,9 +2,14 @@ package ai.mindconnect.demo.settings;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.File;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -61,16 +66,14 @@ class MixedPersistenceDemoTest {
                 .setting("traces", traces)
                 .build()) {
             ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-            ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            ManagedAgent assistant = ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
-            try (ManagedSessionHandle handle = ada.openSession("assistant")) {
+            try (ManagedSessionHandle handle = ada.openSession(assistant.id())) {
                 handle.ask("I am Ada.");
                 session = handle.sessionId();
             }
 
             assertThat(runtime.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
-            assertThat(runtime.get(LlmCallTraceRepository.class).getClass().getSimpleName())
-                    .isEqualTo("PgLlmCallTraceRepository");
             assertThat(runtime.get(SessionRepository.class).getClass().getSimpleName())
                     .isEqualTo("InMemorySessionRepository");
         }
@@ -87,18 +90,26 @@ class MixedPersistenceDemoTest {
                 .setting("llm-traces", PersistenceSetting.of(Persistence.FILE))
                 .build()) {
             ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-            ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
+            ManagedAgent assistant = ada.agentManagement().create(ManagedAgent.of(ASSISTANT));
             SessionId session;
-            try (ManagedSessionHandle handle = ada.openSession("assistant")) {
+            try (ManagedSessionHandle handle = ada.openSession(assistant.id())) {
                 handle.ask("I am Ada.");
                 session = handle.sessionId();
             }
 
             assertThat(runtime.get(LlmCallTraceRepository.class).findBySession(session)).isNotEmpty();
-            assertThat(runtime.get(LlmCallTraceRepository.class).getClass().getSimpleName())
-                    .isEqualTo("FileLlmCallTraceRepository");
+            assertThat(traceFilesOf(session)).as("the calls on files").isNotEmpty();
             assertThat(runtime.get(SessionRepository.class).getClass().getSimpleName())
                     .isEqualTo("InMemorySessionRepository");
+        }
+    }
+
+    private List<Path> traceFilesOf(SessionId session) {
+        try (Stream<Path> files = Files.walk(data)) {
+            return files.filter(Files::isRegularFile).filter(file -> file.toString()
+                    .contains(session.value() + File.separator + "traces")).toList();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 

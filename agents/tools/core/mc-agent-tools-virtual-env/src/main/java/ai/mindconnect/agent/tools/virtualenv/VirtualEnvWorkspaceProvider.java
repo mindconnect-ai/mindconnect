@@ -183,7 +183,7 @@ public class VirtualEnvWorkspaceProvider implements WorkspaceProvider, SessionCl
 
     /** A chat deleted: its workspaces are forgotten. A sub-agent's session works in its chat's and frees none. */
     @Override
-    public void deleted(Session session) {
+    public void onDeleted(Session session) {
         if (session.parentId().isEmpty()) {
             forget(session.id().value());
         }

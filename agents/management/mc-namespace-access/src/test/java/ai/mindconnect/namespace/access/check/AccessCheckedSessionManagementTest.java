@@ -185,10 +185,10 @@ class AccessCheckedSessionManagementTest {
                 .withDescription("Hides.").withInstructions("You hide.")));
 
         assertThatThrownBy(() -> as(BEN, () -> checked.useAgent(bens.id(), secret.id())))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no agent " + secret.id().value());
+                .isInstanceOf(NotFoundException.class).hasMessage("Agent not found: " + secret.id().value());
         assertThatThrownBy(() -> as(BEN, () -> checked.useAgent(bens.id(), AgentId.of("no-such-agent"))))
-                .as("as for one that does not exist").isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("There is no agent no-such-agent");
+                .as("as for one that does not exist").isInstanceOf(NotFoundException.class)
+                .hasMessage("Agent not found: no-such-agent");
         assertThat(raw.findAgent(bens.id())).get().extracting(AgentDefinition::name).isEqualTo("helper");
     }
 

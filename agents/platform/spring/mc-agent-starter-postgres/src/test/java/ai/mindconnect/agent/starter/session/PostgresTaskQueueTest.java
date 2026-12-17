@@ -19,7 +19,7 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import ai.mindconnect.agent.session.adapter.pg.JdbcTaskQueuePlugin;
-import ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig;
+import ai.mindconnect.agent.starter.postgres.PostgresPersistenceAutoConfiguration;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -77,7 +77,7 @@ class PostgresTaskQueueTest {
     @Test
     void the_node_and_its_lease_are_read_from_the_properties() {
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(PostgresPersistenceConfig.class, SessionAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class))
                 .withPropertyValues(properties())
                 .withPropertyValues("mindconnect.task-queue.persistence=postgres",
                         "mindconnect.task-queue.node-id=node-a", "mindconnect.task-queue.lease=45s")
@@ -93,7 +93,7 @@ class PostgresTaskQueueTest {
     void closing_the_application_closes_the_queue_in_the_database() {
         List<TaskQueue> queue = new ArrayList<>();
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(PostgresPersistenceConfig.class, SessionAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class))
                 .withPropertyValues(properties())
                 .withPropertyValues("mindconnect.task-queue.persistence=postgres")
                 .withBean(Plugin.class, PostgresTaskQueueTest::testModel)
@@ -105,7 +105,7 @@ class PostgresTaskQueueTest {
     private String plugins(String... properties) {
         StringBuilder installed = new StringBuilder();
         new ApplicationContextRunner()
-                .withConfiguration(AutoConfigurations.of(PostgresPersistenceConfig.class, SessionAutoConfiguration.class))
+                .withConfiguration(AutoConfigurations.of(PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class))
                 .withPropertyValues(properties())
                 .withPropertyValues(properties)
                 .withBean(Plugin.class, PostgresTaskQueueTest::testModel)

@@ -17,7 +17,7 @@ import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.context.ConfigurableApplicationContext;
 
 import ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration;
-import ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig;
+import ai.mindconnect.agent.starter.postgres.PostgresPersistenceAutoConfiguration;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.agent.starter.workflow.WorkflowAdminRunAutoConfiguration;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -45,7 +45,7 @@ class WorkflowStoresAreTheRuntimesTest {
     void the_runtimes_workflow_stores_are_the_only_ones(String persistence) {
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(FilePersistenceAutoConfiguration.class,
-                        PostgresPersistenceConfig.class, SessionAutoConfiguration.class,
+                        PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class,
                         WorkflowAdminRunAutoConfiguration.class, WorkflowAdminAutoConfiguration.class,
                         WorkflowPostgresAutoConfiguration.class))
                 .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory,

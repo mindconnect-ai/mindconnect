@@ -10,6 +10,7 @@ import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
@@ -19,7 +20,6 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -107,7 +107,7 @@ public final class VectorIngestFileTool implements Tool {
             // A file on disk is no stored file: it is a document of this store, named by its
             // path, and embedded again only when its text or the chunker changed.
             return store.ingest(store.documentRef(relative), relative, text);
-        } catch (NoSuchElementException | AccessDeniedException e) {
+        } catch (NotFoundException | AccessDeniedException e) {
             return VectorTools.refused(storeName, e);
         } catch (Exception e) {
             return "Error: vector_ingest_file failed for '" + relative + "': " + e.getMessage();

@@ -19,6 +19,7 @@ import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 class ToolRegistryResolverTest {
@@ -28,13 +29,15 @@ class ToolRegistryResolverTest {
     /** Knows "echo" and "shout", and remembers the caller it resolved for. */
     private final ToolRegistry plugins = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolRequest request) {
+            ToolBinding binding = request.binding();
+            Optional<ToolCallScope> scope = request.caller();
             resolvedFor.set(scope);
-            return knownToolNames().contains(binding.name()) ? Optional.of(tool(binding.name())) : Optional.empty();
+            return toolNames().contains(binding.name()) ? Optional.of(tool(binding.name())) : Optional.empty();
         }
 
         @Override
-        public Set<String> knownToolNames() {
+        public Set<String> toolNames() {
             return new java.util.LinkedHashSet<>(List.of("echo", "shout"));
         }
     };
@@ -102,7 +105,7 @@ class ToolRegistryResolverTest {
     /** A registry that knows no tool and says when it is closed. */
     private record ClosableRegistry(Runnable onClose) implements ToolRegistry, AutoCloseable {
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolRequest request) {
             return Optional.empty();
         }
 

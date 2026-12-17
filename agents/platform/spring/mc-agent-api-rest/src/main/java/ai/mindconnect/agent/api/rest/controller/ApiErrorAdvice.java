@@ -37,10 +37,11 @@ import ai.mindconnect.common.StaleVersionException;
 /**
  * Every refusal of the REST API, as an {@link ApiError}: invalid as {@code 400}, no caller as {@code 401}, forbidden
  * as {@code 403}, not found as {@code 404}, a conflict with what is stored — a stale version, a name taken — as
- * {@code 409}, a capability the application does not have as {@code 503}. Before the advice every screen shares
+ * {@code 409}, a capability the application does not have as {@code 503}. The workflow API ({@code /api/workflows})
+ * answers what is missing or invalid itself; a refusal of the access policy there is answered here. Before the advice every screen shares
  * ({@link AccessDeniedAdvice}), so the API answers a refusal of the access policy with the same body.
  */
-@RestControllerAdvice(basePackages = "ai.mindconnect.agent.api.rest")
+@RestControllerAdvice(basePackages = {"ai.mindconnect.agent.api.rest", "ai.mindconnect.workflow.admin.api"})
 @Order(Ordered.LOWEST_PRECEDENCE - 1)
 public class ApiErrorAdvice {
 

@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -36,6 +35,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
@@ -136,7 +136,7 @@ class VectorStoreEditingAccessTest {
             assertThat(as(anyone, () -> editing.findIndex("own"))).get()
                     .satisfies(index -> assertThat(index.definition().password())
                             .contains(VectorStoreEditingService.MASKED_PASSWORD));
-            assertThat(as(anyone, () -> editing.findIndexes())).extracting(index -> index.definition().password())
+            assertThat(as(anyone, () -> editing.getIndexes())).extracting(index -> index.definition().password())
                     .doesNotContain(Optional.of("s3cret"));
         }
         for (Scope stranger : List.of(AS_ANNA, AS_NOBODY)) {
@@ -157,7 +157,7 @@ class VectorStoreEditingAccessTest {
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.ingest("handbook", annas.id().value())))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.ingest("notes", bens.id().value())))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_ANNA, () -> editing.ingest("handbook", annas.id().value())))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> as(AS_NOBODY, () -> editing.ingest("notes", annas.id().value())))
@@ -176,11 +176,11 @@ class VectorStoreEditingAccessTest {
         assertThat(as(AS_ANNA, () -> fileStore().list())).extracting(StoredFile::name).containsExactly("a.txt");
 
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.ingest("notes", "b.txt", "text/plain", in(""))))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_ANNA, () -> editing.ingest("handbook", "c.txt", "text/plain", in(""))))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> as(AS_NOBODY, () -> editing.ingest("notes", "d.txt", "text/plain", in(""))))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
 
         assertThat(as(AS_SYSTEM, () -> fileStore().list())).extracting(StoredFile::name).containsExactly("a.txt");
     }
@@ -193,9 +193,9 @@ class VectorStoreEditingAccessTest {
         });
 
         assertThatThrownBy(() -> as(AS_BEN, () -> editing.removeMember("notes", "listed")))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_NOBODY, () -> editing.removeMember("notes", "listed")))
-                .isInstanceOf(NoSuchElementException.class);
+                .isInstanceOf(NotFoundException.class);
         assertThatThrownBy(() -> as(AS_ANNA, () -> editing.removeMember("handbook", "listed")))
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(as(AS_SYSTEM, () -> vectorStoreService().get("notes").members())).hasSize(1);

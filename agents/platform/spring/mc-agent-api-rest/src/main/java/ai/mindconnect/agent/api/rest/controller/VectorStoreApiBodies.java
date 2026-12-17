@@ -26,7 +26,7 @@ public final class VectorStoreApiBodies {
      * @param filters   metadata conditions {@code {"key", "op", "values"}}: {@code op} {@code eq} on any key;
      *                  {@code in}, {@code gte}, {@code lte} on keys declared as metadata fields
      */
-    public record SearchRequest(String query, Integer topK, List<EntitySelector> entities, List<MetadataFilter> filters) {}
+    public record SearchRequest(String query, Integer limit, List<EntitySelector> entities, List<MetadataFilter> filters) {}
 
     public record CreateStoreRequest(String name, String template) {}
 

@@ -1,14 +1,14 @@
 package ai.mindconnect.agent.tools.builtin;
 
 import ai.mindconnect.agent.tool.domain.ToolRequest;
-import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.tool.service.FileRootedToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 
 import java.util.Optional;
 import java.util.Set;
 
 
-public final class GlobToolFactory extends FileRootedToolFactory {
+public final class GlobToolFactory extends FileRootedToolProvider {
     @Override public Set<String> toolNames() { return Set.of(GlobTool.NAME); }
 
     @Override public String group() { return "files"; }

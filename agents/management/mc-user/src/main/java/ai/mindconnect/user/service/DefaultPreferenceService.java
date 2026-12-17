@@ -1,6 +1,7 @@
 package ai.mindconnect.user.service;
 
 import ai.mindconnect.user.port.in.NotificationService;
+import ai.mindconnect.user.port.in.PreferenceService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.user.domain.Preferences;
 import ai.mindconnect.user.port.out.PreferenceRepository;
@@ -14,51 +15,45 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Reading and writing what a user's screens remember.
+ * The {@link PreferenceService} on a {@link PreferenceRepository}.
  *
  * <p>Written on every navigation — a folder opened, a view switched — so a
- * write that changes nothing writes nothing, and changing one value is a
- * merge, not a replace: a screen that remembers its folder does not forget
- * the sort order another part of it stored in the same scope.
- *
- * <p>Bounded, because it is written from requests: at most
- * {@value #MAX_KEYS} keys a scope and {@value #MAX_VALUE} characters a value.
- * Scopes and keys are checked against {@link Preferences#SCOPE} and
- * {@link Preferences#KEY}, which is also what keeps them safe as a file name.
+ * write that changes nothing writes nothing. The checks on scopes and keys
+ * are also what keeps them safe as a file name.
  *
  * <p>Read-modify-write happens under a lock per user, as in
  * {@link NotificationService}.
  */
-public class PreferenceService {
-
-    public static final int MAX_KEYS = 100;
-    public static final int MAX_VALUE = 4096;
+public class DefaultPreferenceService implements PreferenceService {
 
     private final PreferenceRepository preferenceRepository;
     private final Clock clock;
     private final Map<UserId, Object> locks = new ConcurrentHashMap<>();
 
-    public PreferenceService(PreferenceRepository preferenceRepository) {
+    public DefaultPreferenceService(PreferenceRepository preferenceRepository) {
         this(preferenceRepository, Clock.systemUTC());
     }
 
-    public PreferenceService(PreferenceRepository preferenceRepository, Clock clock) {
+    public DefaultPreferenceService(PreferenceRepository preferenceRepository, Clock clock) {
         this.preferenceRepository = Objects.requireNonNull(preferenceRepository, "preferenceRepository");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
     /** Everything the scope remembers; empty when it remembers nothing. */
+    @Override
     public Preferences get(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
         return preferenceRepository.findByUserIdAndScope(userId, checkScope(scope)).orElseGet(() -> Preferences.empty(userId, scope));
     }
 
     /** One value, if the scope has it. */
+    @Override
     public Optional<String> get(UserId userId, String scope, String key) {
         return Optional.ofNullable(get(userId, scope).get(checkKey(key)));
     }
 
     /** Sets one value; {@code null} removes it. */
+    @Override
     public Preferences put(UserId userId, String scope, String key, String value) {
         Map<String, String> change = new LinkedHashMap<>();
         change.put(checkKey(key), value);
@@ -73,6 +68,7 @@ public class PreferenceService {
      * @throws IllegalArgumentException for a bad scope or key, a value over
      *         {@value #MAX_VALUE} characters, or a scope past {@value #MAX_KEYS} keys
      */
+    @Override
     public Preferences merge(UserId userId, String scope, Map<String, String> change) {
         Objects.requireNonNull(userId, "userId");
         checkScope(scope);
@@ -108,6 +104,7 @@ public class PreferenceService {
     }
 
     /** Forgets the scope. */
+    @Override
     public void clear(UserId userId, String scope) {
         Objects.requireNonNull(userId, "userId");
         synchronized (locks.computeIfAbsent(userId, id -> new Object())) {
@@ -116,6 +113,7 @@ public class PreferenceService {
     }
 
     /** Every scope the user has something in — for an export, or a "forget everything". */
+    @Override
     public List<Preferences> all(UserId userId) {
         Objects.requireNonNull(userId, "userId");
         return preferenceRepository.findByUser(userId);

@@ -88,14 +88,14 @@ public class WorkflowContext {
     }
 
     public void fireBeforeStepExecute(StepInstance<?> stepInstance) {
-        eventListeners.forEach(l -> l.beforeStepExecute(stepInstance));
+        eventListeners.forEach(l -> l.onStepStarting(stepInstance));
     }
 
     public void fireAfterStepExecute(StepInstance<?> stepInstance) {
-        eventListeners.forEach(l -> l.afterStepExecute(stepInstance));
+        eventListeners.forEach(l -> l.onStepFinished(stepInstance));
     }
 
     public void fireOnStepExecuteError(StepInstance<?> stepInstance, Exception ex) {
-        eventListeners.forEach(l -> l.onStepExecuteError(stepInstance, ex));
+        eventListeners.forEach(l -> l.onStepFailed(stepInstance, ex));
     }
 }

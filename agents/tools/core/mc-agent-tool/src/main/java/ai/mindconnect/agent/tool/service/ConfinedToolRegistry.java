@@ -6,9 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -31,8 +31,9 @@ public final class ConfinedToolRegistry extends ForwardingToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
-        return super.resolve(confinement.confined(binding), caller.map(this::withWorkingDirectory));
+    public Optional<Tool> resolve(ToolRequest request) {
+        return super.resolve(new ToolRequest(confinement.confined(request.binding()),
+                request.caller().map(this::withWorkingDirectory)));
     }
 
     private ToolCallScope withWorkingDirectory(ToolCallScope scope) {

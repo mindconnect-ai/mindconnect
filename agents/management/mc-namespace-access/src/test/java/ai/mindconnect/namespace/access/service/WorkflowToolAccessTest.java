@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -25,7 +24,7 @@ import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -75,7 +74,7 @@ class WorkflowToolAccessTest {
         built.provide(NamespaceService.class, () -> namespaces);
         built.provide(ToolRegistry.class, () -> new ToolRegistry() {
             @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+            public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
 
@@ -86,8 +85,8 @@ class WorkflowToolAccessTest {
             }
 
             @Override
-            public String subgroupOf(String toolName) {
-                return null;
+            public Optional<String> subgroup(String toolName) {
+                return Optional.empty();
             }
         });
         built.add(new AccessPlugin());

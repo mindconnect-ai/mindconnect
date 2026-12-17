@@ -35,7 +35,7 @@ final class SessionFileCleanup implements SessionCleanup {
     }
 
     @Override
-    public void deleted(Session session) {
+    public void onDeleted(Session session) {
         vectorStoreService().ifPresent(vectorStoreService -> deleteChatStore(vectorStoreService, session));
         String userId = session.userId() == null ? null : session.userId().value();
         userHome().existingSessionDirOf(userId, session.id().value())

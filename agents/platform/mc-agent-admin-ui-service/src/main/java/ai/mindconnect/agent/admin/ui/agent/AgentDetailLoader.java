@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -20,6 +19,7 @@ import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.NotFoundException;
@@ -83,7 +83,7 @@ public class AgentDetailLoader {
     }
 
     private boolean asksByDefault(String toolName) {
-        return toolRegistry.resolve(ToolBinding.of(toolName), Optional.empty()).map(Tool::needsApproval).orElse(false);
+        return toolRegistry.resolve(ToolRequest.of(ToolBinding.of(toolName))).map(Tool::needsApproval).orElse(false);
     }
 
     private UiNode memoryTab(ManagedAgent agent) {

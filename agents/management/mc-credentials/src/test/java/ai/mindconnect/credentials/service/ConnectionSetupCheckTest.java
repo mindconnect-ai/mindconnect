@@ -12,11 +12,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
@@ -149,11 +148,11 @@ class ConnectionSetupCheckTest {
 
     private ToolRegistry registry() {
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(EMAIL); }
-            @Override public Optional<ConnectionTester> connectionTesterOf(String provider) {
+            @Override public Optional<ConnectionTester> connectionTester(String provider) {
                 return "email".equals(provider) ? Optional.ofNullable(tester.get()) : Optional.empty();
             }
         };

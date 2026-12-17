@@ -157,7 +157,7 @@ public interface SessionManagement {
      * with the agent as it is now. After a {@link #fork}, how a session continues its history on an
      * agent that changed since it began.
      *
-     * @throws IllegalArgumentException also if there is no such agent
+     * @throws ai.mindconnect.common.NotFoundException also if there is no such agent
      */
     ManagedSession useAgent(SessionId sessionId, AgentId agent);
 
@@ -195,7 +195,7 @@ public interface SessionManagement {
      * a client holds the message, not where it stands.
      *
      * @return how many were deleted
-     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no such message
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session, or it has no such message
      * @throws IllegalStateException    as {@link #deleteMessagesInRange} does
      */
     default int deleteMessagesFrom(SessionId sessionId, String messageId) {
@@ -203,8 +203,7 @@ public interface SessionManagement {
                 .filter(message -> messageId.equals(message.id()))
                 .mapToLong(ManagedMessage::sequence)
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "There is no message " + messageId + " in session " + sessionId.value()));
+                .orElseThrow(() -> ai.mindconnect.common.NotFoundException.of("Message", messageId));
         return deleteMessagesFrom(sessionId, sequence);
     }
 

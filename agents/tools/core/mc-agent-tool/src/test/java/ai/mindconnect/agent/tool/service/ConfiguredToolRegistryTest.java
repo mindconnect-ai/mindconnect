@@ -8,6 +8,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -46,21 +47,21 @@ class ConfiguredToolRegistryTest {
     void a_disabled_tool_leaves_every_catalog() {
         ToolRegistry registry = ConfiguredToolRegistry.of(new FakeRegistry(), "bash,process_kill");
 
-        assertThat(registry.knownToolNames()).containsExactly("glob", "web_search");
+        assertThat(registry.toolNames()).containsExactly("glob", "web_search");
         assertThat(registry.toolNamesByGroup())
                 .containsOnlyKeys("files", "web")
                 .as("a group left without tools is no group")
                 .doesNotContainKey("shell");
         assertThat(registry.overridesSchema("bash")).isEmpty();
-        assertThat(registry.resolve(ToolBinding.of("glob"), Optional.of(SCOPE))).isPresent();
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE))).isPresent();
     }
 
     @Test
     void an_agent_that_names_it_goes_without_under_any_name() {
         ToolRegistry registry = ConfiguredToolRegistry.of(new FakeRegistry(), "bash");
 
-        assertThat(registry.resolve(ToolBinding.of("bash").withDescription("run anything"), Optional.of(SCOPE))).isEmpty();
-        assertThat(registry.resolve(ToolBinding.of("shell").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "bash")), Optional.of(SCOPE)))
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("bash").withDescription("run anything")).withCaller(SCOPE))).isEmpty();
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("shell").withOverrides(Map.of(AliasTool.OVERRIDE_KEY, "bash"))).withCaller(SCOPE)))
                 .as("an alias does not bring it back")
                 .isEmpty();
     }
@@ -72,8 +73,8 @@ class ConfiguredToolRegistryTest {
         OverlayToolRegistry registry = new OverlayToolRegistry(
                 ConfiguredToolRegistry.of(new FakeRegistry(), "bash"), repository);
 
-        assertThat(registry.knownToolNames()).doesNotContain("bash");
-        assertThat(registry.resolve(ToolBinding.of("bash"), Optional.of(SCOPE))).isEmpty();
+        assertThat(registry.toolNames()).doesNotContain("bash");
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("bash")).withCaller(SCOPE))).isEmpty();
     }
 
     @Test
@@ -89,7 +90,7 @@ class ConfiguredToolRegistryTest {
         }
 
         assertThat(inner).isSameAs(spi);
-        assertThat(inner.knownToolNames()).contains("bash");
+        assertThat(inner.toolNames()).contains("bash");
     }
 
     @Test
@@ -97,7 +98,7 @@ class ConfiguredToolRegistryTest {
         FakeRegistry spi = new FakeRegistry();
         ToolRegistry registry = ConfiguredToolRegistry.of(ConfiguredToolRegistry.of(spi, "bash"), "web_search");
 
-        assertThat(registry.source().knownToolNames()).doesNotContain("bash");
+        assertThat(registry.source().toolNames()).doesNotContain("bash");
         assertThat(registry.root()).isSameAs(spi);
         assertThat(spi.root()).isSameAs(spi);
     }
@@ -108,7 +109,8 @@ class ConfiguredToolRegistryTest {
         private static final List<String> NAMES = List.of("glob", "web_search", "bash");
 
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolRequest request) {
+            ToolBinding binding = request.binding();
             String name = binding.toolName();
             if (!NAMES.contains(name)) {
                 return Optional.empty();
@@ -128,7 +130,7 @@ class ConfiguredToolRegistryTest {
             return Optional.of(BoundToolResolver.bind(binding, tool));
         }
 
-        @Override public Set<String> knownToolNames() {
+        @Override public Set<String> toolNames() {
             return new LinkedHashSet<>(NAMES);
         }
 

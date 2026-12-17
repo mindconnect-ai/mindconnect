@@ -1,13 +1,13 @@
 package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.LlmConfigId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
@@ -61,12 +61,12 @@ public final class ReadCheckedLlmConfigService implements LlmConfigService {
         return reads(name) ? llmConfigService.findResolvedConfig(name).filter(this::reads) : Optional.empty();
     }
 
-    /** @throws NoSuchElementException for a stored config one may not read, as there were none */
+    /** @throws NotFoundException for a stored config one may not read, as there were none */
     @Override
     public LlmConfig save(LlmConfig config) {
         if (config.id() != null) {
             llmConfigService.findConfig(config.id()).filter(stored -> !reads(stored)).ifPresent(stored -> {
-                throw new NoSuchElementException("There is no LLM config " + config.id().value());
+                throw NotFoundException.of("LLM config", config.id().value());
             });
         }
         return llmConfigService.save(config);

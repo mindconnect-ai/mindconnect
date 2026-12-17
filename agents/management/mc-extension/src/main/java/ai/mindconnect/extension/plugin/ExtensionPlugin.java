@@ -107,7 +107,7 @@ public final class ExtensionPlugin implements Plugin {
         // The tool names from the bottom registry, before any namespace's decision or operator's setting took
         // something away; none where the runtime has no tools.
         registry.provide(ContributionChecker.class, () -> new ContributionChecker(classLoader,
-                () -> registry.find(ToolRegistry.class).map(tools -> tools.root().knownToolNames()).orElse(Set.of())));
+                () -> registry.find(ToolRegistry.class).map(tools -> tools.root().toolNames()).orElse(Set.of())));
         installedIn = registry;
     }
 

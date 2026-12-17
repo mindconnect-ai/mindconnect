@@ -157,7 +157,7 @@ public class NestedHaltTest {
             this.params = params;
             service.addEventListener(new WorkflowEventListener() {
                 @Override
-                public void beforeStepExecute(StepInstance<?> instance) {
+                public void onStepStarting(StepInstance<?> instance) {
                     executed.add(instance.getConfig().getName());
                 }
             });

@@ -141,7 +141,7 @@ class SubAgentSmokeTest extends RunningApplication {
         String sub = api.createAgent("background-asker-status", SmokeTools.CHANGE);
         String session = api.openSession(lead(sub));
         try (SseStream user = api.attachUser(); SseStream sessionStream = api.attach(session, 0)) {
-            user.await(frame -> frame.path("type").asText().equals("attached"));
+            user.await(type("attached"));
             try (SseStream turn = api.chat(session, script(runAgent(sub, script("hold 400",
                     "call smoke_change {\"text\":\"bg\"}", "answer Background changed {results}"), true),
                     "answer Started in the background."))) {
@@ -158,8 +158,9 @@ class SubAgentSmokeTest extends RunningApplication {
 
             sessionStream.awaitCount(type("done"), 3);
             user.await(status(session, "idle"));
-            assertThat(user.frames().stream().filter(frame -> frame.path("type").asText().equals("session_status")
-                    && frame.path("sessionId").asText().equals(session)).map(frame -> frame.path("status").asText()))
+            assertThat(user.frames().stream().map(SseStream::eventOf)
+                    .filter(event -> event.path("type").asText().equals("session_status")
+                    && event.path("sessionId").asText().equals(session)).map(event -> event.path("status").asText()))
                     .as("busy while the sub-agent works, also once the lead's turn has ended")
                     .containsExactly("busy", "needs_approval", "busy", "idle");
         }
@@ -168,13 +169,14 @@ class SubAgentSmokeTest extends RunningApplication {
     /** A frame that wraps a piece of what a sub-agent writes. */
     private static boolean wrapsPiece(JsonNode frame) {
         JsonNode event = eventOf(frame);
-        String inner = event.path("inner").path("type").asText();
+        String inner = event.path("event").path("type").asText();
         return event.path("type").asText().equals("sub_agent_event") && (inner.equals("token") || inner.equals("thinking"));
     }
 
     private static Predicate<JsonNode> status(String session, String status) {
-        return frame -> frame.path("type").asText().equals("session_status")
-                && frame.path("sessionId").asText().equals(session) && frame.path("status").asText().equals(status);
+        return frame -> eventOf(frame).path("type").asText().equals("session_status")
+                && eventOf(frame).path("sessionId").asText().equals(session)
+                && eventOf(frame).path("status").asText().equals(status);
     }
 
     /** A lead that may call {@code sub}. */

@@ -103,7 +103,7 @@ public sealed interface VoiceEvent {
             NOT_FOUND,
             /** The caller may see what they named, but not do this with it. */
             FORBIDDEN,
-            /** The turn could not be run, or failed. */
+            /** The turn could not be run, or failed; or what was said could not be transcribed. */
             FAILED,
             /** No audio arrived, or nothing was heard in it. */
             NOTHING_HEARD,

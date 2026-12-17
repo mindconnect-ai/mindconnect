@@ -32,8 +32,8 @@ final class DefaultVectorStoreEditingService implements VectorStoreEditingServic
     }
 
     @Override
-    public List<IndexView> findIndexes() {
-        return vectorStoreService().findIndexes().stream().map(DefaultVectorStoreEditingService::withoutPassword)
+    public List<IndexView> getIndexes() {
+        return vectorStoreService().getIndexes().stream().map(DefaultVectorStoreEditingService::withoutPassword)
                 .toList();
     }
 

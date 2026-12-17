@@ -99,7 +99,7 @@ place in the session and the message as the turn wrote it:
         "toolCalls": [ { "callId": "call_1", "toolName": "get_current_datetime", "arguments": {}, "tool": "get_current_datetime" } ],
         "metadata": { "callIds": ["call_1"] }
       },
-      "durationMillis": null, "tokens": null
+      "durationMillis": null
     }
   ],
   "hasMore": false
@@ -322,8 +322,10 @@ made in.
 
 Responses, conversations and files belong to the authenticated caller, as on
 `/api`: someone else's response or file answers `404` with
-`{"error": {"type": "not_found", …}}`, and a `previous_response_id` or
-`conversation` that is not the caller's is treated like an unknown one.
+`{"error": {"type": "invalid_request_error", …}}`, and so does a
+`previous_response_id` or `conversation` that is unknown or not the caller's,
+with `param` naming it — no new session is started for it. What the caller
+may see but not do is a `403` `permission_error`.
 
 Not supported: client-side function tools — this runtime executes tools
 inside the turn instead of handing them back to the caller. `tools` in the
@@ -344,10 +346,10 @@ An `incomplete` response says why in `incomplete_details.reason`:
 A turn that waits for an answer ends its response `incomplete` with the reason
 `waiting_for_answer`. What it asks is the last of its `output`, one item per
 question, also in the stream. OpenAI has no such item; the type is Mindconnect's
-own: the [interruption](#interruptions)'s call id as `id`, its `kind`, `toolName` and `details`:
+own: the [interruption](#interruptions)'s call id as `id`, its `kind`, the tool's `name` and `details`:
 
 ```json
-{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "toolName": "bash",
+{"type": "interruption_request", "id": "call_2", "kind": "tool_approval", "name": "bash",
  "details": {"arguments": {"command": "make deploy"}, "forSession": true}}
 ```
 
@@ -397,7 +399,7 @@ curl -N -X POST http://localhost:8080/api/sessions/$SESSION/chat \
 A vision model sees the picture with the question; a model that does not
 read images gets a placeholder line instead (see
 [images and documents as message parts](./images-and-documents.md#images-and-documents-as-message-parts)).
-An unknown `fileId` or `kind` is a 400.
+An unknown `kind` is a 400, an unknown `fileId` a 404 `not_found`, as when attaching or ingesting it.
 
 Every frame of the chat stream and of the [session stream](#reconnecting-the-session-stream) is one
 JSON object in one envelope:
@@ -422,7 +424,7 @@ session has no `sequence` (the `attached` frame, the `incomplete` frame) and is 
 | `tool_call_result` | `callId`, `toolName`, `result` — the end of the started call with this `callId`, told when it ends: calls that run beside each other answer in the order they end; `durationMillis` is how long it ran, without the time an answer took, absent where nobody measured it |
 | `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMillis` as there, absent also for a call that never ran |
 | `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_started` also an empty `text`; `sub_agent_done` is sent for every sub-agent that is over, however it ended: `status` says how — `completed`, `incomplete`, `cancelled` or `failed` —, `text` is its answer, `error` why a failed one broke off |
-| `sub_agent_event` | `taskId`; `inner` is the sub-agent's own event |
+| `sub_agent_event` | `taskId`; `event` is the sub-agent's own event |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
 | `steered` | `text`, `messageId` — a message of the user entered the running turn; show it as the user's |
 | `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |
@@ -539,8 +541,9 @@ curl -N "http://localhost:8080/api/users/me/stream"
 ```
 
 The path names the caller: `me`, or the caller's own user id. Any other user
-answers 404. The first frame is `{"type":"attached"}`; from then on every
-frame is one JSON object with a `type` and the `sessionId` it is about:
+answers 404. Its frames have the shape of every stream's, without a
+`sequence` since nothing is replayed: the first is `{"event":{"type":"attached"}}`,
+from then on each `event` has a `type` and the `sessionId` it is about:
 
 | type | carries |
 |---|---|
@@ -730,11 +733,11 @@ The answer is `202` with everything needed to follow the job:
   "status": "queued",
   "resultUrl": "/api/transcriptions/task_774c0642-…",
   "streamUrl": "/api/transcriptions/task_774c0642-…/stream",
-  "text": null, "language": null, "durationSeconds": null,
-  "inputTokens": 0, "outputTokens": 0, "error": null,
+  "text": null, "language": null, "durationMillis": null,
+  "inputTokens": 0, "outputTokens": 0, "error": null, "code": null,
   "fileId": "file-cbec6f35da40…",
   "fileUrl": "/api/files/file-cbec6f35da40…",
-  "submittedAt": null, "endedAt": null
+  "createdAt": null, "endedAt": null
 }
 ```
 
@@ -752,15 +755,17 @@ seconds is the cap). Running out is not an error: the answer is then the job
 as it stands, and the caller asks again.
 
 **Streaming.** `GET /api/transcriptions/{id}/stream` is Server-Sent Events
-of the job — `status` one of `queued`, `running`, `delta`, `completed`, `failed`, `cancelled`
-(a job waiting on other tasks is `queued`):
+of the job, in the frames of every stream: `{sequence, event}`, the `event`'s
+`type` one of `queued`, `running`, `delta`, `completed`, `failed`, `cancelled`
+(a job waiting on other tasks is `queued`); a `failed` one carries `error` and
+`code: "failed"`:
 
 ```
-event:queued    data:{"sequence":1,"status":"queued"}
-event:running   data:{"sequence":2,"status":"running"}
-event:delta     data:{"sequence":3,"status":"delta","text":"The"}
-event:delta     data:{"sequence":4,"status":"delta","text":" quick"}
-event:completed data:{"sequence":5,"status":"completed","text":"The quick brown fox …"}
+data:{"sequence":1,"event":{"type":"queued"}}
+data:{"sequence":2,"event":{"type":"running"}}
+data:{"sequence":3,"event":{"type":"delta","text":"The"}}
+data:{"sequence":4,"event":{"type":"delta","text":" quick"}}
+data:{"sequence":5,"event":{"type":"completed","text":"The quick brown fox …"}}
 ```
 
 A `delta` carries a fragment, not the whole: append them as they come. How
@@ -857,7 +862,7 @@ chunks live once in the namespace's embedding index.
 `GET /api/vector-stores/stores/{name}/entries` lists them,
 `DELETE …/entries/{id}` takes one off, `PUT …/documents/{id}` writes a
 document (`{"chunks": [{"text": …, "metadata": {…}}]}`), and
-`POST …/search` takes `query`, `topK`, and optionally `entities` —
+`POST …/search` takes `query`, `limit`, and optionally `entities` —
 `{"id": …}` plus `type`, `source` or `container` where the id alone is
 ambiguous — and `filters` — `{"key": …, "op": "eq"|"in"|"gte"|"lte", "values": […]}`, ranges
 and lists only on metadata fields declared for the entity type (400 otherwise).

@@ -15,9 +15,9 @@ public interface SessionCleanup {
      * whatever works in them is stopped here. Called once, for the session at the top. They are deleted
      * once every cleanup has returned; one that throws keeps them.
      */
-    default void deleting(Session session) {
+    default void onDeleting(Session session) {
     }
 
     /** The session is gone, with its messages; called for every session under it as well. */
-    void deleted(Session session);
+    void onDeleted(Session session);
 }

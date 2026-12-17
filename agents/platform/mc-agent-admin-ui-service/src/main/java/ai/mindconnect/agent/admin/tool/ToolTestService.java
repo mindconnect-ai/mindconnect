@@ -6,6 +6,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -15,7 +16,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.Optional;
 import java.util.Map;
 
 /**
@@ -51,8 +51,7 @@ public class ToolTestService {
         }
 
         SessionId session = SessionId.random();
-        var resolved = toolRegistry.resolve(binding,
-                Optional.of(ToolCallScope.ofSession(UserId.of(TEST_USER_ID), session)));
+        var resolved = toolRegistry.resolve(ToolRequest.of(binding).withCaller(ToolCallScope.ofSession(UserId.of(TEST_USER_ID), session)));
         if (resolved.isEmpty()) {
             return Result.error("Tool '" + binding.name()
                     + "' could not be resolved (missing factory or unavailable)?",

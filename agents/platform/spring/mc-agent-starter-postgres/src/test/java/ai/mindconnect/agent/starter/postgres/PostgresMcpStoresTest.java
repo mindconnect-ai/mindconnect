@@ -49,7 +49,7 @@ class PostgresMcpStoresTest {
         return new ApplicationContextRunner()
                 // The runtime the exports come from, the Sql among them, as in a real application.
                 .withConfiguration(AutoConfigurations.of(
-                        PostgresPersistenceConfig.class, SessionAutoConfiguration.class, McpGatewayAutoConfiguration.class))
+                        PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class, McpGatewayAutoConfiguration.class))
                 // The conversion service of a real Boot application, for @Value Durations — see
                 // McpGatewayAutoConfigurationTest.
                 .withInitializer(context -> context.getBeanFactory()

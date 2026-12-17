@@ -14,6 +14,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Remember;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnHistory;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -42,7 +43,7 @@ class StoredInterruptionShapeTest {
             {"id":"m3","turnId":"t1","type":"INTERRUPTION","content":[],"toolCalls":[],
              "metadata":{"callId":"c1","toolName":"bash","kind":"tool_approval",
                          "details":{"tool":"bash","arguments":{"command":"ls"},"forSession":true},
-                         "answer":{"approved":true,"remember":true},"answerId":"a1",
+                         "answer":{"approved":true,"remember":"session"},"answerId":"a1",
                          "answeredAt":"2026-12-01T10:00:00Z","timedOut":false}}""";
 
     private static final TurnMessage CALL = TurnMessage.toolCalls(List.of(ToolCall.of("c1", "bash", Map.of("command", "ls"))))
@@ -85,7 +86,7 @@ class StoredInterruptionShapeTest {
         assertThat(answered.interruptionAnsweredAt()).contains(Instant.parse("2026-12-01T10:00:00Z"));
         assertThat(answered.interruptionAnswerId()).contains("a1");
         assertThat(answered.interruptionAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
-        assertThat(answered.interruptionAnswer().orElseThrow().remember()).isTrue();
+        assertThat(answered.interruptionAnswer().orElseThrow().remember()).contains(Remember.SESSION);
         assertThat(TurnHistory.openInterruptions(SessionId.of("s1"), List.of(CALL, answered))).isEmpty();
     }
 }

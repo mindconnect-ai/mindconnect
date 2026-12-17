@@ -114,11 +114,11 @@ public final class ToolAccessDemo {
 
     /** The demo on a runtime given to it: {@link #main} gives it one on a real model, the test one on a scripted model. */
     static void run(LocalManagementRuntime runtime) {
-        runtime.agentManagement().create(ManagedAgent.of(TELLER));
-        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, ADA)).openSession(TELLER.name())) {
+        ManagedAgent teller = runtime.agentManagement().create(ManagedAgent.of(TELLER));
+        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, ADA)).openSession(teller.id())) {
             System.out.println("ada asks: " + session.ask("What is the balance of account 4711?"));
         }
-        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, BOB)).openSession(TELLER.name())) {
+        try (ManagedSessionHandle session = runtime.in(Scope.of(Namespace.DEFAULT, BOB)).openSession(teller.id())) {
             System.out.println("bob asks: " + session.ask("Pay EUR 500 to account 0815, please."));
         }
     }

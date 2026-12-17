@@ -112,7 +112,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
         // "Allow always" counts for a tool that confirms, never for one that asks every time.
         if (approval.isPresent()) {
-            if (decision == ToolPermission.Decision.CONFIRM && approval.get().remember()) {
+            if (decision == ToolPermission.Decision.CONFIRM && approval.get().remember().isPresent()) {
                 alwaysApproved.add(call.tool());
             }
         } else if (decision == ToolPermission.Decision.ASK

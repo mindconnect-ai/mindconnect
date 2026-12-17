@@ -21,7 +21,7 @@ import ai.mindconnect.agent.security.ApiAuthentication;
 import ai.mindconnect.agent.security.MindconnectSecurityAutoConfiguration;
 import ai.mindconnect.agent.security.UserRecorder;
 import ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration;
-import ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig;
+import ai.mindconnect.agent.starter.postgres.PostgresPersistenceAutoConfiguration;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 
 /**
@@ -45,10 +45,10 @@ class SecurityWhereUsersAreKeptTest {
     void the_security_configuration_is_there_where_a_starter_keeps_the_users(String persistence, String withoutStarter,
                                                                              boolean expected) {
         List<Class<?>> configurations = new ArrayList<>(List.of(FilePersistenceAutoConfiguration.class,
-                PostgresPersistenceConfig.class, SessionAutoConfiguration.class,
+                PostgresPersistenceAutoConfiguration.class, SessionAutoConfiguration.class,
                 MindconnectSecurityAutoConfiguration.class));
         Class<?> hidden = withoutStarter == null ? Void.class
-                : withoutStarter.equals("file") ? FilePersistenceAutoConfiguration.class : PostgresPersistenceConfig.class;
+                : withoutStarter.equals("file") ? FilePersistenceAutoConfiguration.class : PostgresPersistenceAutoConfiguration.class;
         configurations.remove(hidden);
         new WebApplicationContextRunner()
                 .withClassLoader(new FilteredClassLoader(hidden))

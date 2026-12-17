@@ -18,8 +18,8 @@ class SpiToolRegistryOrderTest {
     void the_known_names_keep_their_order_and_cannot_be_changed() {
         try (SpiToolRegistry registry = SpiToolRegistry.deferred(MapToolEnvironment.builder().build(),
                 List.of(named("zeta_tool"), named("alpha_tool"), named("mid_tool")))) {
-            assertThat(registry.knownToolNames()).containsSubsequence("zeta_tool", "alpha_tool", "mid_tool");
-            assertThatThrownBy(() -> registry.knownToolNames().add("other"))
+            assertThat(registry.toolNames()).containsSubsequence("zeta_tool", "alpha_tool", "mid_tool");
+            assertThatThrownBy(() -> registry.toolNames().add("other"))
                     .isInstanceOf(UnsupportedOperationException.class);
         }
     }

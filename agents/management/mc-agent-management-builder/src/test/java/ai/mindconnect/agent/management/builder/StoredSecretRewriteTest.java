@@ -49,7 +49,7 @@ class StoredSecretRewriteTest {
 
     private static VectorStoreService storesWith(IndexView... indexes) {
         VectorStoreService stores = mock(VectorStoreService.class);
-        when(stores.findIndexes()).thenReturn(List.of(indexes));
+        when(stores.getIndexes()).thenReturn(List.of(indexes));
         return stores;
     }
 
@@ -120,7 +120,7 @@ class StoredSecretRewriteTest {
             return null;
         });
         VectorStoreService stores = mock(VectorStoreService.class);
-        when(stores.findIndexes()).thenThrow(new IllegalStateException("no database")).thenReturn(List.of());
+        when(stores.getIndexes()).thenThrow(new IllegalStateException("no database")).thenReturn(List.of());
 
         new StoredSecretRewrite(ENCRYPTION, configs, stores, scope).rewriteIn(List.of(ACME, GLOBEX));
 

@@ -42,7 +42,7 @@ public class VectorStoreApiService {
     }
 
     public List<VectorStoreTemplate> templates() {
-        return vectorStoreService().findTemplates();
+        return vectorStoreService().getTemplates();
     }
 
     public VectorStoreTemplate saveTemplate(VectorStoreTemplate template) {
@@ -63,7 +63,7 @@ public class VectorStoreApiService {
     }
 
     public List<VectorStoreDefinition> listStores() {
-        return vectorStoreService().findDefinitions();
+        return vectorStoreService().getDefinitions();
     }
 
     public Optional<VectorStoreDefinition> getStore(String name) {
@@ -77,7 +77,7 @@ public class VectorStoreApiService {
     public Optional<VectorStoreDefinition> createStore(String name, String template) {
         if (name == null || name.isBlank()) throw DomainException.invalid("A store needs a name");
         VectorStoreService vectorStoreService = vectorStoreService();
-        if (template != null && vectorStoreService.findTemplates().stream().noneMatch(t -> t.name().equals(template))) {
+        if (template != null && vectorStoreService.getTemplates().stream().noneMatch(t -> t.name().equals(template))) {
             throw new NoSuchElementException("There is no vector store template '" + template + "'");
         }
         vectorStoreService.getOrCreate(name.trim(), VectorStoreSpec.of().withTemplate(template));
@@ -89,7 +89,7 @@ public class VectorStoreApiService {
     }
 
     public List<IndexView> indexes() {
-        return editing().findIndexes();
+        return editing().getIndexes();
     }
 
     public IndexView saveIndex(IndexDefinition index) {
@@ -97,7 +97,7 @@ public class VectorStoreApiService {
     }
 
     public void deleteIndex(String name) {
-        if (editing().findIndexes().stream().noneMatch(index -> index.name().equals(name))) {
+        if (editing().getIndexes().stream().noneMatch(index -> index.name().equals(name))) {
             throw new NoSuchElementException("There is no index '" + name + "'");
         }
         if (!vectorStoreService().deleteIndex(name)) {

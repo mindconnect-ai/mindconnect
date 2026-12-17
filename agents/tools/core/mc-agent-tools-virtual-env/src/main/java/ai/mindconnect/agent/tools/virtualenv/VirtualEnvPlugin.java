@@ -104,7 +104,7 @@ public final class VirtualEnvPlugin implements Plugin {
                 registry.get(JsonMapperFactory.class)));
         registry.contribute(SessionCleanup.class, session -> {
             if (registry.get(WorkspaceProvider.class) instanceof VirtualEnvWorkspaceProvider provider) {
-                provider.deleted(session);
+                provider.onDeleted(session);
             }
         });
     }

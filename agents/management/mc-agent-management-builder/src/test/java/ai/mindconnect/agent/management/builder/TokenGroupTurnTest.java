@@ -61,10 +61,10 @@ class TokenGroupTurnTest {
                     AccessAction.USE);
 
             Scope fromTheRequest = TokenGroupAttribute.carry(Scope.of(ACME, SAM), List.of("support"));
-            try (ManagedSessionHandle session = runtime.in(fromTheRequest).openSession(DESK.name())) {
+            try (ManagedSessionHandle session = runtime.in(fromTheRequest).openSession(StoredAgents.named(runtime.in(fromTheRequest), DESK.name()))) {
                 session.ask("Help me.");
             }
-            try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, SAM)).openSession(DESK.name())) {
+            try (ManagedSessionHandle session = runtime.in(Scope.of(ACME, SAM)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, SAM)), DESK.name()))) {
                 session.ask("Help me.");
             }
         }

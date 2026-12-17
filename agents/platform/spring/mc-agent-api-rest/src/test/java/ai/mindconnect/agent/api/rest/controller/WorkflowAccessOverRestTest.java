@@ -87,7 +87,7 @@ class WorkflowAccessOverRestTest {
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/workflows")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", Matchers.containsInAnyOrder("premium", "open")));
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder("premium", "open")));
         mvc.perform(get("/api/workflows/secret")).andExpect(status().isNotFound());
         String document = mvc.perform(get("/api/workflows/open")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();

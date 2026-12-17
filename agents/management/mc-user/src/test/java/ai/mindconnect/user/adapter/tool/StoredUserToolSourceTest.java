@@ -1,5 +1,6 @@
 package ai.mindconnect.user.adapter.tool;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.user.service.DefaultUserToolService;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
@@ -39,9 +40,8 @@ class StoredUserToolSourceTest {
 
     /** A registry with one group, for the set rows. */
     private static final ai.mindconnect.agent.tool.port.out.ToolRegistry EMAIL_REGISTRY = new ai.mindconnect.agent.tool.port.out.ToolRegistry() {
-        @Override public java.util.Optional<ai.mindconnect.agent.loop.port.out.Tool> resolve(ToolBinding tool,
-                java.util.Optional<ai.mindconnect.agent.tool.domain.ToolCallScope> caller) { return java.util.Optional.empty(); }
-        @Override public java.util.Set<String> knownToolNames() {
+        @Override public java.util.Optional<ai.mindconnect.agent.loop.port.out.Tool> resolve(ToolRequest request) { return java.util.Optional.empty(); }
+        @Override public java.util.Set<String> toolNames() {
             return java.util.Set.of("email_list_messages", "email_read_message", "email_send_message");
         }
         @Override public Map<String, java.util.Set<String>> toolNamesByGroup() {

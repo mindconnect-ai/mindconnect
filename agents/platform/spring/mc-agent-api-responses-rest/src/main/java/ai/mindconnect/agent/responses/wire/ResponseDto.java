@@ -64,7 +64,7 @@ public record ResponseDto(
     public record InterruptionRequestDto(
             @JsonProperty("id") String id,
             @JsonProperty("kind") String kind,
-            @JsonProperty("toolName") String toolName,
+            @JsonProperty("name") String name,
             @JsonProperty("details") Map<String, Object> details
     ) { }
 

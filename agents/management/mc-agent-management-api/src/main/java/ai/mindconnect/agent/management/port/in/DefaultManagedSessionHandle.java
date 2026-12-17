@@ -185,7 +185,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     @Override
     public ManagedSession getManagedSession() {
         return runtime.sessionManagement().findSession(sessionId).orElseThrow(() ->
-                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
+                NotFoundException.of("Session", sessionId.value()));
     }
 
     @Override
@@ -260,7 +260,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     @Override
     public Session getSession() {
         return runtime.get(SessionService.class).findSession(sessionId).orElseThrow(() ->
-                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
+                NotFoundException.of("Session", sessionId.value()));
     }
 
     /**

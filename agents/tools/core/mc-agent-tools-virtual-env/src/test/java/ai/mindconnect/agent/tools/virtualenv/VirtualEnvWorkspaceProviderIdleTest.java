@@ -113,9 +113,9 @@ class VirtualEnvWorkspaceProviderIdleTest {
         run("chat-a");
         run("chat-b");
 
-        provider.deleted(session("sub-of-b", "chat-b"));
+        provider.onDeleted(session("sub-of-b", "chat-b"));
         assertThat(provider.remembered()).as("the sub-agent works in chat-b's workspace").isEqualTo(2);
-        provider.deleted(session("chat-a", null));
+        provider.onDeleted(session("chat-a", null));
         assertThat(provider.remembered()).as("chat-a is forgotten, before any idle timeout").isEqualTo(1);
     }
 

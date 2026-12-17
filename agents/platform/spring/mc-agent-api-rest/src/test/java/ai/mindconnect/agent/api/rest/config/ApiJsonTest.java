@@ -48,13 +48,13 @@ class ApiJsonTest {
                         new ContentPart.MediaSource.FileId("f1"), "plan.pdf")), List.of(), Map.of());
 
         assertThat(written(new ManagedMessage("m1", 3, Instant.parse("2026-01-01T10:00:00Z"), said,
-                OptionalLong.of(1200), OptionalInt.empty()))).isEqualTo(json("""
+                OptionalLong.of(1200)))).isEqualTo(json("""
                 {'id':'m1','sequence':3,'sentAt':'2026-01-01T10:00:00Z',
                  'message':{'id':'m1','turnId':'t1','type':'USER',
                    'content':[{'kind':'text','text':'Hi'},
                               {'kind':'document','source':{'kind':'file','fileId':'f1'},'name':'plan.pdf'}],
                    'toolCalls':[],'metadata':{}},
-                 'durationMillis':1200,'tokens':null}"""));
+                 'durationMillis':1200}"""));
     }
 
     @Test

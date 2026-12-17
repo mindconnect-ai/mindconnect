@@ -102,7 +102,7 @@ public final class ToolAccessHook {
         if (!policy.get().allows(who, AccessAction.USE, tool)) {
             return false;
         }
-        String server = MCP_GROUP.equals(group) ? registry.map(r -> r.subgroupOf(toolName)).orElse(null) : null;
+        String server = MCP_GROUP.equals(group) ? registry.flatMap(r -> r.subgroup(toolName)).orElse(null) : null;
         if (server != null && !policy.get().allows(who, AccessAction.USE, AccessResource.McpServer.of(server))) {
             return false;
         }

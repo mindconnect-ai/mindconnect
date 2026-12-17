@@ -3,7 +3,7 @@ package ai.mindconnect.agent.tool.service;
 import ai.mindconnect.agent.loop.tool.DescribedTool;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -44,7 +44,8 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
     }
 
     @Override
-    public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+    public Optional<Tool> resolve(ToolRequest request) {
+        ToolBinding binding = request.binding();
         ToolSettings settings = settingsFor(binding.toolName());
         if (!settings.enabledOrDefault()) {
             // Switched off by the operator. Left out rather than failed: that
@@ -52,7 +53,7 @@ public final class OverlayToolRegistry extends ForwardingToolRegistry {
             // to it keeps working minus this one capability.
             return Optional.empty();
         }
-        Optional<Tool> resolved = delegate.resolve(binding, caller);
+        Optional<Tool> resolved = delegate.resolve(request);
         if (resolved.isEmpty()) {
             return resolved;
         }

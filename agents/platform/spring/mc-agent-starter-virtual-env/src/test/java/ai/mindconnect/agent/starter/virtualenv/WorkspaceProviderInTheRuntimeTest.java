@@ -58,7 +58,7 @@ class WorkspaceProviderInTheRuntimeTest {
                     Session chat = new Session(SessionId.of("chat"), UserId.of("anna"), Optional.empty(),
                             AgentDefinition.of("assistant", "any"), Map.of(), Instant.now());
                     context.getBean(LocalManagementRuntime.class).get(PluginRegistry.class)
-                            .all(SessionCleanup.class).forEach(cleanup -> cleanup.deleted(chat));
+                            .all(SessionCleanup.class).forEach(cleanup -> cleanup.onDeleted(chat));
                     assertThat(workspaces).as("a deleted chat frees its workspace").extracting("lastUsed")
                             .asInstanceOf(InstanceOfAssertFactories.MAP).isEmpty();
                 });

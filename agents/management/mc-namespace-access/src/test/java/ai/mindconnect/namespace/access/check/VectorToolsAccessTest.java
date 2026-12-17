@@ -23,7 +23,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -184,12 +184,12 @@ class VectorToolsAccessTest {
         };
     }
 
-    private Tool tool(ServiceToolFactory<VectorStoreService> factory) {
+    private Tool tool(ServiceToolProvider<VectorStoreService> factory) {
         return tool(factory, null);
     }
 
     /** The tool of {@code factory} for a call in {@code callScope}, run as the user it names; none is the system. */
-    private Tool tool(ServiceToolFactory<VectorStoreService> factory, ToolCallScope callScope) {
+    private Tool tool(ServiceToolProvider<VectorStoreService> factory, ToolCallScope callScope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
         Tool tool = factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.ofNullable(callScope))).orElseThrow();

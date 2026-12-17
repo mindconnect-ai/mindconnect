@@ -40,11 +40,11 @@ public class VectorStoreOverviewLoader {
         List<IndexView> indexes = List.of();
         String indexesUnavailable = null;
         try {
-            indexes = editing.findIndexes();
+            indexes = editing.getIndexes();
         } catch (RuntimeException e) {
             indexesUnavailable = e.getMessage();
         }
-        return new VectorStoreOverviewPage(runtime.get(VectorStoreService.class).findTemplates(), indexes,
+        return new VectorStoreOverviewPage(runtime.get(VectorStoreService.class).getTemplates(), indexes,
                 indexesUnavailable, contents.summaries(), readableFiles,
                 asking.map(fileUsage::of).orElseGet(FileUsageService.FileUsage::none), openTab).render();
     }

@@ -2,11 +2,12 @@ package ai.mindconnect.agent.tool.service;
 
 import java.util.Collections;
 import java.util.LinkedHashSet;
-import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.schema.Schema;
 
 /**
  * A {@link ToolRegistry} with the installation's own say applied: a tool the
@@ -52,7 +53,7 @@ public final class ConfiguredToolRegistry extends ForwardingToolRegistry {
     }
 
     @Override
-    public Map<String, Object> overridesSchema(String toolName) {
-        return disabled.contains(toolName) ? Map.of() : delegate.overridesSchema(toolName);
+    public Optional<Schema> overridesSchema(String toolName) {
+        return disabled.contains(toolName) ? Optional.empty() : delegate.overridesSchema(toolName);
     }
 }

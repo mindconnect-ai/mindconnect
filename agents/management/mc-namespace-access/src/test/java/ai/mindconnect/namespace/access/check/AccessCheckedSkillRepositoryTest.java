@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
-import java.util.NoSuchElementException;
+import ai.mindconnect.common.NotFoundException;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -71,12 +71,12 @@ class AccessCheckedSkillRepositoryTest {
     };
     private final AccessGrantFollower follower = new AccessGrantFollower() {
         @Override
-        public void renamed(AccessResource from, AccessResource to) {
+        public void onRenamed(AccessResource from, AccessResource to) {
             told.add("renamed " + ((AccessResource.Skill) from).name() + " to " + ((AccessResource.Skill) to).name());
         }
 
         @Override
-        public void deleted(AccessResource what) {
+        public void onDeleted(AccessResource what) {
             told.add("deleted " + ((AccessResource.Skill) what).name());
         }
     };
@@ -190,7 +190,7 @@ class AccessCheckedSkillRepositoryTest {
         Skill secret = raw.save(skill(SECRET));
 
         assertThatThrownBy(() -> as(MANAGER, () -> skills.save(renamed(secret, "mine"))))
-                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no skill " + secret.id().value());
+                .isInstanceOf(NotFoundException.class).hasMessage("Skill not found: " + secret.id().value());
         as(MANAGER, () -> {
             skills.deleteById(secret.id());
             return null;

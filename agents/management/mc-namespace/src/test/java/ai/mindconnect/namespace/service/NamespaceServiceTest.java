@@ -1,5 +1,6 @@
 package ai.mindconnect.namespace.service;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.UserId;
@@ -17,7 +18,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -145,7 +145,7 @@ class NamespaceServiceTest {
         assertThatThrownBy(() -> service.invite(Namespace.DEFAULT, DAVID, ALICES, NamespaceRole.USER))
                 .hasMessageContaining("open to everyone");
         assertThatThrownBy(() -> service.invite(new Namespace("nope"), DAVID, ALICES, NamespaceRole.USER))
-                .hasMessageContaining("No namespace");
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -349,7 +349,7 @@ class NamespaceServiceTest {
         writer.join();
 
         assertThat(deleteFailure.get()).isNull();
-        assertThat(writeFailure.get()).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("No namespace 'acme'");
+        assertThat(writeFailure.get()).isInstanceOf(NotFoundException.class).hasMessageContaining("Namespace not found: acme");
         assertThat(repository.findById(acme)).isEmpty();
     }
 

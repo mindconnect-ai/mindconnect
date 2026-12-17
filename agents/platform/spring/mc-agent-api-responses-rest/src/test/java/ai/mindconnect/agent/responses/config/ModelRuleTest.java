@@ -65,7 +65,7 @@ class ModelRuleTest {
             registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         }
         registry.start();
-        return new ResponsesApiConfiguration().responsesModelResolver(runtimeOver(registry));
+        return new ResponsesApiAutoConfiguration().responsesModelResolver(runtimeOver(registry));
     }
 
     /** The management runtime as the resolver asks it: each service the registry's. */

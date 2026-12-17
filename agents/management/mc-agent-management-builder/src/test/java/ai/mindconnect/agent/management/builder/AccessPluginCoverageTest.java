@@ -36,6 +36,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement;
 import ai.mindconnect.agent.management.skill.domain.Skill;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -66,6 +67,7 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
 
 /**
  * Authorization is an optional plugin, so a store or service that keeps definitions or sessions is checked only
@@ -86,7 +88,8 @@ class AccessPluginCoverageTest {
             SessionWorkspaceManagement.class, SessionService.class, TurnService.class, UserToolService.class,
             ManagedAgentResolver.class, SkillRepository.class, VectorStoreService.class, LlmConfigRepository.class,
             LlmPriceRepository.class, WorkflowDataRepository.class, ToolSettingsService.class, ConnectionService.class,
-            SessionAttachmentService.class, TranscriptionService.class);
+            SessionAttachmentService.class, TranscriptionService.class, LlmCallTraceRepository.class,
+            WorkflowInstanceRepository.class);
 
     /** Not decorated, each for its reason. */
     private static final Map<String, String> UNCHECKED_BY_DESIGN = Map.ofEntries(
@@ -105,8 +108,6 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.agent.tool.port.out.ToolRepository",
                     "the store below ToolSettingsService, read by the turns; using a tool is checked by the tool "
                             + "access hook"),
-            Map.entry("ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository",
-                    "the runtime's own record of model calls"),
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListRepository", "a session's own todo list"),
             Map.entry("ai.mindconnect.agent.tools.todo.TodoListService", "a session's own todo list"),
             Map.entry("ai.mindconnect.agent.tools.usermemory.UserMemoryRepository", "kept per user, by the user"),
@@ -133,9 +134,7 @@ class AccessPluginCoverageTest {
             Map.entry("ai.mindconnect.user.port.out.UserRepository", "the store below UserService"),
             Map.entry("ai.mindconnect.user.port.out.UserToolRepository", "a user's own tools"),
             Map.entry("ai.mindconnect.user.port.out.PreferenceRepository", "a user's own preferences"),
-            Map.entry("ai.mindconnect.user.service.PreferenceService", "a user's own preferences"),
-            Map.entry("ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository",
-                    "a workflow's runs, not its definition"));
+            Map.entry("ai.mindconnect.user.port.in.PreferenceService", "a user's own preferences"));
 
     private static final VectorStoreTemplate TEMPLATE = VectorStoreTemplate.of("default", "embeddings");
 
@@ -177,6 +176,13 @@ class AccessPluginCoverageTest {
         });
         assertThat(UNCHECKED_BY_DESIGN.keySet()).allSatisfy(name ->
                 assertThat(registry.get(Class.forName(name)).getClass().getPackageName()).isNotEqualTo(CHECKS));
+    }
+
+    @Test
+    void a_host_asking_the_runtime_for_the_model_calls_gets_them_checked() {
+        build(true);
+
+        assertThat(runtime.get(LlmCallTraceRepository.class).getClass().getPackageName()).isEqualTo(CHECKS);
     }
 
     @Test

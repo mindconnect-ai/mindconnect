@@ -32,5 +32,5 @@ import javax.sql.DataSource;
 @AutoConfiguration
 @ConditionalOnPersistence(Persistence.POSTGRES)
 @Import(PostgresMcpStoreConfig.class)
-public class PostgresPersistenceConfig {
+public class PostgresPersistenceAutoConfiguration {
 }

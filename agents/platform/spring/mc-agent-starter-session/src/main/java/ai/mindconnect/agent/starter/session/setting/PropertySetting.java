@@ -25,7 +25,7 @@ import ai.mindconnect.plugin.setting.SettingSource;
 public final class PropertySetting {
 
     private static final String FILE_STARTER = "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration";
-    private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig";
+    private static final String POSTGRES_STARTER = "ai.mindconnect.agent.starter.postgres.PostgresPersistenceAutoConfiguration";
 
     /** Read once per environment: a former key is warned about once, not by every condition that asks. */
     private static final Map<Environment, Persistence> PERSISTENCE = Collections.synchronizedMap(new WeakHashMap<>());

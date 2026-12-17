@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -190,8 +191,8 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     }
 
     @Override
-    public ManagedSessionHandle openSession(String agentName) {
-        return openSession(actingNow(), agentName);
+    public ManagedSessionHandle openSession(AgentId agentId) {
+        return openSession(actingNow(), agentId);
     }
 
     @Override
@@ -218,11 +219,11 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     }
 
     /** One the scope may not read does not exist for it; one it may read but not use opens no session. */
-    ManagedSessionHandle openSession(ScopedManagementRuntime over, String agentName) {
+    ManagedSessionHandle openSession(ScopedManagementRuntime over, AgentId agentId) {
         UserId user = user(over.scope());
         return callIn(over.scope(), () -> {
-            ManagedAgent agent = agentManagement().findAgentByName(agentName)
-                    .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
+            ManagedAgent agent = agentManagement().findAgentById(agentId)
+                    .orElseThrow(() -> NotFoundException.of("Agent", agentId.value()));
             return handOut(over, sessionManagement().createSession(agent.sessionSpec(user)).id());
         });
     }
