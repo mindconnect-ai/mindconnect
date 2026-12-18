@@ -23,7 +23,1157 @@ never conflict here.
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
-## [Unreleased]
+## [0.9.0] - 2026-12-18
+
+### Added
+
+- **Upgrading from 0.8.4:** the agent runtime was rebuilt as levels — loop, session, management, Spring — and modules, packages and some setting keys changed. [Migrating from 0.8.4](https://mindconnect-ai.github.io/mindconnect/agents/migration-from-0.8.4) lists them old → new with the steps to take; what needs action is at the top of *Changed*.
+- **agents:** **One dependency per use case.** The BOM `mc-bom` manages the version of every published module (no foreign library). Bundles, declared with `<type>pom</type>`: `mc-agent-bundle` (loop and sessions, the model of an `LlmConfig`, the built-in file, bash and web tools, annotated tools, sessions and turns on files), `mc-agent-management-bundle` (adds `ManagementRuntimeBuilder`), `mc-agent-starter-bundle` (Spring Boot) and the add-on `mc-agent-mcp-bundle`.
+- **agents:** **One builder per level**, each made with `new` and closing what it made when its result is closed: `AgentLoopBuilder` → `AgentLoop` (the program keeps the conversation), `SessionRuntimeBuilder` → `SessionRuntime` (stored sessions — in memory, on files with `dataDirectory(path)` or in the stores given to `store(...)` — a queue of turns, plugins, sub-agents), `DirectorySessionRuntimeBuilder` in `mc-agent-session-directory-builder` (a home such as `~/.mindconnect` with `AGENTS.md`, `skills/`, `agents/`, `settings.json`, plus each project's `.mindconnect/`), `ManagementRuntimeBuilder` → `ManagementRuntime` (users, namespaces, stored agents and skills, the tool registry and migrations on files under `dataDirectory`). A part several builders share has one name: `model(LlmConfig...)`, `chatGateway` with `defaultModel`, `modelGateway`, `agent`, `tool`, `builtInTools(BuiltInTools)`, `skill`, `permissionRule`, `permissionMode`, `setting`, `promptRenderer`; `AgentLoopBuilder.turnAgent` is the agent the loop runs. `LlmGatewayBuilder` builds the LLM gateway alone.
+- **agents:** **`mc`, the runtime as a shell command** (`mc-agent-command-app`, no Spring): `session open|list|show|fork|rename|delete`, `ask`, `resume`, `pending`, `cancel`, `agent list|show`, text or `--json`, exit codes 0 done, 10 waits for an answer, 11 still busy, 1 failed, 2 wrong call, 3 data directory in use, 4 not found. Data and models under `~/.mindconnect` (`--home`, `MC_HOME`); a waiting turn is answered by a later call (`mc resume <session> --approve ID`), and an approval nobody answers is rejected after seven days (`MC_APPROVAL_TIME_LIMIT`, e.g. `12h`, `30d`, `-1s` for none).
+- **agents (loop):** `mc-agent-loop-api` holds the loop's types and ports on the JDK alone, `mc-agent-loop` runs them. `Tool.of(name, description, Schema, function)` checks a call's arguments against the schema; `@ToolMethod` and `@ToolParameter` (`mc-agent-loop-tool-annotation`) make tools of Java methods, registered with `tool(MethodTool.of(object::method))` or all at once with `toolResolver(MethodToolResolver.of(object))`; `builtInTools(BuiltInTools.in(workspace))` offers the `mc-agent-tools-*` tools on the class path; `mcpServer(McpServer.process(…))` or `McpServer.http(…)` (`mc-agent-tools-mcp`) offers an MCP server's tools without registering it. `loop.ask(journal, question)` returns the answer; a turn without one throws a `TurnException` (`TurnNotCompletedException`, `TurnFailedException` with a `TurnFailure.Kind` such as `RATE_LIMITED`). `ContentPart.Image.of(Path)`, `Document.of(Path)` and `Audio.of(Path)` attach files. `ScriptedModel` (`mc-agent-loop-scripted-model`) answers from a script in tests.
+- **llm:** A chat request can say which tools the model may call (`ToolChoice`: auto, any, one tool, none), sent as each provider's `tool_choice`.
+- **agents (session):** **Sessions and turns by their ids.** The `TurnService` runs a turn and waits (`ask` for the answer's text, `run` and `resume` for the `Turn`, which lists what it asks in `interruptions()`) or returns at once (`submit`, `submitResume`; the `TurnListener` of `submit` hears the turn to its end: steps as `event`, pieces of text as `delta`, then `waiting(turn)` and `ended(turn)`). `steer` says something into the running turn and is never lost, `awaitIdle` waits for a session and its sub-agents, `TurnRequest.text(sessionId, question).withAnswerType(Type.class)` asks for a typed answer. The `SessionService` opens and forks sessions (`SessionSpec.forkOf(session)`), lists and reads them, and tells a `SessionListener` every turn of a session tree and what changes about its sessions.
+- **agents (session):** **Turns that survive a restart.** With the sessions on files (`SessionRuntimeBuilder.dataDirectory(path)`) and `FileTaskQueuePlugin` (`mc-agent-session-taskqueue-file`, stores in the new `mc-task-queue-file`), a new runtime over the same data directory finds a turn that waits for an approval (`TurnService.findUnfinishedTurn`) and finishes it (`TurnService.resume`); `ManagementRuntimeBuilder` on files installs both, and Spring Boot takes `mindconnect.task-queue.persistence=file` or `postgres`. One process per data directory; a turn that was mid model call when the process stopped is failed. See `RestartDemo`.
+- **agents (session):** **Sub-agents in sessions of their own.** `run_agent` and `run_agents` take a `session` name, `run_agent` takes `background: true` (the answer arrives later in the lead's session), and `send_to_agent` continues an existing sub-agent session. What every session beneath a session asks reaches it (`TurnService.getOpenInterruptions`). An unanswered approval is rejected after `agent.approval.time-limit` (default 10 minutes; `0s` at once, a negative value never).
+- **agents (session):** **Plugins.** Everything beyond the core is a `Plugin` on a `PluginRegistry`: services, typed `Setting`s, hooks on `SessionHook` points (`MODEL_CALL`, `TOOL_CALL`, …) in an `Ordered` order; `Plugin.of(name, install)` makes one without a class. A store of one's own implements `SessionRepository` and `SessionMessageRepository` (`SessionStoreContract` in the `mc-agent-session` test-jar checks it) and is handed to `SessionRuntimeBuilder.store(...)`.
+- **agents (session):** `permissionMode(PermissionMode)` says what holds for a tool no `PermissionRule` (`allow`, `ask`, `deny`) decides: `DEFAULT` (a tool that changes things asks), `ALLOW`, `ASK` or `DENY`; `InterruptionAnswer.approveForSession(id)` approves a tool for the rest of the session. `SettingsFilePlugin.permissionRules(Path)` reads a company's rules from a `settings.json`-shaped file, and a plugin contributes them as a `PermissionRuleSource`. Settings files (`<home>/settings.json`, `<project>/.mindconnect/settings.json`) hold `model`, `temperature`, `maxOutputTokens`, `reasoningEffort` and `permissions`; the project's file may only narrow.
+- **agents:** A session's usage per model and day (`SessionService.getUsage`, `getUsageIncludingChildSessions`) and its cost at the stored prices (`LlmPriceList`, `LlmCostService`), shown in the Admin UI and by `mc session show`.
+- **agents (management):** `ManagementRuntime` keeps what is installation-wide — `userService()`, `userToolService()`, `namespaceService()`, `runIn(Scope, …)` — and hands out `agentManagement()` and `sessionManagement()` per namespace through `in(scope)`. `SessionManagement.open(spec)` with `specOn(user, agentId)` opens a session on a stored agent, which it keeps as it was then (`SessionAgent.outdated()` says when the agent changed since, `useAgent` takes it up); a session's status is `IDLE`, `BUSY`, `NEEDS_APPROVAL` or `NEEDS_INPUT` across its whole tree, and `SessionManagement.listen(user, listener)` tells what changes about a user's sessions. A stored agent carries a change counter that an update must match (`AgentManagement.update(id, expectedVersion, change)`).
+- **agents (management):** **Sessions nobody uses are deleted after a retention, where one is set.** `sessions.retention` (`SessionRetentionPlugin.RETENTION`, Spring `mindconnect.sessions.retention`; `0` keeps every session) deletes a session tree whose last activity (opened, or a message stored) lies further back, through the same delete as a user's; a tree with a running turn or one waiting for an answer is kept. Unset, sessions in memory are kept 24 hours and sessions on files or in Postgres for good. Only an installation (`ManagementRuntimeBuilder`, the Spring starters) deletes sessions; the page [What is kept and what is cleaned up](https://mindconnect-ai.github.io/mindconnect/agents/persistence/retention) lists every retention.
+- **agents (management):** **One tool, several uses.** `ToolBinding.forTool(toolName)` shows a tool under the binding's own name, `withFixedParameter(name, value)` sets a parameter before every call and takes it out of what the model is offered, `withRequiredParameter(names...)` makes parameters required, `withMaxResultChars(limit)` pages a long result; `AgentDefinition.withToolBindings(ToolBinding...)` takes them. They take effect on every level, but for the result limit, which a bare loop does not know. `ToolBindingDemo` shows one tool under two names.
+- **spring:** The session starter reads LLM configs from `mindconnect.llm.configs.<name>.*` and `mindconnect.llm.default-config` (a stored config of the same name wins; REST answers 409 on a change), and takes `Tool`, `@ToolMethod`, `PermissionRule`, `SkillDefinition`, `AgentDefinition` and `Plugin` beans without wiring. The starters ship configuration metadata for their `mindconnect.*` properties. `mindconnect.persistence.kind` takes `memory` beside `file` and `postgres`; `mindconnect.task-queue.persistence=file` keeps the turns' queue on files.
+- **agents:** **a namespace's admins restrict definitions to groups and people.** A namespace keeps its own groups (members by e-mail) and grants: an agent, tool, MCP server, vector store or skill — by name or a pattern such as `bank_*` — for `group:<name>` and `user:<email>`. A definition without grants stays open to every member; one with grants is for those it names and the managers, and missing from everybody else's lists (a store is not found). Kept through `ManagementRuntime.accessManagement()` (`MANAGE` on the namespace), `/api/access` in the REST API, the Groups table and the Access field in the Admin UI; every change reaches the `AccessAuditListener`s as an `AccessChange`. Stored namespaces read unchanged. See [Groups and grants](https://mindconnect-ai.github.io/mindconnect/agents/permissions#groups-and-grants).
+- **agents:** **Grants on LLM configs and workflows.** An LLM config's grant
+  restricts picking it as a model (the chat's picker, switching a chat or a
+  Responses API call), not a stored agent's own model or the system's calls; a
+  workflow's grant hides and refuses its chat tool `workflow_<id>`, while
+  starting a workflow directly stays the admins'. Access field and buttons in
+  the Admin UI, kinds `llm-configs` and `workflows` under `/api/access`. See
+  [Groups and grants](https://mindconnect-ai.github.io/mindconnect/agents/permissions#groups-and-grants).
+- **agents:** **one access policy decides who may do what.** `AccessPolicy` (`mc-agent-access-api`, default in `mc-namespace-access`, installed by the management builder) answers for a principal — a user with their groups, or the system — an action (`READ`, `USE`, `WRITE`, `DELETE`, `MANAGE`) on a typed resource. The services ask it themselves — the registry hands out only checked `AgentManagement`, `SessionManagement` and `VectorStoreService`, and what a user may not read is not found — as do the tools offered to and called by the model (the session's user, sub-agents included), MCP server registration and a session's skills; modules below the management find it as `AccessGuard`; a rename needs `MANAGE` under both names, and renames and deletes take their grants along through `AccessGrantFollower`; a workflow step's inline agent is written as the run's user; a parallel for-each keeps the caller's scope on its threads. Namespace admins are in `namespace-manager` (configuration) and `namespace-overseer` (other users' sessions). Plugins contribute `AccessRule`s, `GroupProvider`s and `AccessAuditListener`s (the base of an audit trail) or replace the policy. New settings `access.admin-writes-foreign-sessions`, `access.open-default-namespace-overseers`, `access.installation-admins`, and in Spring `mindconnect.access.token-groups-claim` for the groups of the caller's token, which a queued turn keeps as at its submission; vector store templates and indexes need `MANAGE` on the namespace to change. Lists of sessions and agents are filtered in the store's query (SQL on Postgres) by the policy's `AccessFilter`; a rule says what it allows with `narrow`. See [Permissions: who may do what](https://mindconnect-ai.github.io/mindconnect/agents/permissions).
+- **admin:** **an agent's tools are chosen in the chat's tool picker.** The
+  agent's Tools tab has **Choose tools**: every tool the registry offers, by
+  group, each Off, On or Search, saved with every click. On binds the tool,
+  Search binds it deferred, Off removes it; switching On ↔ Search keeps the
+  binding's own name, overrides and approval. **Add Tool** is now **Add
+  custom tool…**, for binding a tool under a name of its own.
+  The tab's count follows a change in place (picker, delete).
+- **agents:** **`ManagementRuntimeBuilderCustomizer`** in the session starter: a
+  bean that calls `preferPlugin` or `without` on the starter's builder before
+  it installs the runtime, for what `Plugin` beans cannot decide — which of two
+  plugins of one name is installed, which of the installation's own is left out.
+- **agents:** **browser smoke tests of the chat.** `mc-agent-browser-tests` opens the chat of the
+  admin UI app, running on the scripted model, in headless Chromium and checks what only shows when
+  the page draws: approval cards, the running tool and typing bubble, Stop, a reload mid-turn,
+  background sub-agents, the round cap, the changed-agent hint. Opt-in with `-Pbrowser-tests`.
+- **agents:** **the calendar tools set reminders.** `calendar_create` and
+  `calendar_update` take `reminders`, minutes before the start (`[10, 60]`):
+  left out, a new entry gets the calendar's default and a changed one keeps
+  its own; `[]` means none. `calendar_read` and `calendar_events` show an
+  entry's reminders. CalDAV writes each as a `VALARM` and reads them back; an
+  update that names reminders replaces the appointment's alarms. What a
+  calendar can keep is the store's new `CalendarStore.reminders()`
+  (`ReminderSupport`): too many or too far ahead is refused before anything is
+  written, extras a one-reminder calendar cannot keep are dropped and named in
+  the result, and a store that takes none — the default for a store that does
+  not override it — gets its entry without them and a result that says so.
+  `EventDraft` and `CalendarEvent` carry the new `reminders` component; their
+  old constructors remain. The CalDAV reader also no longer takes an alarm's
+  `DESCRIPTION`, `ATTENDEE` or `DURATION` for the appointment's own notes,
+  attendees or length.
+- **admin UI:** **Whether a tool's account still works is shown where it matters.** The tool picker's group headings carry a chip per account (✓, expired, error, not connected, with a link to the profile's Connections tab), tried out once the picker is open; the chat shows a badge over the composer when its agent's tools lack a usable account. A tool that is refused the sign-in mid-call marks its connection (`ToolConnection.reject`).
+- **agents:** **agents remember the user across chats.** Three new tools —
+  `memory_write`, `memory_read`, `memory_delete` — keep small entries per
+  user and namespace: who the user is, how they want things done, ongoing
+  projects, where to find things. An agent with a memory tool sees the list
+  of entries in its system prompt every round and reads an entry in full on
+  demand; `memory_write` makes the memory read-write, `memory_read` alone
+  read-only, and an agent without either sees nothing of it. New
+  installations get all three on `default-chat`; on an existing one, add
+  them to the agent in the admin UI. Stored in `mc_user_memory` with
+  Postgres persistence, as Markdown files under
+  `<data>/<namespace>/memory/<user>/` with file persistence.
+- **agents:** **typed settings choose where each store keeps its data.** A record with `@SettingPrefix`
+  is read with `SettingService` and given in code with `setting(record)` on the runtime builders.
+  `persistence.kind` (formerly `persistence`, still read) moves every store, and `persistence.<store>.kind`
+  moves one, e.g. `persistence.llm-traces.kind=postgres`. Named data sources (`datasource.<name>.url`,
+  module `mc-jdbc-plugin`) are also new, with `postgres.*` still read for the default. Store plugins are
+  found through `ServiceLoader`. `store(...)` is gone from the builders: use `setting(PersistenceSetting.of(...))`.
+- **agents:** **one embedding index for everything with text — files, mail, calendar events, todos.**
+  `EmbeddingIndex` (in `mc-vector-store-api`) keeps embedded chunks by entity
+  (`type`, `source`, `container`, `id`) and embedding model, with the owner and
+  a version beside them, so an entity is embedded once and only again when its
+  version changes. A search either names the entities — a data pool's or a chat
+  session's files — or narrows down by type, owner, source and container
+  ("Alice's mail in `INBOX`"), and always filters first, then ranks only those
+  chunks by cosine similarity: a small selection in a large table still gets
+  its full `topK`, and nothing outside it comes back. `relocate` moves an
+  entity's entries when a mail changes folder, without embedding it again.
+  `PgEmbeddingIndex` keeps every namespace's entries in the one table
+  `mc_embedding`, created on first use, with exact ranking instead of an HNSW
+  index and per-entity locking for concurrent re-indexing;
+  `MemoryEmbeddingIndex` does the same on the heap. The vector stores keep
+  their chunks in it (see *Changed*).
+- **agents:** **an extension can own a REST API under `/api/<id>/`.** Next to
+  its screens under `/admin/<id>/` and `/ext/<id>/`, a manifest may now name
+  routes under `/api/<id>/**`. They are reached with an API token like the
+  shipped API, gated by the route's `roles` for plain users of the namespace,
+  and answered 404 where the extension is off; the host never wraps them in the
+  admin layout or hands a browser the SPA shell there. A route under the shared
+  `/api/` space (such as `/api/jobs/**`) is still reported and ignored, so
+  extensions that declared one should move their API to `/api/<id>/`.
+- **agents:** **every namespace gets the bundled agents, skills, workflows and
+  LLM configs, and an extension's content wherever the extension is on — not
+  only the start-up namespace.** Until now `initial-data/**` was imported into
+  `mindconnect.namespace` (`local`) alone, so a namespace like a brand's or a
+  personal one never saw, say, the agents an extension added later, unless an
+  admin applied each one on Install → Initial data updates. Now a namespace gets them
+  the first time it is used after a start (the first request, from an admin
+  or a plain user, or the first task there). Only what the namespace never
+  had is installed: a record that is there is never overwritten (a differing
+  one stays a CHANGED migration), and one an admin deleted does not come back
+  — each namespace remembers what it got
+  (`<namespace>/system/installed-seeds.json`, table `mc_installed_seed`), and
+  Initial data updates lists it as NEW to bring it back, skills included now. What an
+  extension's manifest names under `contributes.content` is installed only
+  where the extension is on; switching it on installs it right away. The
+  first start records what each namespace has; a bundled record a namespace
+  lacks at that moment is installed once. The demo's `dungeon-master` is no
+  longer put into `local` while the demo is off.
+- **agents:** **LLM configs can carry token prices, per model and validity
+  period.** The admin UI's LLM config screen has a **Pricing** section under
+  each concrete config: periods with a *model*, a *valid from* (inclusive) and
+  an optional *valid to* (exclusive), a currency (`USD` by default) and rates
+  per million input, output and cached-input tokens. A price applies only to
+  calls the config served with that model — a config's model changes over time
+  (an edit, a `${OPENAI_MODEL:…}` placeholder), and a call is never priced with
+  another model's rate — so one config carries prices for several models, shown
+  grouped by model. The dialog prefills the model the config serves now,
+  placeholders resolved as the server resolves them; the model matches
+  ignoring case. Periods of one config and model may not overlap, and an alias
+  has none of its own — it shows *Priced by &lt;target&gt;*. Prices are a new
+  entity next to the configs (`LlmPriceRepository`, file, in-memory and
+  Postgres adapters, table `mc_llm_price` with `config_name` and `model`
+  columns); `LlmConfig` is unchanged. A renamed config takes its prices along,
+  a deleted one removes them. `priceAt(configName, model, instant)` and
+  `LlmPrice.cost(...)` are there for usage reports to price calls with the rate
+  of their model and day.
+- **agents:** **Agents read mail attachments.** `mail_read` lists each attachment with its id, type and size, on every kind of mailbox; `mail_attachment_read` gives an attachment's text (documents through the `DocumentTextReader`s `web_read` uses), and `mail_attachment_fetch` puts the file into the session's working directory for the document tools.
+- **agents:** **`mail_draft` writes a mail without sending it, and mails take attachments.** `mail_draft` takes the parameters of `mail_send` and puts the message into the mailbox's drafts folder, flagged `\Draft` and read; with `id` it replaces that draft whole, names the replaced draft's subject and answers the new id. Both tools take `attachments`: files from the session's working directory, at most 20 MB together. `mail_read` shows cc (`MailMessage.cc`). `mail_draft` asks first like the other mail changes, and the default chat agent has it. `MailStore.saveDraft` is new: IMAP keeps drafts, another store refuses until it implements it.
+- **agents:** **MCP servers get an Access button in the Admin UI.** Each row of
+  **MCP Servers** opens the same access dialog as tools and vector stores, so a
+  server's tools can be restricted to groups and people without the REST API. See
+  [Groups and grants](https://mindconnect-ai.github.io/mindconnect/agents/permissions#groups-and-grants).
+- **workflow:** **MiniScript has a restricted mode, `MiniScriptEngineFactory.restricted()`.**
+  Its engines call methods only through the public API of strings, numbers,
+  booleans, lists, sets and maps, and never `getClass` — the unrestricted
+  engine reaches any class through reflection. Use it for scripts nobody vetted.
+- **admin UI:** **A signed-in connection (Google, Microsoft) can be renewed in place.** "Reconnect" on its row signs in again and writes the new token into the same connection, so its key, name and the tools bound to it stay; a different account than the one recorded is refused.
+- **agents:** **mail views and the mail index can live in Postgres.**
+  `PgViewStore` keeps a person's mail views as one row per view in
+  `mc_mail_view`, where the file store kept one JSON document per person —
+  two tools adding to two lists at once no longer fail with "Could not write
+  the mail views" or lose one of the lists. Given the file store as its import
+  source, it copies a person's views from
+  `<dataDir>/<namespace>/mail-views/<user>.json` the first time it sees them
+  and leaves the file in place. `PgMailIndexStore` keeps the index as a row
+  per mail: `mc_mail_window` holds each folder window (total, when it was
+  synced), `mc_mail_head` one row per message head in it, written together in
+  one transaction; a head that leaves the window leaves the table. Each head
+  row has an `embedding vector` column prepared for a semantic search over
+  mail — nothing fills it yet, and saving a head never touches it. Without
+  pgvector in the database the column is left out, with one warning at start,
+  and added on the first start that finds the extension. The index is a cache
+  and is not imported from the files; it fills again. Both stores take the
+  namespace per call, so one bean serves every namespace, and create their
+  tables with `initSchema()`. The host chooses the store — the file adapters
+  are unchanged.
+- **agents:** **on Postgres, MCP servers are kept in the database too.** With
+  `mindconnect.persistence=postgres` the in-process MCP gateway kept its
+  registrations and its discovered tools in files
+  (`<namespace>/system/mcp-servers/`, `system/mcp-schema-cache/`) while
+  everything else lived in tables. They are now rows of `mc_mcp_server` and
+  `mc_mcp_schema_cache`, per namespace, holding the same JSON the files did
+  (new module `mc-mcp-gateway-pg`, wired by the Postgres starter). Nothing to
+  do on upgrade: the first time a namespace is used, its registration files
+  are imported — once, remembered in `mc_mcp_server_import`, so a server
+  deleted afterwards stays deleted — and the files are left in place. The
+  discovery cache is not imported; each server is asked for its tools once
+  more. File persistence is unchanged.
+- **agents:** **on `mindconnect.persistence=postgres` the configured registries
+  live in Postgres.** `PgRegistrySourceRepository` (new module
+  `mc-agent-registry-pg`, pulled in by `mc-agent-starter-postgres`) keeps one
+  row per registry in `mc_registry_source`, keyed by `(namespace, id)` and
+  routed per namespace like the other stores, so the registry no longer opens
+  the file store and no longer takes its partition lock. A namespace that has
+  no row yet imports its `system/registries/*.json` once on first use; the
+  files are left where they are. The shipped registries and
+  `mindconnect.registry.default-source` are seeded into each namespace on its
+  first use. File persistence is unchanged.
+- **agents:** **Under Postgres persistence the vector stores keep nothing in
+  files.** Their templates, instances and members are rows
+  (`mc_vector_store_template`, `mc_vector_store_instance`,
+  `mc_vector_store_member`), filled once per namespace from
+  `vector-stores/templates` and `vector-stores/instances`, and their chunks are
+  in the table `mc_embedding` of the application's own database, without a
+  `mindconnect.vector-store.url`. A database without pgvector — the plain
+  `postgres:16-alpine` image — keeps the index in files, with one warning at
+  start naming the fix: pgvector built into the image (an Alpine build for an
+  Alpine data directory).
+- **workflow:** **moving to `mindconnect.persistence=postgres` keeps the workflows
+  kept in files.** On Postgres, workflow definitions and suspended runs live in
+  the `mc_workflow` and `mc_workflow_instance` tables — but what an installation
+  had saved under `<data dir>/<namespace>/workflows` on file persistence stayed
+  there, and the workflow list started out empty after the switch. The first
+  time a namespace is used on Postgres, its definitions and runs are now
+  imported from those files, when the tables have nothing for it yet. It
+  happens once per namespace (recorded in `mc_workflow_import`), so a workflow
+  or run deleted later does not come back on the next start; the files are
+  left in place, and switching back to file persistence finds them as they were.
+  The agent runtime, the admin UI and the standalone workflow admin all import.
+- **agents:** **`mc-agent-postgres-bundle`: every store in Postgres with one dependency, without
+  Spring.** It brings each area's `-pg` module, `mc-jdbc-plugin` and the driver; `mc-agent-starter-postgres` now builds on it.
+- **agents:** **a project can keep its own workflows in `.mindconnect/workflows/*.yaml`.**
+  Next to `.mindconnect/agents` and `.mindconnect/skills`, a short YAML format
+  (`tool`, `agent`, `code`, `set`, `if`, `foreach`, `block`) defines workflows
+  the agent runs with the new `run_workflow` tool, offered in a session that works in
+  the project. A project workflow only reaches the
+  calling agent's own tools and agents (none that would ask for an approval), runs
+  its code in the `code_execute` sandbox rather than in the server, and
+  evaluates expressions with a restricted MiniScript.
+- **agents (session):** **A session held as a handle.** `SessionRuntime.openSession(spec)` and `openExistingSession(sessionId)` hand out a `SessionHandle` that works in its session without naming it: `ask(question)` with an optional answer type and answerer, `run`, `submit`, `resume(answers)`, `steer`, `cancel`, `listen`, `fork()`; closing the runtime closes it. `SessionTurnRequest` and `TurnRequest` are made with `of(parts)` or `text(…)` and `withFiles`, `withAnswerType` and `withMetadata`.
+- **agents (management):** **`ManagementRuntime` acts for the scope bound on the calling thread** (`LocalManagementRuntime.in(scope)` gives one for a fixed scope): `agentManagement()`, `sessionManagement()`, `ownToolService()`, `openSession(spec)`, `openSession(agentName)`, `openExistingSession(sessionId)` and `listen(listener)`. Its sessions come as a `ManagedSessionHandle` that adds `fork()`, `rename`, `useAgent`, `attachFile`, `detachFile` and `delete()`.
+- **agents:** **A runtime is a container; what it hands out is the API.** `SessionRuntime` hands out a `SessionHandle` on one session and, for work by id, the `SessionService` (open, find and read sessions, hear them) and the `TurnService` (run, answer, steer and cancel turns), and closes them; `ManagementRuntime` stands on its own and acts for the namespace and user bound on the calling thread. A method named `get…` yields what it names, `find…` answers an `Optional`. See [Containers and services](https://mindconnect-ai.github.io/mindconnect/agents/architecture#containers-and-services).
+- **agents:** **A turn's messages are read without the rest of the session.** `SessionMessageRepository.findByTurn` is new (a store of one's own implements it); Postgres adds an index on the turn, and the file store names each message file by its turn too (`<place>_<id>@<turn>.json`), renaming older files once when a session is first opened. An `Interruption` carries when it was asked (`requestedAt`).
+- **agents (REST):** `GET /api/sessions/{id}/stream?deltas=false` leaves out the `token` and `thinking` frames, for a client that shows whole steps; a turn's `done` frame carries its answer as `text` on every stream, with deltas or without.
+- **agents:** **a model that costs nothing, for testing a running server.** The new
+  `mc-agent-starter-scripted-model` offers the LLM provider `scripted`, whose answers the user
+  message scripts (tool calls, sub-agents, streamed or held answers, provider errors); it is in no
+  distribution and off unless `mindconnect.llm.scripted.enabled=true`. A provider of an
+  application's own — an `LlmModelProvider` and an `LlmModelBundle` bean — may now be named by a
+  config under `mindconnect.llm.configs`.
+- **common:** `mc-jdbc` has `SqlCondition`, a `WHERE` condition with its parameters put together from `in`, `notLike` (`*` patterns), `or` and `and`; `AccessFilterSql` (`mc-access-sql`) answers with one.
+- **chat:** While a turn runs, Send says the message into it (Alt+Enter or "Send after this turn" queues it instead), what still waits is listed above the composer to take back, and "Branch off" in the composer — with or without a running turn — opens a child chat listed under its parent.
+- **agents (REST):** `POST /api/sessions/{id}/steer`, `GET`/`DELETE …/waiting-messages`, `POST …/fork-as-child`.
+- **agents:** **Text is chunked by tokens of the runtime's tokenizer:** `TextChunker` with `DefaultChunker.of(counter)` (`withMaxTokens`, `withOverlapTokens`, default 800/400, overlap half the maximum unless set) cuts at paragraphs, sentences (`。！？` too), lines and words, never inside a character; `vector_ingest_file` counts with the runtime's `TokenCounter` (JTokkit where `mc-agent-plugin-jtokkit` is installed) instead of four characters a token, and embeds a file — a stored one too — again when the chunker changes.
+- **tools:** **mail and calendar tools can hand out links that open an item.**
+  A host with a mail or calendar screen provides a `MailLink` or `EventLink`
+  in the tool environment (a Spring bean is enough); every message or
+  appointment `mail_list`, `mail_read`, `calendar_events` and `calendar_read`
+  name then carries a `link:` line, and the list tools tell the model to link
+  an item it mentions with exactly that link. Without one nothing changes.
+- **agents:** **users see and delete what agents remember about them, and an
+  agent can keep a memory of its own.** The profile has a new **Memory** tab
+  listing the signed-in user's entries — the memory their agents share and
+  each agent's own — with the entry in full and a delete per row; admins get
+  **Data → Memory** (`/admin/memories`) with every user's entries in the
+  namespace, filterable by user and by memory, and an agent's page gets a
+  **Memory** tab with what that agent keeps about its users. `GET /api/memories`, `GET` and `DELETE
+  /api/memories/{name}` (`?agent=` for an agent's own) read and delete the
+  caller's own entries; the route is open to every member of the namespace.
+  A memory tool's binding takes the setting `scope`: `user` (the default, as
+  before) for the shared memory, `agent` for what only this agent keeps about
+  the user — a secretary's, say — or `both`, where the model says with each
+  write which one. Agent entries live under `<user>/agents/<agentId>/` (files)
+  or with the key `<user>/@<agentId>/<name>` (Postgres); existing entries stay
+  shared.
+- **agents:** **every user has a time zone, and the agents' tools and prompt
+  use it instead of the server's.** On a server running in UTC, a train at
+  16:16 in Zurich that an agent put into the calendar as `2026-09-25T16:16`
+  was stored as 16:16 UTC and showed up at 18:16. Now a time without an
+  offset — in `calendar_create`, `calendar_update`, `calendar_events`,
+  `mail_list` — is read in the calling user's zone, asked on every call, and
+  the times the tools show, `get_current_datetime` and the prompt's
+  `current_date`/`current_time` are in it too. The system prompt ends with a
+  `## Date and time` section — *Today is Thursday, 24 September 2026 (Europe/Zurich, UTC+02:00)* — that says so. A user's zone is what their
+  browser reports the first time it is seen (stored once, never over a
+  choice), changeable under **Account → Time zone** on the profile page;
+  until then `mindconnect.time-zone` (`MC_TIME_ZONE`) applies, else the JVM's
+  zone. Tools reach it through the new `UserTimeZone` port in
+  `mc-agent-tool-api` (`UserTimeZone.of(env).zoneOf(scope.userId())`); an
+  embedding without users of its own gets the JVM's zone. The container's
+  `TZ` no longer has to be set to the users' zone.
+- **voice:** **a voice conversation can answer approvals and questions.** With
+  `voice.answerQuestionByVoice.enabled` in an agent's metadata, a turn that waits for a tool
+  approval or a question to the user asks it aloud, takes the next utterance as the answer
+  (yes and no by fixed words, no model) and speaks how the turn goes on. Off by default.
+  Protocol: new server frame `answered`; `incomplete` carries `answerByVoice`.
+- **llm:** **AssemblyAI as a speech-to-text provider.** A config of the new provider
+  `ASSEMBLYAI` transcribes through AssemblyAI's pre-recorded API (module
+  `mc-llm-model-assemblyai`), with language and confidence, so the voice
+  conversation's discarding of unsure transcripts works with it too. A fresh
+  installation is seeded with `assemblyai-speech-to-text` (`ASSEMBLYAI_API_KEY`);
+  the voice conversation keeps `speech-to-text` until it is pointed there.
+  The model `universal-3-6-pro` goes through AssemblyAI's Sync STT API instead,
+  one call per utterance; `assemblyai-voice-speech-to-text` is seeded with it for
+  voice conversations.
+  AssemblyAI also speaks: `assemblyai-text-to-speech` (`assemblyai-tts-1-1`, MP3)
+  can be named per agent or as the voice conversation's `text-to-speech`.
+- **agents:** **the server log tells what the browser did with a voice conversation's speech.** The page reports on the voice socket (`client_event`) whether each sentence played, was dropped or failed to play, and when the microphone or the page stopped; each turn's log line counts it. A voice the browser refuses to play is no longer swallowed: the page says so. [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice)
+- **agents:** **a voice demo in plain Java.** `mc-agent-voice-demo` connects a
+  microphone and a speaker to `/api/voice` with nothing but the JDK: push to
+  talk, the streamed answer printed, each sentence played. The JDK cannot play
+  MP3, so set `response_format: wav` on the `text-to-speech` config. The voice
+  page gains a section on connecting a microphone from Java and from the browser.
+- **agents:** **an agent can greet in a voice conversation.** A text under `voice.greeting` in its metadata, or in the **Greeting** field of the agent form's Voice section, is spoken when a conversation opens, without a model call or a turn; talking over it stops it. [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice#greeting)
+- **agents:** **spoken conversations with an agent over a WebSocket.** The new
+  module `mc-agent-starter-voice` adds `/api/voice` to a server that depends on it
+  (the admin UI app does): audio in, the transcript, the agent's answer as
+  tokens and spoken back sentence by sentence, in the frames of the REST chat
+  stream (`token`, `done`, `incomplete`). The handshake is authenticated like
+  any `/api` call and the turn runs as the caller, under the access policy;
+  unlike a REST turn, the voice turn is cancelled when the client hangs up.
+  Spoken output comes from the new LLM config type `TEXT_TO_SPEECH`
+  through `LlmSpeechGateway` (OpenAI-compatible `/v1/audio/speech`), seeded as
+  `text-to-speech`; its Model dropdown lists the provider's speech models and
+  its Test button in the admin UI speaks a text. The chat composer gets a
+  **Voice conversation** button: a hands-free spoken back-and-forth in the
+  open chat, over the same endpoint at `/chat/voice` (`mindconnect.voice.browser-path`) with the login
+  session, same-origin only. See
+  [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice).
+- **agents:** **an agent can name its own speech-to-text and text-to-speech configs.** Under `voice.speechToText` and `voice.textToSpeech` in its metadata, or in the new **Voice** section of the admin UI's agent form; the voice conversation and the chat's dictation use them, and what an agent leaves out, or names but no longer exists, is the installation's default as before. [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice#per-agent)
+- **agents:** **a voice turn is marked as one.** The user message of a turn a voice conversation
+  starts carries `inputMode: "voice"` and `spokenLanguage` in its metadata
+  (`VoiceTurnMetadata`), so a hook can tell voice turns apart wherever the turn runs.
+- **admin-ui:** **three VS Code themes in the theme picker.** *VS Code Dark*,
+  *VS Code Light* and *VS Code High Contrast* give the Admin UI the editor's
+  Dark Modern, Light Modern and High Contrast look — and its density: 13px
+  throughout, 26px buttons and fields, a 36px header, quiet text-style
+  *Delete* buttons instead of red blocks. The themes read VS Code's own colour
+  variables (`--vscode-*`), so the Admin UI embedded in the VS Code extension
+  can follow whatever theme the editor wears. Set one as the installation's
+  default with `mindconnect.branding.theme: vscode-dark`.
+
+### Changed
+
+- **Upgrade — MCP servers that run on the host stay off unless allowed:** `mindconnect.mcp.allow-process` and `mindconnect.mcp.allow-docker` default to `false` on every path, with sign-in or without (the Spring apps used to turn both on while `auth.enabled` was false). Who starts `process` or `docker` servers sets `mindconnect.mcp.allow-process=true` / `mindconnect.mcp.allow-docker=true` (`MINDCONNECT_MCP_ALLOW_PROCESS`, `MINDCONNECT_MCP_ALLOW_DOCKER`).
+- **Upgrade — the REST API answers browsers of its own origin only:** `mindconnect.cors.allowed-origins` defaults to empty (was `*`); `GET /api/version` still answers every origin. A browser client on another origin needs its origin listed: `mindconnect.cors.allowed-origins=https://a.example,https://b.example` (`MINDCONNECT_CORS_ALLOWED_ORIGINS`). The Admin UI app no longer logs Spring Security at `DEBUG`/`TRACE`.
+- **Upgrade — renamed tools and parameters**, migrated in stored agents, sessions, skills, workflows, tool settings, user tools and grants (`tools-and-parameters-renamed`); a session's earlier messages keep the old names, and the tools still accept the former parameter names. Rename them yourself in `mindconnect.tools.disabled`, agent and skill files on disk and your own code: `read_document` → `document_read`, `read_document_section` → `document_section_read`, `grep_document` → `document_grep`; parameters `createLinkList` → `create_link_list` (`web_read`, `web_read_browser`), `max_results` → `limit` (`web_search`), `top_k` → `limit` (`vector_search`), `context_lines` → `context` and `case_sensitive` → `ignore_case` (`document_grep`, default `true`). `document_read` needs only `path` (from the first page on without a range), `mail_read` requires `id`.
+- **Upgrade — action needed.** Read [Migrating from 0.8.4](https://mindconnect-ai.github.io/mindconnect/agents/migration-from-0.8.4) first; the entries below say in short what needs a decision or a change.
+- **Upgrade — only listed people create namespaces.** Set `MC_NAMESPACE_CREATORS=*` (`mindconnect.access.namespace-creators`) to keep self-service, or list the user ids or addresses that may; unset, only the installation's admins (`access.installation-admins`) create one in the Admin UI.
+- **Upgrade — a `${VAR}` in a config written in the Admin UI reads only allowed server variables:** the seed names by default. Others go in `MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES` (comma-separated, `*` for all), or as a namespace variable.
+- **Upgrade — users add only tools the namespace allows:** a tool a user added that does not only read (`mail_send`, `bash`, an MCP tool …) stays out of their chats until an admin ticks **Users may add** in its settings.
+- **Upgrade — on a server, a tool's `baseDir` lies inside the namespace's directory:** one elsewhere is ignored with a warning; move the files to `<data.base-dir>/<namespace>/` or set `MC_TOOLS_NAMESPACE_CONFINED=false`.
+- **Upgrade — tools that change things, and every MCP tool, ask for approval by default.** Where no permission rule covers them, `bash`, `file_write`, `file_edit`, `document_write`, `process_kill`, `code_execute`, the mail tools that send, move, delete or mark, `mail_attachment_fetch`, the calendar tools that create, update or delete, `vector_upsert`, `vector_ingest_file`, `vector_delete_file`, every workflow tool and every MCP tool pause the turn for an approval. The old behaviour: `mindconnect.agent.tools.permission-mode=ALLOW` (`MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE`, `permissionMode(PermissionMode.ALLOW)` on a builder); narrower, `PermissionRule.allow("bash")` or `permissions.allow` in a settings file. Values: `DEFAULT`, `ALLOW`, `ASK`, `DENY`.
+- **Upgrade — of the permission rules that cover a tool the strongest holds:** deny, then ask, then allow — whatever their order or source. A settings file's `allow` no longer beats a `deny` or `ask` given in code.
+- **Upgrade — default model:** the seeded `openai-default` config (and through `agent-default` every bundled agent) uses `${OPENAI_MODEL:gpt-6-luna}`, was `gpt-5.4-mini`.
+- **Upgrade — REST and SSE:** `/api/agents` answers with the stored agent (`{id, definition: {name, instructions, modelSettings, tools, …}, …}`), `/api/sessions` with `{id, userId, parentId, agentId, title, type, status, workingDirectory, additionalDirectories, createdAt, turnId, turnStatus, …}`, and `/api/sessions/{id}/messages` (was `/history`) with `sequence`, `sentAt` and the typed `message`. A session's `status` is `idle`, `busy`, `needs_approval` or `needs_input`. `GET /api/users/{id}/stream` sends `session_started`, `session_titled`, `session_status`, `session_deleted` (no turn or approval frames, no `seq`/`afterSeq`). The chat stream ends a cancelled turn with `done` (`status` `cancelled`) instead of `error`, and `GET /api/sessions/{id}/stream` closes a cancelled turn with that `done` frame and a failed one with an `error` frame, so a second client learns that the turn is over. Lists come as `{data, hasMore}`, errors as `{error, code}` with a lower-case `code`, and every enum value is lower snake case and only so read (a message's `type` `user`). `POST …/chat` and `POST …/steer` take only JSON; `PATCH /api/llm-configs/{id}` changes a config. Frame keys `status`, `incompleteReason`, `durationMillis`, `sequence` and `?lastSequence=` replace `verdict`, `reason`, `durationMs`, `seq` and `?afterSeq=`; frames leave out null fields. Stored data is unchanged. New frame: `steered`; approvals: see the interruptions below. Details: the protocol entry under Changed.
+- **Upgrade — clients ask `GET /api/version` first:** open without sign-in, it answers `{version, api}`; `api` is `2` and rises only when the REST or SSE API breaks (`ApiVersion.API`); a server without the endpoint (0.8.4 and earlier) speaks `1`.
+- **Upgrade — renamed setting keys**, the old key and its old values still read in 0.9.0 with one warning at start: `mindconnect.task-queue.store` → `mindconnect.task-queue.persistence` (`jdbc` → `postgres`, new `file`), `mindconnect.file-store.backend` → `mindconnect.file-store.persistence` (`filesystem` → `file`). Not read any more: `mindconnect.persistence` → `mindconnect.persistence.kind`, `mindconnect.postgres.*` → `mindconnect.datasource.*`, `mindconnect.vector-store.backend` → `mindconnect.persistence.vector-store.kind` (`postgres`, `file`, `memory`; unset follows `mindconnect.persistence.kind`). Every store choice has the values `memory`, `file` or `postgres`; the file store and the vector store follow the persistence as before, the task queue does not and stays in memory unless set. A value no store exists for is refused at start.
+- **Upgrade — finished turns leave the task queue after an hour.** `mindconnect.task-queue.retention` now defaults to `1h` for the queue in memory, on files and in Postgres (unset kept the records forever); `0` keeps them. The Admin UI's task monitor shows finished turns for that hour; their messages stay with the session.
+- **Upgrade — deleting a session cancels its unfinished turns** (a turn waiting for an approval without a time limit would otherwise wait for good), with their tool calls and sub-agents, and forgets the session's line of turns.
+- **Upgrade — data migrations run once per namespace at first use:** 12 of them, listed on [Migrations](https://mindconnect-ai.github.io/mindconnect/agents/persistence/migrations); logged in `mc_migration` or `system/migrations/`, switched off with `mindconnect.migrations.enabled`. Stored secrets are rewritten as `enc:v2` (see *Security*): **back up the data directory or database before the first start.**
+- **Upgrade — the Spring CLI keeps its data in `~/.mindconnect/data`** (`$MC_HOME/data`) as user `local`, shared with `mc`. Data under the old default `./data` (user `mcuser`) is not moved; start with `--mindconnect.data.base-dir=./data --mindconnect.user.id=mcuser` to use it.
+- **Upgrade — Spring dependencies:** `mc-agent-starter-session` replaces `mc-agent-starter-runtime` and no longer brings Postgres, Pebble or JTokkit: add `mc-agent-starter-postgres` for `mindconnect.persistence.kind=postgres` or the Postgres task queue, or take `mc-agent-starter-bundle`. The registry, extensions, MCP gateway and virtual environment have starters of their own (`mc-agent-starter-registry`, `-extension`, `-mcp`, `-virtual-env`). An own `ObjectMapper` bean becomes a `JsonMapperCustomizer` bean.
+- **Upgrade — extensions and tool factories are rebuilt:** an extension contributes a `Plugin` (`META-INF/services/ai.mindconnect.plugin.Plugin`) instead of a `RuntimeFeature`; `ToolFactory` and `MultiToolProvider` are one `ai.mindconnect.agent.tool.port.out.ToolProvider` (`mc-agent-tool-api`) with `toolNames()` and `create(ToolRequest)`; a plugin tool implements the loop's `Tool`. `ToolCallScope` (now `ai.mindconnect.agent.tool.domain`) says absence with `Optional` and directories with `Path`; a tool reads the user's time zone through `UserTimeZone`. `UserToolService` is an interface in `mc-user-api` with `getUserTools(UserId)` (was `of`), on `ManagementRuntime.userToolService()`, and a tool is added or changed with `NewUserTool.of(name)` and `UserToolChange.of(tool)`.
+- **Upgrade — chunking API:** the static `DefaultChunker.chunk(text[, maxTokens, overlapTokens])` is `DefaultChunker.of(counter).withMaxTokens(…).withOverlapTokens(…).chunk(text)`, with `TokenCounter.ESTIMATE` for the count 0.8.4 used; the static `DirectIngestion.ingest(…)` is called on `DirectIngestion.of(chunker)`. A file is embedded once: a later ingest skips it unless the file or the chunker changed (0.8.4 embedded it at every ingest).
+- **workflow:** `WorkflowMutator.StepLocation.container()` is `siblings()`.
+- **Upgrade — sessions are reached as the access policy says.** A user lists, finds and changes only their own sessions; another user's session is not found. A namespace admin also finds, reads and deletes the other users' sessions of that namespace, but a turn, steer, cancel or rename in them throws `AccessDeniedException` unless `access.admin-writes-foreign-sessions=true`. A scope without a user is nobody and may do nothing; the system is `Scope.system(namespace)`.
+- **Upgrade — the access policy also guards agents, tools, MCP servers, stores and skills.** A user creates, changes and deletes agents only as a `namespace-manager` (a namespace admin, every user of the open default namespace, everyone without a namespace service) and opens a session only on an agent they may `USE`. The REST endpoints that change a session (chat, steer, cancel, compress, files, …) ask for `WRITE`: an overseer who may read another user's session gets 403 there, and on `DELETE` only as overseer. The vector stores answer as the policy says wherever they are reached: a store the caller may not read is not found (404), searching needs `USE`, writing `WRITE`, creating or deleting a store `MANAGE` — also through the knowledge tools, which no longer create a knowledge base for a user who is no manager. Registering an MCP server that runs on the host (`PROCESS`, `DOCKER`) needs `access.installation-admins` (`mindconnect.access.installation-admins`) while sign-in is on; with sign-in off the dev user is the installation admin.
+- **Upgrade — code that acts for the whole namespace runs as the system:** the services check access for the scope's user, so use `ScopeSupplier.runAsSystem(…)`/`callAsSystem(…)` or `runIn(Scope.system(namespace), …)`. `ScopeSupplier.fixed(…)` is gone: `ScopeSupplier.withHome(…)`, `local()` or `strict()`. `LocalMcpRegistryAdmin` takes a `Supplier<Optional<AccessGuard>>` and a `Supplier<Optional<AccessGrantFollower>>`; the static `SessionOwnership.owns` is gone (`new SessionOwnership(runtime)`); `VectorStoreAccess` is gone.
+- **Upgrade — stores:** `ai.mindconnect.filerepo.Documents` is `DocumentDirectory` with `findById`, `save` (was `put`), `deleteById` and `insert` answering `false` when the document exists (was `create` throwing the removed `DocumentExistsException`). Renamed: `PreferenceRepository.findByUserIdAndScope`/`deleteByUserIdAndScope`, `ConnectionService.getConnections`.
+- **Upgrade — small API changes:** `Page` counts from 0 (`Page.of`, `hasPrev`); `FrontMatter.listOf` and `Parsed.list` answer `Optional<List<String>>`; `AgentApiController` serves the agents (`getAgents`), `SessionApiController` the sessions (`getSessions`, `getMessages`, `submit`, `submitWithParts`); the REST paths are unchanged.
+- **Upgrade — common packages:** `ai.mindconnect.common.util` is split: `AtomicFiles` in `common.file`, `SecretCipher` (was `util.encryption.EncryptionHelper`) in `common.crypto`, `McEnv` in `common.env`. `mc-webscraper` lives under `taskqueue/` (same artifact and package).
+- **Upgrade — `ToolEnvironment` of a tool factory:** `get(Class)` → `find(Class)`, `getString(key)` → `findString(key)` (both `Optional`); `require(Class)` → `get(Class)`, `requireString(key)` → `getString(key)` (both throw). Rename `find`/`findString` first, then `require`, so no call changes meaning unnoticed; an own `ToolEnvironment` implements `find` and `findString`.
+- **Upgrade — an OAuth app registration shipped in a jar:** `OAuthProviderContribution` is `ai.mindconnect.credentials.port.out.OAuthProviderContribution` (`mc-credentials-api`); rename the file `META-INF/services/ai.mindconnect.credentials.oauth.OAuthProviderContribution` to `META-INF/services/ai.mindconnect.credentials.port.out.OAuthProviderContribution`, or the registration is no longer found.
+- **Upgrade — Spring: a tool no longer finds a plain bean of the context.** A bean a tool or plugin asks the runtime for (a `MailAccounts`, a `CalendarAccounts`, …) has to be listed: `new SpringServiceBeanPlugin("office-services", context, MailAccounts.class, CalendarAccounts.class)` as a `Plugin` bean. `HostServiceSource` is gone.
+- **agents, llm, conversation, filestore:** **Modules and packages follow the levels.** `agents/` is cut into `loop/`, `session/`, `management/`, `tools/` and `platform/` (Spring only under `platform/spring/`); `llm/`, `conversation/` and `filestore/` are areas of their own. API modules end in `-api` and use `ai.mindconnect.<area>.domain`, `.port.in`, `.port.out`; no `-core` module is left. The table of renamed artifacts, packages and ServiceLoader files is on the migration page; the ServiceLoader interfaces that moved are `ToolFactory` and `MultiToolProvider` (now one `ToolProvider`), `FileStoreBackend`, `MailProvider` and `CalendarProvider` (each now under `….port.out`).
+- **llm:** `LlmConfig.of(name, provider, model)` is the way to write a config in code (the rest defaults from the provider); the provider factories such as `LlmConfig.claude(…)` and `lmStudio(…)` are gone, and the package is `ai.mindconnect.llm.management.domain` (was `ai.mindconnect.llm.domain`). `LlmModelProvider` is an interface with `StandardLlmModelProvider` as ours. The gateway is `LlmChatGateway` (`mc-llm-gateway-api`), a provider connection an `LlmChatModel` (`mc-llm-model-api`, ours in `mc-llm-model-standard`). Stored configs are unchanged.
+- **conversation:** the message repository is the area `conversation/` (`mc-conversation-api`, `mc-conversation`, `mc-conversation-file`, `mc-conversation-pg`, package `ai.mindconnect.conversation`). A session keeps its messages in a repository of its own (`sessions/<id>/messages/` or `mc_session_message`).
+- **agents:** **Memory and tool results.** An agent's `memory` setting picks `compact` (default), `window`, `full` or `none`; the earlier `memoryConfig` kinds are read into them. A long tool result reaches the model a page at a time (30,000 characters, `maxResultChars` per agent or tool) and `fetch_tool_result` reads on; an old result is replaced by a note with its id (`toolResultPruning`: `when_full`, `after_turn`, `off`) instead of being summarised by a model. Summaries the earlier runtime wrote are not carried over.
+- **agents:** A chat keeps its stored agent as it was when the chat began; it says when the agent changed since, and goes on with it as a fork. What the chat changes — model, tools, prompt, sub-agents — is its own copy. Sub-agents nest up to `mindconnect.agent.sub-agents.max-depth` (default 5). Deleting a session keeps its directory unless `mindconnect.sessions.delete-directory` is `true`. Session titles and summaries use `mindconnect.agent.stateless.llm-config-name`, else the session's model.
+- **agents:** A session, a user and an agent have one id type each (`SessionId`, `UserId`, `AgentId` in `ai.mindconnect.agent`); `Namespace`, `Scope` and `ScopeSupplier` moved to `mc-agent-scope` (`ai.mindconnect.agent.scope`).
+- **cli:** The interactive Spring CLI answers approvals and `ask_user` questions of the whole session tree at the prompt (`y` once, `a` for the session, `n` to deny) and shows `thinking…`.
+- **agents:** **the access checks are a plugin**, `AccessPlugin` (`mc-namespace-access`), which `ManagementRuntimeBuilder` installs by default; a host built `.without(AccessPlugin.class)` checks nothing, as 0.8.4 did.
+- **admin UI:** **writes of LLM configs, prices, workflows and MCP servers are decided by the access policy
+  alone** (`MANAGE`): `GuardedRepositories` and `NamespaceWriteGuard` are gone, so an installation admin may
+  change them in a namespace they do not administer.
+- **admin and chat UI:** **every screen has one address, without `/api`.** `/admin/api/<x>/**` is `/admin/<x>/**` and `/chat/api/**` is `/chat/**`; the browser gets the app shell and the app the page from the same URL. The Migrations screen is **Install → Initial data updates** at `/admin/initial-data-updates`. In the chat a message is sent with `POST /chat/sessions/{id}/messages` (was `…/chat/stream`) and the folder dialog is under `…/directories` (was `…/dirs`). Dialogs close in the browser: the Admin UI's `…/dialog/close` and the chat's `close-dialog` endpoints are gone. `/index.html` and `/login.html` are no longer served (use `/` and `/login`). `/api/**` and `/v1/**` keep their paths.
+- **admin and chat UI:** **the screens are Spring-free `@UiEndpoint` services of mc-semantic-ui**, in `mc-agent-admin-ui-service` (`ai.mindconnect.agent.admin`) and `mc-agent-chat-ui-service` (`ai.mindconnect.agent.chat.ui`); what both share is in `mc-agent-ui-shared` (`ai.mindconnect.agent.ui.shared`: `FormBody`, `UiComponent`, `SessionOwnership`, `ChatHost`, was `ChatHostLinks`). `mc-agent-admin-ui-rest` and `mc-agent-chat-ui-rest` keep the Spring wiring; the Spring controllers and `AdminPage` are gone, a page returns the whole `UiPage`.
+- **admin and chat UI:** **`AdminUi` and `ChatUi` are the UI's only beans.** A host gets `AdminLayoutFactory` (`adminUi.shellAdminUi().adminLayoutFactory()`) or `NamespaceOnboarding` from `AdminUi` and adds its own screens with an `AdminEndpointContribution` bean; without Spring, `mountOn(UiRouter)` mounts them. Seeding and initial data updates are in `mc-agent-management-initialdata`; `ParamFormFields` moved to `mc-workflow-step-form`.
+- **agents:** the services behind the REST API moved, without Spring, to `mc-agent-api-service`
+  (`ai.mindconnect.agent.api.service`, was `ai.mindconnect.agentrest.service`): one `<X>ApiService` per
+  `<X>ApiController`. `FilesApiController` is `FileApiController`, `SessionFilesApiController`
+  `SessionFileApiController`. URLs and answers unchanged.
+- **agents:** **agent files are written in the form the store keeps** (`{id, definition: {name, instructions, modelSettings, maxRounds, tools, metadata}, group, icon, welcomeMessage, status}`, enum values in lower case); the bundled seeds are rewritten to it, unchanged in what they say. The flat form with `systemPrompt`, `llmConfigName`, `maxIterations`, `callableAgents` and `memoryConfig` is still read; [Agent definition JSON](https://mindconnect-ai.github.io/mindconnect/agents/agent-json) lists what each key is now.
+- **agents:** **An agent definition says where it came from.** `AgentDefinition.source` is `MANAGED`,
+  `USER`, `PROJECT` or `INLINE`, set by the store or the agent directory that supplies it (missing in
+  older data, it reads as `INLINE`; a stored agent always reads as `MANAGED`). Only a stored agent now
+  runs on its own model without `USE` on that model: an inline, project or user agent named like a
+  stored one is asked about its model too.
+  A user's or project's agent also names its `file` (`~/…` or relative to the working directory), and the
+  Admin UI shows a skill file's location in that form instead of the server's path.
+- **agents (rest):** **Upgrade — stream frames.** `tool_call_started`, `tool_call_result` and `tool_call_failed` carry the call's `callId`. `reviewing`, `reviewer_decision`, `response_revised` and `sub_agent_error` are no longer sent, and `reviewerName`, `finalText` and `blocked` are gone. The user stream's `session_started` carries `agentId` (was `agentDefinitionId`).
+- **agents (rest):** **Upgrade — every `409 Conflict` has one body:** `{error, code, expectedVersion, storedVersion}` with the code `STALE_VERSION`, `NAME_TAKEN`, `READ_ONLY`, `UNFINISHED_TURN` or `WRONG_KIND`; 0.8.4 had it for a stale version only.
+- **agents (rest):** **Upgrade — session directories:** `PUT /api/sessions/{id}/working-dir` is `PUT …/directories`, with `workingDirectory` and `additionalDirectories` (were `workingDir`, `additionalDirs`).
+- **agents (rest):** admins list the namespace's sessions with `GET /api/sessions?all=true` and open any of them.
+- **agents (responses api):** a question of a tool call is seen and answered through `/v1/responses`: an output item `interruption_request`, an input item `interruption_response`.
+- **Upgrade — services read with `get…` and `find…`:** `UserService.getUsers`/`findUser` and `NamespaceService.getNamespaces`/`findNamespace` (were `all`/`find`), both now interfaces (`mc-user-api`, `mc-namespace-api`).
+- **agents:** **`ToolEnvironment` names follow the verb rule:** `find(Class)` and
+  `findString(key)` answer an `Optional` (were `get` and `getString`), `get(Class)`
+  and `getString(key)` throw when the value is missing (were `require` and
+  `requireString`).
+- **agents:** **`OAuthProviderContribution` is in `mc-credentials-api`**, package
+  `ai.mindconnect.credentials.port.out` (was `ai.mindconnect.credentials.oauth` in
+  `mc-credentials`), so a module that ships an app registration needs only the API.
+- **spring:** **a bean is a service of the runtime only where a plugin provides
+  it.** The starter's `spring-bean-fallback` plugin, which let a tool find any bean
+  of the context, and `HostServiceSource` are gone; list such beans in a
+  `SpringServiceBeanPlugin`.
+- **agents:** **one name per builder method on every level:**
+  `ManagementRuntimeBuilder.skillFiles(dir)` → `skillDirectory(dir)` and
+  `userAgents(dir)` → `agentDirectory(dir)`, as on the loop, session and directory
+  builders.
+- **plugin:** `PluginRegistry.setting(Setting)` is now `getSetting(Setting)`,
+  beside `findSetting`: `get` returns the value or throws, `find` an
+  `Optional`. `ToolEnvironment.setting(Setting)` is now
+  `getSetting(Setting)` as well.
+- **chat:** **the composer's model button names the model, not the config.**
+  It said `agent-default`, which tells nobody what the chat runs on. It now
+  shows the model behind the agent's LLM config — for an alias, the model of
+  the config the alias points at — and falls back to the config's name when
+  there is none. The button (and the folder button beside it) keeps the
+  card's rounded corners under every theme instead of turning into a pill.
+- **agents:** **the chat shows a typing bubble, and you can type while the
+  assistant answers.** The "AI is thinking" text in the composer is gone;
+  instead a bubble with three animated dots stands where the reply will
+  appear and gives way to it when the first words arrive (announced to
+  screen readers as "The assistant is typing", still for reduced motion).
+  The message field no longer disappears during a turn: type your next
+  message while the reply streams, and it is still there when the turn
+  ends. Send and Enter wait for the turn to finish; Stop works as before.
+- **agents:** **a document attached to a chat is indexed only where its agent
+  says so.** Otherwise it is copied for the document tools only — no vector
+  store, no embedding call. The agent form's "Add uploaded files to the search
+  index" sets it; `SessionAttachmentService.upload`/`attach` take an
+  `Indexing` (`AS_AGENT`, `NONE`, `SEARCH_INDEX`), the REST endpoint an
+  optional `indexing`. A failed ingestion leaves the file attached and says why.
+- **agents:** **a stored or sent tool call names its tool `toolName`, no longer `name`**, as in Java. The
+  migration `tool-calls-follow-java-names` rewrites the messages of every session, files and Postgres alike.
+- **seeds:** `default-chat` comes with the office tools: reading mail, attachments, calendar and drive files is on, the rest (sending, writing, deleting, contacts, todos) is found by tool search. An existing `default-chat` gets them through Install → Initial data updates.
+- **docs:** **Docs are organised by use case;** a Quickstart, a tour of the use cases and one guide per goal, each built on a demo (new: `KnowledgeDemo`, an agent that answers from a vector store). *Embedding the runtime*, *Getting started*, *Which entry point when* and *The levels compared* became [Quickstart](https://mindconnect-ai.github.io/mindconnect/agents/quickstart), [Choose your level](https://mindconnect-ai.github.io/mindconnect/agents/choose-your-level), [Capabilities by level](https://mindconnect-ai.github.io/mindconnect/agents/capabilities) and the guides.
+- **docs:** Persistence is a chapter of its own, [Persistence](https://mindconnect-ai.github.io/mindconnect/agents/persistence) (`mc-agent-settings-demo`): choosing where data is stored — every store or one in memory, on files or in Postgres — then files, Postgres, retention, migrations, a store of your own and how it works.
+- **SDK:** **an enum is stored by its wire name only when it is marked `@JsonByWireName`** (`mc-common`).
+  A public `wireName()` and static `fromWire(String)` alone no longer change its JSON spelling; without the
+  mark it is its `name()`. The enums stored by wire name so far carry the mark, so nothing stored changes.
+  Upgrade: an own enum that relied on the two methods adds the annotation.
+- **workflows:** **An agent a workflow step defines inline is no longer stored.** It lives in the
+  step's session only: it no longer shows in the agent list and cannot be called by name, runs with
+  different values in the spec no longer see each other's, a stored agent of the same name stays as it
+  is, and running such a workflow needs `USE` on the agent's name and model instead of `MANAGE`.
+  Agents earlier runs stored stay ordinary agents; delete them by hand if no longer wanted.
+  Its id is made from the id its workflow is stored under and the step, so it stays when the workflow is
+  renamed; memory and agent-scoped vector stores an inline agent wrote before are not found under it. A
+  run of a workflow stored nowhere cannot define an agent inline.
+- **agents:** **What a tool call asks a person is one thing for every kind** — an approval, a question of `ask_user`, a tool's own kind — and a message of the session that asked (type `INTERRUPTION`); the answer is written onto it and no model reads it. The first answer counts, one of the wrong kind is not delivered, and `TurnService.submitResume` says what arrived and, for each answer that did not, why (`AnswerDelivery`: `NOT_WAITING` or `WRONG_KIND`). A bare loop keeps the same messages in its `TurnJournal`. Calls beside one that asks run on, each writing its result the moment it ends; a turn stands still, and `run` and `resume` return, once every call has ended or asks, with all its questions. A session's status shows a question (`NEEDS_APPROVAL`, `NEEDS_INPUT`) the moment it is asked, also while other calls or sub-agents still work; `awaitIdle` still waits until nothing works. An approved call is refused when a rule denies its tool by then, in a bare loop as in a session. The hook point `SessionHook.INTERRUPTION_ANSWER` tells each answer that counts — approval, rejection, reply, time limit — with who gave it and when, so an audit sees rejections again.
+- **Upgrade — approvals over REST are interruptions:** `GET /api/sessions/{id}/interruptions` lists every open question of the session tree and `POST …/interruptions/{interruptionId}/answer` answers one with `{approved, remember}`, `{approved: false, text}` or `{text}`, and says `{turns, notDelivered}`, in place of `…/approvals`; the frames are `interruption_requested` and `interruption_resolved`, and `incomplete` lists `interruptions`, in place of `approval_requested`, `approval_answered` and `pendingApprovals`. The chat draws a card for a question, with a field for the reply.
+- **Upgrade — messages of a turn that has not ended are not deleted** (REST: 409): stop the turn first. Turns that run or wait for an approval when the upgrade is made are not carried over.
+- **agents:** **Java API before 0.9.0, old → new:**
+  - listeners say `on…` on every level: `TurnListener.event`/`delta`/`waiting`/`ended`/`listening` →
+    `onEvent`/`onDelta`/`onWaiting`/`onEnded`/`onListening`; `SessionLifecycleListener.session` →
+    `onEvent`; `ToolCallListener.asked`/`ended` → `onAsked`/`onEnded`;
+    `AccessAuditListener.decided`/`changed` → `onDecided`/`onChanged`.
+  - one tool SPI: `ToolFactory` and `MultiToolProvider` → `ToolProvider`
+    (`META-INF/services/ai.mindconnect.agent.tool.port.out.ToolProvider`): `name()` → `toolNames()`,
+    `create(ToolBinding, Optional<ToolCallScope>)` / `create(String, ToolBinding, Optional<ToolCallScope>)` →
+    `Optional<Tool> create(ToolRequest)`; `subgroup(name)` answers `Optional<String>`, `overridesSchema()` →
+    `overridesSchema(toolName)` answering `Optional<Schema>`; `ToolFactory.of(tool)` → `ToolProvider.of(tool)`;
+    `ToolFactorySource.factories()` (`mc-agent-plugin-toolregistry`) → `ToolProviderSource.providers()`
+    (`mc-agent-tool-api`). A provider whose bind throws is tried again; one that binds unavailable is not.
+  - one `ai.mindconnect.common.NotFoundException` (a `DomainException`, code `NOT_FOUND`, REST `404 not_found`)
+    for an unknown id: `DomainException.notFound(entity, id)` → `NotFoundException.of(entity, id)`; thrown instead
+    of `IllegalArgumentException` for an unknown session or turn (`SessionManagement.getSession` and the other
+    session calls, `SessionService`, `TurnService`, the handles); `AgentManagement.delete` of an unknown agent
+    throws it too; `OwnToolService.update`/`updateMembers`/`setEnabled` answer `UserTool` and `delete` is `void`,
+    each throwing it for an unknown id. `PluginRegistry.get`/`ToolEnvironment.get` stay `IllegalStateException`.
+  - requests as records: `ModelGateway.ask(turnId, sessionId, prompt, listener, cancelRequested)` →
+    `ask(ModelRequest)` (`ModelRequest.of(turnId, sessionId, prompt)`, `withListener`, `withCancelRequested`,
+    `withPrompt`); `LlmEmbeddingModel.embed(endpoint, model, texts)` → `embed(endpoint, LlmEmbeddingModelRequest)`,
+    as transcription and speech.
+  - `SessionHook.TURN_AGENT` is told a `TurnAgentContext` (session id, user, parent, the session's agent;
+    `TurnAgentContext.of(session)`) instead of the whole `Session`.
+  - the Spring starter no longer makes the runtime's mapper the application's `ObjectMapper`: the application
+    keeps Spring Boot's (as `spring.jackson.*` says) or its own bean; the runtime's is the bean
+    `mindconnectObjectMapper` (`SessionAutoConfiguration.OBJECT_MAPPER`, not a default candidate), which the
+    REST API, its streams and the voice socket write with. A bean that wants the runtime's mapper asks with
+    `@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER)`.
+  - `LlmModelBundle` has one shape for every kind, by provider id: `chatModel()` → `chatModels()`,
+    `embedding()`/`transcription()`/`speech()` and `transcriptionModelByProvider()`/`speechModelByProvider()` →
+    `embeddingModels()`/`transcriptionModels()`/`speechModels()`; the standard bundle keys its OpenAI-compatible
+    models under each of our providers. `LlmGatewayBuilder.embedding/transcription/speech(model)` →
+    `embeddingModel/transcriptionModel/speechModel(provider, model)`; the gateways take the map alone.
+    `LlmModelProvider.providerId()` is gone: `new LlmModelProviderId(provider.id())`.
+  - sessions: `SessionWorkspaceManagement.getOwnDirectory` and `ManagedSessionHandle.getOwnDirectory` →
+    `findOwnDirectory`; `ManagedSessionHandle.useAgent(String agentName)` → `useAgent(AgentId)` (find one by name
+    with `AgentManagement.findAgentByName`); `SessionService.getUsage(id, false)` → `getUsage(id)`,
+    `getUsage(id, true)` → `getUsageWithChildSessions(id)`; `SessionHandle.withdrawAllMessages()` is new, as
+    `TurnService.withdrawAllMessages`.
+  - Spring starter: `@Conditional(UserStoreCondition.class)` → `@ConditionalOnUserStore`;
+    `UserStoreCondition.present(environment, classLoader)` → `PropertySetting.hasUserStore(environment, classLoader)`;
+    the condition class itself is no longer public.
+  - `ai.mindconnect.workflow.admin.ui.ParamFormFields` (`mc-workflow-step-form`) →
+    `ai.mindconnect.workflow.step.form.ParamFormFields`, the package of its module.
+  - stated in the Javadoc and on the upgrade page: the sealed event families and the switched-over enums may
+    grow in a minor release (write a `default` branch); record constructors and deconstruction patterns are not
+    stable API (use `of` and `with…`).
+  - `TranscriptionService.listen(id, afterSeq, Consumer<TranscriptionEvent>)` → `listen(id, afterSeq,
+    ObjLongConsumer<TranscriptionEvent>)`: each event comes with its sequence number.
+  - `TurnMessage.interruption(callId, toolName, kind, details)` → `interruption(ToolCall call, kind, details)`; the
+    message keeps the call's arguments (unless the details hold them already) and `interruptionCall()` reads the call.
+- **agents:** `ManagedMessage` loses `tokens`, which no store filled.
+- **agents:** not found is `NotFoundException` throughout: a gone session or turn behind a handle, an unknown
+  agent for `openSession`/`useAgent`, `deleteMessagesFrom`, a missing namespace, `VectorStoreService.get` and the
+  access wrappers that hide what one may not read (were `IllegalArgumentException`, `IllegalStateException`,
+  `NoSuchElementException`).
+- **agents:** `ManagementRuntime.openSession(String agentName)` → `openSession(AgentId)`, as `useAgent`; a name is
+  found with `agentManagement().findAgentByName(name)`.
+- **agents:** `VectorStoreService` lists named like the other services: `findDefinitions`, `findTemplates`,
+  `findIndexes`, `findStoresListing` → `getDefinitions`, `getTemplates`, `getIndexes`, `getStoresListing`.
+- **agents:** auto-configurations named `…AutoConfiguration`: `PostgresPersistenceConfig` →
+  `PostgresPersistenceAutoConfiguration`, `ResponsesApiConfiguration` → `ResponsesApiAutoConfiguration`
+  (update `afterName`/`excludeName` strings).
+- **agents:** callbacks named `on…`: `AccessGrantFollower.renamed/deleted/changed` → `onRenamed/onDeleted/onChanged`,
+  `SessionCleanup.deleting/deleted` → `onDeleting/onDeleted`, `WorkflowEventListener.beforeStepExecute/
+  afterStepExecute/onStepExecuteError` → `onStepStarting/onStepFinished/onStepFailed`.
+- **agents:** the tool provider base classes named like `ToolProvider`: `ServiceToolFactory` → `ServiceToolProvider`,
+  `FileRootedToolFactory` → `FileRootedToolProvider`.
+- **agents:** `UserToolService` like `OwnToolService`: `update`, `updateMembers`, `setEnabled` return `UserTool` and
+  `delete` returns nothing; an id that is not the user's throws `NotFoundException` (was `Optional`/`boolean`).
+- **agents:** `PreferenceService` is an interface in `ai.mindconnect.user.port.in` (`mc-user-api`); the class is
+  `ai.mindconnect.user.service.DefaultPreferenceService`. Change the import; `new PreferenceService(repo)` →
+  `new DefaultPreferenceService(repo)`.
+- **agents:** `ToolRegistry` in the form of `ToolProvider`: `resolve(binding, caller)` → `resolve(ToolRequest)`
+  (`new ToolRequest(binding, caller)`, `ToolRequest.of(binding)`), `resolveAll` is gone, `knownToolNames()` →
+  `toolNames()`, `overridesSchema(name)` → `Optional<Schema>`, `subgroupOf(name)` → `Optional<String> subgroup(name)`,
+  `connectionSpecOf/connectionProvidersOf/connectionTesterOf` → `connectionSpec/connectionProviders/connectionTester`.
+  The workflow `ToolInvoker.knownToolNames()` is `toolNames()` too.
+- **agents:** `remember` is an enum in Java too, `ai.mindconnect.agent.loop.domain.Remember` (`SESSION`):
+  `InterruptionAnswer.remember()` → `Optional<Remember>`, `approval(id, approved, boolean)` →
+  `approval(id, approved, Optional<Remember>)`; `AnswerInterruptionRequest.Remember` is gone. Stored answers say
+  `"remember": "session"`, as the wire does; a migration rewrites the stored `true`.
+- **workflow:** a host runs a stored workflow through the interface `WorkflowRunner` (`ai.mindconnect.workflow.run`, in `mc-workflow`): `run(WorkflowRunRequest.of(id, workflow).withParams(…).withStartedBy(user))` instead of `WorkflowRunService.run` with six positional parameters; the report types moved with it (`WorkflowRunner.RunReport`, `.Outcome`, …). A host takes the runner from the runtime (`runtime.get(WorkflowRunner.class)`), which keeps its runs in the runtime's run store and, with the access plugin, runs and resumes a stored workflow only for whoever may use it; `resume` and `traceReport` are on the interface too. The implementation `WorkflowRunService` moved to `mc-workflow-persistence` (`ai.mindconnect.workflow.persistence.run`).
+- **agents:** the rest of "not there" throws `NotFoundException` too: the REST and API-service layers (files, memory, waiting messages, vector stores, templates, indexes, LLM configs), saving an MCP server one may not read, a file to ingest (`VectorStoreEditingService.ingest`, was `IllegalArgumentException`) and an unknown conversation or channel (`ConversationManager`, was `IllegalArgumentException`). The wire answer stays 404 `not_found`.
+- **agents:** `VectorStoreService.get(name)` keeps answering a name nobody registered as an empty store of the default template (a chat's store is searched before its first upload; reading registers nothing); the Javadoc says so. To tell a typo from an empty store, ask `findDefinition(name)` first.
+- **llm:** **the LLM area is assembled by plugins like the rest.** `mc-llm-management` holds the config, price
+  and cost services (`LlmConfigService`, `LlmPriceService`, `LlmCostService`, interfaces in
+  `mc-llm-management-api`); the file and Postgres stores are the plugins `llm-configs-file` and `llm-configs-pg`,
+  chosen by `mindconnect.persistence.llm-configs.kind`, else `mindconnect.persistence.kind`. The embedding and
+  transcription gateways take the config name in their request, as chat does. Stored data is unchanged.
+- **agents:** **Applying a migration in the Admin UI no longer reloads the page.** Apply, a per-field Apply and Apply all answer with a patch: the button spins while the import runs, then the applied item (or diff row) leaves the list, its section disappears when it was the last of its type, and the section count and "Apply all (n)" follow — open sections and scroll position stay as they were.
+- **agents:** **stored and wire names follow the Java names, migrated on start.** A finished turn's
+  task state: `turnStatus` → `status`, the outcome's `inputTokens`/`outputTokens` → `usage {…}`; an inline media source (messages, steering, turn tasks, the API's message JSON):
+  `data` → `base64Data`. The REST streams `GET /api/sessions/{id}/stream` and
+  `GET /api/transcriptions/{id}/events` resume with `?lastSeq=` (was `afterSeq`), as the chat UI does.
+  `DELETE /api/sessions/{id}/files` detaches by `?name=` only (was `?file=`, id or name): a session holds
+  one file per name, and a file only named has no id.
+- **agents:** **old stored forms are migrated instead of read.** A steering message kept as `text`
+  gets its `content`; a turn outcome `WAITING_FOR_TOOLS` becomes `WAITING`, a text-only answer becomes
+  `answer`.
+- **agents:** **the REST API answers every list as `{data, hasMore}`** instead of a bare array —
+  sessions, messages, interruptions, waiting messages, a session's files, agents, skills, LLM configs and
+  providers, memories, files, vector-store templates, stores, indexes, entries and search hits, groups and
+  grants. `hasMore` is `false` everywhere until an endpoint pages.
+- **agents:** **REST resources are named like the Java verbs.** `GET /api/sessions/{id}/history` is
+  `GET /api/sessions/{id}/messages`; `POST /api/sessions/{id}/chat` takes only the JSON body
+  `{message, parts?}` (the plain-text body is gone), `POST /api/sessions/{id}/steer` takes `{message}` the same way; `POST /api/llm-configs` creates a config (id and version
+  are the store's) and `PATCH /api/llm-configs/{id}` changes one by merge patch, as for agents and skills —
+  both answer the config as stored, with its version.
+- **agents:** **every REST refusal is `{error, code}`** (plus `expectedVersion`, `storedVersion` for a `stale_version`) with a stable `code`
+  — no more `{"error": …}` of a single controller, plain-text or empty error bodies. New codes:
+  `unauthorized` (401), `too_large` (413), `not_configured` (503: vector stores, memory, attachments — the
+  memory endpoints answered 404), `failed` (500: a failed attach, which answered 200 with `status: "failed"`).
+  An unknown vector-store template or index, and a file one may not read attached by id, answer 404. With sign-in
+  on, the 401/403 of the sign-in itself is `{error, code}` too (was `{status, error, message}`).
+- **agents:** **SSE keys follow the Java names, enum values are lower snake case on the wire:** `done` and
+  `interruption_resolved` carry `status` (was `verdict`), `done` `incompleteReason` (was `reason`), tool frames
+  `durationMillis` (was `durationMs`), the session stream `sequence`, `firstBufferedSequence`, `latestSequence`
+  (were `seq`, `firstBufferedSeq`, `latestSeq`); `?afterSeq=` is `?lastSequence=`, `?fromSeq=&toSeq=` is
+  `?fromSequence=&toSequence=`. Every enum the REST API writes — statuses, `code`, `kind`, `source`, `indexing` … —
+  is `needs_approval`, not `NEEDS_APPROVAL`, and is read in that spelling alone (any other answers 400 `invalid`
+  naming the values there are); stored data keeps its form, and so does every other JSON body of the host — the spelling is the REST starter's controllers' alone. A message's `type` (`user`, `assistant`, `tool_call`,
+  `tool_dispatched`, `tool_result`, `interruption`) and an image part's `detail` are lower case on the wire too;
+  the session files keep theirs. A standard LLM provider is `openai` in a config and in the provider list (stored
+  configs keep `OPENAI`). The voice WebSocket speaks the same: lower-case `code` (`nothing_heard`), no null fields. The Responses API reports the round cap as `max_rounds`, not
+  `max_tool_calls`.
+- **agents:** **SSE frames leave out the fields their type does not use** (no more `"callId": null` …) on the
+  session, chat, user and transcription streams; a missing field reads as none.
+- **agents:** **`sub_agent_done` comes for every end of a sub-agent**, with `status` (`completed`, `incomplete`,
+  `cancelled`, `failed`) and, for a failed one, `error` — a sub-agent that broke off was told of by nothing but
+  its caller's tool call. 0.8.4's `sub_agent_error` is not coming back.
+- **agents:** **new REST endpoints for what the Java API already does:** `PATCH /api/sessions/{id}`
+  (`{title}` renames, `{agentId}` runs the session on that stored agent), `POST /api/sessions/{id}/fork`,
+  `GET /api/access/members` and `PUT /api/access/members/{email}` (`{role}`), checked as their neighbours.
+- **agents:** **cancelling a turn is `POST /api/sessions/{id}/cancel`** (was `DELETE /api/sessions/{id}/chat`).
+- **agents:** **both SSE streams of a session carry every frame as `{sequence, turnId, event}`**, the chat
+  stream of `POST …/chat` too, numbered like the session stream, so a client whose chat broke off goes on with
+  `GET …/stream?lastSequence=`. The `attached` and `incomplete` frames are wrapped too, without `sequence`;
+  `run`, `liveRun` and `depth` are gone. `steered` carries `messageId` (was the message's id in `taskId`), and an
+  `error` frame is `{type: "error", error, code: "failed"}` (was `text`).
+- **agents:** **an approval for the session is `remember: "session"`** (was `remember: true`), in the Responses API's `interruption_response` too, also where an
+  answered question's message reads its answer back; stored answers keep `true`. Every interruption carries its
+  `id` (the waiting call's id, which an answer names). The `interruption_requested` frame's `call` carries the
+  call's `arguments`, as the interruptions list does (was `{}`).
+- **agents:** **REST request bodies are read strictly:** a key an endpoint does not take answers `400 invalid`
+  naming it (a `userId` in `POST /api/sessions` was ignored); a body that cannot be read no longer echoes the
+  JSON library's message.
+- **agents:** **one error shape everywhere:** the voice socket's `error` is `{type, error, code}` (was `message`)
+  with the REST codes — `bad_message`, `bad_request`, `not_started`, `already_started` are `invalid`,
+  `message_too_long` and `utterance_too_long` `too_large`, `turn_failed` `failed`; `nothing_heard` and
+  `speech_failed` stay. `POST /api/llm-configs/{id}/test` answers `error` and `durationMillis` (were
+  `errorMessage`, `durationMs`). Under `/api` every refusal is `{error, code}`, also an unknown address, a
+  method or media type an endpoint does not take, and a server failure (`500 failed`, its cause only in the
+  log). Under `/v1` a refused sign-in is OpenAI's `{error: {type, message}}`.
+- **agents:** **voice socket names:** `speech` carries `index` and `mediaType` (were `sequence`, `contentType`),
+  `client_event` `index`, `bye` `reason` (was `why`); `steered` carries `messageId` and `text` and comes when
+  the turn takes the utterance up.
+- **agents:** **a file has one spelling:** `id` (or `fileId` where referenced), `name`, `mediaType`, `sizeBytes`,
+  `createdAt`, `userId` — `/api/files` answered the store's `contentType`, `size`, `creator`. A session's files
+  are `/api/sessions/{id}/attachments` (was `…/files`), detached with `DELETE …/attachments/{name}` (was
+  `…/files?name=`); attaching answers `{file, store, message}` without the constant `status`. The working memory
+  is `GET /api/sessions/{id}/working-memory` (was `…/memory`).
+- **agents:** templates and indexes are put by name: `PUT /api/vector-stores/templates/{name}` and
+  `PUT /api/vector-stores/indexes/{name}` (were `POST` upserts). Who a resource belongs to is `userId` everywhere
+  (a store's and an entry's `owner`, a file's `creator`); a store's `templateName` is `template`, as on create;
+  hits and entries name their entry `id`, `type`, `source`, `container` like the selector (were `entityId`,
+  `entityType`); a provider is `provider` (was `name`); `/api/memories` filters with `?agentId=` (was `?agent=`).
+- **agents:** a transcription job's stream is `GET /api/transcriptions/{id}/stream` (was `…/events`), announced as
+  `streamUrl` (was `eventsUrl`); the job no longer answers `channelId`, and a job waiting on other tasks is
+  `queued`, never `suspended`. Each of its frames carries its `sequence`, the `lastSequence` to resume from.
+- **agents:** the LLM config test answers `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), and leaves it out where there is none (was `STOP`, `""`).
+- **agents:** a chat part's `kind` is read as written, `image` or `file` (`IMAGE`, `document` are refused), as is `shared` in `?agentId=`; an unknown `fileId` in a part is a 404 `not_found`, as when attaching or ingesting it (was 400).
+- **agents:** `/v1`: an unknown or foreign `conversation` or `previous_response_id` answers 404 `invalid_request_error` with `param` (was a new session without history); not found is `invalid_request_error` (was `not_found`), a refusal 403 `permission_error`, both in OpenAI's shape.
+- **agents:** `/v1`: an `interruption_request` names its tool `name` (was `toolName`); a file's `created_at` is when it was stored (was the time of the request), and its content is served with `X-Content-Type-Options: nosniff`.
+- **agents:** a `sub_agent_event` frame carries the sub-agent's event as `event` (was `inner`).
+- **agents:** a vector store search takes `limit` (was `topK`); a message of `GET …/messages` no longer has the always-null `tokens` (`ManagedMessage.tokens()` is gone in Java too).
+- **agents:** voice answers a recording that could not be transcribed with `code: "failed"` (was `nothing_heard`, which stays for silence).
+- **agents:** every stream sends the one frame `{sequence?, turnId?, event: {type, …}}`: the user stream's frames are `{event: {type, sessionId, …}}` (were flat), a transcription job's `{sequence, event: {type, text?, language?, error?, code?}}` (were flat, the kind under `status` and as the SSE `event:` name, which no stream sets any more). A transcription job answers `durationMillis`, `createdAt` and with `error` its `code` (were `durationSeconds`, `submittedAt`); its path is `/api/transcriptions/{id}`.
+- **workflow:** `/api/workflows` and `/api/workflow-instances` speak as the rest of `/api`: lists come as `{data, hasMore}`, a run's `outcome`, a run's `status` and a streamed step's `state` in lower case, and errors as `{error, code}` (were empty bodies); resuming a run that is not halted answers 400 `invalid` (was 409), one whose workflow is gone 404.
+- **agents:** `PATCH /api/sessions/{id}` with an `agentId` there is no agent of answers 404 `not_found` (was 400 `invalid`), as an unknown `fileId` does.
+- **workflow:** `POST /api/workflows/{id}/run/stream` sends its frames as every stream does, `{event: {type, …}}` without an SSE event name: `{type: "step", step, stepType, state, error?}` (the step's type was `type`), then `{type: "result", outcome, instanceId, result, error}`.
+- **agents:** **Upgrade — a few more packages and types are renamed** (all under `ai.mindconnect.`): `office.tools` → `agent.tools.mail` (mail tools, `OfficeTool`, `Accounts`, `Workspace`) and `agent.tools.calendar`; `mcp.gateway.local.*` → `mcp.gateway.*` (`McpStartPolicy` in `mcp.gateway.service`); `Connections` → `ConnectionResolver`, `UserEmails` → `UserEmailResolver`. Tool names and stored data are unchanged.
+- **agents (rest):** **Upgrade — `/api/agents` and `/api/skills` speak the runtime's shapes, `ManagedAgent` and `Skill`.** `POST` takes them whole; `PATCH` takes a JSON Merge Patch (RFC 7386) with `version` as the expected one. `PUT /api/agents/{id}`, `PUT /api/agents/{id}/tools` and `PUT /api/skills/{id}` are gone, so are the flat names (`systemPrompt`, `llmConfigName`, `maxIterations`, `callableAgents`, `skills.mode`). A new agent needs only `definition.name`; its model is the installation's default config. `/api/skills` also lists the caller's own `SKILL.md` files, which answer `409 READ_ONLY` to a change. Refusals answer `{error, code}`.
+- **agents:** **An agent's tools have one name each:** adding a second tool of a name, in the Admin UI or over the REST API, is refused with a message; an agent stored with two already keeps them.
+- **agents:** **namespaces can no longer be created as `task-queue`, `home`, `code-exec` or `tools`**, beside `system`, `ns`, `api`, `admin` and `v1`: those are directories beside the namespaces under `data.base-dir`. One that exists already still loads.
+- **agents:** **the protocol's port interfaces end in `Api`.** In
+  `mc-agent-protocol` `AgentResponses` is `ResponsesApi`, `Sessions`
+  `SessionsApi`, `Conversations` `ConversationsApi` and `Files` `FilesApi`;
+  their methods and the backends' accessors (`responses()`, `sessions()`, …)
+  are unchanged.
+- **agents:** **the runtime keeps the rules the REST API and the UIs kept**, so every client gets them, and the
+  access plugin checks them: a session's attachments (`SessionAttachmentService`), a user's own memory
+  (`OwnMemoryService`), editing agents, skills and vector stores (`AgentEditingService`, `SkillEditingService`,
+  `VectorStoreEditingService`), a namespace's tool settings (`ToolSettingsService`), connection tests
+  (`ConnectionService.test`). `TranscriptionJobService` is `TranscriptionService` (`mc-agent-plugin-llm`),
+  `LlmConfigTestService` is in `mc-llm-gateway`; `SessionAccess` is gone.
+- **agents:** **a stored file is reached by its user:** a user finds and reads their own files and those stored
+  for nobody, lists and deletes only their own; a file a session refers to is read by whoever may read the session.
+- **agents:** **acting as the system is said on purpose.** `Scope.system(namespace)` marks the
+  system (`Scope.isSystem()`); a scope without a user is no longer the system but nobody, whom
+  the access rules let do nothing. `Scope.local()` and `ScopeSupplier.withHome(namespace)` stay the
+  system. Queued tasks carry the mark as `system`; a task stored before, without a user, runs as
+  the system.
+- **spring:** **the runtime's services are no beans.** The starters' beans are `LocalManagementRuntime` (also as `ManagementRuntime`), `ThreadBoundScopeSupplier` and `PluginRegistry`, beside `ObjectMapper`, `JsonMapperFactory` and, under Postgres, `mindconnectDataSource`. Inject the runtime and call its getter or `runtime.get(X.class)` / `find(X.class)`. A service of your own reaches the runtime through a `Plugin` bean or a `SpringServiceBeanPlugin(name, context, types...)` bean; a `DataSource`, `EnvVarResolver` or model provider bean alone is not picked up.
+- **spring:** the beans `workflowAgentInvoker`, `workflowToolInvoker` and `vectorStorePurge` are gone, `toolWarmUp` is `runtimeStart`. `CurrentUserResolver` and `CurrentUserWebConfig` are gone: the caller is the user of the request's scope (`RequestCaller`, registered by `ApiRestAutoConfiguration`). `HostNamespaces` is `HostNamespaceResolver` in `ai.mindconnect.namespace.port.in`, `NamespacedWorkflowStoresAutoConfiguration` is `WorkflowAdminRunAutoConfiguration`.
+- **spring:** the session starter makes the one `ScopeSupplier` bean: strict with the namespace starter, else at home in `mindconnect.namespace`. An own `ScopeSupplier` bean with a home beside the namespace starter fails the start.
+- **release:** the runnable jars of the Admin UI and the CLI (`-exec.jar`, with a `.sha256`) are assets of the GitHub release; Maven Central gets the libraries only.
+- **agents:** **a session handle hands out a `TurnHandle` for each turn.** `submit` returns it
+  (`.turnId()`), `findTurn` an `Optional<TurnHandle>` (`.getTurn()` reads the turn); a turn handle
+  reads, waits for, listens to, steers and cancels its turn, while what turns ask is answered on the
+  session. The session handle also has `findUnfinishedTurn()`, `getOpenInterruptions()`,
+  `getWaitingMessages()` and `withdrawMessage`. The chat UI, the REST API and voice work on these handles.
+- **admin and chat UI:** **mc-semantic-ui 0.6.0** (was 0.4.0), its version managed by `mc-bom`: a UI extension that imports the BOM writes no semantic-ui version. A table's row buttons wrap at every width, and a button bar can fold into a "⋯" menu (`actionsOverflow(Overflow.MENU)`). `GET /mcp-gateway/{id}` and `/registry/{id}/…` answer 404 for an unknown id instead of the list.
+- **agents, llm:** **Upgrade — `AgentDefinition` and `LlmConfig` are written with `of(…)` and `with…` methods** (`AgentDefinition.of(name, model)`, `LlmConfig.of(name, provider, model)`); `AgentDefinition.create(…)` is gone. Every agent names its model: a new agent without one gets the installation's default config (`mindconnect.llm.default-config`) and is refused where there is none. A stored agent without a model is logged and left out.
+- **agents:** **one vector-store API: stores list entities, indexes hold their chunks — breaking.**
+  `VectorStore`, `VectorChunk` and `VectorStoreBackend` (with the `memory` and
+  `pgvector` backends) are gone. A vector store is now a named list of
+  `EntityRef`s — stored files, documents of the store, mail, … — whose chunks
+  live once per entity in an `EmbeddingIndex`: a file attached to three chats
+  or listed by three stores on one index is embedded once. `EntityType` is a
+  type of its own; `EmbeddingQuery` narrows a search by refs or by type, owner,
+  source and container, and by metadata — `where` on any key, `whereIn`,
+  `atLeast`, `atMost`, `between` on keys declared with
+  `EmbeddingIndex.declareField` (Postgres keeps a partial index per field).
+  Where chunks are kept is the index a template names: the built-in `default`
+  (`mc_embedding`) and `chat-uploads` (`mc_embedding_chat` — chat uploads apart
+  from the rest), and indexes a namespace defines itself — another table in the
+  application's database (on file persistence: the one
+  `mindconnect.vector-store.url` names), a database of its own (JDBC URL, user,
+  encrypted password), or files — in the admin UI's new Indexes tab, where
+  *Database* picks the application's or asks for the URL, or
+  `…/api/vector-stores/indexes`. A database of its own that cannot be reached
+  or has no pgvector makes its index unavailable, with the reason, instead of
+  quietly falling back to files. Indexes do not
+  share entries.
+  `vector_search` takes `entities` (id, plus type, source, container where
+  needed) and `where`; `vector_upsert` a `type` (`file` for a stored file's id)
+  and a `name` — a stored file that is indexed already is only listed, its
+  text is never replaced by the chunks a call brings; the seeded
+  `file-ingestion` workflow a `file_id`. REST:
+  `…/chunks` is replaced by `PUT …/documents/{id}`, new `GET`/`DELETE
+  …/entries`, search takes `entities` and `filters`, hits name their entity.
+  Templates and instances lose `backend` and `backendConfig` and gain `index`;
+  `mindconnect.persistence.vector-store.kind` (was `mindconnect.vector-store.backend`, no longer read) picks `postgres`, `file` or `memory`; unset, `mindconnect.persistence.kind`. A store's
+  page has Entries and Chunks tabs with search and paging; the Files tab says
+  where each file is used. On first use of a namespace the stores kept before
+  — JSONL files and `vs_*` tables — are imported into their indexes once and
+  left in place; a store lists its documents only when all of them are in, so
+  an import that breaks off is repeated whole on the next start.
+- **agents:** **The vector store is split into `mc-vector-store-api`, `mc-vector-store`, `mc-vector-store-file` and `mc-vector-store-pgvector`; the knowledge tools are `mc-agent-tools-vector`** (was `mc-vector-store-tools`). A program takes `VectorStoreService` from the runtime (`getOrCreate(name, VectorStoreSpec)`, was `VectorStores.open(…)`). Where the stores live is `mindconnect.persistence.vector-store.kind`, else `mindconnect.persistence.kind`; `memory` keeps them in memory. Stored data is unchanged.
+- **voice:** **talking over the agent no longer cancels its turn.** It silences the voice, and
+  what the user says goes into the running turn, as a message typed into it does; only the
+  conversation's cancel or its end stops the turn. Noise that only sounded like talking
+  lets the voice go on. Protocol: new client frames `hush` and `resume`, new server frame
+  `steered`.
+
+### Removed
+
+- **agents:** **The earlier runtime.** `mc-agent-runtime`, `mc-agent-runtime-core`, `mc-agent-runtime-builder` with the `mc-agent-runtime-feature-*` modules (`AgentRuntimeBuilder`, `RuntimeFeature`), `mc-agent-runtime-pg`, `mc-agent-memory-strategies`, `mc-agent-starter-runtime`, `mc-agent-protocol-mc-runtime`, `mc-agent-tool-spi`, the `mc-message-repository*` modules and `mc-agent-simple-demo` are gone; what replaces each is on the migration page. Data only the earlier runtime wrote (working-memory snapshots, conversation summaries) is not taken over.
+- **agents:** `mindconnect.agent.tool-result.summarizer` (see *Changed*: results are paged and pruned instead), and the CLI's remote mode with `mindconnect.remote.url`, `mindconnect.remote.token` and `MC_REMOTE_TOKEN`: the CLI runs the runtime in its own process.
+- **agents:** Jackson modules are no longer picked up from `META-INF/services/com.fasterxml.jackson.databind.Module`; a plugin contributes one with `registry.contribute(Module.class, …)`.
+- **agents:** **`ToolAdvisor` is gone** (`mc-agent-tool-api`): nothing called it.
+  A hook around a tool call is a `before`/`after`/`around` hook on
+  `SessionHook.TOOL_CALL`.
+
+### Fixed
+
+- **agents:** A `bash` script stopped by its timeout, Stop or `process_kill` no longer runs its next command.
+- **chat-ui:** A stopped turn reads as cancelled, not as "The turn failed" with an error toast and a logged stack trace.
+- **agents:** A follow-up withdrawn from the queue no longer hides an earlier turn still waiting for approval: the session reads as waiting, and the next turn waits behind it.
+- **agents:** Deleting a session closes its MCP connections at once, not after the gateway's idle timeout.
+- **llm:** An embedding or speech-to-text config without a base URL uses its provider's default endpoint, like chat configs.
+- **llm:** A config renamed or deleted via `/api/llm-configs` takes its prices along, as in the admin screen.
+- **llm:** Token counts are what the provider bills: Anthropic's input includes cache reads and writes, Gemini's output includes thinking.
+- **agents:** A non-admin namespace member gets the admin UI's live stream, not 403.
+- **llm:** Gemini tool results name the function; a Claude stream ending in an `error` event fails, not passes as complete.
+- **agents:** The OpenAI protocol keeps `incomplete_details.reason` instead of always reporting a context overflow.
+- **agents:** `GET /api/files/{id}/content` answers 404 for a bad id and serves an odd content type as octet-stream, not 500; the name is RFC 5987-encoded.
+- **agents:** The working memory view renders the instructions as a turn does.
+- **agents:** The profile no longer shows a closed default namespace as everyone's after an invite.
+- **workflow:** A variable no longer keeps every earlier value.
+- **agents:** Ids and keys no longer depend on the server's locale.
+- **workflow:** The admin UI saves the variable assignments typed into an assign step.
+- **agents:** `run_agent`'s description names no tools the caller may lack.
+- **agents:** A turn stopped while the model writes keeps what the model had said, and stopping it logs no warning.
+- **admin UI:** Saving the agent or the tool form changes only the fields you changed; a new agent runs on the installation's model unless you pick one.
+- **chat-ui:** A chat draws every turn of its session through its approvals to its end, wherever an approval is answered (another tab, the REST API) and whoever started the turn; a tool running after **Allow once** shows as running, and a reload shows the same.
+- **agents:** Deleting a session stops what runs or waits in it and beneath it first, so whoever follows its turn hears the end instead of waiting for ever.
+- **agents:** Turns an earlier process left go on when the runtime starts, not when it is first used, and their ends are told once; a session that cannot be read no longer keeps the runtime from starting.
+- **agents:** **an agent file's `skills.mode: "specific"` no longer gives the agent every skill.** The mode was matched in upper case only, and any other spelling fell through to all skills. Every enum value of an agent file (`status`, `skills.mode`, `memoryConfig.kind`, `summaryPlacement`, the memory setting) is now read in any case, lower snake case as documented; a value that is none of them is refused, naming the values there are.
+- **agents:** **an agent's Max Iterations is now the round cap of a turn, and reaching it no longer ends the turn without an answer.**
+  The loop ran on a fixed cap of 10 tool-call rounds whatever the agent's
+  `maxIterations` said, and at the cap it refused the calls and ended the turn
+  with nothing for the user or the calling agent. The cap now comes from the
+  agent definition, and the model call after the last allowed round may call no
+  tool (`tool_choice: none`): its answer completes the turn, with a note in the
+  chat, for a lead that called the agent, and as `roundCap` on the REST `done`
+  frame. The seeded `web-researcher`, `url-reader` and `file-finder` get caps
+  that fit their prompts (12, 6, 8).
+- **admin-ui:** **a chat stream no longer ends in "The connection broke off".**
+  When an SSE stream finished, Spring dispatched the request back into the
+  servlet on another thread; the namespace filter skipped that dispatch, the
+  namespace check found no scope and threw, and Tomcat aborted a response that
+  was nearly done — the answer arrived, followed by a broken connection, and
+  an error from the model never reached the user at all. The async dispatch now
+  runs in the namespace and on behalf of the user the request was answered for.
+- **agents:** **an encryption key of the wrong length stops the start.**
+  `mindconnect.encryption.secret-key` is used directly as the AES key, so only
+  16, 24 or 32 characters work; another length started without a word and
+  failed at the first secret stored. It is now refused at start, saying why.
+- **agents:** **`NamespaceDemo` runs again.** It created the agents as anna,
+  who may not manage agents in `acme`, and stopped with an
+  `AccessDeniedException`; the demo and *Many users* now create them as each
+  namespace's system.
+- **agents:** **the shortest loop program starts without a warning.** With the
+  model configs in memory the LLM builder set `persistence.llm-configs.kind`,
+  which no installed plugin reads, and the registry warned about it at start.
+- **agents:** **the 0.9.0 data migrations find their tables in a Postgres schema
+  other than `public`.** They looked for `mc_namespace`, `mc_session`,
+  `mc_managed_agent`, `mc_workflow` and the earlier runtime's tables in
+  `public` only. An installation whose connection works in another schema
+  (`currentSchema` in the JDBC URL, or a `search_path`) had its own data
+  skipped and recorded as migrated, or the run broke off with
+  `relation "mc_namespace" does not exist` on every start when `public` held a
+  table its own schema did not. They now look where they read.
+- **agents:** **the virtual environment settings have keys like every other
+  setting:** `virtual-env.client.*`, read below `mindconnect.` as
+  `mindconnect.virtual-env.client.*`. Their keys carried `mindconnect.`
+  themselves, so a host reading them through the runtime's settings looked for
+  `mindconnect.mindconnect.virtual-env.client.*`. The properties and the
+  `MC_VIRTUAL_ENV_*` variables are unchanged.
+- **agents, workflow:** the bundled apps set `mindconnect.persistence.kind` and
+  `mindconnect.datasource.*` instead of the former keys, so they start without
+  the warning about them; `MC_PERSISTENCE` and `MC_POSTGRES_*` work as before.
+  The workflow admin's own Postgres pool reads `mindconnect.datasource.*` too,
+  the former `mindconnect.postgres.*` still with a warning.
+- **agents:** deleting a chat frees its virtual environment workspace at once,
+  not only after `virtual-env.client.idle-timeout`; deleting a sub-agent's
+  session frees nothing, as it works in its chat's. `VirtualEnvWorkspaceProvider`
+  is a `SessionCleanup`; its `forget(String)`, which nothing called, is gone.
+- **admin UI:** a live stream (the user's, a chat's) that fails for another
+  reason than a gone client is logged and closed, so the browser reconnects,
+  instead of staying open and silent.
+- **llm:** a transcription job runs in the namespace it was submitted in; it
+  ran in whatever namespace its queue thread happened to carry (on a server the
+  start-up one), not the one the recording was saved in.
+- **chat-ui:** **the history drawer of a page that hosts its own kind of conversation lists those, not the chats.**
+  A feature that opens sessions of its own type in the chat page — a builder —
+  got the chat's drawer: the user's chats, "New chat" and links into `/chat`.
+  The drawer now lists the user's conversations of the session's type with
+  the same agent, and a feature can hand in its own title, start action and
+  row links (`ChatShellComponent.History`) so the drawer stays inside it.
+- **agents:** **changing a CalDAV appointment no longer turns a series into a
+  single appointment or misses files named by other clients.** A change
+  rewrote the whole file from title, time, place, notes and attendees, which
+  dropped the recurrence rule, exception dates, alarms and the attendees'
+  answers; it now patches the file the server holds and keeps everything it
+  does not change (moving a recurring series is refused rather than done
+  wrong). Appointments whose file is not `<UID>.ics` — as Apple, Outlook and
+  DAVx5 write them — are found by their UID, and changes and deletes are sent
+  with `If-Match`, so an edit made elsewhere in between is reported instead of
+  overwritten. Listing a period now shows a recurring appointment on the days
+  it occurs rather than on the day the series began, and an appointment that
+  gives a `DURATION` instead of an end is read with its real length.
+- **tools:** **`calendar_delete` no longer deletes a whole recurring series
+  when one occurrence was meant.** On CalDAV every occurrence carries the
+  series' id, so deleting "this Tuesday's jour fixe" removed every Tuesday.
+  A recurring appointment now needs `occurrence` (its start as
+  `calendar_events` lists it; the others stay, the series gets an `EXDATE`)
+  or `series: true`; without either the call is refused and says so.
+  `calendar_events` marks such appointments `[repeats]`. A store says it with
+  the new `CalendarEvent.recurring` and deletes one occurrence through
+  `CalendarStore.deleteOccurrence`.
+- **Chat**: on a fresh sign-in, `/chat` opens the newest chat somebody wrote in, not an empty one a page or a stray click had started. Extensions can start a session of their own type through `ChatUiController.startSession(agentId, user, type)` and keep it out of the chat's history.
+- **agents:** **the chat's own folder no longer offers a Remove that does nothing.** After
+  "Use this folder" on another folder the chat's own folder stays an additional directory —
+  its uploads live there — and is now shown as such, without Remove.
+- **agents:** **switching a chat's agent shows that agent's prompt and model
+  at once.** In the chat's "Agent, model & prompt" dialog the prompt and model
+  fields kept the previous agent's values after another agent was picked —
+  Apply then used the new agent's prompt anyway, so the dialog showed a prompt
+  that was not the one in force, and an edit made in the same step was
+  dropped. Picking an agent now redraws both fields with what Apply will use:
+  a different agent's own prompt and model, the chat's current settings for
+  its own agent, and the fields as they are for "no agent".
+- **agents:** **The CLI no longer hangs on a message typed while a question is open:** it asks the question again first, and `/cancel` ends the turn that waits. An approval shows the arguments the tool runs with, the binding's fixed ones in, and a command the runtime refuses says why instead of ending the CLI.
+- **agents:** **editing a signed-in connection no longer signs you out.** Saving
+  the edit dialog of a connection made through "Connect with ..." threw away
+  its OAuth token and the app registration it came from, so every tool using
+  it failed until it was connected again. The dialog now offers the name
+  only, and the store keeps the token and its settings whatever an edit says.
+- **agents:** **two tool calls no longer expire a connection by refreshing it
+  at once.** When parallel calls found the same token about to run out, both
+  refreshed it; with a provider that rotates refresh tokens the second was
+  refused and the connection marked expired. A refresh now runs once per
+  connection and the waiting call uses the new token. A refresh also no
+  longer writes over a rename that landed while it was running.
+- **agents:** **an extension's manifest can no longer claim a shipped screen,
+  and a switched-off extension's tools stay hidden from `tool_search` too.**
+  A route must lie under `/admin/<id>` or `/ext/<id>`; one anywhere else is
+  reported on the Extensions page and ignored. `tool_search` now looks through
+  the same decorated registry the chat uses, so it no longer finds the tools
+  of an extension that is off in the namespace. Remote manifests found on the
+  classpath are reported instead of wired, and `MC_EXTENSIONS_DISABLED` /
+  `MC_EXTENSIONS_STRICT` are bound in the server profile.
+- **admin-ui:** **a sidebar group an extension creates can have an icon.**
+  A group made from manifest menu entries (Office, for one) was always drawn
+  without an icon; the manifest had no place to name one. A
+  `contributes.ui.menu` entry now takes `groupIcon`, and the first entry of
+  a group that names one gives the group its icon.
+- **admin-ui:** **the header fits a phone.** On a narrow screen the task
+  chip, the bell, the namespace switch and the theme switch squeezed the
+  brand to nothing. The header now keeps one row and moves what does not fit
+  into a "⋯" menu; the theme switch sits among the header's extras so it
+  moves with them.
+- **admin UI:** **a link that opens a screen with a dialog keeps the menu.**
+  A page that opens a dialog as it loads — an Office file link from the chat
+  lands on its folder with the file open — was sent without the app shell,
+  and once the dialog was closed the screen stood there without menu and
+  header. Every page with content is now wrapped in the layout, dialogs or
+  not; a response that only brings dialogs still goes out as it is.
+- **agents:** **moving, deleting and undoing mail works on IMAP servers without MOVE or UIDPLUS.**
+  `mail_move`, `mail_delete` (a move to the wastebasket) and Undo failed outright on such
+  servers, because the IMAP client only sends MOVE when the server announces it and never
+  falls back. The mailbox now checks what the server offers and copies, flags and expunges
+  where there is no MOVE — expunging only the moved message, not others another client
+  flagged deleted.
+- **agents:** **`mail_list` no longer lists mail that was deleted, moved or marked read.** The
+  actions now write through to the window index; before, an older message deleted with
+  `mail_delete` stayed in `mail_list` for good. A page read far below the window no longer
+  lands in the window at the wrong place, and concurrent writes to the index and view
+  files no longer lose each other's changes.
+- **agents:** **`mail_list_remove` takes out only the message meant.** The same id can name
+  different messages in different folders or mailboxes; a bare id that names more than
+  one entry is now refused with the candidates, and messages can be named with account
+  and folder.
+- **agents:** **IMAP message ids carry the folder's UIDVALIDITY** (`1712345678-42`). An id
+  from before a server renumbered a folder now names nothing instead of whichever message
+  has that UID now, and a window whose ids were all renamed is filled again. Bare UIDs from
+  before this release are still accepted.
+- **agents:** **opening a Gmail folder no longer runs into Google's "slow
+  down".** The mail index filled a window of a thousand heads on the first
+  look — a request per message with Gmail — took Gmail's estimated total as a
+  count and so filled it again on every click, and kept nothing of a fill that
+  failed halfway. A window now holds the pages looked at and grows as somebody
+  pages on (a search grows it to 200), an estimate counts as unknown, and what
+  was read is kept. `FolderView.folders()` hands a menu the folders read to
+  open the view.
+- **mail:** **two users can no longer share one mail-views file.** The file
+  name of a user id was cut down to letters, digits and `._@-`, so ids such as
+  `a b` and `a_b` wrote into the same file. The name is now URL-encoded; a
+  file under its old name is moved to the new one the first time it is read,
+  and the Postgres store's import from the files picks it up the same way.
+- **agents:** **a user of a namespace reaches their own connections, tools and
+  notifications again.** The namespace access check let non-admins through to
+  the chat and the profile but answered 403 on the profile's Connections and
+  Tools tabs, the sign-in at a provider that attaches an account, and the
+  notification bell. These routes only ever act on the caller's own records
+  and are now open to every member.
+- **agents:** **an agent's pinned tool values hold when a user adds the same
+  tool to their account.** A user binding used to override the agent's pins on
+  the same key; now the agent's pins win and the user's values fill only what
+  it left open. A user binding that would put a different tool under a name
+  the agent already uses is ignored, so the agent's pins and approval stay with
+  the tool it chose. Adding a tool under a name of one's own is unchanged.
+- **agents:** **The bell's panel opens.** Clicking the bell answered 404 while it showed a count: its controller carried the same `@ConditionalOnBean` on a scanned class and was never registered. A test now fails for any scanned admin UI class with a bean condition.
+- **tools:** **a refused or failed mail or calendar tool call is reported as
+  failed.** Office tools answered every error as a success with an "Error: …"
+  text; the model saw the same text, but the call was not marked failed for
+  the chat, the journal and the plugins that look at it. They now return a
+  failed output with that text.
+- **agents:** A session whose history holds a tool call without a result (a crash, an abandoned approval, an earlier version) or a pair a memory window or summary tore apart continues: the model is sent every call directly followed by its result, instead of the turn failing with "No tool output found for function call".
+- **agents (rest):** **Changing an agent's `llmConfigName` over the REST API keeps its temperature, output limit and reasoning effort**, which it reset before.
+- **agents:** **a virtual environment's own folders (`.home`, `.mc`) stay out of
+  the file explorer however they are addressed.** They were hidden in the
+  workspace's top listing, but asking for them by path listed, downloaded and
+  zipped them. Opening, listing and zipping now refuse them like preview, save
+  and delete already did.
+- **admin UI:** **with the virtual environment on, the chat's Files dialog shows the session's workspace again**,
+  and the MCP Servers menu and the "Register MCP Server" button are back: the starters list these beans in the runtime.
+- **chat-ui:** An approval card is drawn the moment the tool asks, also while a sub-agent beside it still runs, and stays when an answer was not taken.
+- **chat-ui:** A cancelled tool call shows the same duration and the "turn was cancelled" note live and after a reload.
+- **Security:** a sign-in that carries no user name (an OIDC token without
+  `preferred_username`, an unknown principal type) is refused with 403 instead
+  of working in the default namespace as the system. Anonymous requests are unchanged.
+- **chat-ui:** A chat whose live connection drops or silently hangs (a locked phone, a switched app) shows a small "Connection lost" badge above the composer instead of going deaf. **Reconnect** reloads the chat in place, without a browser reload, and keeps an unsent draft. Uses mc-semantic-ui 0.4.5, which notices a silent stream after 60 s.
+- **admin-ui:** **a table's row buttons stay inside their card on a phone.**
+  On a narrow screen a table shows one card per row, and its buttons ran out
+  of the card on the left — on a connection, Edit, Test and Make default were
+  cut off. They now wrap onto a second line, right-aligned — on a phone and at
+  tablet widths, where the table was wider than its card and the last button
+  was cut off.
+- **admin UI:** **a text-to-speech config's voice can be edited.** The form named the voice,
+  speaking style, speed and audio format as provider parameters but showed none; OpenAI and Groq
+  now offer them for a text-to-speech config, and saving keeps each type's parameters apart.
+- **agents:** **what the model says before it calls a tool is kept.** An answer that had text
+  and tool calls at once lost the text: it streamed, but the stored message held only the calls,
+  so a reload of the chat and the next model call never saw it. The message that calls the tools
+  now keeps the text, the chat draws it above the tool cards, and it is sent back to the model with
+  the calls (Anthropic, Gemini and Chat Completions as a text part before the calls).
+- **agents:** **`POST /api/llm-configs` with the masked key and a new base URL
+  answers 400** with the reason ("Enter the key again for a new base URL.")
+  instead of 500.
+- **agents:** **a file tool no longer tells the model a file is missing when the
+  workspace did not answer.** On a virtual environment workspace a refused or
+  timed-out request (401, 403, 5xx) read as "file does not exist — use
+  file_write", and the model overwrote the real file. `file_edit`, `file_read`,
+  `file_list`, `grep`, `glob` and the document tools now say they could not
+  check. For implementers: `WorkspaceFiles.exists`, `isDirectory` and
+  `isRegularFile` now throw the `IOException` instead of answering `false`.
+- **agents:** **`code_execute` on a virtual environment finds the session's
+  files by the path the prompt names.** The session directory was mapped to
+  `/workspace` in the command but not in the program sent on stdin, so a script
+  naming it failed in the container.
+- **agents:** **the chat escapes a tag after a code span that runs over a line
+  break.** Backticks were paired line by line while the renderer lets a code
+  span continue on the next line, so a tag the renderer showed as HTML could
+  pass unescaped. Backticks now pair across the paragraph, and table rows are
+  read cell by cell.
+- **agents:** **a skill imported from a registry is found, and removed, by the
+  entry's name.** It was stored under the name in its `SKILL.md` front matter
+  while the registry screen and package removal looked it up by the entry's
+  name; where the two differed the skill showed as not installed and could not
+  be removed. It is now stored under the entry's name, and the import report
+  mentions a front matter that says otherwise.
+- **agents:** **the dungeon demo only forgets the player's own adventures.**
+  `POST /forget/{adventureId}` deleted any adventure by id.
+- **Sessions:** `TurnService.cancel(turnId)` no longer stops a turn of another
+  namespace: like `findTurn` and `steer`, it sees only the turns of the
+  caller's namespace and ignores any other id, as it ignored an unknown one.
+- **agents:** A server reads a namespace whose grants include a kind or action it does not know, such as one a
+  newer version saved, instead of failing to start. It ignores such a grant, logs it once and keeps it unchanged
+  on every save, so rolling back and forward again loses nothing.
+- **agents:** **no more "Vector tools disabled" at start while the knowledge tools work.** The built-in tools beside the tool registry lack the embedding services by design; a knowledge tool an agent names but the runtime cannot serve is now said once per runtime, with what is missing.
+- **agents:** **the virtual environment client no longer remembers every chat
+  it ever served.** It kept each workspace's environment id and the list of
+  copied uploads for as long as the server ran. It now forgets a workspace
+  nobody used for `mindconnect.virtual-env.client.idle-timeout` (default 2h);
+  the next call acquires the environment again and copies the uploads once
+  more. Stopping idle environments stays with the virtual environment server,
+  which already does it per template (`idle-stop`); keep the client timeout
+  below the server's `retention`.
+- **agents:** **a voice conversation is heard on the iPhone.** Safari on iOS refused to play the agent's answers because they did not start from a tap, so a conversation often stayed silent. The answers now play through the audio the tap on the voice button opened, for the whole conversation; a page that stopped hearing after an empty recording or a too-long one listens again.
+- **agents:** **a short "Ja" answers a question asked aloud.** While the agent waits for a spoken answer, the voice page sends even a one-word reply instead of taking it for noise, and after "Nothing heard" it shows that it listens again.
+- **voice:** **what the agent says before a tool call is spoken right away.** The last sentence
+  before a tool call, a sub-agent or a question waited until the agent wrote on, so it came at
+  the end of the turn. It is now spoken when the pause starts. The next
+  sentences are synthesized while one goes out, so the answer no longer stutters between them.
+- **voice:** **noise no longer becomes words.** A transcript the speech-to-text model is unsure of
+  (below `mindconnect.voice.min-confidence`, 0.3) counts as nothing heard; Whisper and the gpt-4o
+  transcribe models report the confidence (`LlmTranscriptionResult.confidence`). Talking over the
+  agent needs more voice for longer than before.
+- **chat-ui:** The hint that a session's agent changed or was deleted keeps its own place above a long conversation instead of sliding under the chat header, and its buttons wrap on a phone.
+- **workflows:** **a workflow run from the admin screens or the REST API acts for the
+  signed-in user.** Its tool-call steps ran as the fixed `workflow` user, so a
+  step reaching for mail or calendars — `mail_list` in a morning briefing —
+  failed with "No account of this kind is connected" although the user had
+  theirs connected. A run now carries the request's user as its
+  `ToolCallScope` — streamed or not, started or resumed — and a request
+  without a user still runs on nobody's behalf.
+- **Workflows**: an agent-call step asks the agent as the user the workflow runs for — the `ToolCallScope` of the run (an agent calling it as a tool, a scheduled job, a screen) — instead of the fixed `workflow` user, so the agent reaches that user's mail and connections; only a run on nobody's behalf still uses `workflow`. The step's session has the type `workflow` and stays out of the chat's history. A step waits at most `mindconnect.workflow.agent-call-timeout` (default ten minutes), and an agent that stops to ask for an approval fails the step with the tools it asked about, instead of blocking the run for good.
+- **Workflows**: `WorkflowInputs.prepare(workflow, inputs, declaredOnly)` readies inputs for a run started from code, as the engine takes its params as they come: values are coerced to their declared types, a param left out gets its declared default, a missing required one is named before the run starts, and a caller offering a fixed set of values can keep only those the workflow declares.
+
+### Security
+
+- **agents:** **Stored secrets are encrypted with AES-GCM instead of AES in ECB mode** (LLM keys, connection credentials, OAuth client secrets, vector store passwords, namespace and user variables), stored as `enc:v2:…`. Values written before are still read with the same `MINDCONNECT_ENCRYPTION_SECRET_KEY` and rewritten at the first start. An earlier version cannot read `enc:v2`: **back up before the first start**.
+- **agents:** The Admin UI's session dialogs (usage and cost, working memory, traces, todos) open only for the session's owner and an admin of its namespace; others get "not found", as for a session that does not exist.
+- **agents:** The Admin UI's task monitor answers a cancel of another user's task as it answers one for an unknown task, so a task id no longer tells whether the task exists.
+- **cli:** The CLI no longer prints a stored API key when a bundled LLM config differs from the stored one.
+- **agents:** A CalDAV account, OAuth credentials and providers, a vector index definition, a freshly issued API token and an LLM config read from Spring properties no longer print their password, token, client secret or API key when they appear in a log line or an exception message.
+- **llm:** `LlmConfig.toString()` no longer prints the API key; a log line or an exception message that names a config shows `apiKey=(set)`.
+- **agents:** Registry sources on files are per namespace; one namespace no longer sees or edits another's.
+- **workflow:** A `json:` expression writes a variable as JSON, so its value cannot add or change keys.
+- **agents, workflow:** **four gaps beside the access checks are closed.** The
+  Admin UI showed, continued and deleted a run under any workflow's address;
+  a run now exists only under its own workflow. A deleted workflow takes its
+  runs along, so a later one of the same id no longer inherits them.
+  `VectorStoreService.purge` asks `MANAGE` on the namespace. An upload's
+  ingestion workflow is the store template's choice and needs no right on the
+  workflow: a grant on it no longer breaks uploads.
+- **agents:** With the access plugin the `LlmCallTraceRepository` a host gets from `runtime.get(...)` is checked:
+  a session's model calls need `READ` on the session, deleting them `DELETE`; others get "not found".
+- **agents:** `/api/skills` no longer tells where a user's own `SKILL.md` lies on the server: `directory` is always `null` there.
+- **access:** the `WorkflowInstanceRepository` the registry hands out is checked as the runs over REST and in the Admin UI were: a user sees and deletes only the runs the policy lets them (`RunCheck` keeps only the start check).
+- **agents:** Saving and deleting an LLM config or a workflow needs `MANAGE` on
+  it (a rename under both names); one the caller may not read is not found.
+- **agents:** An LLM config, skill or workflow the caller may not read is not listed and answers 404 to
+  read, change, delete, test or run, as does changing an MCP server one may not read; testing an LLM
+  config and running or resuming a workflow need `USE` on it.
+- **agents:** **a member can no longer create a namespace and become its admin.**
+  The access policy decides (`MANAGE` on `AccessResource.Namespace.toBeCreated()`):
+  only the installation's admins and the `namespace-creator`s of
+  `access.namespace-creators` (`MC_NAMESPACE_CREATORS`) may create one, `*` lets
+  everybody signed in. This covers the "New namespace" button and the offer of a
+  personal namespace.
+- **agents:** **a `${VAR}` written in the Admin UI no longer reads any server
+  variable.** LLM configs, vector stores and workflows read only the process
+  variables in `mindconnect.environment.allowed-variables` (by default the
+  names the seed configs use), plus the namespace's and the user's own. The
+  config form's model list never resolves a `${VAR}` or an `enc:` value sent
+  with the form, and sends a saved key only to the saved base URL; saving a
+  config whose base URL changed needs the key entered again — in the REST API and
+  the LLM gateway app too, where a config saved with the masked key `***` keeps
+  the stored key only for its stored base URL. The standalone LLM gateway app
+  reads the same setting.
+- **agents:** **an agent's tool can no longer reach the whole host.** On a
+  server (`mindconnect.tools.namespace-confined`, on in the `server` profile)
+  a tool's `baseDir` and `code_execute`'s `mountDir` must lie inside
+  `<data.base-dir>/<namespace>`: the form refuses others, and a stored one is
+  ignored with a warning. A call outside a chat, such as the tool test, works in
+  `<data.base-dir>/<namespace>/tools` instead of the shared `tools.base-dir`.
+- **agents:** **users can no longer give themselves any tool.** On their
+  profile they add only tools the namespace's admins allow under **Users may
+  add** in the tool's settings; by default only tools that read. The vector
+  tools that write (`vector_upsert`, `vector_ingest_file`,
+  `vector_delete_file`) are not among them.
+- **agents:** **MCP `env` and `headers` are stored encrypted on a host of
+  starters alone.** The MCP starter looked for a `SecretCipher` bean, which only
+  the bundled apps define, so with `mindconnect.encryption.secret-key` set the
+  tokens of MCP registrations were still written in plain. It now takes the
+  runtime's key; values written in plain are encrypted at the next start.
+- **agents:** **`mail_attachment_fetch` asks for approval.** It writes an
+  attachment into the working directory and replaces a file of the same name,
+  but ran unasked; it now asks like the other tools that write a file.
+- **agents:** **long-lived service threads no longer keep a caller's scope.**
+  The task queue's dispatcher and maintenance, the task board's scheduler, the
+  stream heartbeats, the channel and MCP session sweepers, the code-execution
+  reaper and the task scheduler are started without inheriting, so one made
+  during a user's request does not carry that user's namespace and user into
+  work it does for others.
+- **agents:** **a CalDAV calendar id can no longer send the account's password
+  to another server.** The calendar tools took the calendar id the model
+  passed as the URL to call, and every request carries the account's Basic
+  credentials — a prompt injected through a mail or a web page could have the
+  model name `https://attacker.example/` as calendar and collect them. An id is
+  now only followed when it is a calendar the server listed or lies under the
+  account's address on the same scheme, host and port. Plain `http://`
+  addresses are accepted only for a server on the same machine or the local
+  network (`localhost`, private addresses, `nas`, `*.local`); anything else
+  has to be `https://`.
+  A redirect from the calendar server is followed only on the same server
+  as well; the HTTP client used to carry the password along to wherever a
+  redirect pointed.
+- **llm:** **an LLM config's API key no longer leaves the server.** `GET /api/llm-configs`
+  and the gateway app's config endpoints answered with the stored key; they now show
+  `***`, and a config saved back with `***` keeps the key it had. `ApiKeyCreds`
+  no longer prints its key in `toString()`.
+- **agents:** **an unverified e-mail address no longer grants namespace roles.**
+  Namespaces list people by address, and the address was taken from every
+  sign-in, verified or not — somebody who changed their address at the
+  identity provider to an admin's got that admin's namespaces. A token that
+  says `email_verified: false` now records no address, and a verified address
+  already on record stays. Tokens without the claim are still taken at their
+  word, since some providers never send it; a provider that lets users change
+  their address unchecked must send it (Keycloak does).
+- **agents:** **inviting into a namespace no longer tells a stranger whether it
+  exists or who is in it.** The admin check now comes first, and a missing
+  namespace is refused in the same words as one the caller does not administer.
+- **agents:** **The admin UI's namespace guard and write guard are in force again.** Both were component-scanned configurations with a `@ConditionalOnBean` on beans that only auto-configurations define — scanning runs first, so the condition never matched and neither was installed: a plain member of a namespace reached its admin routes, and agents, LLM configs, skills, workflows and MCP servers were written without the admin check. They now look the namespace service up at the request and at the write.
+- **agents:** **MCP server secrets are stored encrypted.** The values of a
+  registration's `env` and `headers` (API keys, bearer tokens) were stored in
+  plain text in the file or Postgres store. With an encryption key
+  (`MINDCONNECT_ENCRYPTION_SECRET_KEY`) they are now stored as `enc:` values
+  like a connection's credentials; registrations written before are read as
+  they are and stored encrypted at the next start. `${VAR}` placeholders and
+  the names stay readable, and without a key nothing changes. A docker MCP
+  server now gets its variables as `-e NAME` with the value in the CLI's
+  environment, so they no longer show in the process list.
+- **workflow:** **a `${…}` placeholder reads data only.** A path such as
+  `${x.class.classLoader}` reached the Java class of a variable, and a path
+  segment could call any public method without arguments. A segment now reads
+  only a getter or a record-style accessor; `class`, `hashCode`, `toString`,
+  methods returning nothing and static methods read as an unknown property.
+- **agents:** **`bash` no longer hands the server's environment to the model.**
+  A command started with every variable of the server, the database password,
+  the provider keys and the encryption key among them; it now inherits only
+  what a command needs (`PATH`, `HOME`, locale, proxies), as MCP servers do.
+  **Action needed:** a command that relied on another variable (`GH_TOKEN`)
+  needs it listed in `mindconnect.tools.bash.inherited-variables`.
+- **agents:** **`web_read` and `web_read_browser` no longer read internal
+  addresses.** A URL the model took from a page could reach loopback, the
+  private network or a cloud's metadata service, and `web_read_browser` read
+  `file:` paths of the server. Both now read public `http` and `https` pages
+  only, every redirect checked. **Action needed:** an installation whose agents
+  read internal pages sets `mindconnect.tools.web.internal-addresses=true`.
+- **agents:** A workflow run is seen only by whoever started it and by those overseeing the namespace,
+  and deleted by whoever started it or manages the workflow; older runs are visible only to those
+  overseeing the namespace. MCP servers one may not read are no longer listed in the Admin UI, an LLM
+  alias no longer resolves to a config one may not read, and opening a workflow no longer writes it.
+- **workflow:** **inputs and step results are no longer run as scripts.** A
+  workflow stored its input parameters and every step's result through the
+  expression resolver, so any string starting with the name of a registered
+  script language (`mini: …`, `javascript: …`) was evaluated. A workflow
+  exposed as an agent tool (`workflow_<id>`) receives its inputs from the
+  model, and a tool, HTTP or agent step returns whatever a web page or mail
+  said — a prompt injection could run code on the server, and MiniScript
+  reaches any Java class through `"x".getClass().forName(…)`. Inputs, resume
+  parameters, step results and the variables `callWorkflow` passes on are now
+  stored as data; only expressions written in the workflow definition are
+  evaluated.
+  A `${…}` placeholder inside a script expression (`mini: "${text}"`) is no
+  longer pasted into the script's text before it runs, where a value
+  containing a quote became code. Read the variable by name instead
+  (`mini: text`); `${…}` keeps working in plain text values.
 
 ## [0.8.4] - 2026-09-23
 

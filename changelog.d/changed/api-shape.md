@@ -1,6 +1,0 @@
-- **agents (rest):** **Upgrade — stream frames.** `tool_call_started`, `tool_call_result` and `tool_call_failed` carry the call's `callId`. `reviewing`, `reviewer_decision`, `response_revised` and `sub_agent_error` are no longer sent, and `reviewerName`, `finalText` and `blocked` are gone. The user stream's `session_started` carries `agentId` (was `agentDefinitionId`).
-- **agents (rest):** **Upgrade — every `409 Conflict` has one body:** `{error, code, expectedVersion, storedVersion}` with the code `STALE_VERSION`, `NAME_TAKEN`, `READ_ONLY`, `UNFINISHED_TURN` or `WRONG_KIND`; 0.8.4 had it for a stale version only.
-- **agents (rest):** **Upgrade — session directories:** `PUT /api/sessions/{id}/working-dir` is `PUT …/directories`, with `workingDirectory` and `additionalDirectories` (were `workingDir`, `additionalDirs`).
-- **agents (rest):** admins list the namespace's sessions with `GET /api/sessions?all=true` and open any of them.
-- **agents (responses api):** a question of a tool call is seen and answered through `/v1/responses`: an output item `interruption_request`, an input item `interruption_response`.
-- **Upgrade — services read with `get…` and `find…`:** `UserService.getUsers`/`findUser` and `NamespaceService.getNamespaces`/`findNamespace` (were `all`/`find`), both now interfaces (`mc-user-api`, `mc-namespace-api`).

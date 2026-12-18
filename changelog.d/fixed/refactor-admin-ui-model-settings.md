@@ -1,1 +1,0 @@
-- **agents (rest):** **Changing an agent's `llmConfigName` over the REST API keeps its temperature, output limit and reasoning effort**, which it reset before.
