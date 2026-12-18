@@ -97,8 +97,9 @@ public final class ChatStreamPublisher {
                 .map(TurnPatchPublisher::taskOf).orElse(null);
     }
 
-    ChatConversationComponent storedConversation(ManagedSessionHandle chat) {
-        return conversationLoader.load(chat);
+    /** The conversation as it stood when {@code ended} ended, without what a turn begun since wrote. */
+    ChatConversationComponent storedConversation(ManagedSessionHandle chat, TurnId ended) {
+        return conversationLoader.loadAsEnded(chat, ended);
     }
 
     void release(RunningTurnStreamRegistry.Handle handle) {

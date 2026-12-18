@@ -8,7 +8,9 @@ import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatConversationComponent;
 import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
@@ -21,6 +23,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -64,7 +67,32 @@ public final class ChatConversationLoader {
     }
 
     public ChatConversationComponent load(ManagedSessionHandle chat, ManagedSession session, ManagedAgent agent) {
-        var history = sessionManagement.getMessages(session.id());
+        return load(chat, session, agent, sessionManagement.getMessages(session.id()));
+    }
+
+    /**
+     * The conversation as it stood when {@code ended} ended. A turn begun after it may already have written —
+     * a message queued meanwhile starts one at once —; what it wrote it draws itself, after this end.
+     */
+    public ChatConversationComponent loadAsEnded(ManagedSessionHandle chat, TurnId ended) {
+        ManagedSession session = sessionManagement.getSession(chat.sessionId());
+        return load(chat, session, agentOf(session), asEnded(sessionManagement.getMessages(session.id()), ended));
+    }
+
+    private static List<ManagedMessage> asEnded(List<ManagedMessage> history, TurnId ended) {
+        int last = -1;
+        for (int i = 0; i < history.size(); i++) {
+            if (ended.equals(history.get(i).message().turnId())) last = i;
+        }
+        List<ManagedMessage> kept = new ArrayList<>(history.subList(0, last + 1));
+        for (ManagedMessage later : history.subList(last + 1, history.size())) {
+            if (later.message().turnId() == null) kept.add(later);
+        }
+        return kept;
+    }
+
+    private ChatConversationComponent load(ManagedSessionHandle chat, ManagedSession session, ManagedAgent agent,
+                                           List<ManagedMessage> history) {
         var memory = safeMemorySnapshot(chat);
         String channelId = SessionOwnership.channelOf(session.id());
         var handleOpt = runningTurnStreamRegistry.findHandle(channelId);

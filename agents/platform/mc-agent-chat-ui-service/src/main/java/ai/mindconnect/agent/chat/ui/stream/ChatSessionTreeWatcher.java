@@ -88,7 +88,9 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
                 .filter(message -> message.type() == TurnMessage.Type.INTERRUPTION).ifPresent(question -> questionsChanged());
         if (drawing == null && event.sessionId().equals(chat.sessionId()) && !event.ofSubAgent() && !event.endsTurn()) {
             event.turnId().flatMap(chat::findTurn).ifPresent(turn -> {
-                if (!hasEnded(turn)) {
+                // A turn whose first message this is gets drawn even when it has ended meanwhile: its end is
+                // still to be heard, and the end of the turn before it left it to be drawn by its own.
+                if (!hasEnded(turn) || opens(turn, event)) {
                     begin(turn);
                 } else if (event.is(EventType.MESSAGE_WRITTEN)) {
                     publisher.redraw();
@@ -163,6 +165,12 @@ public final class ChatSessionTreeWatcher implements AutoCloseable {
 
     private static boolean holds(List<Interruption> questions, Interruption question) {
         return questions.stream().anyMatch(other -> Objects.equals(other.messageId(), question.messageId()));
+    }
+
+    private static boolean opens(TurnHandle turn, TurnEvent event) {
+        List<TurnMessage> written = turn.getMessages();
+        return !written.isEmpty() && event.as(EventType.MESSAGE_WRITTEN)
+                .map(told -> told.message().id().equals(written.get(0).id())).orElse(false);
     }
 
     private static boolean hasEnded(TurnHandle turn) {
