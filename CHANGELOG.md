@@ -23,6 +23,8 @@ never conflict here.
 [keepachangelog]: https://keepachangelog.com/en/1.1.0/
 [semver]: https://semver.org/spec/v2.0.0.html
 
+## [Unreleased]
+
 ## [0.9.0] - 2026-12-18
 
 ### Added
