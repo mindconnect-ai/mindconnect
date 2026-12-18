@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.admin.ui;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.schema.Schema;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -8,27 +9,20 @@ import java.util.Map;
 
 /**
  * Turns the strings a form submits into the types their {@link Schema} declares,
- * at the boundary between the UI and the engine.
- *
- * <p>An HTML form only ever hands back strings. But a parameter declared as an
- * array, a number or a boolean should reach the workflow as that — a for-each
- * over an {@code array} param wants a real list, not the text {@code
- * "[\"a\"]"}. The schema already says what each param is; this reads that and
- * coerces the value once, here, so the engine receives properly-typed inputs and
- * nothing downstream has to guess or re-parse.
- *
- * <p>A value that will not parse is left as the string it came in as — the run
- * then fails with the engine's own, specific error rather than a vague one
- * thrown here.
+ * once at the boundary between the UI and the engine, so nothing downstream has
+ * to re-parse. A value that will not parse stays a string, so the run fails with
+ * the engine's own, specific error.
  */
 public final class ParamCoercion {
 
-    private static final ObjectMapper JSON = new ObjectMapper();
+    private final ObjectMapper json;
 
-    private ParamCoercion() {}
+    public ParamCoercion(JsonMapperFactory json) {
+        this.json = json.create();
+    }
 
     /** Coerces every submitted value whose param the schema types. */
-    public static Map<String, Object> coerce(Schema schema, Map<String, Object> submitted) {
+    public Map<String, Object> coerce(Schema schema, Map<String, Object> submitted) {
         Map<String, Object> out = new LinkedHashMap<>(submitted);
         if (schema == null || schema.getProperties() == null) {
             return out;
@@ -41,7 +35,7 @@ public final class ParamCoercion {
         return out;
     }
 
-    private static Object coerceValue(Schema prop, Object value) {
+    private Object coerceValue(Schema prop, Object value) {
         if (!(value instanceof String text) || text.isBlank()) {
             return value; // already typed, or nothing to coerce
         }
@@ -51,7 +45,7 @@ public final class ParamCoercion {
                 case INTEGER -> Long.parseLong(s);
                 case NUMBER -> Double.parseDouble(s);
                 case BOOLEAN -> Boolean.parseBoolean(s);
-                case ARRAY, OBJECT -> JSON.readValue(s, Object.class); // JSON text -> list/map
+                case ARRAY, OBJECT -> json.readValue(s, Object.class); // JSON text -> list/map
                 default -> value;
             };
         } catch (Exception malformed) {

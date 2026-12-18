@@ -27,6 +27,11 @@ public interface TaskContext {
      * open stream, a running container. Polling {@link #cancelRequested()}
      * alone can only react at the next check; this reacts at once.
      *
+     * <p>A worker that registers a hook stops by itself: its thread is not
+     * interrupted, so it can still store what it has and say how it ended,
+     * unless it is still running after the queue's grace period. A worker
+     * without a hook is interrupted at once.
+     *
      * <p>Runs on the canceller's thread, so keep it short and non-throwing;
      * exceptions are swallowed. If the task is already cancelled the hook
      * runs immediately.

@@ -160,10 +160,10 @@ public class JsonSerializationIntegrationTest {
         JacksonWorkflowSerializer s = serializer();
         String json = s.write(original);
 
-        // Verify @class discriminators are present in the JSON
         Assertions.assertThat(json)
-                .contains("ai.mindconnect.workflow.domain.HttpCallData")
-                .contains("ai.mindconnect.workflow.domain.CodeData");
+                .contains("\"type\" : \"httpcall\"")
+                .contains("\"type\" : \"code\"")
+                .doesNotContain("@class");
 
         // Restore and execute the non-HTTP steps (skip HTTP since no server)
         WorkflowData wf = new WorkflowData();

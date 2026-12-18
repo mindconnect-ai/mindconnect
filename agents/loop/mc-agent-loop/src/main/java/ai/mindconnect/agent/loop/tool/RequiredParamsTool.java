@@ -1,0 +1,91 @@
+package ai.mindconnect.agent.loop.tool;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.loop.domain.ToolOutput;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+
+/**
+ * Makes {@link ToolBinding#requiredParameters()} required in the schema and
+ * refuses a call that omits one before the tool runs.
+ *
+ * <p>A description saying "always pass {@code query}" is ignored by small
+ * models; the schema is the one instruction every model reads the same way.
+ */
+public final class RequiredParamsTool implements Tool {
+
+    public static final String OVERRIDE_KEY = ToolBinding.REQUIRED_PARAMETERS;
+
+    private final Tool delegate;
+    private final Set<String> required;
+
+    private RequiredParamsTool(Tool delegate, Set<String> required) {
+        this.delegate = delegate;
+        this.required = required;
+    }
+
+    /** Wraps {@code delegate} when the binding requires parameters; identity otherwise. */
+    public static Tool wrap(ToolBinding binding, Tool delegate) {
+        if (binding == null || delegate == null) {
+            return delegate;
+        }
+        Set<String> names = new LinkedHashSet<>(binding.requiredParameters());
+        return names.isEmpty() ? delegate : new RequiredParamsTool(delegate, names);
+    }
+
+    @Override
+    public ToolDefinition definition() {
+        ToolDefinition underlying = delegate.definition();
+        return new ToolDefinition(underlying.name(), underlying.description(),
+                parametersSchema(underlying.parametersSchema()));
+    }
+
+    private Map<String, Object> parametersSchema(Map<String, Object> underlying) {
+        Map<String, Object> schema = new LinkedHashMap<>(underlying);
+        List<String> merged = new ArrayList<>();
+        if (schema.get("required") instanceof Iterable<?> existing) {
+            existing.forEach(name -> merged.add(String.valueOf(name)));
+        } else if (schema.get("required") instanceof String[] existing) {
+            merged.addAll(List.of(existing));
+        }
+        // Only names the tool actually offers — requiring a parameter that does
+        // not exist would produce a schema no call can satisfy.
+        Object properties = schema.get("properties");
+        for (String name : required) {
+            boolean offered = !(properties instanceof Map<?, ?> map) || map.containsKey(name);
+            if (offered && !merged.contains(name)) merged.add(name);
+        }
+        schema.put("required", merged);
+        return schema;
+    }
+
+    @Override
+    public boolean needsApproval() {
+        return delegate.needsApproval();
+    }
+
+    @Override
+    public ToolOutput execute(ToolCall call) {
+        List<String> missing = new ArrayList<>();
+        for (String name : required) {
+            Object value = call.arguments().get(name);
+            if (value == null || (value instanceof String s && s.isBlank())) missing.add(name);
+        }
+        if (!missing.isEmpty()) {
+            // An error the model can act on inside the same turn, rather than a
+            // silent run that returns the wrong shape of result.
+            return ToolOutput.ok("Error: this tool requires " + String.join(", ", missing)
+                    + ". Call it again with " + (missing.size() == 1 ? "that parameter" : "those parameters")
+                    + " set.");
+        }
+        return delegate.execute(call);
+    }
+}

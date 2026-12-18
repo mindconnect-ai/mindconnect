@@ -1,5 +1,6 @@
 package ai.mindconnect.taskqueue.jdbc;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,7 +42,7 @@ class JdbcSharedStateStoreTest {
         try (var c = ds.getConnection(); var s = c.createStatement()) {
             s.execute("DROP TABLE IF EXISTS mc_shared_state");
         }
-        shared = new JdbcSharedStateStore(ds).initSchema();
+        shared = new JdbcSharedStateStore(ds, new JsonMapperFactory(List.of())).initSchema();
     }
 
     @Test
@@ -81,5 +82,16 @@ class JdbcSharedStateStoreTest {
         assertThat(shared.clear("crawl-1")).isEqualTo(1);
         assertThat(shared.get("crawl-1", "a")).isEmpty();
         assertThat(shared.get("crawl-2", "a")).contains("other scope");
+    }
+
+    @Test
+    void removeForgetsOneKey() {
+        shared.put("crawl-1", "a", "task-1");
+        shared.put("crawl-1", "b", "task-2");
+
+        assertThat(shared.remove("crawl-1", "a")).isTrue();
+        assertThat(shared.remove("crawl-1", "a")).isFalse();
+        assertThat(shared.all("crawl-1")).containsOnlyKeys("b");
+        assertThat(shared.putIfAbsent("crawl-1", "a", "task-3")).isTrue();
     }
 }

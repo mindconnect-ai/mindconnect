@@ -6,20 +6,14 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/**
- * Minimal classpath and file utilities.
- * Uses only the JDK standard library — no Apache Commons required.
- */
+/** Classpath and file reads with the JDK alone, so the engine needs no extra library. */
 public class ResourceUtil {
 
     private ResourceUtil() {}
 
     /**
-     * Reads a classpath resource as a UTF-8 string.
-     *
      * @param resourcePath path relative to classpath root, e.g. {@code /workflows/myflow.json}
      * @throws IllegalArgumentException when the resource does not exist
-     * @throws RuntimeException         on I/O error
      */
     public static String readFromClasspath(String resourcePath) {
         try (InputStream is = ResourceUtil.class.getResourceAsStream(resourcePath)) {
@@ -32,9 +26,7 @@ public class ResourceUtil {
         }
     }
 
-    /**
-     * Writes {@code content} to {@code path}, creating parent directories as needed.
-     */
+    /** Creates parent directories as needed. */
     public static Path writeString(Path path, String content) {
         try {
             Files.createDirectories(path.getParent());

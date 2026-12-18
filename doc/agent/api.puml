@@ -1,0 +1,150 @@
+@startuml
+' @code mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/in/AgentLoop.java#AgentLoop
+interface AgentLoop {
+  +run(turn: TurnContext, userMessage: TurnMessage): TurnOutcome
+  +resume(turn: TurnContext, answers: List<InterruptionAnswer>): TurnOutcome
+  +resume(turn: TurnContext, answers: InterruptionAnswer...): TurnOutcome
+  +ask(conversation: TurnJournal, question: String): String
+  +ask(conversation: TurnJournal, question: String, answerType: Class<T>): T
+  +cancel(turnId: TurnId): void
+  +close(): void
+}
+' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionRuntime.java#SessionRuntime
+interface SessionRuntime {
+  +sessionService(): SessionService
+  +turnService(): TurnService
+  +close(): void
+}
+' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/SessionService.java#SessionService
+interface SessionService {
+  +open(spec: SessionSpec): Session
+  +findSession(sessionId: SessionId): Optional<Session>
+  +getMessages(sessionId: SessionId): List<TurnMessage>
+  +getSessions(user: UserId): List<Session>
+  +changeAgent(sessionId: SessionId, agent: AgentDefinition): Session
+  +listen(sessionId: SessionId, listener: SessionListener): Subscription
+  +getUsage(sessionId: SessionId): SessionUsage
+  +getUsageIncludingChildSessions(sessionId: SessionId): SessionUsage
+}
+' @code mindconnect/agents/session/mc-agent-session-api/src/main/java/ai/mindconnect/agent/session/port/in/TurnService.java#TurnService
+interface TurnService {
+  +ask(sessionId: SessionId, message: String): String
+  +run(request: TurnRequest): Turn
+  +submit(request: TurnRequest, listener: TurnListener): TurnId
+  +listen(turnId: TurnId, listener: TurnListener): Subscription
+  +steer(turnId: TurnId, content: List<ContentPart>): Steering
+  +getWaitingMessages(sessionId: SessionId): List<WaitingMessage>
+  +withdrawMessage(sessionId: SessionId, messageId: String): boolean
+  +withdrawAllMessages(sessionId: SessionId): int
+  +findTurn(turnId: TurnId): Optional<Turn>
+  +findUnfinishedTurn(sessionId: SessionId): Optional<Turn>
+  +getMessages(sessionId: SessionId, turnId: TurnId): List<TurnMessage>
+  +resume(turnId: TurnId, answers: InterruptionAnswer...): Turn
+  +submitResume(turnId: TurnId, answers: List<InterruptionAnswer>): AnswerDelivery
+  +getOpenInterruptions(sessionId: SessionId): List<Interruption>
+  +submitResume(sessionId: SessionId, answers: List<InterruptionAnswer>): AnswerDelivery
+  +awaitStandstill(turnId: TurnId): Turn
+  +awaitStandstill(turnId: TurnId, timeout: Duration): Turn
+  +sessionStatus(sessionId: SessionId): SessionStatus
+  +awaitIdle(sessionId: SessionId): SessionStatus
+  +awaitIdle(sessionId: SessionId, timeout: Duration): SessionStatus
+  +cancel(turnId: TurnId): void
+}
+' @code mindconnect/agents/session/mc-agent-session-builder/src/main/java/ai/mindconnect/agent/session/builder/SessionRuntimeBuilder.java#SessionRuntimeBuilder
+class SessionRuntimeBuilder {
+  -part: SessionPart
+  +model(config: LlmConfig...): SessionRuntimeBuilder
+  +chatGateway(gateway: LlmChatGateway): SessionRuntimeBuilder
+  +defaultModel(configName: String): SessionRuntimeBuilder
+  +modelGateway(gateway: ModelGateway): SessionRuntimeBuilder
+  +agent(agent: AgentDefinition...): SessionRuntimeBuilder
+  +tool(tool: Tool...): SessionRuntimeBuilder
+  +toolResolver(resolver: ToolResolver): SessionRuntimeBuilder
+  +toolResolver(resolver: SessionToolResolver...): SessionRuntimeBuilder
+  +builtInTools(tools: BuiltInTools): SessionRuntimeBuilder
+  +mcpServer(server: McpServer...): SessionRuntimeBuilder
+  +skill(skill: SkillDefinition...): SessionRuntimeBuilder
+  +skillResolver(resolver: SkillResolver): SessionRuntimeBuilder
+  +skillDirectory(directory: Path): SessionRuntimeBuilder
+  +agentResolver(resolver: AgentResolver): SessionRuntimeBuilder
+  +agentDirectory(directory: Path): SessionRuntimeBuilder
+  +inputGuard(guard: InputGuard): SessionRuntimeBuilder
+  +outputGuard(guard: OutputGuard): SessionRuntimeBuilder
+  +permissionRule(rule: PermissionRule...): SessionRuntimeBuilder
+  +permissionMode(mode: PermissionMode): SessionRuntimeBuilder
+  +setting(setting: Setting<T>, value: T): SessionRuntimeBuilder
+  +promptRenderer(renderer: PromptRenderer): SessionRuntimeBuilder
+  +promptVariable(name: String, value: Supplier<?>): SessionRuntimeBuilder
+  +approvalMemory(approvalMemory: ApprovalMemory): SessionRuntimeBuilder
+  +dataDirectory(directory: Path): SessionRuntimeBuilder
+  +store(store: Plugin...): SessionRuntimeBuilder
+  +plugin(plugin: Plugin...): SessionRuntimeBuilder
+  +without(plugin: Class<? extends Plugin>): SessionRuntimeBuilder
+  +registry(registry: PluginRegistry): SessionRuntimeBuilder
+  +build(): SessionRuntime
+}
+' @code mindconnect/agents/management/mc-agent-management-api/src/main/java/ai/mindconnect/agent/management/port/in/ManagementRuntime.java#ManagementRuntime
+interface ManagementRuntime {
+  +sessionRuntime(): SessionRuntime
+  +turnService(): TurnService
+  +sessionService(): SessionService
+  +agentManagement(): AgentManagement
+  +sessionManagement(): SessionManagement
+  +userService(): UserService
+  +userToolService(): UserToolService
+  +namespaceService(): NamespaceService
+  +runIn(scope: Scope, body: Runnable): void
+  +runIn(scope: Scope, body: Supplier<T>): T
+  +close(): void
+}
+' @code mindconnect/agents/management/mc-agent-management-api/src/main/java/ai/mindconnect/agent/management/port/in/SessionManagement.java#SessionManagement
+interface SessionManagement {
+  +getSessions(user: UserId): List<ManagedSession>
+  +getSessions(user: UserId, agent: AgentId): List<ManagedSession>
+  +open(spec: SessionSpec): ManagedSession
+  +specOn(user: UserId, agent: AgentId): SessionSpec
+  +openOn(user: UserId, agent: AgentId): ManagedSession
+  +fork(sessionId: SessionId): ManagedSession
+  +forkAsChild(sessionId: SessionId): ManagedSession
+  +getChildren(sessionId: SessionId): List<ManagedSession>
+  +getDescendants(sessionId: SessionId): List<ManagedSession>
+  +findSession(sessionId: SessionId): Optional<ManagedSession>
+  +getSession(sessionId: SessionId): ManagedSession
+  +rename(sessionId: SessionId, title: String): ManagedSession
+  +changeDirectories(sessionId: SessionId, directories: SessionDirectories): ManagedSession
+  +setMetadata(sessionId: SessionId, key: String, value: Object): ManagedSession
+  +attachFile(sessionId: SessionId, file: SessionAttachment): ManagedSession
+  +detachFile(sessionId: SessionId, fileName: String): ManagedSession
+  +changeAgent(sessionId: SessionId, agent: AgentDefinition): ManagedSession
+  +useAgent(sessionId: SessionId, agent: AgentId): ManagedSession
+  +findAgent(sessionId: SessionId): Optional<AgentDefinition>
+  +delete(sessionId: SessionId): void
+  +getMessages(sessionId: SessionId): List<ManagedMessage>
+  +deleteFrom(sessionId: SessionId, sequence: long): int
+  +deleteFrom(sessionId: SessionId, messageId: String): int
+  +deleteRange(sessionId: SessionId, from: long, to: long): int
+  +listen(user: UserId, listener: SessionLifecycleListener): Subscription
+}
+
+ManagementRuntime --|> SessionRuntime
+SessionRuntimeBuilder ..> SessionRuntime
+SessionRuntime ..> SessionService
+SessionRuntime ..> TurnService
+ManagementRuntime ..> SessionRuntime
+ManagementRuntime ..> SessionManagement
+' @layout:begin
+' TurnService x=720 y=20 w=560 h=460
+' SessionService x=1380 y=700
+' SessionRuntimeBuilder x=750 y=518
+' ManagementRuntime x=1380 y=140
+' SessionManagement x=1730 y=40 w=480 h=620
+' viewport x=1827 y=292 zoom=0.72
+' @layout:end
+' @layout:begin "Method dependencies"
+' only-rel SessionRuntimeBuilder ..> SessionRuntime
+' only-rel SessionRuntime ..> SessionService
+' only-rel SessionRuntime ..> TurnService
+' only-rel ManagementRuntime ..> SessionRuntime
+' only-rel ManagementRuntime ..> SessionManagement
+' @layout:end
+@enduml

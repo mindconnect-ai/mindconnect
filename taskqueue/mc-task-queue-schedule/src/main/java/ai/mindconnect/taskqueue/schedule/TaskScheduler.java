@@ -95,7 +95,7 @@ public final class TaskScheduler implements AutoCloseable {
     public synchronized void start() {
         if (running) return;
         running = true;
-        ticker = Thread.ofPlatform().name("task-scheduler").daemon(true).start(this::loop);
+        ticker = Thread.ofPlatform().name("task-scheduler").daemon(true).inheritInheritableThreadLocals(false).start(this::loop);
     }
 
     @Override
@@ -139,8 +139,6 @@ public final class TaskScheduler implements AutoCloseable {
         return Optional.ofNullable(earliest);
     }
 
-    // ── firing ──────────────────────────────────────────────────────────────
-
     private boolean fire(TaskSchedule schedule, Instant now) {
         if (!schedule.enabled() || schedule.baseline() == null) return false;
         Instant due = newestDueFiring(schedule, now);
@@ -183,8 +181,6 @@ public final class TaskScheduler implements AutoCloseable {
     private Instant nextFiring(TaskSchedule schedule, Instant from) {
         return schedule.nextFireAfter(from).orElse(null);
     }
-
-    // ── loop ────────────────────────────────────────────────────────────────
 
     private void loop() {
         while (running) {

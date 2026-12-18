@@ -1,0 +1,1 @@
+{"id":"skill-1","name":"summarise-mail","description":"Summarises a thread","group":"office","instructions":"Read the thread and summarise it.","tools":["read_mail","search_mail"],"enabled":true,"source":"MANAGED","directory":null,"createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-01-03T04:05:06.789Z","version":3}

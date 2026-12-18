@@ -104,7 +104,7 @@ public class CodeStepIntegrationTest {
 
         Assertions.assertThat(result.isSuccess()).isTrue();
         @SuppressWarnings("unchecked")
-        java.util.List<Object> squares = (java.util.List<Object>) result.getResult();
+        List<Object> squares = (List<Object>) result.getResult();
         Assertions.assertThat(squares).hasSize(4);
         Assertions.assertThat(((Number) squares.get(3)).intValue()).isEqualTo(16); // 4²
     }

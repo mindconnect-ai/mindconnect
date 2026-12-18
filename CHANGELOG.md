@@ -69,8 +69,8 @@ never conflict here.
   non-blocking forms. Over REST the chat stream ends a waiting stretch with an
   `incomplete` frame, and `POST /api/sessions/{id}/approvals/{callId}/continue`
   answers and streams the turn on. The runtime protocol backend ends such a
-  response `INCOMPLETE(WAITING_FOR_APPROVAL)` with an `ApprovalRequest` item,
-  and an `ApprovalResponse` as the next input continues the turn.
+  response `INCOMPLETE(WAITING_FOR_APPROVAL)` with an `InterruptionRequest` item,
+  and an `InterruptionResponse` as the next input continues the turn.
 - **agents:** **the Admin UI can carry your own name, mark and stylesheet.**
   `mindconnect.branding.*` sets the heading in the header, the logo beside it
   and where it leads, the browser tab's title and icon, the look the shell

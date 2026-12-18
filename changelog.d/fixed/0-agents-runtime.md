@@ -1,0 +1,22 @@
+- **agents:** A `bash` script stopped by its timeout, Stop or `process_kill` no longer runs its next command.
+- **chat-ui:** A stopped turn reads as cancelled, not as "The turn failed" with an error toast and a logged stack trace.
+- **agents:** A follow-up withdrawn from the queue no longer hides an earlier turn still waiting for approval: the session reads as waiting, and the next turn waits behind it.
+- **agents:** Deleting a session closes its MCP connections at once, not after the gateway's idle timeout.
+- **llm:** An embedding or speech-to-text config without a base URL uses its provider's default endpoint, like chat configs.
+- **llm:** A config renamed or deleted via `/api/llm-configs` takes its prices along, as in the admin screen.
+- **llm:** Token counts are what the provider bills: Anthropic's input includes cache reads and writes, Gemini's output includes thinking.
+- **agents:** A non-admin namespace member gets the admin UI's live stream, not 403.
+- **llm:** Gemini tool results name the function; a Claude stream ending in an `error` event fails, not passes as complete.
+- **agents:** The OpenAI protocol keeps `incomplete_details.reason` instead of always reporting a context overflow.
+- **agents:** `GET /api/files/{id}/content` answers 404 for a bad id and serves an odd content type as octet-stream, not 500; the name is RFC 5987-encoded.
+- **agents:** The working memory view renders the instructions as a turn does.
+- **agents:** The profile no longer shows a closed default namespace as everyone's after an invite.
+- **workflow:** A variable no longer keeps every earlier value.
+- **agents:** Ids and keys no longer depend on the server's locale.
+- **workflow:** The admin UI saves the variable assignments typed into an assign step.
+- **agents:** `run_agent`'s description names no tools the caller may lack.
+- **agents:** A turn stopped while the model writes keeps what the model had said, and stopping it logs no warning.
+- **admin UI:** Saving the agent or the tool form changes only the fields you changed; a new agent runs on the installation's model unless you pick one.
+- **chat-ui:** A chat draws every turn of its session through its approvals to its end, wherever an approval is answered (another tab, the REST API) and whoever started the turn; a tool running after **Allow once** shows as running, and a reload shows the same.
+- **agents:** Deleting a session stops what runs or waits in it and beneath it first, so whoever follows its turn hears the end instead of waiting for ever.
+- **agents:** Turns an earlier process left go on when the runtime starts, not when it is first used, and their ends are told once; a session that cannot be read no longer keeps the runtime from starting.

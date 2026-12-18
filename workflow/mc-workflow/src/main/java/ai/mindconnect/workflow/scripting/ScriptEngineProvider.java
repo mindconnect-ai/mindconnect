@@ -16,8 +16,6 @@ public class ScriptEngineProvider {
     private final ScriptEngineManager manager = new ScriptEngineManager();
 
     /**
-     * Returns an engine for the given language/engine name.
-     *
      * @throws CodeStepException if no engine is registered for {@code language}
      */
     public ScriptEngine getEngine(String language) {

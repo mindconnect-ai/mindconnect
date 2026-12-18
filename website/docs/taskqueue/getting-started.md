@@ -11,7 +11,7 @@ sidebar_position: 2
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-task-queue</artifactId>
-  <version>0.8.4</version>
+  <version>@mc.version@</version>
 </dependency>
 ```
 
@@ -95,7 +95,7 @@ demo app's actual wiring:
 
 ```java
 @Bean
-LocalTaskQueue taskQueue(TaskStore store, ChannelRegistry<TaskEvent> channels) {
+LocalTaskQueue taskQueue(TaskStore store, ChannelRegistry channels) {
     return new LocalTaskQueue(store)
             .withRetention(retention)
             .addListener(new LoggingTaskListener())

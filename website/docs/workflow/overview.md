@@ -34,7 +34,7 @@ A second motivation comes from **LLM agents**. Giving an agent a new tool
 usually means writing and deploying code. A workflow flips that around: because
 a workflow is just data (built in Java, JSON, or a PlantUML diagram), **even a
 non-programmer can express specific logic** and register the finished workflow
-as a tool for the [agent runtime](/agents/overview) — no code change, no
+as a tool for the [agent runtime](/agents/choose-your-level) — no code change, no
 redeploy.
 
 ### Design decisions
@@ -65,10 +65,10 @@ These goals shaped the architecture:
   scoped variables.
 - **Persistence** — pause and resume long-running workflow instances. Definitions
   and suspended runs live in files by default or, since 0.3.0, in Postgres
-  (`mc-workflow-persistence-pg`, switched by `mindconnect.persistence=postgres`).
+  (`mc-workflow-persistence-pg`, switched by `mindconnect.persistence.kind=postgres`).
 - **Authoring** — build workflows in Java, from JSON (Jackson), or from
   **PlantUML** diagrams.
-- **UI** — a diagram view and a Swing editor (optional add-on modules).
+- **UI** — a diagram view and an embeddable web admin (optional add-on modules).
 
 ## Self-contained
 

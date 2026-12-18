@@ -7,16 +7,9 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * Maps {@link StepData} types to their {@link StepInstance} implementations.
- *
- * <p>All built-in mappings are registered in the constructor. Custom step types
- * are registered via {@link #register(Class, Supplier)} — no reflection, no
- * coupling between domain and execution packages.
- *
- * <p>Example custom registration:
- * <pre>{@code
- * factory.register(SendEmailData.class, SendEmailStep::new);
- * }</pre>
+ * Maps {@link StepData} types to their {@link StepInstance} implementations by
+ * explicit registration, so there is no reflection and no coupling between the
+ * domain and execution packages.
  */
 public class StepInstanceFactory {
 
@@ -27,23 +20,12 @@ public class StepInstanceFactory {
         registerBuiltIns();
     }
 
-    // -----------------------------------------------------------------------
-    // Extension point
-    // -----------------------------------------------------------------------
-
-    /**
-     * Register a custom mapping. The {@code factory} supplier is called each
-     * time a new step instance is needed — it must return a fresh object.
-     */
+    /** The {@code factory} is called for every step instance and must return a fresh object. */
     public <D extends StepData> void register(
             Class<D> dataClass,
             Supplier<? extends StepInstance<D>> factory) {
         registry.put(dataClass, factory);
     }
-
-    // -----------------------------------------------------------------------
-    // Instantiation
-    // -----------------------------------------------------------------------
 
     @SuppressWarnings("unchecked")
     public <D extends StepData> StepInstance<D> instantiate(D stepData) {
@@ -55,10 +37,6 @@ public class StepInstanceFactory {
         }
         return (StepInstance<D>) factory.get();
     }
-
-    // -----------------------------------------------------------------------
-    // Built-in registrations — imported lazily to keep this class readable
-    // -----------------------------------------------------------------------
 
     private void registerBuiltIns() {
         register(WorkflowData.class, WorkflowInstance::new);

@@ -5,20 +5,8 @@ import ai.mindconnect.workflow.util.StringVariableReplacer;
 import java.util.*;
 
 /**
- * An {@link ExpressionResolver} that delegates to multiple resolvers in order.
- *
- * <p>The first resolver that {@link #containsExpression reports} it can handle
- * the expression is asked to evaluate it.  This allows combining independent
- * resolvers — for example SpEL and JSR-223 script engines — without coupling
- * them to each other.
- *
- * <p>Usage:
- * <pre>
- *   ExpressionResolver resolver = new CompositeExpressionResolver(
- *       new SpElResolver(),
- *       new ScriptExpressionResolver()
- *   );
- * </pre>
+ * Delegates to the first of several resolvers that claims the expression, so
+ * independent resolvers (JSON, script engines) combine without knowing each other.
  */
 public class CompositeExpressionResolver implements ExpressionResolver {
 
@@ -35,16 +23,9 @@ public class CompositeExpressionResolver implements ExpressionResolver {
         this.resolvers.addAll(resolvers);
     }
 
-    /**
-     * Adds a resolver to the end of the chain.
-     */
     public void add(ExpressionResolver resolver) {
         resolvers.add(resolver);
     }
-
-    // -----------------------------------------------------------------------
-    // ExpressionResolver
-    // -----------------------------------------------------------------------
 
     @Override
     public boolean containsExpression(Object value) {
@@ -66,14 +47,20 @@ public class CompositeExpressionResolver implements ExpressionResolver {
         return expression;
     }
 
+    /**
+     * Evaluates with the first resolver that claims the expression, or else
+     * substitutes {@code ${…}} placeholders. A claimed expression is handed over
+     * as written: pasting variable values into its text would turn a value that
+     * closes a string literal into code — the resolver reads variables through
+     * the scope instead.
+     */
     @Override
     public Object eval(VariableScope variableScope, String expressionString) {
-        var resolvedExpression = stringVariableReplacer.replaceVars(expressionString, variableScope::getVariableValue);
         for (ExpressionResolver r : resolvers) {
             if (r.containsExpression(expressionString)) {
-                return r.eval(variableScope, resolvedExpression);
+                return r.eval(variableScope, expressionString);
             }
         }
-        return resolvedExpression;
+        return stringVariableReplacer.replaceVars(expressionString, variableScope::getVariableValue);
     }
 }

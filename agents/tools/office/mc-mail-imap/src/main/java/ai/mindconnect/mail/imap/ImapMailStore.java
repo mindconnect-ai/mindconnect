@@ -1,0 +1,292 @@
+package ai.mindconnect.mail.imap;
+
+import ai.mindconnect.mail.domain.MailStoreException;
+import ai.mindconnect.mail.port.out.MailStore;
+import ai.mindconnect.mail.domain.MailQuery;
+import ai.mindconnect.mail.domain.MailPage;
+import ai.mindconnect.mail.domain.MailFolder;
+import ai.mindconnect.mail.domain.MailFile;
+import ai.mindconnect.mail.domain.MailDraft;
+import ai.mindconnect.mail.domain.MailBody;
+import ai.mindconnect.mail.domain.MailAttachment;
+import ai.mindconnect.mail.domain.MailMessage;
+import ai.mindconnect.mail.domain.Location;
+import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.SavedDraft;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * A mailbox over IMAP or POP3, with SMTP for sending.
+ *
+ * <p>One connection per call: a pooled IMAP connection would have to survive
+ * password changes and idle drops.
+ */
+public final class ImapMailStore implements MailStore {
+
+    private final MailAccount account;
+
+    public ImapMailStore(MailAccount account) {
+        this.account = Objects.requireNonNull(account, "account");
+    }
+
+    @Override
+    public List<MailFolder> folders() {
+        List<String> names = Mailbox.folders(account);
+        List<MailFolder> folders = new ArrayList<>(names.size());
+        for (String name : names) {
+            folders.add(MailFolder.of(name, displayName(name)));
+        }
+        folders.sort(inboxFirst());
+        return folders;
+    }
+
+    /**
+     * Free text is matched against subject <em>and</em> sender, which IMAP
+     * cannot do in one SEARCH: its terms are ANDed. So the folder is opened
+     * once and searched twice, and the two answers are merged by id — two
+     * searches on one connection rather than one search that finds half of
+     * what the user meant.
+     */
+    @Override
+    public MailPage list(String folderId, int skip, int limit, MailQuery query) {
+        boolean unreadOnly = query.unreadOnly();
+        String search = query.search();
+        String from = query.from();
+        String subject = query.subject();
+        java.time.Instant since = query.since();
+        java.time.Instant before = query.before();
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            if (search == null) {
+                // The plain case, and the only one with an exact total: SEARCH
+                // answers with message numbers, so the page and how many
+                // matched in all come back from one round trip.
+                return mailbox.list(query, limit, skip);
+            }
+            Map<String, MailMessage> merged = new LinkedHashMap<>();
+            // The word in the subject (with the sender filter, if any), then in
+            // the sender (with the subject filter); a filter on the field the
+            // word already takes is checked afterwards.
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, from, search, since, before), skip + limit, 0)
+                    .messages()) {
+                if (MailQuery.contains(message.subject(), subject)) merged.put(message.id(), message);
+            }
+            for (MailMessage message : mailbox.list(new MailQuery(unreadOnly, null, search, subject, since, before), skip + limit, 0)
+                    .messages()) {
+                if (MailQuery.contains(message.from(), from)) merged.putIfAbsent(message.id(), message);
+            }
+            List<MailMessage> page = merged.values().stream()
+                    .sorted(MailMessage.NEWEST_FIRST)
+                    .skip(skip)
+                    .limit(limit)
+                    .toList();
+            // No total for a search: the two counts would double-count every
+            // message that matches both halves.
+            return MailPage.uncounted(page);
+        }
+    }
+
+    @Override
+    public MailMessage read(String folderId, String messageId) {
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            return mailbox.read(messageId, MAX_BODY_CHARS);
+        }
+    }
+
+    /** One connection for the lot. */
+    @Override
+    public List<MailMessage> read(String folderId, List<String> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return List.of();
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            List<MailMessage> found = new ArrayList<>();
+            for (String id : messageIds) {
+                try {
+                    found.add(mailbox.read(id, MAX_BODY_CHARS));
+                } catch (MailAccessException e) {
+                    // Gone since it was listed; the others still answer.
+                }
+            }
+            return found;
+        }
+    }
+
+    /** One FETCH for all the envelopes; a listing needs no bodies. */
+    @Override
+    public List<MailMessage> summaries(String folderId, List<String> messageIds) {
+        if (messageIds == null || messageIds.isEmpty()) return List.of();
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            return mailbox.summaries(messageIds);
+        }
+    }
+
+    @Override
+    public MailBody body(String folderId, String messageId) {
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            MailText.Extract extract = mailbox.body(messageId);
+            return new MailBody(extract.html(), extract.text());
+        }
+    }
+
+    @Override
+    public List<MailAttachment> attachments(String folderId, String messageId) {
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            return mailbox.attachments(messageId);
+        }
+    }
+
+    @Override
+    public MailFile attachment(String folderId, String messageId, String attachmentId) {
+        int index;
+        try {
+            index = Integer.parseInt(attachmentId);
+        } catch (NumberFormatException e) {
+            throw new MailStoreException("There is no attachment \"" + attachmentId + "\" on that message.");
+        }
+        try (Mailbox mailbox = Mailbox.open(account, folderId, false)) {
+            return mailbox.attachment(messageId, index);
+        }
+    }
+
+    @Override
+    public boolean canOrganise() {
+        // POP3 has one folder and no notion of moving between folders.
+        return !account.isPop3();
+    }
+
+    /**
+     * Both of these open the folder once and work through the ids, because
+     * the one expensive part is the connection: deleting eight messages as
+     * eight connections is eight IMAP handshakes for eight flag changes.
+     */
+    @Override
+    public List<Outcome> delete(String folderId, List<String> messageIds) {
+        if (!canOrganise()) {
+            throw new MailStoreException("POP3 has no wastebasket to move a message to, and this "
+                    + "screen deletes nothing for good. Change that mailbox to imap under Connections "
+                    + "if the server offers it.");
+        }
+        if (messageIds == null || messageIds.isEmpty()) return List.of();
+        String trash = Mailbox.trash(account);
+        if (trash == null) {
+            throw new MailStoreException("This mailbox has no wastebasket folder, and this screen "
+                    + "deletes nothing for good. Move the messages to a folder instead.");
+        }
+        // A message moved to another folder gets a new UID there, so the
+        // handle is its Message-ID header — what Undo finds it by in Trash.
+        List<Outcome> outcomes = new ArrayList<>(messageIds.size());
+        try (Mailbox mailbox = Mailbox.open(account, folderId, true)) {
+            if (mailbox.folderName().equals(trash)) {
+                throw new MailStoreException("These are already in the wastebasket. Empty it in your "
+                        + "mail provider's own client — this screen deletes nothing for good.");
+            }
+            for (String id : messageIds) {
+                try {
+                    String header = mailbox.messageIdHeader(id);
+                    mailbox.move(id, trash);
+                    outcomes.add(new Outcome.Deleted(id, header));
+                } catch (NoSuchMessageException e) {
+                    outcomes.add(new Outcome.Gone(id));
+                } catch (MailAccessException e) {
+                    outcomes.add(new Outcome.Failed(id, e.getMessage()));
+                }
+            }
+        }
+        return outcomes;
+    }
+
+    @Override
+    public void restore(String folderId, List<String> receipts) {
+        if (receipts == null || receipts.isEmpty()) return;
+        String trash = Mailbox.trash(account);
+        if (trash == null) return;
+        try (Mailbox mailbox = Mailbox.open(account, trash, true)) {
+            String target = folderId == null || folderId.isBlank() ? "INBOX" : folderId;
+            for (String header : receipts) {
+                mailbox.moveByMessageIdHeader(header, target);
+            }
+        }
+    }
+
+    /**
+     * One connection for the lot, because the connection is the expensive
+     * part: moving eight messages as eight connections is eight IMAP
+     * handshakes for eight commands. Each id answers for itself — one that is
+     * gone does not stop the seven others.
+     */
+    @Override
+    public List<Outcome> move(String folderId, List<String> messageIds, String targetFolderId) {
+        if (targetFolderId == null || targetFolderId.isBlank()) {
+            throw new MailStoreException("Say which folder to move them to.");
+        }
+        if (!canOrganise()) {
+            throw new MailStoreException("POP3 has one folder and nothing to move between. "
+                    + "Change that mailbox to imap under Connections if the server offers it.");
+        }
+        if (messageIds == null || messageIds.isEmpty()) return List.of();
+        Location there = new Location(account.id(), targetFolderId);
+        List<Outcome> outcomes = new ArrayList<>(messageIds.size());
+        try (Mailbox mailbox = Mailbox.open(account, folderId, true)) {
+            for (String id : messageIds) {
+                try {
+                    outcomes.add(new Outcome.Moved(id, there, mailbox.move(id, targetFolderId).newUid()));
+                } catch (NoSuchMessageException e) {
+                    outcomes.add(new Outcome.Gone(id));
+                } catch (MailAccessException e) {
+                    outcomes.add(new Outcome.Failed(id, e.getMessage()));
+                }
+            }
+        }
+        return outcomes;
+    }
+
+    @Override
+    public void setSeen(String folderId, String messageId, boolean seen) {
+        if (account.isPop3()) {
+            throw new MailStoreException("POP3 keeps no read flags, so this mailbox cannot mark "
+                    + "a message as read. IMAP can — change the protocol on the connection if the "
+                    + "server offers it.");
+        }
+        try (Mailbox mailbox = Mailbox.open(account, folderId, true)) {
+            mailbox.setSeen(messageId, seen);
+        }
+    }
+
+    @Override
+    public boolean canSend() {
+        return account.canSend();
+    }
+
+    @Override
+    public String send(MailDraft draft) {
+        return MailSender.send(account, draft);
+    }
+
+    @Override
+    public SavedDraft saveDraft(MailDraft draft, String replacedDraftId) {
+        return Mailbox.saveDraft(account, draft, replacedDraftId);
+    }
+
+    @Override
+    public void close() {
+        // Nothing is held: every call above opens and closes its own.
+    }
+
+    /** {@code INBOX.Gesendet} reads as "Gesendet"; the full path stays the id. */
+    private static String displayName(String path) {
+        int cut = Math.max(path.lastIndexOf('.'), path.lastIndexOf('/'));
+        return cut < 0 || cut == path.length() - 1 ? path : path.substring(cut + 1);
+    }
+
+    private static Comparator<MailFolder> inboxFirst() {
+        return Comparator.comparing((MailFolder f) -> "INBOX".equalsIgnoreCase(f.id()) ? 0 : 1)
+                .thenComparing(MailFolder::name, String.CASE_INSENSITIVE_ORDER);
+    }
+
+    /** How much of a body the reading pane gets. */
+    static final int MAX_BODY_CHARS = 200_000;
+}

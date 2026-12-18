@@ -24,7 +24,7 @@ public class HttpCallStepTest {
 
     @BeforeAll
     static void startServer() throws Exception {
-        server = HttpServer.create(new InetSocketAddress(0), 0);
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         port = server.getAddress().getPort();
 
         // GET /hello  → 200 {"message":"hello world"}
@@ -105,7 +105,7 @@ public class HttpCallStepTest {
     }
 
     private String baseUrl() {
-        return "http://localhost:" + port;
+        return "http://127.0.0.1:" + port;
     }
 
     // -----------------------------------------------------------------------

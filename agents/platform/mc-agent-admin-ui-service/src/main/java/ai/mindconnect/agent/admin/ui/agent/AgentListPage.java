@@ -1,0 +1,135 @@
+package ai.mindconnect.agent.admin.ui.agent;
+
+import ai.mindconnect.agent.ui.shared.ChatRoutes;
+import ai.mindconnect.agent.admin.ui.common.CollapsibleGroup;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiIcon;
+import ai.mindconnect.ui.model.UiList;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiText;
+import ai.mindconnect.ui.model.UiStack;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Agent screens: the agent list, filed in rubrics by group, without paging. */
+public final class AgentListPage {
+
+    public static final String NAVIGATE = "/admin/agents";
+
+    private static final List<String> GROUP_ORDER = List.of("assistants", "sub-agents", "utilities",
+            AgentSetting.REVIEWER_GROUP);
+
+    private final List<ManagedAgent> agents;
+    private final String query;
+
+    public AgentListPage(List<ManagedAgent> agents, String query) {
+        this.agents = agents;
+        this.query = query;
+    }
+
+    private String id() {
+        return "agent-list";
+    }
+
+    public UiPage render() {
+        return UiPage.of(NAVIGATE, content());
+    }
+
+    private UiNode content() {
+        return list();
+    }
+
+    private UiForm searchForm() {
+        String formId = "agent-search";
+        UiForm form = UiForm.of(formId, null);
+        form.field(UiField.text("q", "", query)
+                .asEditable()
+                .icon("search")
+                .placeholder("Search name or description…")
+                .onChange(AgentRoutes.search(formId)));
+        return form;
+    }
+
+    private UiList list() {
+        var list = UiList.of(id(), "Agents  (" + agents.size() + ")")
+                .icon("bot")
+                .headerExtra(searchForm())
+                .action(UiAction.primary("create", "New Agent").icon("add")
+                        .onClick(AgentRoutes.newForm()));
+
+        if (agents.isEmpty()) {
+            list.item(UiList.Item.of("empty", "No agents yet")
+                    .description(query == null || query.isBlank()
+                            ? "Create one, or install the seeded agents from the Initial data updates page."
+                            : "Nothing matches “" + query + "”."));
+            return list;
+        }
+
+        for (Map.Entry<String, List<ManagedAgent>> e : byGroup().entrySet()) {
+            String gid = CollapsibleGroup.id("agent-group-", e.getKey());
+            var groupList = UiList.of(gid + "-list", "");
+            for (ManagedAgent a : e.getValue()) {
+                groupList.item(row(a));
+            }
+            list.item(CollapsibleGroup.item(gid, CollapsibleGroup.displayGroup(e.getKey()), e.getValue().size(),
+                    groupList));
+        }
+        return list;
+    }
+
+    private Map<String, List<ManagedAgent>> byGroup() {
+        Map<String, List<ManagedAgent>> byGroup = new LinkedHashMap<>();
+        agents.stream()
+                .sorted(Comparator
+                        .comparingInt((ManagedAgent a) -> {
+                            int i = GROUP_ORDER.indexOf(AgentSetting.group(a));
+                            return i < 0 ? GROUP_ORDER.size() : i;
+                        })
+                        .thenComparing(AgentSetting::group)
+                        .thenComparing(a -> a.definition().name(),
+                                String.CASE_INSENSITIVE_ORDER))
+                .forEach(a -> byGroup.computeIfAbsent(AgentSetting.group(a), g -> new ArrayList<>()).add(a));
+        return byGroup;
+    }
+
+    private static UiList.Item row(ManagedAgent a) {
+        return UiList.Item.of(a.id().value(), a.definition().name())
+                .labelNode(headerNode(a))
+                .description(a.definition().description())
+                .href(NAVIGATE + "/" + a.id().value())
+                .action(UiAction.primary("chat", "Chat").icon("chat")
+                        .onClick(ChatRoutes.startSession(a.id().value())))
+                .action(UiAction.secondary("copy", "Copy").icon("copy")
+                        .onClick(AgentRoutes.copy(a.id().value())))
+                .action(UiAction.danger("delete", "Delete").icon("delete")
+                        .confirm("Delete agent '" + a.definition().name() + "'?")
+                        .onClick(AgentRoutes.delete(a.id().value())));
+    }
+
+    private static UiStack headerNode(ManagedAgent a) {
+        var name = UiText.of("agent-name-" + a.id().value(), a.definition().name())
+                .<UiText>withCssClass("agent-name");
+        var stack = UiStack.of("agent-head-" + a.id().value())
+                .direction(UiStack.Direction.HORIZONTAL)
+                .gap(8)
+                .<UiStack>withCssClass("agent-head")
+                .child(UiIcon.of("agent-icon-" + a.id().value(), AgentSetting.icon(a)))
+                .child(name);
+        String llm = a.definition().modelSettings().model();
+        if (llm != null && !llm.isBlank()) {
+            stack.child(UiText.of("agent-llm-" + a.id().value(), llm)
+                    .<UiText>withCssClass("agent-llm-badge"));
+        }
+        return stack;
+    }
+}

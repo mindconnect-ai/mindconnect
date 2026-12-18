@@ -1,0 +1,55 @@
+# Running on a server that several users share. Activate with
+#   --spring.profiles.active=server
+# and add the "keycloak" profile for login: --spring.profiles.active=server,keycloak
+#
+# The defaults of this app are for one person on their own machine. Here nobody
+# gets a shell as the server's account, nobody browses the server's file system,
+# and every chat keeps its files in a directory of its own under its user's home
+# (mindconnect.users.home, by default <data.base-dir>/<namespace>/home/{user}).
+mindconnect:
+  virtual-env:
+    client:
+      # A virtual environment server (reached over its REST API): the file tools, bash and
+      # code_execute then work in each chat's workspace and container there.
+      url: ${MC_VIRTUAL_ENV_URL:}
+      default-template: ${MC_VIRTUAL_ENV_TEMPLATE:python}
+      # Sign a short-lived token per call for the calling user under this issuer name; the
+      # server trusts that issuer and reads the key from
+      # /.well-known/mc-virtual-env/jwks.json here. Empty: MC_VIRTUAL_ENV_TOKEN, or no token.
+      issuer: ${MC_VIRTUAL_ENV_ISSUER:}
+      token: ${MC_VIRTUAL_ENV_TOKEN:}
+  extensions:
+    # Off everywhere, whatever a namespace or a brand decides — extension ids, comma-separated.
+    disabled: ${MC_EXTENSIONS_DISABLED:}
+    # true: refuse to start on a manifest problem or a jar that brings providers without a manifest.
+    strict: ${MC_EXTENSIONS_STRICT:false}
+  tools:
+    # Not offered at all, whatever an agent names or an admin switches on.
+    # bash runs as this process — with its environment, its API keys, the whole
+    # file system — and nothing confines it to a chat's directory.
+    # With a virtual environment server (MC_VIRTUAL_ENV_URL above) bash runs in the
+    # chat's own container instead: set MC_TOOLS_DISABLED= (empty) to offer it.
+    disabled: ${MC_TOOLS_DISABLED:bash,process_kill,process_list}
+    # Empty: every user's root is their own home, so nobody leaves their tree.
+    working-dir-root: ${MC_WORKING_DIR_ROOT:}
+    # Where the file tools look when they run outside any chat (the admin's tool
+    # test) — not the home directory of the account the server runs as.
+    base-dir: ${MC_TOOLS_BASE_DIR:${mindconnect.data.base-dir}/tools}
+    # A tool's baseDir and the directory code_execute mounts stay inside the
+    # namespace's own <data.base-dir>/<namespace>; a call outside any chat works in
+    # <data.base-dir>/<namespace>/tools, so namespaces never share base-dir above.
+    namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:true}
+  working-dirs:
+    # Users do not point a chat at a directory: no folder button, no directory
+    # endpoints. Each chat works in its own directory, where its uploads are.
+    choice: false
+  agent:
+    instructions:
+      # ~/.mindconnect would be the service account's, the same file for everyone.
+      # Point it at a path with {user} in it for one AGENTS.md per user, or leave it off.
+      user-dir: ${MC_INSTRUCTIONS_USER_DIR:off}
+    skills:
+      # Same reason: ~/.mindconnect/skills would be one directory for everybody.
+      # A path with {user} in it gives each user their own; the skills this
+      # installation stores are unaffected either way.
+      user-dir: ${MC_SKILLS_USER_DIR:off}

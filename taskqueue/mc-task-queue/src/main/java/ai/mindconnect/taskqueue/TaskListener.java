@@ -2,10 +2,9 @@ package ai.mindconnect.taskqueue;
 
 /**
  * Observation hook: notified of queue lifecycle events, AFTER the fact.
- * All methods default to no-ops — implement what you care about (the
- * {@code WorkflowEventListener} pattern).
+ * All methods default to no-ops — implement what you care about.
  *
- * <p>Observation-plane rules (concept 1/3): a listener may not change
+ * <p>Observation-plane rules: a listener may not change
  * anything and can not break anything — exceptions are swallowed by the
  * queue. Callbacks run synchronously on the transition's thread, so keep
  * them fast; bridge to a {@code Channel} or hand off to your own executor
@@ -20,7 +19,6 @@ public interface TaskListener {
 
     default void onSuspended(TaskRecord task) { }
 
-    /** All awaited tasks turned terminal; the task is QUEUED again. */
     /**
      * The task is back in line: everything it awaited turned terminal, a
      * notification arrived — or it asked to suspend and was requeued at once

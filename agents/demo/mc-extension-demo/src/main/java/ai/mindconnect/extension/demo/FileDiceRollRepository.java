@@ -1,6 +1,7 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -22,21 +23,28 @@ import java.util.List;
  */
 final class FileDiceRollRepository implements DiceRollRepository {
 
-    private static final ObjectMapper MAPPER = new ObjectMapper().registerModule(new JavaTimeModule())
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    private final Path dataDir;
+    private final ScopeSupplier scope;
+    private final ObjectMapper mapper;
 
-    private final Path file;
+    FileDiceRollRepository(Path dataDir, ScopeSupplier scope, JsonMapperFactory json) {
+        this.dataDir = dataDir.toAbsolutePath();
+        this.scope = scope;
+        this.mapper = json.create().registerModule(new JavaTimeModule())
+                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+    }
 
-    FileDiceRollRepository(Path dataDir, Namespace namespace) {
-        this.file = dataDir.resolve(namespace.value()).resolve("ext").resolve("demo-dungeon")
-                .resolve("dice-rolls.jsonl").toAbsolutePath();
+    /** The rolls of the namespace the current call works in. */
+    private Path file() {
+        return dataDir.resolve(scope.namespace().value()).resolve("ext").resolve("demo-dungeon").resolve("dice-rolls.jsonl");
     }
 
     @Override
     public synchronized void append(DiceRoll roll) {
+        Path file = file();
         try {
             Files.createDirectories(file.getParent());
-            Files.writeString(file, MAPPER.writeValueAsString(roll) + System.lineSeparator(), StandardCharsets.UTF_8,
+            Files.writeString(file, mapper.writeValueAsString(roll) + System.lineSeparator(), StandardCharsets.UTF_8,
                     StandardOpenOption.CREATE, StandardOpenOption.APPEND);
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot append to " + file, e);
@@ -45,12 +53,13 @@ final class FileDiceRollRepository implements DiceRollRepository {
 
     @Override
     public synchronized List<DiceRoll> since(Instant from) {
+        Path file = file();
         if (!Files.isRegularFile(file)) return List.of();
         List<DiceRoll> rolls = new ArrayList<>();
         try {
             for (String line : Files.readAllLines(file, StandardCharsets.UTF_8)) {
                 if (line.isBlank()) continue;
-                DiceRoll roll = MAPPER.readValue(line, DiceRoll.class);
+                DiceRoll roll = mapper.readValue(line, DiceRoll.class);
                 if (!roll.at().isBefore(from)) rolls.add(roll);
             }
         } catch (IOException e) {

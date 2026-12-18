@@ -1,0 +1,1 @@
+- **admin UI:** **A signed-in connection (Google, Microsoft) can be renewed in place.** "Reconnect" on its row signs in again and writes the new token into the same connection, so its key, name and the tools bound to it stay; a different account than the one recorded is refused.

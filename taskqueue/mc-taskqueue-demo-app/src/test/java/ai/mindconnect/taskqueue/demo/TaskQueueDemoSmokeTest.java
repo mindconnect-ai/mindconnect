@@ -20,7 +20,10 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        // On all interfaces, a process listening on 127.0.0.1 with the same port would get the requests.
+        "server.address=127.0.0.1"
+})
 class TaskQueueDemoSmokeTest {
 
     @Autowired

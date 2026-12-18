@@ -1,0 +1,72 @@
+package ai.mindconnect.agent.admin.ui.session;
+
+import ai.mindconnect.agent.admin.ui.route.SessionRoutes;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiList;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.ui.model.UiPatch;
+import ai.mindconnect.ui.model.UiSection;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/**
+ * Session working-memory inspector: the page with the master list and the detail pane that row
+ * clicks replace.
+ */
+final class WorkingMemoryPage {
+
+    private final SessionId sessionId;
+    private final String agentName;
+    private final WorkingMemory memory;
+    private final WorkingMemoryEntryListComponent master;
+    private final ObjectMapper json;
+
+    public WorkingMemoryPage(SessionId sessionId, String agentName, WorkingMemory memory, ObjectMapper json) {
+        this.sessionId = sessionId;
+        this.agentName = agentName;
+        this.memory = memory;
+        this.json = json;
+        this.master = new WorkingMemoryEntryListComponent(sessionId, memory);
+    }
+
+    public UiPage render() {
+        String sessionId = this.sessionId.value();
+
+        UiList masterUi = master.render();
+        var detail = new WorkingMemoryDetailComponent(
+                memory, WorkingMemoryEntryListComponent.SYS_PROMPT_SEQ, json).render();
+
+        var inner = UiSection.of("memory-page-" + sessionId, null)
+                .section("master", null, masterUi)
+                .section("detail", null, detail)
+                .withCssClass("memory-page");
+
+        UiAction compressAction = UiAction.primary("compress", "Compress").icon("collapse")
+                .confirm("Compress unsummarized messages now? This summarises older "
+                        + "tool results and chat turns to fit a smaller context window. "
+                        + "The compressed messages stay in the conversation history.")
+                .onClick(SessionRoutes.compressMemory(sessionId));
+        masterUi.action(compressAction);
+
+        var section = UiSection.of("memory-session-" + sessionId,
+                        "Working Memory — " + agentName + tokenUsageSuffix(memory))
+                .section("memory", "Memory", inner);
+
+        return UiPage.of("/admin/sessions/" + sessionId + "/memory", section);
+    }
+
+    public UiPatch selectEntry(int seq) {
+        var detail = new WorkingMemoryDetailComponent(memory, seq, json);
+        return UiPatch.of().patch(UiPatch.Operation.replace(WorkingMemoryDetailComponent.DETAIL_ID, detail.render()));
+    }
+
+    private static String tokenUsageSuffix(WorkingMemory memory) {
+        int used = memory.totalTokens();
+        if (memory.contextWindowTokens().isEmpty() || memory.contextWindowTokens().getAsInt() <= 0) {
+            return used > 0 ? String.format("  —  %,d tok", used) : "";
+        }
+        int max = memory.contextWindowTokens().getAsInt();
+        return String.format("  —  %,d / %,d tok (%.1f%%)", used, max, 100.0 * used / max);
+    }
+}

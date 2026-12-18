@@ -1,0 +1,97 @@
+package ai.mindconnect.agent.admin.ui.skill;
+
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.agent.admin.ui.route.SkillRoutes;
+import ai.mindconnect.agent.management.skill.domain.Skill;
+import ai.mindconnect.agent.management.skill.domain.SkillSource;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiList;
+
+import java.util.List;
+
+/**
+ * Skills screen: the skills this installation can offer, stored ones first, then file-borne ones
+ * without actions.
+ */
+public final class SkillListPage {
+
+    public static final String NAVIGATE = "/admin/skills";
+
+    private final List<Skill> skills;
+    private final String query;
+
+    public SkillListPage(List<Skill> skills, String query) {
+        this.skills = skills;
+        this.query = query;
+    }
+
+    private String id() {
+        return "skill-list";
+    }
+
+    public UiPage render() {
+        return UiPage.of(NAVIGATE, content());
+    }
+
+    private UiList content() {
+        var list = UiList.of(id(), "Skills  (" + skills.size() + ")")
+                .icon("graduation-cap")
+                .headerExtra(searchForm())
+                .action(UiAction.primary("create", "New Skill").icon("add")
+                        .onClick(SkillRoutes.newForm()));
+
+        if (skills.isEmpty()) {
+            list.item(UiList.Item.of("empty", "No skills yet")
+                    .description(query == null || query.isBlank()
+                            ? "Create one here, or put a SKILL.md in a project's .mindconnect/skills/."
+                            : "Nothing matches \u201C" + query + "\u201D."));
+            return list;
+        }
+
+        List<Skill> ordered = new java.util.ArrayList<>(skills);
+        ordered.sort(java.util.Comparator.comparing(Skill::group).thenComparing(Skill::name));
+        for (Skill skill : ordered) {
+            UiList.Item item = UiList.Item.of(skill.id().value(), title(skill))
+                    .description(description(skill));
+            if (skill.source() == SkillSource.MANAGED) {
+                item.href(NAVIGATE + "/" + skill.id().value())
+                        .action(UiAction.danger("delete", "Delete").icon("delete")
+                                .confirm("Delete skill '" + skill.name() + "'?")
+                                .onClick(SkillRoutes.delete(skill.id().value())));
+            }
+            list.item(item);
+        }
+        return list;
+    }
+
+    private static String title(Skill skill) {
+        String name = skill.enabled() ? skill.name() : skill.name() + " (off)";
+        return Skill.GENERAL.equals(skill.group()) ? name : skill.group() + " · " + name;
+    }
+
+    private static String description(Skill skill) {
+        String where = switch (skill.source()) {
+            case MANAGED -> null;
+            case USER -> "from the user's skills directory — edited in its file";
+            case PROJECT -> "from a project's .mindconnect/skills — edited in its file";
+        };
+        if (where != null) {
+            where = SkillDetailPage.location(skill).map(at -> "from " + at + " — edited in its file").orElse(where);
+        }
+        if (skill.description().isBlank()) return where;
+        return where == null ? skill.description() : skill.description() + " · " + where;
+    }
+
+    private UiForm searchForm() {
+        String formId = "skill-search";
+        UiForm form = UiForm.of(formId, null);
+        form.field(UiField.text("q", "", query)
+                .asEditable()
+                .icon("search")
+                .placeholder("Search name or description\u2026")
+                .onChange(SkillRoutes.search(formId)));
+        return form;
+    }
+}

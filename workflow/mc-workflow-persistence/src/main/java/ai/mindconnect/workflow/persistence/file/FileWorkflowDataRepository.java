@@ -1,5 +1,7 @@
 package ai.mindconnect.workflow.persistence.file;
 
+import ai.mindconnect.common.file.AtomicFiles;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
@@ -9,10 +11,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -21,34 +23,31 @@ import java.util.stream.Stream;
  *
  * <p>Ids are sanitised to a safe file-name charset, so an id can never point
  * outside the base directory, and writes go through a temp file and an atomic
- * rename — a crash mid-save cannot leave a half-written workflow behind. The
- * app-specific stores this consolidates each got one of those wrong.
+ * rename — a crash mid-save cannot leave a half-written workflow behind.
  */
 public class FileWorkflowDataRepository implements WorkflowDataRepository {
 
     private static final String EXT = ".json";
 
-    private final Path baseDir;
+    private final Path dataDir;
+    private final Supplier<String> partition;
     private final JacksonWorkflowSerializer serializer;
 
     /**
      * @param baseDir   the data directory; the definitions live in
      *                  {@code <baseDir>/<partition>/workflows}
-     * @param partition the directory level this repository reads and writes —
-     *                  one partition never sees the definitions of another
+     * @param partition the directory level a call reads and writes, asked on
+     *                  every call — one partition never sees the definitions of another
+     * @param json      the host's mapper factory, so a definition's JSON knows the host's modules
      */
-    public FileWorkflowDataRepository(Path baseDir, String partition) {
-        this(baseDir, partition, new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create()));
+    public FileWorkflowDataRepository(Path baseDir, Supplier<String> partition, JsonMapperFactory json) {
+        this(baseDir, partition, new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create(json)));
     }
 
-    public FileWorkflowDataRepository(Path baseDir, String partition, JacksonWorkflowSerializer serializer) {
-        this.baseDir = directory(baseDir, partition);
+    public FileWorkflowDataRepository(Path baseDir, Supplier<String> partition, JacksonWorkflowSerializer serializer) {
+        this.dataDir = baseDir;
+        this.partition = partition;
         this.serializer = serializer;
-        try {
-            Files.createDirectories(this.baseDir);
-        } catch (IOException e) {
-            throw new UncheckedIOException("Cannot create workflow store dir: " + this.baseDir, e);
-        }
     }
 
     /**
@@ -57,12 +56,20 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
      * without creating it, such as the import into another store.
      */
     public static Path directory(Path baseDir, String partition) {
-        return baseDir.resolve(FileWorkflowInstanceRepository.checkPartition(partition)).resolve("workflows");
+        return baseDir.resolve(checkPartition(partition)).resolve("workflows");
+    }
+
+    /** A partition is one directory level: a plain, non-blank name. */
+    private static String checkPartition(String partition) {
+        if (partition == null || partition.isBlank() || !partition.matches("[A-Za-z0-9._-]+") || partition.startsWith(".")) {
+            throw new IllegalArgumentException("Not a valid partition: '" + partition + "'");
+        }
+        return partition;
     }
 
     @Override
     public List<String> listIds() {
-        try (Stream<Path> files = Files.list(baseDir)) {
+        try (Stream<Path> files = Files.list(workflowsDir())) {
             List<String> ids = new ArrayList<>();
             files.filter(p -> p.getFileName().toString().endsWith(EXT))
                     .map(p -> stripExt(p.getFileName().toString()))
@@ -70,7 +77,7 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
                     .forEach(ids::add);
             return ids;
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot list workflows in " + baseDir, e);
+            throw new UncheckedIOException("Cannot list workflows in " + workflowsDir(), e);
         }
     }
 
@@ -84,10 +91,7 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
     public void save(String id, WorkflowData workflow) {
         Path target = fileFor(id);
         try {
-            Path temp = Files.createTempFile(baseDir, "wf", ".tmp");
-            serializer.write(workflow, temp);
-            Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+            AtomicFiles.writeString(target, serializer.write(workflow));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot write workflow " + id, e);
         }
@@ -103,7 +107,7 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
     }
 
     private Path fileFor(String id) {
-        return baseDir.resolve(sanitize(id) + EXT);
+        return workflowsDir().resolve(sanitize(id) + EXT);
     }
 
     private static String stripExt(String name) {
@@ -113,5 +117,16 @@ public class FileWorkflowDataRepository implements WorkflowDataRepository {
     /** Keep ids to a safe file-name charset so they can't escape the base dir. */
     private static String sanitize(String id) {
         return id.replaceAll("[^A-Za-z0-9._-]", "_");
+    }
+
+    /** The definitions directory of the partition the current call works in, created on first use. */
+    private Path workflowsDir() {
+        Path dir = directory(dataDir, partition.get());
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot create workflow store dir: " + dir, e);
+        }
+        return dir;
     }
 }

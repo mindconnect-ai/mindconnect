@@ -1,5 +1,6 @@
 package ai.mindconnect.taskqueue.clusterdemo.worker;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.SharedStateStore;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
@@ -25,8 +26,8 @@ import java.util.Map;
  * draws up front: it is this worker, applied to itself, and the task tree that
  * comes out IS the link tree.
  *
- * <p>Nothing coordinates it. The two things a central coordinator used to
- * provide come from the queue and one shared map instead:
+ * <p>Nothing coordinates it; the queue and one shared map answer the two
+ * questions a coordinator would:
  * <ul>
  *   <li><b>When is the crawl done?</b> A page that spawned children parks with
  *       {@code suspendUntilChildren()}, so "finished" propagates from the
@@ -42,9 +43,11 @@ public class ScrapePageWorker implements TaskWorker {
     public static final String TYPE = "scrape-page";
 
     private final SharedStateStore shared;
+    private final JsonMapperFactory json;
 
-    public ScrapePageWorker(SharedStateStore shared) {
+    public ScrapePageWorker(SharedStateStore shared, JsonMapperFactory json) {
         this.shared = shared;
+        this.json = json;
     }
 
     @Override
@@ -88,7 +91,7 @@ public class ScrapePageWorker implements TaskWorker {
         // JSON — this worker writes the Markdown file itself.
 
         var page = new ScrapedPage();
-        new JsoupSingleWebPageScraper(options, new JsoupWebScraperContext(options), page).executeScrape();
+        new JsoupSingleWebPageScraper(options, new JsoupWebScraperContext(options, json), page).executeScrape();
         if (page.getError() != null) {
             throw new IllegalStateException("scrape failed for " + url + ": " + page.getError());
         }

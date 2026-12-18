@@ -1,0 +1,27 @@
+{
+  "id": "00000002-0000-0000-0000-000000000027",
+  "definition": {
+    "name": "Summarizer",
+    "description": "Writes concise Markdown summaries of any text it is given",
+    "instructions": "You summarize text. Reply with a concise Markdown summary of the text you are given — a few sentences, bullet points where they help. No preamble, no closing remarks, no repetition of the instructions. Keep the language of the source text.",
+    "modelSettings": {
+      "model": "agent-default"
+    },
+    "maxRounds": 3,
+    "tools": [],
+    "metadata": {
+      "callable": false,
+      "id": "00000002-0000-0000-0000-000000000027",
+      "memory": {
+        "maxMessages": 4,
+        "strategy": "window"
+      },
+      "skills": [],
+      "subAgents": []
+    }
+  },
+  "group": "utilities",
+  "icon": "align-left",
+  "welcomeMessage": "Give me any text and I will summarize it.",
+  "status": "active"
+}

@@ -9,11 +9,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
+import java.util.logging.Level;
 
-/**
- * Convenient base for leaf step implementations.
- * Provides expression resolution, scoped logging, and state management.
- */
+/** Base for leaf steps: expression resolution, scoped logging and state. */
 @Data
 public abstract class BaseStepInstance<T extends StepData> implements StepInstance<T> {
 
@@ -54,19 +52,8 @@ public abstract class BaseStepInstance<T extends StepData> implements StepInstan
         return this.stepExecutionInfo.getState();
     }
 
-    // -----------------------------------------------------------------------
-    // Expression resolution
-    // -----------------------------------------------------------------------
-
-    /**
-     * Resolves {@code expression}: handles {@code ${var}} substitution and
-     * delegate to the configured {@link ExpressionResolver} for richer expressions.
-     */
     public Object resolveExpression(String expression) {
         if (expression == null) return null;
-//        if (expression.contains("${") && expression.contains("}")) {
-//            return getStringVariableReplacer().replaceVars(expression, variableScope::getVariableValue);
-//        }
         CompositeExpressionResolver resolver = getExpressionResolver();
         if (resolver != null && resolver.containsExpression(expression)) {
             return resolver.eval(variableScope, expression);
@@ -85,14 +72,10 @@ public abstract class BaseStepInstance<T extends StepData> implements StepInstan
         return new StringVariableReplacer();
     }
 
-    // -----------------------------------------------------------------------
-    // Logging
-    // -----------------------------------------------------------------------
-
     public void logDebug(String format, Object... params) {
         String message = String.format(format, params);
         stepExecutionInfo.addDebug(message);
-        if (log.isLoggable(java.util.logging.Level.FINE)) {
+        if (log.isLoggable(Level.FINE)) {
             String scope = buildScopeHierarchy();
             log.fine(scope + " [" + config.getName() + "] " + message);
         }

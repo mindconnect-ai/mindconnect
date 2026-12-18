@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.*;
+import java.util.LinkedHashMap;
 
 /**
  * Tests for the MiniScript for-each loop construct.
@@ -108,7 +109,7 @@ class MiniScriptEngineForEachTest {
     @Test
     void forEach_overMap_producesOneEntryPerKey() throws ScriptException {
         // Use a LinkedHashMap for predictable order
-        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        Map<String, Object> m = new LinkedHashMap<>();
         m.put("a", 1L);
         m.put("b", 2L);
         engine.put("m", m);

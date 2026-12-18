@@ -1,88 +1,95 @@
-# AGENTS.md
+# mindconnect
 
-Mindconnect: a Maven monorepo for building LLM-powered agents. Java 21, Spring
-Boot 3.5 in the deployable apps, plain Java in the libraries. Packages are all
-under `ai.mindconnect.*`.
+Maven monorepo for building LLM-powered agents. Java 21; the deployable apps use
+Spring Boot 3.5, the libraries are plain Java. Packages: `ai.mindconnect.*`.
 
-## Layout
-
-Four areas, each self-contained and usable without the others; only `common/`
-is a shared dependency.
+Seven areas (plus `mc-java-parent` and `mc-bom` at the root); `common/` is
+shared, and `agents/` builds on the others:
 
 | Area | What it is |
 |------|------------|
-| `common/` | Dependency-light shared libraries: domain primitives, JSON-Schema subset, file manager, web scraper, path accessor, MiniScript, initial-data seeding |
-| `taskqueue/` | Dependency-free task queue: virtual-thread workers, suspend/resume, retries, cron, optional Postgres store |
-| `workflow/` | Small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, persistence, admin UI |
-| `agents/` | The agent runtime: turn loop, tool dispatch, sub-agents, approvals, LLM gateway, vector store, REST and admin UI apps |
+| `common/` | dependency-light shared libraries (domain primitives, JSON-Schema subset, files, MiniScript, seeding, plugins) |
+| `taskqueue/` | dependency-free task queue: virtual-thread workers, suspend/resume, retries, cron, optional Postgres store |
+| `workflow/` | small workflow engine, embeddable as a library: typed steps, scoped variables, script steps, admin UI |
+| `llm/` | the LLM gateway: talking to a model by the name of its config, and managing those configs |
+| `conversation/` | conversations between people and bots, on the own chat page or in a channel |
+| `filestore/` | uploaded files addressed by id |
+| `agents/` | the agent runtime: turn loop, tool dispatch, sub-agents, approvals, vector store, REST and admin UI apps |
 
-`agents/` splits along a core/adapter seam: `-core` modules hold domain and
-ports, their siblings hold the implementations. `core/` are libraries,
-`mcp/` the MCP gateway and its tool provider, `adapter/postgres/` alternative
-stores, `springstarter/` the Boot starters, `server/` the deployable apps,
-`client/` the CLI.
+`agents/` splits along an api/adapter seam: `mc-<x>-api` modules hold domain
+and ports, the base module `mc-<x>` the service and in-memory adapters, and
+`mc-<x>-file` / `mc-<x>-pg` the stores beside it. Each area has a README; read it before
+working there. How the areas fit, the seams and the patterns with a name:
+`doc/agent/architecture.md`. Decisions that would otherwise be made again:
+`doc/decisions/`.
 
-Each area has its own README; read it before working in that area. Deeper
-documentation lives in `website/docs/`.
+## Hard rules
 
-## Build and test
+- Everything that lands in the repository is English: code, comments, javadoc,
+  docs, commit messages, PR titles and bodies. Conversation can be German.
+- No framework in an `-api` or base module or an engine. In `agents/`, Spring lives
+  under `agents/platform/spring/` and nowhere else (held by `LevelDependencyTest`, whose
+  list of exceptions is empty; the demos are left out); elsewhere Spring wiring only in a starter,
+  an `-app`, `-rest` or `-ui` module. Controllers are thin.
+- One responsibility per class; a name says what the thing is for (no
+  `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,
+  never what or history. The full conventions, with examples:
+  `doc/agent/conventions.md`.
+- Look left and right before you write: grep for the noun and the method you
+  are about to create and reuse what exists; the patterns with a name are in
+  `doc/agent/architecture.md`. Ten lines two modules need are extracted, not
+  copied.
+- Surgical changes: touch only what the task needs, match the surrounding
+  style, one topic per PR. Something you notice outside the task goes into
+  `doc/known-gaps.md`, not into the diff.
+- A failing test is fixed in the code, never deleted or disabled. Test sources
+  stay untouched by a rename, move or split.
+- Before you say "done": the tests of every module you touched and the
+  area's ArchUnit rules are green (`/verify`, or the two Maven calls below).
+- A user-facing change needs a changelog fragment `changelog.d/<section>/<branch-slug>.md`
+  (`added`, `changed`, `deprecated`, `removed`, `fixed`, `security`), never an edit
+  of `CHANGELOG.md`; refactorings, tests, docs and build plumbing need none
+  (label the PR `no-changelog`). See `changelog.d/README.md`.
+- Do **not** add a `Co-Authored-By` trailer to commits.
+- Keep `website/docs/` in step with behaviour you change.
+
+## Build and verify
 
 ```bash
-mvn clean install -DskipTests          # everything, from the root aggregator
-mvn -f agents/pom.xml clean install    # one area, incl. its parent
 mvn -f <module>/pom.xml test           # one module
+mvn -f <area>/*-arch-tests/pom.xml test  # the area's ArchUnit rules against the frozen store
 mvn -f <module>/pom.xml test -Dtest=<Class>#<method>
+mvn -f agents/pom.xml clean install    # one area, incl. its parent
+mvn clean install -DskipTests          # everything, from the root aggregator
 ```
 
-Build parent POMs and core modules before what depends on them. After changing
-a shared module, rebuild it before its dependents.
+Build parent POMs and `-api` modules before what depends on them; after changing
+a shared module, rebuild it before its dependents. Some tests skip themselves
+without their service (pgvector Postgres on 5433, an LM Studio model): a green
+run may mean "skipped", read the `Tests run:` and `Skipped:` counts. Tests
+that call a real, paid model — the `*LiveTest` classes of
+`mc-llm-model-standard`, `mc-agent-loop` and `mc-agent-loop-builder`, the OpenAI tests of
+`mc-agent-protocol-openai` — run only when asked for on the command line,
+`mvn -f <module>/pom.xml test -Dlive.tests=true`, and then only with their
+switch and key in `mc.env` or the environment: `LLM_TEST=true` and the
+provider's key (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`) for
+the model tests, `TEST_OPENAI=true` and `OPENAI_API_KEY` for the others. A
+plain `mvn test` never calls a model, whatever `mc.env` says.
 
-Some tests skip themselves when their service is absent: pgvector Postgres on
-5433, an LM Studio model. A green run may mean "skipped" — read the
-`Tests run:` and `Skipped:` counts, do not trust the exit code alone.
+## Branch, run
 
-## Working on a branch
-
-Run this once after creating or checking out a branch:
+Branches start from `next`, the active development; `main` is the released
+state. Run `./after-branch-creation.sh` once per clone: builds install as
+`0.x.y-<branch>-SNAPSHOT`, so parallel clones never overwrite each other in
+`~/.m2`. Secrets live in the git-ignored `mc.env`.
 
 ```bash
-./after-branch-creation.sh
-```
-
-It writes the git-ignored `.mvn/maven.config`, so every build in this checkout
-installs as `0.x.y-<branch>-SNAPSHOT` and parallel branches never overwrite
-each other in the shared `~/.m2`. Re-run it after pulling a version bump.
-
-## Running the apps
-
-```bash
-mvn -f agents/server/mc-agent-admin-ui-app/pom.xml spring-boot:run   # port 9090
-mvn -f agents/server/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
-mvn -f agents/client/mc-agent-cli/pom.xml spring-boot:run            # CLI
+mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run   # admin UI, port 9090
+mvn -f agents/platform/spring/mc-agent-api-app/pom.xml spring-boot:run        # REST + SSE
+mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run            # CLI
 ```
 
 The admin UI needs `MINDCONNECT_ENCRYPTION_SECRET_KEY` (16, 24 or 32 chars).
-
-## Conventions
-
-- **Everything that lands in the repository is English**: code, comments,
-  javadoc, documentation, commit messages, PR titles and bodies, issue
-  replies. This is an open source project.
-- Parent POMs own dependency versions and plugin config. Do not declare a
-  version in a module POM when the parent can.
-- Do **not** add a `Co-Authored-By` trailer to commits.
-- **A user-facing change needs a changelog fragment**, not an edit of
-  `CHANGELOG.md`: a file `changelog.d/<section>/<branch-slug>.md` (section
-  `added`, `changed`, `deprecated`, `removed`, `fixed` or `security`) holding
-  the bullet, e.g. `changelog.d/fixed/cancel-tool-cards.md` with
-  `- **agents:** **what is different.** explanation…`. User-facing: a new
-  endpoint, a changed behaviour, a fixed bug someone may have been living
-  with. Refactorings, tests, docs and build plumbing do not. Write it for a
-  reader deciding whether to upgrade. A PR touching shipped Java without a
-  fragment fails the `changelog` check; label it `no-changelog` when that is
-  the right answer. The release assembles the fragments; see
-  `changelog.d/README.md`.
-- Keep `website/docs/` in step with behaviour you change.
 
 ## Code conventions
 

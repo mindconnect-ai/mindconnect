@@ -1,0 +1,71 @@
+{
+  "type" : "workflow",
+  "name" : "classify-numbers",
+  "assignResultToVar" : null,
+  "resultFrom" : "labels",
+  "steps" : [ {
+    "type" : "assignvariables",
+    "name" : "numbers",
+    "assignResultToVar" : null,
+    "variableAssignments" : [ {
+      "varName" : "numbers",
+      "expressionOrVarName" : "json:[1, 6, 3, 9]"
+    } ]
+  }, {
+    "type" : "foreach",
+    "name" : "classify-each",
+    "assignResultToVar" : "labels",
+    "resultFrom" : "label",
+    "steps" : [ {
+      "type" : "if",
+      "name" : "check-size",
+      "assignResultToVar" : null,
+      "conditions" : [ {
+        "condition" : "mini: n > 4",
+        "thenBlock" : {
+          "type" : "block",
+          "name" : "big-branch",
+          "assignResultToVar" : null,
+          "resultFrom" : null,
+          "steps" : [ {
+            "type" : "code",
+            "name" : "mark-big",
+            "assignResultToVar" : "label",
+            "language" : "mini",
+            "code" : "\"BIG:\" + str(n)",
+            "wrapInFunction" : false,
+            "injectVariables" : true,
+            "exportVariables" : true
+          } ]
+        }
+      } ],
+      "elseBlock" : {
+        "type" : "block",
+        "name" : "small-branch",
+        "assignResultToVar" : null,
+        "resultFrom" : null,
+        "steps" : [ {
+          "type" : "code",
+          "name" : "mark-small",
+          "assignResultToVar" : "label",
+          "language" : "mini",
+          "code" : "\"small:\" + str(n)",
+          "wrapInFunction" : false,
+          "injectVariables" : true,
+          "exportVariables" : true
+        } ]
+      }
+    } ],
+    "loopOver" : "numbers",
+    "runVar" : "n",
+    "indexVar" : "i",
+    "parallel" : false,
+    "joinResults" : true,
+    "joinDelimiter" : ", "
+  } ],
+  "uid" : null,
+  "params" : [ ],
+  "paramDefaults" : { },
+  "subWorkflows" : [ ],
+  "workflowType" : null
+}

@@ -1,0 +1,5 @@
+# Variables named against the rule that stay, since renaming them changes an API. Read by PluralNameTest;
+# the list may only shrink — remove a line when its variable is gone or renamed.
+# A one-element array that carries the running call out of a lambda: one call, so the singular stays.
+llm/mc-llm-model-standard/src/main/java/ai/mindconnect/llm/model/standard/SseStreamingChatModel.java: parameter Call[] call (a list with a singular name)
+llm/mc-llm-model-standard/src/main/java/ai/mindconnect/llm/model/standard/openai/AbstractOpenAiChatModel.java: parameter Call[] call (a list with a singular name)

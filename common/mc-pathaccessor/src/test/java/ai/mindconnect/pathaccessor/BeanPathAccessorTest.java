@@ -4,6 +4,7 @@ import ai.mindconnect.pathaccessor.testmodel.*;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -178,5 +179,50 @@ class BeanPathAccessorTest {
         assertThat(accessor.read(customer, "orders[0].items[1].product.name")).isEqualTo("Gadget");
         assertThat(accessor.read(customer, "orders[0].items[1].product.active")).isEqualTo(false);
         assertThat(accessor.read(customer, "orders[0].totalAmount")).isEqualTo(BigDecimal.valueOf(44.93));
+    }
+
+    // -----------------------------------------------------------------------
+    // Only data: no method Object declares, no void or static method
+    // -----------------------------------------------------------------------
+
+    @Test
+    void theClassIsNoProperty() {
+        BeanCustomer c = BeanCustomer.builder().firstName("Alice").build();
+        assertThat(accessor.read(c, "class")).isNull();
+        assertThat(accessor.read(c, "class.classLoader")).isNull();
+    }
+
+    @Test
+    void methodsObjectDeclaresAreNotCalled() {
+        BeanCustomer c = BeanCustomer.builder().firstName("Alice").build();
+        assertThat(accessor.read(c, "hashCode")).isNull();
+        assertThat(accessor.read(c, "toString")).isNull();
+        assertThat(accessor.read(c, "notify")).isNull();
+    }
+
+    @Test
+    void aVoidMethodIsNotCalled() {
+        List<String> names = new ArrayList<>(List.of("a"));
+        assertThat(accessor.read(names, "clear")).isNull();
+        assertThat(names).containsExactly("a");
+    }
+
+    @Test
+    void aRecordStyleAccessorOfAPlainClassIsRead() {
+        assertThat(accessor.read(new Labelled("blue"), "label")).isEqualTo("blue");
+        assertThat(accessor.read(List.of("a", "b"), "size")).isEqualTo(2);
+    }
+
+    /** A plain class with a record-style accessor. */
+    public static final class Labelled {
+        private final String label;
+
+        public Labelled(String label) {
+            this.label = label;
+        }
+
+        public String label() {
+            return label;
+        }
     }
 }

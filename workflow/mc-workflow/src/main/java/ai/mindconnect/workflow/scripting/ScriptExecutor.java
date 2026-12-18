@@ -11,23 +11,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Central registry and execution engine for JSR-223 scripting.
- *
- * <p>Language modules register their {@link ScriptEngineFactory} instances here
- * via {@link #register(String, ScriptEngineFactory)}.  Both {@link CodeStep} and
- * {@link ScriptExpressionResolver} share the same {@code ScriptExecutor} instance
- * obtained from the {@link WorkflowContextFactory},
- * so the engine registry is configured once and reused across all step executions
- * and inline expressions.
- *
- * <p>Multiple aliases for the same engine are supported:
- * <pre>{@code
- * scriptExecutor.register("javascript", graalFactory);
- * scriptExecutor.register("js",         graalFactory);
- * }</pre>
- *
- * <p>If no factory is registered for a language, the standard
- * {@link ScriptEngineManager} classpath discovery is used as a fallback.
+ * Registry and evaluator for JSR-223 script engines. {@link CodeStep} and
+ * {@link ScriptExpressionResolver} share the one instance from the
+ * {@link WorkflowContextFactory}, so the engines are configured once.
+ * Unregistered languages fall back to {@link ScriptEngineManager} discovery.
  */
 public class ScriptExecutor {
 
@@ -35,34 +22,16 @@ public class ScriptExecutor {
     private final Map<String, ScriptEngine> engineCache = new LinkedHashMap<>();
     private final ScriptEngineManager fallbackManager = new ScriptEngineManager();
 
-    // -----------------------------------------------------------------------
-    // Registration
-    // -----------------------------------------------------------------------
-
-    /**
-     * Registers a {@link ScriptEngineFactory} under one or more alias names.
-     *
-     * @param name    the language name / alias (e.g. {@code "groovy"}, {@code "js"})
-     * @param factory the factory that produces engines for this language
-     */
+    /** Call once per alias to register one engine under several names. */
     public void register(String name, ScriptEngineFactory factory) {
         factoryByName.put(name, factory);
     }
 
-    /** Returns an unmodifiable view of all registered language names. */
     public Set<String> getRegisteredLanguages() {
         return Collections.unmodifiableSet(factoryByName.keySet());
     }
 
-    // -----------------------------------------------------------------------
-    // Engine resolution
-    // -----------------------------------------------------------------------
-
     /**
-     * Returns a {@link ScriptEngine} for {@code language}.
-     * Tries registered factories first, then falls back to
-     * {@link ScriptEngineManager} classpath discovery.
-     *
      * @throws CodeStepException if no engine can be found
      */
     public ScriptEngine getEngine(String language) {
@@ -89,18 +58,7 @@ public class ScriptExecutor {
         return engine;
     }
 
-    // -----------------------------------------------------------------------
-    // Evaluation
-    // -----------------------------------------------------------------------
-
     /**
-     * Evaluates {@code expression} in the named scripting language using the
-     * provided {@link Bindings} for variable access.
-     *
-     * @param language   the language name (e.g. {@code "groovy"})
-     * @param expression the source expression or script
-     * @param bindings   variable bindings available to the script
-     * @return the result of the evaluation
      * @throws CodeStepException on engine-not-found or script errors
      */
     public Object eval(String language, String expression, Bindings bindings) {

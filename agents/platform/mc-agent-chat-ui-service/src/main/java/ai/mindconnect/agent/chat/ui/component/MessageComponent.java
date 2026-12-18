@@ -1,0 +1,149 @@
+package ai.mindconnect.agent.chat.ui.component;
+
+import ai.mindconnect.agent.chat.ui.route.TurnRoutes;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.plugin.attachment.AttachmentPlugin;
+import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.ui.ext.markdown.UiMarkdown;
+import ai.mindconnect.ui.model.UiAction;
+
+import ai.mindconnect.ui.model.UiList;
+
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import ai.mindconnect.agent.SessionId;
+
+/**
+ * One message in the conversation: who said it, when, what it cost in tokens,
+ * and — for the user's own messages — the two actions that rewrite history
+ * from that point (regenerate, delete-from-here).
+ */
+public final class MessageComponent {
+
+    private static final String INSERTED_BY = "insertedBy";
+    private static final String ATTACHMENT = "attachment";
+
+    private final SessionId sessionId;
+    private final ManagedAgent agent;
+    private final ManagedMessage message;
+    private final boolean fromUser;
+    private final DateTimeFormatter timeFormat;
+
+    public MessageComponent(SessionId sessionId, ManagedAgent agent, ManagedMessage message,
+                            boolean fromUser, DateTimeFormatter timeFormat) {
+        this.sessionId = sessionId;
+        this.agent = agent;
+        this.message = message;
+        this.fromUser = fromUser;
+        this.timeFormat = timeFormat;
+    }
+
+    public UiList.Item item() {
+        return chatItem(message, fromUser);
+    }
+
+    String withAttachmentChip(ManagedMessage m) {
+        return userBubble(sessionId, m.message());
+    }
+
+    public static String userBubble(SessionId sessionId, ai.mindconnect.agent.loop.domain.TurnMessage message) {
+        List<String> attached = names(message, AttachmentPlugin.ANNOUNCED);
+        List<String> removed = names(message, AttachmentPlugin.DETACHED);
+        StringBuilder out = new StringBuilder();
+        if (!attached.isEmpty()) out.append(icon("paperclip")).append(" *").append(MarkdownText.safe(String.join(", ", attached))).append("*\n\n");
+        if (!removed.isEmpty()) out.append(icon("trash-2")).append(" *").append(MarkdownText.safe(String.join(", ", removed))).append(" removed*\n\n");
+        out.append(MarkdownText.safe(message.text()));
+        for (var part : message.content()) {
+            if (part instanceof ai.mindconnect.agent.loop.domain.ContentPart.Image image
+                    && image.source() instanceof ai.mindconnect.agent.loop.domain.ContentPart.MediaSource.FileId file) {
+                image(out, sessionId, file.fileId(), image.name());
+            } else if (part instanceof ai.mindconnect.agent.loop.domain.ContentPart.Document document) {
+                document(out, document.name());
+            }
+        }
+        message.roundCap().ifPresent(cap -> out.append("\n\n").append(icon("info"))
+                .append(" *Answered at the round cap of ").append(cap).append(" tool rounds; it may leave things open.*"));
+        if (Boolean.TRUE.equals(message.metadata().get(SessionStreamEvent.Steered.STEERING))) {
+            out.append("\n\n").append(icon("corner-down-right")).append(" *sent during the turn*");
+        }
+        return out.toString();
+    }
+
+    private static List<String> names(ai.mindconnect.agent.loop.domain.TurnMessage message, String key) {
+        return message.metadata().get(key) instanceof java.util.Collection<?> names
+                ? names.stream().map(String::valueOf).toList() : List.of();
+    }
+
+    private static void image(StringBuilder out, SessionId sessionId, String fileId, String name) {
+        String url = contentUrl(sessionId, fileId);
+        out.append("\n\n[![").append(MarkdownText.safe(markdownSafe(name))).append("](")
+                .append(url).append(")](").append(url).append(")");
+    }
+
+    private static void document(StringBuilder out, String name) {
+        out.append("\n\n").append(icon("file-text")).append(" *").append(MarkdownText.safe(markdownSafe(name))).append("*");
+    }
+
+    private static String contentUrl(SessionId sessionId, String fileId) {
+        return "/chat/sessions/" + sessionId.value() + "/chat-files/"
+                + java.net.URLEncoder.encode(fileId, java.nio.charset.StandardCharsets.UTF_8) + "/content";
+    }
+
+    private static String icon(String name) {
+        return "<svg class=\"sui-icon\" aria-hidden=\"true\"><use href=\"/sui/icons.svg#" + name + "\"></use></svg>";
+    }
+
+    private static String markdownSafe(String name) {
+        return name == null ? "" : name.replaceAll("[\\[\\]()*_`]", "");
+    }
+
+    private UiList.Item chatItem(ManagedMessage m, boolean isUser) {
+        if (AttachmentPlugin.VIEW_TOOL.equals(m.message().metadata().get(INSERTED_BY))) {
+            return reshownItem(m);
+        }
+        var fromSubAgent = isUser ? SubAgentMessage.of(m.message().text()) : java.util.Optional.<SubAgentMessage>empty();
+        if (fromSubAgent.isPresent()) {
+            return subAgentItem(m, fromSubAgent.get());
+        }
+        String speaker = isUser ? "You" : agent.definition().name();
+        String time    = timeFormat.format(m.sentAt());
+        String label   = speaker + "  [" + time + "]";
+        String css     = isUser ? "user-message" : "bot-message";
+        long seq       = m.sequence();
+
+        var item = UiList.Item.of(m.id(), label)
+                .content(UiMarkdown.of("msg-" + m.id(), withAttachmentChip(m)).withCssClass(css));
+
+        if (isUser) {
+            item.action(UiAction.icon("regen-" + m.id(), "Regenerate").icon("refresh-cw")
+                    .confirm("Delete the response(s) after this message and generate a new one?")
+                    .onClick(TurnRoutes.regenerate(sessionId.value(), seq)));
+        }
+
+        return item.action(deleteFromHere(m));
+    }
+
+    private UiList.Item subAgentItem(ManagedMessage m, SubAgentMessage said) {
+        String label = said.speaker() + "  [" + timeFormat.format(m.sentAt()) + "]";
+        return UiList.Item.of(m.id(), label)
+                .content(UiMarkdown.of("msg-" + m.id(), said.bubble())
+                        .withCssClass(MessageListComponent.SUB_AGENT_CSS))
+                .action(deleteFromHere(m));
+    }
+
+    private UiAction deleteFromHere(ManagedMessage m) {
+        return UiAction.icon("delete-" + m.id(), "Delete from here").icon("trash-2")
+                .style(UiAction.Style.DANGER)
+                .confirm("Delete this message and all following messages?")
+                .onClick(TurnRoutes.deleteMessages(sessionId.value(), (long) m.sequence(), (long) Integer.MAX_VALUE));
+    }
+    private UiList.Item reshownItem(ManagedMessage m) {
+        Object name = m.message().metadata().get(ATTACHMENT);
+        String line = icon("repeat") + " *" + markdownSafe(MarkdownText.safe(name == null ? "attachment" : name.toString()))
+                + "* shown to the assistant again  [" + timeFormat.format(m.sentAt()) + "]";
+        return UiList.Item.of(m.id(), "")
+                .content(UiMarkdown.of("msg-" + m.id(), line).withCssClass("reshown-message"));
+    }
+
+}

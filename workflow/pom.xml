@@ -22,13 +22,21 @@
 
     <modules>
         <!-- the area parent itself, so this area builds standalone -->
+        <module>../common/mc-arch-rules</module>
+        <!-- the parent imports it: the versions of the mindconnect modules -->
+        <module>../mc-bom</module>
         <module>mc-workflow-parent</module>
         <!-- common libs consumed by mc-workflow -->
+        <module>../common/mc-common</module>
         <module>../common/mc-pathaccessor</module>
         <module>../common/mc-script-mini</module>
         <module>../common/mc-initial-data</module>
+        <module>../common/mc-initial-data-spring</module>
         <module>../common/mc-schema</module>
+        <module>../common/mc-jackson</module>
+        <module>../common/mc-plugin</module>
         <module>../common/mc-jdbc</module>
+        <module>../common/mc-jdbc-plugin</module>
         <!-- Core API — no internal dependencies -->
         <module>mc-workflow</module>
         <!-- Language engine registrations — each depends on mc-workflow-code -->
@@ -51,21 +59,16 @@
         <!-- UiDiagram adapter — depends on api + mc-semantic-ui-ext-diagram -->
         <module>mc-workflow-ui-diagram</module>
 
-        <!-- Spring Boot test harness for the UiDiagram editor pipeline -->
-        <module>mc-workflow-ui-diagram-app</module>
-
         <!-- SPI auto-configuration — depends on api; language/http/spel modules are test-scoped -->
         <module>mc-workflow-spi-lookup</module>
 
         <!-- Integration test suite — depends on all modules above -->
         <module>mc-workflow-test</module>
 
-        <!-- swing ui -->
-        <module>mc-workflow-swing-ui</module>
-
         <!-- Embeddable semantic-ui workflow admin + its standalone app -->
         <module>mc-workflow-admin-rest</module>
         <module>mc-workflow-admin-app</module>
+        <module>mc-workflow-arch-tests</module>
     </modules>
 
 </project>

@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -13,8 +14,7 @@ import java.util.Map;
  * uses to declare inputs: scalars, enums, arrays and objects, plus {@code
  * description}, {@code required} and {@code default}.
  *
- * <p>It exists to replace hand-nested {@code Map<String,Object>} literals. You
- * build with a fluent API —
+ * <p>Built with a fluent API —
  * <pre>{@code
  * Schema todo = Schema.object()
  *     .prop("content", Schema.string().description("Imperative form"))
@@ -72,19 +72,15 @@ public class Schema {
      */
     private Map<String, Object> extra = new LinkedHashMap<>();
 
-    // -----------------------------------------------------------------------
-    // Builders
-    // -----------------------------------------------------------------------
-
     public static Schema string()  { return of(Type.STRING); }
     public static Schema integer() { return of(Type.INTEGER); }
     public static Schema number()  { return of(Type.NUMBER); }
     public static Schema bool()    { return of(Type.BOOLEAN); }
     public static Schema object()  { return of(Type.OBJECT); }
 
-    public static Schema array(Schema items) {
+    public static Schema array(Schema schema) {
         Schema s = of(Type.ARRAY);
-        s.items = items;
+        s.items = schema;
         return s;
     }
 
@@ -141,10 +137,6 @@ public class Schema {
         return required.contains(name);
     }
 
-    // -----------------------------------------------------------------------
-    // JSON-Schema map — the wire form (LLM tools, MCP, stored definitions)
-    // -----------------------------------------------------------------------
-
     public Map<String, Object> toMap() {
         Map<String, Object> map = new LinkedHashMap<>(extra);
         map.put("type", jsonType());
@@ -158,7 +150,7 @@ public class Schema {
             map.put("default", defaultValue);
         }
         if (format != null) {
-            map.put("format", format.name().toLowerCase());
+            map.put("format", format.name().toLowerCase(Locale.ROOT));
         }
         if (type == Type.ARRAY && items != null) {
             map.put("items", items.toMap());
@@ -222,7 +214,7 @@ public class Schema {
         Object format = map.get("format");
         if (format != null) {
             try {
-                schema.format = Format.valueOf(String.valueOf(format).toUpperCase());
+                schema.format = Format.valueOf(String.valueOf(format).toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException ignored) {
                 // Format tags this model doesn't know (e.g. JSON Schema's
                 // "email") are tolerated but not represented.
@@ -243,7 +235,6 @@ public class Schema {
             }
         }
 
-        // Keep anything we did not interpret, so a foreign schema round-trips.
         for (Map.Entry<String, Object> e : ((Map<String, Object>) map).entrySet()) {
             if (!KNOWN_KEYS.contains(e.getKey())) {
                 schema.extra.put(e.getKey(), e.getValue());

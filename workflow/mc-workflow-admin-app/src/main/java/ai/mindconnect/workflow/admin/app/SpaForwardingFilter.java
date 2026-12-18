@@ -12,19 +12,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * Makes deep links bookmarkable in SPA mode.
- *
- * <p>The {@code WorkflowAdminUiController} owns {@code /workflow-admin/**} and
- * returns JSON. A direct browser hit on a deep link like
- * {@code /workflow-admin/hello} must instead get the SPA shell, so the
- * client-side bus can read the URL and fetch the page itself.
- *
- * <p>Letting Spring decide via {@code produces} doesn't work: the specific
- * controller path ({@code /{wf}}) always wins over a generic SPA wildcard
- * before content negotiation runs. So we intercept earlier, in a servlet
- * filter: a GET that asks for {@code text/html} on a {@code /workflow-admin}
- * path is forwarded to {@code index.html}; everything else (the bus's JSON
- * fetches, POSTs, static assets) flows straight through to the controllers.
+ * Forwards HTML navigations under /workflow-admin to index.html so deep links
+ * are bookmarkable; JSON fetches reach the controller. A filter, because the
+ * controller path always wins over a SPA wildcard before content negotiation.
  */
 @Component
 @Order(0)

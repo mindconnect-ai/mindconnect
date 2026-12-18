@@ -92,7 +92,7 @@ step.execute()
 
 ```json
 {
-  "@class": "ai.mindconnect.workflow.domain.HttpCallData",
+  "type": "httpcall",
   "name": "fetch",
   "url": "${apiBase}/user",
   "assignResultToVar": "user"

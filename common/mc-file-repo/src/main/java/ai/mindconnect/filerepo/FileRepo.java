@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.file.AtomicFiles;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,7 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       directory itself is never locked: processes serving different
  *       partitions share it freely;</li>
  *   <li>deletes, in the background, the temporary files of writes that a
- *       crash interrupted ({@link FileWrites#isTemporary}), leaving any younger
+ *       crash interrupted ({@link AtomicFiles#isTemporary}), leaving any younger
  *       than a minute alone because they may belong to a write in progress.</li>
  * </ul>
  *
@@ -51,11 +52,21 @@ public class FileRepo {
 
     private static final Logger log = LoggerFactory.getLogger(FileRepo.class);
 
+    /** The partition beside the namespaces that holds what the whole installation shares. */
+    public static final String SYSTEM_PARTITION = "system";
+
     static final String LOCK_FILE = ".mc-partition.lock";
 
     private static final Duration STALE_TEMPORARY = Duration.ofMinutes(1);
 
     private static final ConcurrentHashMap<Path, FileRepo> OPEN = new ConcurrentHashMap<>();
+
+    /**
+     * {@link #OPEN} by the path {@link #open} was called with: a store that opens
+     * its partition on every call, because the partition depends on the call,
+     * pays one lookup instead of a directory check and a real-path resolution.
+     */
+    private static final ConcurrentHashMap<Path, FileRepo> BY_SPELLING = new ConcurrentHashMap<>();
 
     /** How many {@link RecordLog} directories keep their index in memory; the least recently used go first. */
     private static final int MAX_LOG_STATES = 1024;
@@ -83,7 +94,7 @@ public class FileRepo {
     private FileRepo(Path root) {
         this.root = root;
         this.processLock = lockAgainstOtherProcesses(root);
-        Thread.ofVirtual().name("mc-file-repo-cleanup").start(() -> deleteTemporaryFilesOlderThan(STALE_TEMPORARY));
+        Thread.ofVirtual().name("mc-file-repo-cleanup").inheritInheritableThreadLocals(false).start(() -> deleteTemporaryFilesOlderThan(STALE_TEMPORARY));
     }
 
     /**
@@ -95,15 +106,19 @@ public class FileRepo {
      */
     public static FileRepo open(Path base, String partition) {
         requireDirectoryName(partition);
+        Path dir = base.resolve(partition);
+        FileRepo known = BY_SPELLING.get(dir);
+        if (known != null && !known.closed) return known;
         Path real;
         try {
-            Path dir = base.resolve(partition);
             Files.createDirectories(dir);
             real = dir.toRealPath();
         } catch (IOException e) {
             throw new FileRepoException("Cannot open partition '" + partition + "' of data directory " + base, e);
         }
-        return OPEN.computeIfAbsent(real, FileRepo::new);
+        FileRepo repo = OPEN.computeIfAbsent(real, FileRepo::new);
+        BY_SPELLING.put(dir, repo);
+        return repo;
     }
 
     /**
@@ -126,6 +141,7 @@ public class FileRepo {
         FileRepo repo = OPEN.remove(key);
         if (repo == null) return false;
         repo.closed = true;
+        BY_SPELLING.values().removeIf(open -> open == repo);
         try {
             repo.processLock.release();
         } catch (IOException e) {
@@ -164,6 +180,10 @@ public class FileRepo {
         logStates.put(dir, state);
     }
 
+    void forgetLogState(Path dir) {
+        logStates.remove(dir);
+    }
+
     /** Drops every in-memory index, as a restart would. */
     void forgetLogStates() {
         logStates.clear();
@@ -177,7 +197,7 @@ public class FileRepo {
             Files.walkFileTree(root, new SimpleFileVisitor<>() {
                 @Override
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
-                    if (FileWrites.isTemporary(file) && attrs.lastModifiedTime().toInstant().isBefore(cutoff)) {
+                    if (AtomicFiles.isTemporary(file) && attrs.lastModifiedTime().toInstant().isBefore(cutoff)) {
                         try {
                             if (Files.deleteIfExists(file)) deleted[0]++;
                         } catch (IOException e) {

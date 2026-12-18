@@ -1,0 +1,25 @@
+{
+  "id": "00000002-0000-0000-0000-000000000002",
+  "definition": {
+    "name": "title-generator",
+    "description": "Generates a short title for a conversation from the first user message",
+    "instructions": "You generate short conversation titles. Given a conversation exchange, respond with a concise title of 4-6 words that captures the topic. No punctuation at the end, no quotes — just the title.",
+    "modelSettings": {
+      "model": "agent-default"
+    },
+    "maxRounds": 10,
+    "tools": [],
+    "metadata": {
+      "callable": false,
+      "id": "00000002-0000-0000-0000-000000000002",
+      "memory": {
+        "strategy": "none"
+      },
+      "skills": [],
+      "subAgents": []
+    }
+  },
+  "group": "utilities",
+  "icon": "heading",
+  "status": "active"
+}

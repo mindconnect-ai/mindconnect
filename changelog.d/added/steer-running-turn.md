@@ -1,0 +1,2 @@
+- **chat:** While a turn runs, Send says the message into it (Alt+Enter or "Send after this turn" queues it instead), what still waits is listed above the composer to take back, and "Branch off" in the composer — with or without a running turn — opens a child chat listed under its parent.
+- **agents (REST):** `POST /api/sessions/{id}/steer`, `GET`/`DELETE …/waiting-messages`, `POST …/fork-as-child`.

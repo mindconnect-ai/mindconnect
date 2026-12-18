@@ -14,6 +14,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 /**
  * The task tree is part of the API, not of anyone's bookkeeping: a child knows
@@ -26,7 +28,12 @@ class TaskTreeTest {
 
     @BeforeEach
     void setUp() {
-        queue = new LocalTaskQueue(new InMemoryTaskStore());
+        queue = new LocalTaskQueue(newStore());
+    }
+
+    /** A new, empty store; the stores of other modules extend this class and answer with their own. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
     }
 
     @AfterEach
@@ -152,7 +159,7 @@ class TaskTreeTest {
     void isResumedIsFalseOnTheFirstDeliveryAndTrueForEveryContinuation() {
         queue.register("child", ctx -> TaskOutcome.done("child"));
 
-        List<Boolean> resumedFlags = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Boolean> resumedFlags = new CopyOnWriteArrayList<>();
         queue.register("parent", ctx -> {
             resumedFlags.add(ctx.isResumed());
             if (!ctx.isResumed()) {
@@ -185,7 +192,7 @@ class TaskTreeTest {
         assertThat(resumedFlags).containsExactly(false, true, true);
     }
 
-    private void waitFor(java.util.function.BooleanSupplier condition) {
+    private void waitFor(BooleanSupplier condition) {
         long deadline = System.currentTimeMillis() + 5_000;
         while (System.currentTimeMillis() < deadline) {
             if (condition.getAsBoolean()) return;

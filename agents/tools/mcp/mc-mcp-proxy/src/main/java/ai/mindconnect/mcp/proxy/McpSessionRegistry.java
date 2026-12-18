@@ -1,0 +1,162 @@
+package ai.mindconnect.mcp.proxy;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Iterator;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * Per-session cache of persistent {@link McpConnection}s, so the tool calls of
+ * one session share one process instead of a container start each.
+ * Idle-evicted, no size cap. The registry owns every cached connection: callers
+ * must not close a returned handle, but use {@link #closeSession} or {@link #shutdown}.
+ */
+public final class McpSessionRegistry implements AutoCloseable {
+
+    private static final Logger log = LoggerFactory.getLogger(McpSessionRegistry.class);
+
+    /** Default idle window before a cached connection is evicted. */
+    public static final Duration DEFAULT_IDLE_TIMEOUT = Duration.ofMinutes(30);
+    /** Default cadence at which the idle-sweep runs. */
+    public static final Duration DEFAULT_SWEEP_INTERVAL = Duration.ofMinutes(5);
+
+    private record Key(String sessionId, String providerKey) {}
+
+    private static final class Entry {
+        final McpConnection connection;
+        volatile Instant lastUsedAt;
+        Entry(McpConnection connection) {
+            this.connection = connection;
+            this.lastUsedAt = Instant.now();
+        }
+    }
+
+    private final McpProxy proxy;
+    private final Duration idleTimeout;
+    private final Map<Key, Entry> cache = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService sweeper;
+
+    public McpSessionRegistry(McpProxy proxy) {
+        this(proxy, DEFAULT_IDLE_TIMEOUT, DEFAULT_SWEEP_INTERVAL);
+    }
+
+    public McpSessionRegistry(McpProxy proxy, Duration idleTimeout, Duration sweepInterval) {
+        this.proxy = proxy;
+        this.idleTimeout = idleTimeout;
+        this.sweeper = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("mcp-session-idle-sweeper").daemon(true).inheritInheritableThreadLocals(false).factory());
+        long ms = sweepInterval.toMillis();
+        sweeper.scheduleWithFixedDelay(this::evictIdle, ms, ms, TimeUnit.MILLISECONDS);
+    }
+
+    /**
+     * Opens a connection on a miss or when the cached one is unhealthy.
+     * The endpoint is deliberately not part of the key: it can
+     * carry resolved tokens, and a cache key is exactly the wrong place for
+     * those. {@link #closeServer} is how a changed endpoint takes effect.
+     *
+     * <p>Thread-safe but not lock-free: connections are created under a
+     * per-key lock to avoid double-spawn on first hit.
+     */
+    public McpConnection getOrOpen(String sessionId, String providerKey, McpEndpoint endpoint) {
+        Key key = new Key(sessionId, providerKey);
+        Entry existing = cache.get(key);
+        if (existing != null && existing.connection.isHealthy()) {
+            existing.lastUsedAt = Instant.now();
+            return existing.connection;
+        }
+        return openLocked(key, endpoint);
+    }
+
+    /**
+     * Closes every connection to one server, across all sessions. Called
+     * when its registration changed: the pooled connection would otherwise
+     * keep serving the old image, the old URL or the old token until it
+     * idled out.
+     *
+     * <p>{@code providerKey} is opaque here, and this method is exactly why
+     * it has to be unique in whatever scope the caller cares about: every
+     * connection filed under that key is dropped, whoever opened it. A
+     * caller whose servers are per tenant must therefore put the tenant in
+     * the key — see {@code LocalMcpGateway.providerKey}.
+     */
+    public void closeServer(String providerKey) {
+        Iterator<Map.Entry<Key, Entry>> it = cache.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Key, Entry> e = it.next();
+            if (e.getKey().providerKey().equals(providerKey)) {
+                closeQuietly(e.getValue().connection);
+                it.remove();
+                log.debug("McpSessionRegistry: dropped connection for changed server={}", providerKey);
+            }
+        }
+    }
+
+    private synchronized McpConnection openLocked(Key key, McpEndpoint endpoint) {
+        Entry existing = cache.get(key);
+        if (existing != null && existing.connection.isHealthy()) {
+            existing.lastUsedAt = Instant.now();
+            return existing.connection;
+        }
+        if (existing != null) {
+            closeQuietly(existing.connection);
+            cache.remove(key);
+        }
+        McpConnection fresh = proxy.connect(endpoint);
+        cache.put(key, new Entry(fresh));
+        log.debug("McpSessionRegistry: opened connection for session={} provider={}",
+                key.sessionId(), key.providerKey());
+        return fresh;
+    }
+
+    /** Close + evict every cached connection for the given session. */
+    public void closeSession(String sessionId) {
+        Iterator<Map.Entry<Key, Entry>> it = cache.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Key, Entry> e = it.next();
+            if (e.getKey().sessionId().equals(sessionId)) {
+                closeQuietly(e.getValue().connection);
+                it.remove();
+            }
+        }
+    }
+
+    /** Evict idle-too-long entries. Called by the sweeper thread. */
+    void evictIdle() {
+        Instant cutoff = Instant.now().minus(idleTimeout);
+        Iterator<Map.Entry<Key, Entry>> it = cache.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<Key, Entry> e = it.next();
+            Entry entry = e.getValue();
+            if (entry.lastUsedAt.isBefore(cutoff) || !entry.connection.isHealthy()) {
+                closeQuietly(entry.connection);
+                it.remove();
+                log.debug("McpSessionRegistry: evicted idle session={} provider={}",
+                        e.getKey().sessionId(), e.getKey().providerKey());
+            }
+        }
+    }
+
+    int size() { return cache.size(); }
+
+    @Override
+    public void close() { shutdown(); }
+
+    /** Shut down the sweeper and close all cached connections. */
+    public void shutdown() {
+        sweeper.shutdownNow();
+        for (Entry e : cache.values()) closeQuietly(e.connection);
+        cache.clear();
+    }
+
+    private static void closeQuietly(McpConnection c) {
+        try { c.close(); } catch (RuntimeException ignored) { /* logged inside */ }
+    }
+}

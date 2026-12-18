@@ -1,0 +1,1 @@
+- **agents:** **namespaces can no longer be created as `task-queue`, `home`, `code-exec` or `tools`**, beside `system`, `ns`, `api`, `admin` and `v1`: those are directories beside the namespaces under `data.base-dir`. One that exists already still loads.

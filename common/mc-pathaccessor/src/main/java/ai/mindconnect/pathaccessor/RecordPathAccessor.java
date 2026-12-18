@@ -27,27 +27,9 @@ public class RecordPathAccessor implements PathAccessor {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public Object read(Object root, String path) {
-        PathSegment[] segments = PathSegment.parseAll(path);
-        Object current = root;
-        for (PathSegment seg : segments) {
-            if (current == null) return null;
-            if (current instanceof Map<?, ?> map) {
-                current = ((Map<String, Object>) map).get(seg.name);
-            } else if (current.getClass().isRecord()) {
-                current = readComponent(current, seg.name);
-            } else {
-                return null;
-            }
-            current = seg.applyIndex(current);
-        }
-        return current;
+        return PathSegment.walk(root, path, (value, name) -> value.getClass().isRecord() ? readComponent(value, name) : null);
     }
-
-    // -----------------------------------------------------------------------
-    // Component resolution
-    // -----------------------------------------------------------------------
 
     private Object readComponent(Object record, String name) {
         RecordComponent[] components = record.getClass().getRecordComponents();

@@ -1,0 +1,1 @@
+- **chat-ui:** A chat whose live connection drops or silently hangs (a locked phone, a switched app) shows a small "Connection lost" badge above the composer instead of going deaf. **Reconnect** reloads the chat in place, without a browser reload, and keeps an unsent draft. Uses mc-semantic-ui 0.4.5, which notices a silent stream after 60 s.

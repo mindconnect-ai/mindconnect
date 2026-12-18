@@ -1,10 +1,6 @@
 /* Workflow admin — the editor is one list. Layered on top of /sui/sui.css.
-
-   Steps used to be spaced-out cards, each carrying three buttons and each
-   nesting level a dashed box — a page of frames around frames. Now a step
-   is a row: type, name, and a "…" menu on the right; rows join without
-   gaps, separated by hairlines, and nesting is shown by indentation along
-   a guide line, the way code shows it. */
+   A step is a row; nesting is shown by indentation along a guide line, the
+   way code shows it. */
 
 .wf-body,
 .wf-step-group,
@@ -59,9 +55,8 @@
   color: var(--sui-color-text-muted);
 }
 
-/* Type and name at ONE size — two sizes on one line made every row look
-   like a heading with a stray subtitle. They differ by weight only: the
-   type is the keyword, the name is what the reader scans for. */
+/* Type and name at one size, differing by weight only: the type is the
+   keyword, the name is what the reader scans for. */
 .wf-step-type {
   display: inline-block;
   font-weight: 400;
@@ -98,8 +93,6 @@
 .wf-step > .wf-step-var ~ .sui-menu-button {
   margin-inline-start: 0;
 }
-
-/* --- Step details dialog ----------------------------------------------- */
 
 /* Icon + type under the dialog's name-title: what kind of step this is. */
 .wf-detail-head {
@@ -201,11 +194,7 @@
   opacity: 1;
 }
 
-/* --- Run view ---------------------------------------------------------- */
-
-/* Everything below draws in theme tokens, not literals: the run view is the
-   one screen the user stares at while something happens, and a hard-coded
-   light palette turned it into a white island on the dark themes. Status
+/* Run view: theme tokens, not literals, so it works on the dark themes. Status
    colours mix the theme's success/warning/danger ink with transparency for
    their washes, so one token pair serves light and dark. */
 
@@ -313,8 +302,6 @@
   border-color: var(--sui-color-danger);
   color: var(--sui-color-danger);
 }
-
-/* --- Run inspection dialogs (log / StepInstance JSON) ------------------- */
 
 .wf-run-log-line {
   font-family: var(--sui-font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);

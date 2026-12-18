@@ -16,13 +16,13 @@ public class MasterSubmitNudger implements TaskListener {
 
     private final ClusterProperties cluster;
     private final LocalTaskQueue queue;
-    private final WorkerProcessManager workers;
+    private final WorkerProcessManager workerProcessManager;
 
     public MasterSubmitNudger(ClusterProperties cluster, LocalTaskQueue queue,
-                              WorkerProcessManager workers) {
+                              WorkerProcessManager workerProcessManager) {
         this.cluster = cluster;
         this.queue = queue;
-        this.workers = workers;
+        this.workerProcessManager = workerProcessManager;
     }
 
     @PostConstruct
@@ -34,11 +34,11 @@ public class MasterSubmitNudger implements TaskListener {
 
     @Override
     public void onSubmitted(TaskRecord task) {
-        workers.nudgeWorkers();
+        workerProcessManager.nudgeWorkers();
     }
 
     @Override
     public void onWoken(TaskRecord task) {
-        workers.nudgeWorkers();
+        workerProcessManager.nudgeWorkers();
     }
 }

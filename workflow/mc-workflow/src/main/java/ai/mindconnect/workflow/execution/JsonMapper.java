@@ -3,11 +3,8 @@ package ai.mindconnect.workflow.execution;
 import java.util.List;
 
 /**
- * Minimal JSON serialization contract used by the engine at runtime
- * (e.g. parsing list variables, stringifying objects for script engines).
- *
- * The default implementation is deliberately absent from this module.
- * Bring your own — Jackson, Gson, JSON-B, etc. — via the serialization module.
+ * Minimal JSON contract the engine uses at runtime; the implementation comes
+ * from a serialization module, so the engine depends on no JSON library.
  */
 public interface JsonMapper {
 

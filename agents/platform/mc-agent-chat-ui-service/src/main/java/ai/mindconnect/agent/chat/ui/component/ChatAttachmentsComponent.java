@@ -1,0 +1,102 @@
+package ai.mindconnect.agent.chat.ui.component;
+
+import ai.mindconnect.agent.chat.ui.route.ChatFileRoutes;
+import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.agent.management.domain.SessionAttachment;
+import ai.mindconnect.ui.model.UiAction;
+
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
+import ai.mindconnect.ui.model.UiTable;
+
+import java.util.List;
+import java.util.Map;
+import ai.mindconnect.agent.SessionId;
+
+/**
+ * The chat page's attached-files panel: file name, what it is, how it
+ * reaches the model, and a Remove action per attachment.
+ */
+public final class ChatAttachmentsComponent {
+
+    public static final String ATTACH_IMAGES = "images";
+    public static final String ATTACH_FILES = "files";
+
+    private ChatAttachmentsComponent() {}
+
+    public enum Kind {
+        DOCUMENTS("chat-attachments", "Documents"),
+        IMAGES("chat-attachments-images", "Images");
+
+        private final String panelId;
+        private final String title;
+
+        Kind(String panelId, String title) {
+            this.panelId = panelId;
+            this.title = title;
+        }
+
+        public String panelId() {
+            return panelId;
+        }
+
+        public boolean holds(SessionAttachment file) {
+            return (this == IMAGES) == file.isImage();
+        }
+
+        public List<SessionAttachment> of(List<SessionAttachment> files) {
+            return files.stream().filter(this::holds).toList();
+        }
+    }
+
+    public static UiNode node(SessionId sessionId, Kind kind, List<SessionAttachment> files, Map<String, Long> chunks) {
+        var panel = UiStack.of(kind.panelId()).gap(4);
+        files = kind.of(files);
+        if (files.isEmpty()) {
+            return panel;
+        }
+        var table = UiTable.of(kind.panelId() + "-table", kind.title + " (" + files.size() + ")")
+                .column(UiTable.Column.text("file", "File"))
+                .column(UiTable.Column.text("kind", "Kind"))
+                .column(UiTable.Column.text("reach", "Reaches the model as"))
+                .rowAction(UiAction.danger("remove", "Remove").icon("remove")
+                        .confirm("Remove this file from the conversation?")
+                        .onClick(ChatFileRoutes.detach(sessionId.value(), UiRoute.ROW_ID)));
+        for (SessionAttachment f : files) {
+            table.row(Map.of(
+                    "id", java.net.URLEncoder.encode(f.name(), java.nio.charset.StandardCharsets.UTF_8),
+                    "file", f.name(),
+                    "kind", kind(f),
+                    "reach", reach(f, f.id().map(id -> chunks.getOrDefault(id, 0L)).orElse(0L))));
+        }
+        panel.child(table);
+        return panel;
+    }
+
+    private static String kind(SessionAttachment f) {
+        if (f.isImage()) return "image";
+        if (f.isPdf()) return "PDF";
+        return f.mediaType().filter(type -> !type.isBlank()).orElse("file");
+    }
+
+    private static String reach(SessionAttachment f, long chunks) {
+        if (f.isImage()) return "image with the next message";
+        String access = f.indexed() ? chunks + (chunks == 1 ? " searchable chunk" : " searchable chunks")
+                : "file the agent reads";
+        return f.isPdf() ? "document with the next message · " + access : access;
+    }
+
+    public static ai.mindconnect.ui.model.UiUpload attachZone(
+            SessionId sessionId, boolean imagesOnly, boolean agentIndexesUploads) {
+        var zone = ai.mindconnect.ui.model.UiUpload
+                .of("chat-attach", null)
+                .multiple()
+                .dropText(imagesOnly
+                        ? "Drop images here — they travel with your next message"
+                        : agentIndexesUploads ? "Attach files (the agent can read and search them)"
+                        : "Attach files (the agent can read them)")
+                .buttonLabel(imagesOnly ? "Choose images…" : "Attach…")
+                .uploadTo(ChatFileRoutes.ATTACH.url(sessionId.value()));
+        return imagesOnly ? zone.accept("image/*") : zone;
+    }
+}

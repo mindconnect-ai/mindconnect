@@ -1,0 +1,1 @@
+{"id":"ut-1","userId":"david","agentId":"mail-agent","toolName":"read_mail","alias":"read_work_mail","description":"Reads the work mailbox","params":{"account":"arbeit"},"enabled":true,"needsApproval":true,"members":{"read_mail":{"enabled":false,"needsApproval":true}},"createdAt":"2026-01-02T03:04:05Z","updatedAt":"2026-01-03T04:05:06.789Z","additional":true}

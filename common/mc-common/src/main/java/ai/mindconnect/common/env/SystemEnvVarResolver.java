@@ -5,8 +5,7 @@ import java.util.Optional;
 
 /**
  * The process environment, read through {@link System#getenv(String)} on
- * every call — what every placeholder resolved against before there were
- * other sources, and the last link of every server-side chain.
+ * every call; the last link of every server-side chain.
  */
 public class SystemEnvVarResolver implements EnvVarResolver {
 

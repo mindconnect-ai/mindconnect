@@ -6,7 +6,7 @@ import java.util.function.Consumer;
 /**
  * The durable "main channel": every publish is appended to the
  * {@link ChannelStore} FIRST (which assigns the domain seq) and then fanned
- * out live under the same seq. {@code subscribe} carries the concept-12
+ * out live under the same seq. {@code subscribe} carries the
  * reconnect bridge built in: replay from the STORE (not the live buffer —
  * so eviction and buffer size never cost correctness), then attach live,
  * gap-free and duplicate-free because both happen under the publish lock.

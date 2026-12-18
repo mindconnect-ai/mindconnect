@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-credentials-api</artifactId>
+    <name>mc-credentials-api</name>
+    <packaging>jar</packaging>
+    <description>
+        A user's connections to external services, as interfaces and values: the
+        domain (Connection, its credentials, OAuthProvider), the inbound port
+        ConnectionService and the outbound ports the stores implement. No
+        implementation: the service, OAuth and the stores in memory live in
+        mc-credentials, the stores on files in mc-credentials-file and on
+        Postgres in mc-credentials-pg.
+    </description>
+
+    <dependencies>
+        <!-- UserId: a connection belongs to a person, and the id record is the domain's. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-domain</artifactId>
+        </dependency>
+        <!-- ToolConnection: a connection exists so that tools can run on it. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool-api</artifactId>
+        </dependency>
+    </dependencies>
+</project>

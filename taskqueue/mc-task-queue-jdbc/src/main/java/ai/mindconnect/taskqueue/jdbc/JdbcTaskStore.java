@@ -1,5 +1,7 @@
 package ai.mindconnect.taskqueue.jdbc;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.jdbc.Sql;
 import ai.mindconnect.taskqueue.LeaseLostException;
 import ai.mindconnect.taskqueue.TaskFailure;
 import ai.mindconnect.taskqueue.TaskNotification;
@@ -8,13 +10,11 @@ import ai.mindconnect.taskqueue.TaskQueueException;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.taskqueue.TaskStore;
+import ai.mindconnect.taskqueue.TaskTrees;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import javax.sql.DataSource;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -28,6 +28,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.HashSet;
+import java.util.TreeSet;
 
 /**
  * Postgres-backed {@link TaskStore}: the cluster is the store, the queue does
@@ -55,33 +57,20 @@ public final class JdbcTaskStore implements TaskStore {
     private final DataSource dataSource;
     private final String nodeId;
     private final Duration lease;
+    private final Json json;
 
-    public JdbcTaskStore(DataSource dataSource, String nodeId, Duration lease) {
+    public JdbcTaskStore(DataSource dataSource, String nodeId, Duration lease, JsonMapperFactory json) {
         this.dataSource = dataSource;
         this.nodeId = nodeId;
         this.lease = lease;
+        this.json = new Json(json);
     }
 
     /** Runs the idempotent DDL ({@code CREATE TABLE IF NOT EXISTS …}). */
     public JdbcTaskStore initSchema() {
-        runSchema("schema-task-postgres.sql");
+        Sql.of(dataSource).executeResource(JdbcTaskStore.class, "schema-task-postgres.sql");
         return this;
     }
-
-    void runSchema(String resource) {
-        try (InputStream in = JdbcTaskStore.class.getResourceAsStream(resource)) {
-            if (in == null) throw new TaskQueueException("Schema resource missing: " + resource);
-            String ddl = new String(in.readAllBytes(), StandardCharsets.UTF_8);
-            try (Connection c = dataSource.getConnection();
-                 var statement = c.createStatement()) {
-                statement.execute(ddl);
-            }
-        } catch (IOException | SQLException e) {
-            throw new TaskQueueException("Cannot run schema " + resource + ": " + e.getMessage());
-        }
-    }
-
-    // ── TaskStore ───────────────────────────────────────────────────────────
 
     @Override
     public void save(TaskRecord record) {
@@ -215,10 +204,7 @@ public final class JdbcTaskStore implements TaskStore {
         return inTransaction(c -> {
             Optional<TaskRecord> current = lockRow(c, id);
             if (current.isEmpty() || current.get().status().terminal()) return Optional.empty();
-            TaskRecord record = current.get();
-            TaskRecord updated = record.status() == TaskStatus.RUNNING
-                    ? record.withCancelRequested()
-                    : record.cancelled();
+            TaskRecord updated = current.get().cancelRequestedNow();
             update(c, updated);
             return Optional.of(updated);
         });
@@ -228,7 +214,7 @@ public final class JdbcTaskStore implements TaskStore {
     public TaskRecord suspend(String id, TaskOutcome.Suspend suspend) {
         return inTransaction(c -> {
             TaskRecord record = lockRowFenced(c, id)
-                    .orElseThrow(() -> new TaskQueueException("Unknown task " + id));
+                    .orElseThrow(() -> TaskQueueException.of("Unknown task " + id));
             // A cancel that arrived while we were running must not be slept
             // through: a task asked to die parks nowhere — it dies here.
             if (record.cancelRequested()) {
@@ -239,7 +225,7 @@ public final class JdbcTaskStore implements TaskStore {
             }
             // Sorted, so two concurrent suspends over overlapping sets lock
             // in the same global order instead of deadlocking each other.
-            Set<String> waitingFor = new java.util.TreeSet<>(suspend.awaitedTaskIds());
+            Set<String> waitingFor = new TreeSet<>(suspend.awaitedTaskIds());
             if (suspend.awaitChildren()) {
                 for (TaskRecord child : selectMany(c,
                         "SELECT " + COLUMNS + " FROM mc_task WHERE parent_task_id = ?",
@@ -247,7 +233,7 @@ public final class JdbcTaskStore implements TaskStore {
                     waitingFor.add(child.id());
                 }
             }
-            Set<String> open = new java.util.HashSet<>();
+            Set<String> open = new HashSet<>();
             for (String awaited : waitingFor) {
                 // FOR UPDATE: without the lock, an awaited task can turn
                 // terminal between this read and our commit — its wake() scans
@@ -258,8 +244,7 @@ public final class JdbcTaskStore implements TaskStore {
                         ps -> ps.setString(1, awaited));
                 if (child.isEmpty() || !child.get().status().terminal()) open.add(awaited);
             }
-            boolean notificationWait = suspend.awaitedTaskIds().isEmpty() && !suspend.awaitChildren();
-            TaskRecord updated = record.parkedOn(waitingFor, open, notificationWait);
+            TaskRecord updated = record.parkedOn(open, suspend.notificationOnly());
             update(c, updated);
             return updated;
         });
@@ -270,9 +255,8 @@ public final class JdbcTaskStore implements TaskStore {
         return inTransaction(c -> {
             Optional<TaskRecord> current = lockRow(c, id);
             if (current.isEmpty() || current.get().status().terminal()) return Optional.empty();
-            TaskRecord updated = current.get().withNotification(notification);
-            boolean wakes = updated.status() == TaskStatus.SUSPENDED;   // a message always wakes
-            if (wakes) updated = updated.requeued();
+            boolean wakes = current.get().status() == TaskStatus.SUSPENDED;
+            TaskRecord updated = current.get().notified(notification);
             update(c, updated);
             return wakes ? Optional.of(updated) : Optional.empty();
         });
@@ -288,25 +272,19 @@ public final class JdbcTaskStore implements TaskStore {
         });
     }
 
-    /** Internal since {@code finish}: waking is part of turning terminal. */
+    /** Waking is part of turning terminal. */
     private List<TaskRecord> wake(Connection c, String terminalTaskId) throws SQLException {
-        {
-            List<TaskRecord> waiting = selectMany(c,
-                    "SELECT " + COLUMNS + " FROM mc_task WHERE waiting_for @> to_jsonb(?::text) FOR UPDATE",
-                    ps -> ps.setString(1, terminalTaskId));
-            List<TaskRecord> requeued = new ArrayList<>();
-            for (TaskRecord record : waiting) {
-                TaskRecord updated = record.notWaitingFor(terminalTaskId);
-                if (record.status() != TaskStatus.SUSPENDED) {
-                    // Not parked: only keep the ledger honest, no wake decision.
-                    updated = record.withWaitingFor(updated.waitingFor());
-                }
-                update(c, updated);
-                if (record.status() == TaskStatus.SUSPENDED
-                        && updated.status() == TaskStatus.QUEUED) requeued.add(updated);
-            }
-            return requeued;
+        List<TaskRecord> waiting = selectMany(c,
+                "SELECT " + COLUMNS + " FROM mc_task WHERE waiting_for @> to_jsonb(?::text) FOR UPDATE",
+                ps -> ps.setString(1, terminalTaskId));
+        List<TaskRecord> requeued = new ArrayList<>();
+        for (TaskRecord record : waiting) {
+            TaskRecord updated = record.notWaitingFor(terminalTaskId);
+            update(c, updated);
+            if (record.status() == TaskStatus.SUSPENDED
+                    && updated.status() == TaskStatus.QUEUED) requeued.add(updated);
         }
+        return requeued;
     }
 
     @Override
@@ -315,7 +293,7 @@ public final class JdbcTaskStore implements TaskStore {
             try (PreparedStatement ps = c.prepareStatement(
                     "UPDATE mc_task SET state = ?::jsonb WHERE id = ? "
                     + "AND (status <> 'RUNNING' OR lease_owner IS NULL OR lease_owner = ?)")) {
-                ps.setString(1, Json.write(state));
+                ps.setString(1, json.write(state));
                 ps.setString(2, id);
                 ps.setString(3, nodeId);
                 if (ps.executeUpdate() == 0 && find(id).isPresent()) {
@@ -341,7 +319,7 @@ public final class JdbcTaskStore implements TaskStore {
     public TaskRecord retry(String id, Duration delay, TaskFailure failure) {
         return inTransaction(c -> {
             TaskRecord record = lockRowFenced(c, id)
-                    .orElseThrow(() -> new TaskQueueException("Unknown task " + id));
+                    .orElseThrow(() -> TaskQueueException.of("Unknown task " + id));
             TaskRecord updated = record.retryAt(Instant.now().plus(delay), failure);
             update(c, updated);
             // The due check runs on the DATABASE clock, so the delay must be
@@ -360,40 +338,19 @@ public final class JdbcTaskStore implements TaskStore {
 
     @Override
     public int purgeTerminal(Instant before) {
-        // Tree logic in Java, exactly like the in-memory store — a recursive
-        // CTE would duplicate the rules for no gain at these volumes.
         return inTransaction(c -> {
-            List<TaskRecord> all = selectMany(c, "SELECT " + COLUMNS + " FROM mc_task", ps -> { });
-            Map<String, List<String>> childIds = new HashMap<>();
-            Map<String, TaskRecord> byId = new HashMap<>();
-            List<String> roots = new ArrayList<>();
-            for (TaskRecord record : all) byId.put(record.id(), record);
-            for (TaskRecord record : all) {
-                String parent = record.parentTaskId();
-                if (parent == null || !byId.containsKey(parent)) roots.add(record.id());
-                else childIds.computeIfAbsent(parent, key -> new ArrayList<>()).add(record.id());
-            }
-            List<String> doomed = new ArrayList<>();
-            for (String root : roots) {
-                List<String> tree = new ArrayList<>();
-                collectTree(root, childIds, tree);
-                if (tree.stream().allMatch(id -> {
-                    TaskRecord r = byId.get(id);
-                    return r.status().terminal() && r.endedAt() != null && r.endedAt().isBefore(before);
-                })) {
-                    doomed.addAll(tree);
-                }
-            }
-            if (doomed.isEmpty()) return 0;
+            List<String> purgeable = TaskTrees.purgeable(
+                    selectMany(c, "SELECT " + COLUMNS + " FROM mc_task", ps -> { }), before);
+            if (purgeable.isEmpty()) return 0;
             try (PreparedStatement ps = c.prepareStatement("DELETE FROM mc_task WHERE id = ANY(?)")) {
-                ps.setArray(1, c.createArrayOf("text", doomed.toArray()));
+                ps.setArray(1, c.createArrayOf("text", purgeable.toArray()));
                 return ps.executeUpdate();
             }
         });
     }
 
     @Override
-    public java.util.Optional<Instant> nextDueAt(Set<String> types) {
+    public Optional<Instant> nextDueAt(Set<String> types) {
         if (types.isEmpty()) return Optional.empty();
         return withConnection(c -> {
             try (PreparedStatement ps = c.prepareStatement(
@@ -473,7 +430,7 @@ public final class JdbcTaskStore implements TaskStore {
                     ps -> { });
             List<TaskRecord> woken = new ArrayList<>();
             for (TaskRecord record : parked) {
-                Set<String> remaining = new java.util.HashSet<>();
+                Set<String> remaining = new HashSet<>();
                 for (String awaited : record.waitingFor()) {
                     Optional<TaskRecord> t = selectOne(c,
                             "SELECT " + COLUMNS + " FROM mc_task WHERE id = ?",
@@ -509,8 +466,6 @@ public final class JdbcTaskStore implements TaskStore {
             }
         });
     }
-
-    // ── plumbing ────────────────────────────────────────────────────────────
 
     private Optional<TaskRecord> lockRow(Connection c, String id) throws SQLException {
         return selectOne(c, "SELECT " + COLUMNS + " FROM mc_task WHERE id = ? FOR UPDATE",
@@ -551,18 +506,18 @@ public final class JdbcTaskStore implements TaskStore {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, record.type());
             ps.setString(2, record.status().name());
-            ps.setString(3, Json.write(record.payload()));
+            ps.setString(3, json.write(record.payload()));
             ps.setInt(4, record.priority());
             ps.setString(5, record.parentTaskId());
             ps.setInt(6, record.attempt());
             ps.setString(7, record.nodeId());
             ps.setBoolean(8, record.cancelRequested());
-            ps.setString(9, Json.write(record.waitingFor()));
-            ps.setString(10, Json.write(record.notifications()));
+            ps.setString(9, json.write(record.waitingFor()));
+            ps.setString(10, json.write(record.notifications()));
             ps.setBoolean(11, record.resumed());
-            ps.setString(12, Json.write(record.state()));
+            ps.setString(12, json.write(record.state()));
             ps.setString(13, record.result());
-            ps.setString(14, Json.write(record.failure()));
+            ps.setString(14, json.write(record.failure()));
             ps.setTimestamp(15, timestamp(record.runAfter()));
             ps.setInt(16, record.maxAttempts());
             ps.setTimestamp(17, timestamp(record.submittedAt()));
@@ -577,18 +532,18 @@ public final class JdbcTaskStore implements TaskStore {
         ps.setString(1, record.id());
         ps.setString(2, record.type());
         ps.setString(3, record.status().name());
-        ps.setString(4, Json.write(record.payload()));
+        ps.setString(4, json.write(record.payload()));
         ps.setInt(5, record.priority());
         ps.setString(6, record.parentTaskId());
         ps.setInt(7, record.attempt());
         ps.setString(8, record.nodeId());
         ps.setBoolean(9, record.cancelRequested());
-        ps.setString(10, Json.write(record.waitingFor()));
-        ps.setString(11, Json.write(record.notifications()));
+        ps.setString(10, json.write(record.waitingFor()));
+        ps.setString(11, json.write(record.notifications()));
         ps.setBoolean(12, record.resumed());
-        ps.setString(13, Json.write(record.state()));
+        ps.setString(13, json.write(record.state()));
         ps.setString(14, record.result());
-        ps.setString(15, Json.write(record.failure()));
+        ps.setString(15, json.write(record.failure()));
         ps.setTimestamp(16, timestamp(record.runAfter()));
         ps.setInt(17, record.maxAttempts());
         ps.setTimestamp(18, timestamp(record.submittedAt()));
@@ -604,23 +559,23 @@ public final class JdbcTaskStore implements TaskStore {
         }
     }
 
-    private static TaskRecord read(ResultSet rs) throws SQLException {
+    private TaskRecord read(ResultSet rs) throws SQLException {
         return new TaskRecord(
                 rs.getString("id"),
                 rs.getString("type"),
                 TaskStatus.valueOf(rs.getString("status")),
-                Json.readMap(rs.getString("payload")),
+                json.readMap(rs.getString("payload")),
                 rs.getInt("priority"),
                 rs.getString("parent_task_id"),
                 rs.getInt("attempt"),
                 rs.getString("node_id"),
                 rs.getBoolean("cancel_requested"),
-                Json.readStringSet(rs.getString("waiting_for")),
-                Json.readNotifications(rs.getString("notifications")),
+                json.readStringSet(rs.getString("waiting_for")),
+                json.readNotifications(rs.getString("notifications")),
                 rs.getBoolean("resumed"),
-                Json.readMap(rs.getString("state")),
+                json.readMap(rs.getString("state")),
                 rs.getString("result"),
-                Json.readFailure(rs.getString("failure")),
+                json.readFailure(rs.getString("failure")),
                 instant(rs.getTimestamp("run_after")),
                 rs.getInt("max_attempts"),
                 instant(rs.getTimestamp("submitted_at")),
@@ -638,7 +593,7 @@ public final class JdbcTaskStore implements TaskStore {
         T run(Connection c) throws SQLException;
     }
 
-    private static Optional<TaskRecord> selectOne(Connection c, String sql, Binder binder) throws SQLException {
+    private Optional<TaskRecord> selectOne(Connection c, String sql, Binder binder) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             binder.bind(ps);
             try (ResultSet rs = ps.executeQuery()) {
@@ -647,7 +602,7 @@ public final class JdbcTaskStore implements TaskStore {
         }
     }
 
-    private static List<TaskRecord> selectMany(Connection c, String sql, Binder binder) throws SQLException {
+    private List<TaskRecord> selectMany(Connection c, String sql, Binder binder) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(sql)) {
             binder.bind(ps);
             try (ResultSet rs = ps.executeQuery()) {
@@ -662,7 +617,7 @@ public final class JdbcTaskStore implements TaskStore {
         try (Connection c = dataSource.getConnection()) {
             return work.run(c);
         } catch (SQLException e) {
-            throw new TaskQueueException("Store operation failed: " + e.getMessage());
+            throw new TaskQueueException("Store operation failed: " + e.getMessage(), e);
         }
     }
 
@@ -695,19 +650,12 @@ public final class JdbcTaskStore implements TaskStore {
                         Thread.sleep(20L * attempt);
                     } catch (InterruptedException ie) {
                         Thread.currentThread().interrupt();
-                        throw new TaskQueueException("Interrupted during transaction retry");
+                        throw new TaskQueueException("Interrupted during transaction retry", ie);
                     }
                     continue;
                 }
-                throw new TaskQueueException("Store transaction failed: " + e.getMessage());
+                throw new TaskQueueException("Store transaction failed: " + e.getMessage(), e);
             }
-        }
-    }
-
-    private static void collectTree(String id, Map<String, List<String>> childIds, List<String> into) {
-        into.add(id);
-        for (String child : childIds.getOrDefault(id, List.of())) {
-            collectTree(child, childIds, into);
         }
     }
 

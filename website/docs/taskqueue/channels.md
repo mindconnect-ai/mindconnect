@@ -36,7 +36,7 @@ Both are registered on `LocalTaskQueue` (`addAdvisor`, `addListener`).
 
 There is deliberately **no publish-side advisor** on channels: mutating events
 in flight would fork the truth against the store replay. Policy belongs at the
-producer (`TaskAdvisor` / `ToolAdvisor`) or the transport edge. Transports
+producer (`TaskAdvisor`) or the transport edge. Transports
 (SSE, WebSocket, the cluster relay) are thin adapters on `subscribe`; commands
 never travel over channels.
 
@@ -47,10 +47,10 @@ get 0..n subscribers, replay for late joiners, and a bounded per-subscriber
 queue that keeps a hanging viewer from slowing the queue:
 
 ```java
-var channels = new ChannelRegistry<TaskEvent>();
+var channels = new ChannelRegistry();
 queue.addListener(TaskChannelBridge.global(channels));   // or .routed(channels, TaskRecord::type)
 
-channels.channel(TaskChannelBridge.ALL_TASKS)
+channels.<TaskEvent>channel(TaskChannelBridge.ALL_TASKS)
         .subscribe(0, e -> render(e.value().type(), e.value().task()));
 ```
 

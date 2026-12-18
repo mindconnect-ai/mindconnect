@@ -1,0 +1,337 @@
+== plugins
+files ai.mindconnect.agent.plugin.filestore.FileStorePlugin
+session-attachments ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin
+llm-configs ai.mindconnect.llm.management.plugin.LlmConfigPlugin
+workflow-repository ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin
+llm-gateway ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin
+model-gateway ai.mindconnect.agent.plugin.llm.ModelGatewayPlugin
+transcription ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin
+host (anonymous)
+jackson ai.mindconnect.jackson.plugin.JacksonPlugin
+id-json ai.mindconnect.agent.jackson.IdJsonPlugin
+llm-json ai.mindconnect.llm.jackson.LlmJsonPlugin
+session ai.mindconnect.agent.session.plugin.SessionPlugin
+agent-repository-file ai.mindconnect.agent.management.adapter.file.FileAgentRepositoryPlugin
+credentials-file ai.mindconnect.credentials.adapter.file.FileCredentialsPlugin
+datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
+llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
+migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
+namespaces-file ai.mindconnect.namespace.adapter.file.FileNamespacePlugin
+prompt-pebble ai.mindconnect.agent.loop.adapter.pebble.PebblePromptPlugin
+session-repository-file ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin
+skill-repository-file ai.mindconnect.agent.management.skill.adapter.file.FileSkillRepositoryPlugin
+todo-repository-file ai.mindconnect.agent.tools.todo.adapter.file.FileTodoListRepositoryPlugin
+tokenizer ai.mindconnect.agent.plugin.jtokkit.JtokkitTokenizerPlugin
+trace-repository-file ai.mindconnect.agent.plugin.llmtrace.adapter.file.FileLlmCallTraceRepositoryPlugin
+user-memory-repository-file ai.mindconnect.agent.tools.usermemory.adapter.file.FileUserMemoryRepositoryPlugin
+users-file ai.mindconnect.user.adapter.file.FileUserPlugin
+vector-stores ai.mindconnect.vectorstore.plugin.VectorStorePlugin
+vector-stores-file ai.mindconnect.vectorstore.adapter.file.FileVectorStorePlugin
+vector-stores-pg ai.mindconnect.vectorstore.adapter.pg.PgVectorStorePlugin
+workflow-repository-file ai.mindconnect.workflow.persistence.file.FileWorkflowRepositoryPlugin
+runtime ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin
+source-in-memory (anonymous)
+prompt-renderer (anonymous)
+date-time ai.mindconnect.agent.plugin.datetime.DateTimePlugin
+skills ai.mindconnect.agent.plugin.skill.SkillPlugin
+tool-search ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin
+sub-agents ai.mindconnect.agent.plugin.subagent.SubAgentPlugin
+permissions ai.mindconnect.agent.plugin.permission.PermissionPlugin
+memory ai.mindconnect.agent.plugin.memory.MemoryPlugin
+input-guards ai.mindconnect.agent.plugin.guard.InputGuardPlugin
+output-guards ai.mindconnect.agent.plugin.guard.OutputGuardPlugin
+response-review ai.mindconnect.agent.plugin.review.ResponseReviewPlugin
+session-title ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin
+migrations ai.mindconnect.agent.migration.plugin.MigrationPlugin
+llm-call-trace ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin
+tool-registry ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin
+directories ai.mindconnect.agent.management.directory.DirectoryPlugin
+skill-sources ai.mindconnect.agent.management.directory.SkillSourcePlugin
+project-agents ai.mindconnect.agent.session.directory.ProjectAgentPlugin
+management ai.mindconnect.agent.management.plugin.ManagementPlugin
+agent-editing ai.mindconnect.agent.management.agent.AgentEditingPlugin
+skill-editing ai.mindconnect.agent.management.skill.SkillEditingPlugin
+vector-store-editing ai.mindconnect.agent.management.vectorstore.VectorStoreEditingPlugin
+access ai.mindconnect.namespace.access.plugin.AccessPlugin
+session-retention ai.mindconnect.agent.management.retention.SessionRetentionPlugin
+attachments ai.mindconnect.agent.plugin.attachment.AttachmentPlugin
+tool-result ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin
+todo ai.mindconnect.agent.tools.todo.plugin.TodoPlugin
+user-memory ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin
+task-queue-file ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin
+tool-repository-file ai.mindconnect.agent.tool.adapter.file.FileToolRepositoryPlugin
+namespaces ai.mindconnect.namespace.plugin.NamespacePlugin
+users ai.mindconnect.user.plugin.UserPlugin
+credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
+credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
+spring-json-mapper-customizers (anonymous)
+llm-configs-spring-properties ai.mindconnect.agent.starter.session.SpringPropertyLlmConfigPlugin
+model-bundles ai.mindconnect.agent.starter.session.ModelBundlePlugin
+namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
+spring-agent-beans ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin
+test-data-source (anonymous)
+test-model (anonymous)
+startup-migrations ai.mindconnect.agent.management.builder.StartupMigrationPlugin
+stored-secret-rewrite (anonymous)
+session-retention-schedule ai.mindconnect.agent.management.builder.SessionRetentionSchedule
+== provided by
+ai.mindconnect.agent.loop.adapter.llm.LlmCallTraceListener <- llm-call-trace
+ai.mindconnect.agent.loop.port.out.MediaReader <- files
+ai.mindconnect.agent.loop.port.out.PromptRenderer <- prompt-pebble
+ai.mindconnect.agent.management.agent.AgentEditingService <- agent-editing
+ai.mindconnect.agent.management.attachment.SessionAttachmentService <- session-attachments
+ai.mindconnect.agent.management.directory.UserHome <- directories
+ai.mindconnect.agent.management.directory.WorkingDirBrowser <- directories
+ai.mindconnect.agent.management.directory.WorkingDirPolicy <- directories
+ai.mindconnect.agent.management.port.in.AgentManagement <- management
+ai.mindconnect.agent.management.port.in.ManagedAgentResolver <- management
+ai.mindconnect.agent.management.port.in.SessionManagement <- management
+ai.mindconnect.agent.management.port.in.SessionWorkspaceManagement <- management
+ai.mindconnect.agent.management.port.out.AgentRepository <- agent-repository-file
+ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy <- directories
+ai.mindconnect.agent.management.retention.SessionRetentionSweep <- session-retention
+ai.mindconnect.agent.management.service.SessionLifecycle <- management
+ai.mindconnect.agent.management.skill.SkillEditingService <- skill-editing
+ai.mindconnect.agent.management.skill.port.out.SkillRepository <- skill-repository-file
+ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService <- vector-store-editing
+ai.mindconnect.agent.migration.MigrationLog <- migrations-file
+ai.mindconnect.agent.migration.MigrationRunner <- migrations
+ai.mindconnect.agent.migration.earlier.EarlierRuntimeData <- migrations-file
+ai.mindconnect.agent.migration.keys.StoredDocuments <- migrations-file
+ai.mindconnect.agent.migration.namespace.NamespaceDocuments <- migrations-file
+ai.mindconnect.agent.plugin.llm.transcription.TranscriptionService <- transcription
+ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository <- trace-repository-file
+ai.mindconnect.agent.plugin.memory.MemoryCompaction <- memory
+ai.mindconnect.agent.plugin.memory.MemoryInspection <- memory
+ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin <- tool-registry
+ai.mindconnect.agent.scope.ScopeSupplier <- the host
+ai.mindconnect.agent.session.directory.UserSkillDirectory <- skill-sources
+ai.mindconnect.agent.session.port.in.SessionService <- runtime
+ai.mindconnect.agent.session.port.in.TurnService <- runtime
+ai.mindconnect.agent.session.port.out.BackgroundWork <- runtime
+ai.mindconnect.agent.session.port.out.ChildSessionFactory <- sub-agents
+ai.mindconnect.agent.session.port.out.SessionEventPublisher <- runtime
+ai.mindconnect.agent.session.port.out.SessionMessageRepository <- session-repository-file
+ai.mindconnect.agent.session.port.out.SessionRepository <- session-repository-file
+ai.mindconnect.agent.session.port.out.SessionStore <- management
+ai.mindconnect.agent.session.port.out.TokenCounter <- tokenizer
+ai.mindconnect.agent.session.port.out.ToolOfferPolicy <- source-in-memory
+ai.mindconnect.agent.session.service.SessionEventHub <- runtime
+ai.mindconnect.agent.session.taskqueue.service.QueuedBackgroundWork <- runtime
+ai.mindconnect.agent.session.taskqueue.service.TurnWork <- runtime
+ai.mindconnect.agent.tool.port.in.ToolSettingsService <- tool-registry
+ai.mindconnect.agent.tool.port.out.ConnectionResolver <- credentials
+ai.mindconnect.agent.tool.port.out.ToolEnvironment <- tool-registry
+ai.mindconnect.agent.tool.port.out.ToolRegistry <- tool-registry
+ai.mindconnect.agent.tool.port.out.ToolRepository <- tool-repository-file
+ai.mindconnect.agent.tool.port.out.UserTimeZone <- users
+ai.mindconnect.agent.tool.port.out.UserToolSource <- users
+ai.mindconnect.agent.tool.service.ToolRegistryRef <- tool-registry
+ai.mindconnect.agent.tool.service.UserToolCatalogue <- users
+ai.mindconnect.agent.tools.todo.TodoListRepository <- todo-repository-file
+ai.mindconnect.agent.tools.todo.TodoListService <- todo
+ai.mindconnect.agent.tools.usermemory.OwnMemoryService <- user-memory
+ai.mindconnect.agent.tools.usermemory.UserMemoryRepository <- user-memory-repository-file
+ai.mindconnect.agent.tools.usermemory.UserMemoryService <- user-memory
+ai.mindconnect.credentials.oauth.OAuthConnections <- credentials
+ai.mindconnect.credentials.oauth.OAuthFlow <- credentials
+ai.mindconnect.credentials.oauth.OAuthProviderContributions <- credentials
+ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory <- credentials-file
+ai.mindconnect.credentials.port.in.ConnectionService <- credentials
+ai.mindconnect.credentials.port.out.ConnectionRepository <- credentials
+ai.mindconnect.credentials.port.out.OAuthProviderRepository <- credentials
+ai.mindconnect.jackson.JsonMapperFactory <- jackson
+ai.mindconnect.llm.gateway.configtest.LlmConfigTestService <- llm-gateway
+ai.mindconnect.llm.gateway.port.in.LlmChatGateway <- test-model
+ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway <- llm-gateway
+ai.mindconnect.llm.gateway.port.in.LlmSpeechGateway <- llm-gateway
+ai.mindconnect.llm.gateway.port.in.LlmTranscriptionGateway <- llm-gateway
+ai.mindconnect.llm.gateway.service.DefaultLlmChatGateway <- llm-gateway
+ai.mindconnect.llm.management.port.in.LlmConfigService <- llm-configs
+ai.mindconnect.llm.management.port.in.LlmCostService <- llm-configs
+ai.mindconnect.llm.management.port.in.LlmPriceService <- llm-configs
+ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-configs
+ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-configs
+ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-configs-file
+ai.mindconnect.llm.model.port.out.LlmModelBundle <- model-bundles
+ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory <- namespaces-file
+ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
+ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
+ai.mindconnect.plugin.PluginRegistry <- the host
+ai.mindconnect.plugin.setting.SettingSource <- the host
+ai.mindconnect.scope.TenantScope <- namespace-scope
+ai.mindconnect.user.plugin.UserRepositoryFactory <- users-file
+ai.mindconnect.user.port.in.ApiTokenService <- users
+ai.mindconnect.user.port.in.NotificationService <- users
+ai.mindconnect.user.port.in.PreferenceService <- users
+ai.mindconnect.user.port.in.UserService <- users
+ai.mindconnect.user.port.in.UserToolService <- users
+ai.mindconnect.user.port.out.ApiTokenRepository <- users
+ai.mindconnect.user.port.out.NotificationRepository <- users
+ai.mindconnect.user.port.out.PreferenceRepository <- users
+ai.mindconnect.user.port.out.UserRepository <- users
+ai.mindconnect.user.port.out.UserToolRepository <- users
+ai.mindconnect.vectorstore.plugin.VectorStorePersistence <- vector-stores-file
+ai.mindconnect.vectorstore.port.in.VectorStoreService <- vector-stores
+ai.mindconnect.workflow.persistence.port.WorkflowDataRepository <- workflow-repository
+ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository <- workflow-repository
+ai.mindconnect.workflow.persistence.port.WorkflowPartition <- namespace-scope
+ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory <- workflow-repository-file
+ai.mindconnect.workflow.run.WorkflowRunner <- workflow-repository
+com.fasterxml.jackson.databind.ObjectMapper <- jackson
+javax.sql.DataSource <- test-data-source
+== defaults
+ai.mindconnect.agent.access.port.in.AccessFilterSupplier
+ai.mindconnect.agent.access.port.in.AccessGrantFollower
+ai.mindconnect.agent.access.port.in.AccessGuard
+ai.mindconnect.agent.access.port.in.AccessPolicy
+ai.mindconnect.agent.access.port.in.PrincipalResolver
+ai.mindconnect.agent.loop.port.out.ModelGateway
+ai.mindconnect.agent.loop.port.out.PromptRenderer
+ai.mindconnect.agent.management.port.out.AgentRepository
+ai.mindconnect.agent.management.skill.port.out.SkillRepository
+ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository
+ai.mindconnect.agent.plugin.memory.SummaryStore
+ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource
+ai.mindconnect.agent.scope.ScopeSupplier
+ai.mindconnect.agent.session.port.out.ApprovalMemory
+ai.mindconnect.agent.session.port.out.SessionMessageRepository
+ai.mindconnect.agent.session.port.out.SessionRepository
+ai.mindconnect.agent.session.port.out.SessionStore
+ai.mindconnect.agent.session.port.out.SubAgentInheritance
+ai.mindconnect.agent.session.port.out.TokenCounter
+ai.mindconnect.agent.session.port.out.ToolActivation
+ai.mindconnect.agent.tool.port.out.UserTimeZone
+ai.mindconnect.agent.tool.service.UserToolPolicy
+ai.mindconnect.agent.tools.todo.TodoListRepository
+ai.mindconnect.agent.tools.usermemory.UserMemoryRepository
+ai.mindconnect.common.env.EnvVarResolver
+ai.mindconnect.credentials.plugin.CredentialsRepositoryFactory
+ai.mindconnect.filestore.port.out.FileStore
+ai.mindconnect.jdbc.plugin.DataSourceService
+ai.mindconnect.llm.gateway.port.in.LlmChatGateway
+ai.mindconnect.llm.management.port.out.LlmRepositoryFactory
+ai.mindconnect.llm.management.port.out.SecretResolver
+ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory
+ai.mindconnect.namespace.port.out.UserEmailResolver
+ai.mindconnect.plugin.setting.SettingService
+ai.mindconnect.scope.TenantScope
+ai.mindconnect.taskqueue.SharedStateStore
+ai.mindconnect.taskqueue.TaskQueue
+ai.mindconnect.user.plugin.UserRepositoryFactory
+ai.mindconnect.vectorstore.plugin.VectorStorePersistence
+ai.mindconnect.workflow.persistence.port.WorkflowPartition
+ai.mindconnect.workflow.persistence.port.WorkflowRepositoryFactory
+java.time.Clock
+== contributions
+ai.mindconnect.agent.access.port.out.AccessAuditListener [ai.mindconnect.namespace.access.service.AccessAuditLog]
+ai.mindconnect.agent.access.port.out.AccessRule [ai.mindconnect.namespace.access.service.GrantAccessRule @999, ai.mindconnect.namespace.access.service.SystemAccessRule @1000, ai.mindconnect.namespace.access.service.SessionAccessRule @1000, ai.mindconnect.namespace.access.service.DefinitionAccessRule @1000, ai.mindconnect.namespace.access.service.NamespaceCreationAccessRule @1000]
+ai.mindconnect.agent.access.port.out.GroupProvider [ai.mindconnect.namespace.access.service.NamespaceGroupProvider, ai.mindconnect.namespace.access.service.ListedGroupProvider, ai.mindconnect.namespace.access.service.ListedGroupProvider]
+ai.mindconnect.agent.plugin.memory.MessageAsSent [ai.mindconnect.agent.plugin.attachment.AttachmentPlugin]
+ai.mindconnect.agent.session.domain.PluginTool [ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool, ai.mindconnect.agent.session.domain.PluginTool]
+ai.mindconnect.agent.session.port.in.SessionLifecycleListener [ai.mindconnect.agent.management.plugin.ManagementPlugin]
+ai.mindconnect.agent.session.port.out.BackgroundWorker [ai.mindconnect.agent.plugin.title.SessionTitleGeneratorWorker]
+ai.mindconnect.agent.session.port.out.GuardResolver [ai.mindconnect.agent.session.port.out.GuardResolver$anonymous, ai.mindconnect.agent.plugin.review.ResponseReviewPlugin$anonymous]
+ai.mindconnect.agent.session.port.out.PermissionRuleSource [ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin @-1000, ai.mindconnect.agent.session.builder.SessionRuntimeFactory]
+ai.mindconnect.agent.session.port.out.PromptVariableProvider [ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
+ai.mindconnect.agent.session.port.out.SessionAgentResolver [ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin @-1000, ai.mindconnect.agent.session.port.out.SessionAgentResolver, ai.mindconnect.agent.management.plugin.ManagementPlugin]
+ai.mindconnect.agent.session.port.out.SessionCleanup [ai.mindconnect.agent.management.attachment.SessionFileCleanup, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin$anonymous, ai.mindconnect.agent.plugin.llmtrace.LlmCallTracePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.management.directory.DirectoryPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin]
+ai.mindconnect.agent.session.port.out.SessionSkillResolver [ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin @-1000, ai.mindconnect.agent.session.port.out.SessionSkillResolver, ai.mindconnect.agent.session.directory.SkillFilePlugin, ai.mindconnect.agent.session.port.out.SessionSkillResolver]
+ai.mindconnect.agent.session.port.out.SessionSubAgentSource [ai.mindconnect.agent.session.directory.ProjectAgentFiles]
+ai.mindconnect.agent.session.port.out.SessionToolResolver [ai.mindconnect.agent.session.builder.BoundPluginToolResolver @-1000, ai.mindconnect.agent.session.builder.BoundSessionToolResolver, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.session.port.out.SessionToolResolver, ai.mindconnect.agent.plugin.toolregistry.ManagedToolResolver, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin]
+ai.mindconnect.agent.tool.port.out.ToolProviderSource [ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin]
+ai.mindconnect.common.env.EnvVarSource [ai.mindconnect.common.env.EnvVarSource, ai.mindconnect.common.env.EnvVarSource]
+ai.mindconnect.vectorstore.plugin.EmbeddingIndexProvider [ai.mindconnect.vectorstore.adapter.file.FileEmbeddingIndexProvider, ai.mindconnect.vectorstore.adapter.pg.PgEmbeddingIndexProvider]
+ai.mindconnect.vectorstore.service.LegacyStoreSource [ai.mindconnect.vectorstore.adapter.file.JsonlLegacyStoreSource]
+com.fasterxml.jackson.databind.Module [ai.mindconnect.agent.jackson.IdJsonModule, ai.mindconnect.llm.jackson.LlmJsonModule, ai.mindconnect.credentials.jackson.CredentialsJsonModule]
+== hooks
+answer [before=[], after=[ai.mindconnect.agent.plugin.guard.OutputGuardPlugin], around=[], listeners=[]]
+instructions [before=[], after=[ai.mindconnect.agent.plugin.datetime.DateTimePlugin, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.session.directory.DirectoryPromptPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.tools.usermemory.plugin.UserMemoryPlugin], around=[], listeners=[]]
+model.call [before=[ai.mindconnect.agent.plugin.memory.MemoryPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin], after=[], around=[], listeners=[]]
+registry.close [before=[], after=[ai.mindconnect.llm.gateway.plugin.LlmGatewayPlugin, ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin, ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin, ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.agent.session.taskqueue.adapter.file.FileTaskQueuePlugin], around=[], listeners=[]]
+registry.start [before=[ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin, ai.mindconnect.user.plugin.UserPlugin, ai.mindconnect.credentials.plugin.CredentialsPlugin, ai.mindconnect.agent.starter.session.SpringPropertyLlmConfigPlugin, ai.mindconnect.agent.management.builder.StartupMigrationPlugin @1000, ai.mindconnect.agent.management.builder.StoredSecretRewrite @1001], after=[ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin @-1000, ai.mindconnect.agent.plugin.llm.transcription.TranscriptionPlugin, ai.mindconnect.agent.management.builder.SessionRetentionSchedule], around=[], listeners=[]]
+tool.call [before=[ai.mindconnect.namespace.access.service.ToolAccessHook @-1000, ai.mindconnect.agent.plugin.permission.PermissionPlugin], after=[ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.tools.todo.plugin.TodoPlugin], around=[], listeners=[]]
+tool.offer [before=[], after=[ai.mindconnect.namespace.access.service.ToolAccessHook @-1000, ai.mindconnect.agent.session.builder.SessionPluginList, ai.mindconnect.agent.plugin.skill.SkillPlugin, ai.mindconnect.agent.plugin.toolsearch.ToolSearchPlugin, ai.mindconnect.agent.plugin.subagent.SubAgentPlugin, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin, ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin], around=[], listeners=[ai.mindconnect.agent.session.builder.SessionPluginList]]
+turn.agent [before=[], after=[ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin], around=[], listeners=[]]
+turn.end [before=[], after=[], around=[], listeners=[ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin]]
+turn.input [before=[ai.mindconnect.agent.plugin.guard.InputGuardPlugin, ai.mindconnect.agent.management.service.StoredAgentSessions, ai.mindconnect.agent.plugin.attachment.AttachmentPlugin], after=[], around=[], listeners=[]]
+== values
+access.installation-admins=mc_user
+access.open-default-namespace-overseers=true
+data.base-dir=<data>
+== settings
+access.admin-writes-foreign-sessions
+access.installation-admins
+access.namespace-creators
+access.open-default-namespace-overseers
+agent.approval.time-limit
+agent.instructions.user-dir
+agent.skills.user-dir
+agent.stateless.llm-config-name
+agent.sub-agents.max-depth
+agent.tools.permission-mode
+agent.trace.max-per-session
+code-exec.cpus
+code-exec.idle-seconds
+code-exec.languages
+code-exec.memory
+code-exec.network
+code-exec.runtime
+code-exec.timeout-seconds
+data.base-dir
+email-domain
+encryption.secret-key
+environment.allowed-variables
+file-store.persistence
+migrations.enabled
+namespace
+namespace-admins
+persistence.agents.datasource
+persistence.agents.kind
+persistence.credentials.datasource
+persistence.credentials.kind
+persistence.datasource
+persistence.kind
+persistence.llm-configs.datasource
+persistence.llm-configs.kind
+persistence.llm-traces.datasource
+persistence.llm-traces.kind
+persistence.migrations.datasource
+persistence.migrations.kind
+persistence.namespaces.datasource
+persistence.namespaces.kind
+persistence.sessions.datasource
+persistence.sessions.kind
+persistence.skills.datasource
+persistence.skills.kind
+persistence.todo-lists.datasource
+persistence.todo-lists.kind
+persistence.user-memories.datasource
+persistence.user-memories.kind
+persistence.users.datasource
+persistence.users.kind
+persistence.vector-store.datasource
+persistence.vector-store.kind
+persistence.workflows.datasource
+persistence.workflows.kind
+sessions.delete-directory
+sessions.retention
+task-queue.cancel-grace
+task-queue.maintenance-interval
+task-queue.persistence
+task-queue.retention
+task-queue.run-workers
+time-zone
+tools.base-dir
+tools.bash.inherited-variables
+tools.disabled
+tools.tavily-api-key
+tools.warm-up-at-start
+tools.web.internal-addresses
+tools.working-dir-root
+users.home
+vector-store.embedding-config
+vector-store.password
+vector-store.url
+vector-store.user
+working-dirs.choice

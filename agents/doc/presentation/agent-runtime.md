@@ -75,7 +75,7 @@ Transition: and here is how it works technically.
 - The sub-agent has its own **token window**: the sub-agent's research tokens **do not burden the main agent's context** — only the condensed result flows back
 - The main agent just uses the sub-agent's result and continues
 
-<span class="muted small">Depth limited by `MAX_DEPTH`; the sub-session is linked via `parentSessionId` / `parentTurnId`.</span>
+<span class="muted small">Depth limited by `agent.sub-agents.max-depth`; the sub-session is linked via its `parentId`, its turn via `parentId` too.</span>
 
 ---
 
@@ -101,7 +101,7 @@ Transition: and here is how it works technically.
 - **`run_agents`** starts **3 `web-researcher`s** in parallel — one DB each (Qdrant / Weaviate / Milvus)
   - each with its own session, its own model, `web_search` + reading individual pages
 - Findings are checked **adversarially** by the **`verifier`** (`confirmed` / `refuted` / `uncertain`)
-- **`workspace_write`** writes `report.md` — comparison table + a clear recommendation
+- The lead answers with the **report** — comparison table + a clear recommendation
 
 <span class="muted small">`run_agents` (plural) = parallel fan-out; `run_agent` (singular) = one dependent follow-up step.</span>
 
@@ -132,11 +132,11 @@ Transition: and here is how it works technically.
 
 # The workspace as an exchange channel
 
-- There is a **session filesystem**: agents read & write files via `workspace_write` / `workspace_read` / `workspace_list`
+- A session works in a **directory**, and its sub-agents inherit it: agents read & write files there via `file_write` / `file_read` / `file_list`
 - **Idea:** store large intermediate results as a **file** instead of passing them through the prompt — the next agent reads exactly what it needs
 - Saves context tokens and makes artifacts (`plan.md`, `findings-*.md`, `report.md`) **traceable**
 
-<span class="muted small">Target: one shared workspace per conversation. Today the workspace scopes are `session` (private) / `agent` / `user` — a conversation-wide shared scope would be the next step.</span>
+<span class="muted small">A session opened without a directory gets one of its own under the user's home.</span>
 
 ---
 

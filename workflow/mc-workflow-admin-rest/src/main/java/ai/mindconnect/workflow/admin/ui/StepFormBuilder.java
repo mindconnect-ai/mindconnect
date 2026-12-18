@@ -15,19 +15,18 @@ import ai.mindconnect.workflow.domain.StepData;
 
 import java.util.List;
 
-/**
- * Builds a typed {@link UiForm} for editing one step, choosing inputs per step
- * type (text / number / boolean / select). Every form carries the two base
- * fields ({@code name}, {@code assignResultToVar}); type-specific fields are
- * added on top. The form posts back to the admin controller, which maps the
- * submitted values onto the step.
- */
+/** Builds a typed {@link UiForm} for editing one step, with inputs chosen per step type. */
 public class StepFormBuilder {
 
-    /** Engine names as registered on the {@code WorkflowContext}. {@code mini}
-     *  is always available — {@code DefaultWorkflowContextFactory} registers it
-     *  unconditionally; the others need their {@code mc-workflow-code-*} module
-     *  on the classpath. */
+    /** Renders the stored variable assignments the way the workflow store writes them. */
+    private final StepJsonMapper stepJsonMapper;
+
+    public StepFormBuilder(StepJsonMapper stepJsonMapper) {
+        this.stepJsonMapper = stepJsonMapper;
+    }
+
+    /** Engine names; {@code mini} is built in, the others need their
+     *  {@code mc-workflow-code-*} module on the classpath. */
     private static final List<UiField.Option> LANGUAGES = List.of(
             UiField.Option.of("mini", "MiniScript (built-in)"),
             UiField.Option.of("javascript", "JavaScript"),
@@ -42,21 +41,15 @@ public class StepFormBuilder {
             UiField.Option.of("DELETE", "DELETE"),
             UiField.Option.of("PATCH", "PATCH"));
 
-    /**
-     * Build the edit form for {@code step}; {@code saveUrl} receives the POST.
-     * {@code jsonUrl} opens the raw-JSON editor for the same step — the escape
-     * hatch for fields this typed form doesn't model.
-     */
+    /** {@code jsonUrl} opens the raw-JSON editor, the escape hatch for fields this form doesn't model. */
     public UiForm build(StepData step, String saveUrl, String jsonUrl) {
         String formId = "step-form";
         UiForm form = UiForm.of(formId, "Edit " + step.getType() + " step");
 
-        // Common fields
         form.field(UiField.text("name", "Name", step.getName()).asEditable().asRequired());
         form.field(UiField.text("assignResultToVar", "Assign result to var",
                 step.getAssignResultToVar()).asEditable());
 
-        // Type-specific fields
         addTypeFields(form, step);
 
         form.action(UiAction.primary("save", "Save").icon("save").dispatch("POST", saveUrl, formId));
@@ -67,18 +60,16 @@ public class StepFormBuilder {
     }
 
     /**
-     * Build the raw-JSON editor for one step. Saving replaces the whole step
-     * (children included), so the {@code @class} discriminator in the JSON is
-     * what decides the resulting step type.
+     * Saving replaces the whole step, children included, so {@code type} decides the step type.
      *
-     * @param json the text to show — the step's current JSON, or, after a parse
-     *             failure, the text the user submitted, so their edit survives
+     * @param json the step's current JSON, or after a parse failure the text the
+     *             user submitted, so their edit survives
      */
     public UiForm buildJson(StepData step, String json, String jsonSaveUrl, String editUrl) {
         String formId = "step-json-form";
         UiForm form = UiForm.of(formId, step.getType() + " step — JSON");
         form.field(UiField.textarea("json", "Step JSON", json).asEditable().asRequired()
-                .hint("The whole step, children included. \"@class\" selects the step type."));
+                .hint("The whole step, children included. \"type\" selects the step type."));
         form.action(UiAction.primary("save", "Save").icon("save").dispatch("POST", jsonSaveUrl, formId));
         form.action(UiAction.secondary("form", "Back to form").icon("back")
                 .onClick(UiTrigger.api("GET", editUrl)));
@@ -138,14 +129,12 @@ public class StepFormBuilder {
             form.field(UiField.text("next", "Resume at step", halt.getNext()).asEditable());
             return;
         }
-        if (step instanceof AssignVariablesData) {
-            // Variable assignments are a list of pairs; edit them as raw JSON for now.
-            // (A dedicated repeating editor is a follow-up.)
-            form.field(UiField.textarea("variableAssignmentsJson",
-                    "Variable assignments (JSON)", null).asEditable()
+        if (step instanceof AssignVariablesData assign) {
+            // Variable assignments are a list of pairs; edit them as raw JSON.
+            form.field(UiField.textarea("variableAssignmentsJson", "Variable assignments (JSON)",
+                            stepJsonMapper.prettyValue(assign.getVariableAssignments())).asEditable()
                     .hint("[ { \"varName\": \"x\", \"expressionOrVarName\": \"1\" } ]"));
         }
-        // Block and other pure-container steps have no extra scalar fields here.
     }
 
     private static String backUrl(String saveUrl) {

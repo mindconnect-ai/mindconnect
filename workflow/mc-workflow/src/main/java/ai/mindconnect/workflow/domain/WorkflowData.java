@@ -16,23 +16,26 @@ import java.util.Map;
 @EqualsAndHashCode(callSuper = true)
 public class WorkflowData extends BaseStepContainerData {
 
+    /** The type id the step is stored and shown under; it stays when the class is renamed. */
+    public static final String TYPE = "workflow";
+
+    @Override
+    public String getType() {
+        return TYPE;
+    }
+
     private String uid;
 
     /**
-     * The workflow's declared inputs, as an object {@link Schema} — each
-     * property is a parameter, with its type, and {@code required} names the
-     * mandatory ones. One type covers a plain name list, a typed field and a
-     * nested structure, and it renders straight to a form.
-     *
-     * <p>Older files stored this as a bare list of names; that still reads (see
-     * the Jackson module in {@code mc-workflow-jackson}), as string properties.
+     * The workflow's declared inputs, as an object {@link Schema}: one type covers
+     * a plain name list, a typed field and a nested structure, and it renders
+     * straight to a form.
      */
     private Schema params = Schema.object();
 
     /**
-     * @deprecated Defaults live on each parameter's {@link Schema#getDefaultValue()}
-     *             now. Kept so pre-existing files carrying a {@code paramDefaults}
-     *             map still deserialise; not written for new workflows.
+     * @deprecated Defaults live on each parameter's {@link Schema#getDefaultValue()};
+     *             kept so files carrying a {@code paramDefaults} map still deserialise.
      */
     @Deprecated
     private Map<String, String> paramDefaults = new LinkedHashMap<>();
@@ -44,10 +47,8 @@ public class WorkflowData extends BaseStepContainerData {
     private String workflowType;
 
     /**
-     * Convenience: declare simple string params by name (tests, builders).
-     * Deliberately not named {@code setParams} — that would give Jackson a
-     * second setter for the {@code params} property (a {@code String[]}) next to
-     * the typed {@link Schema} one, and it would pick the wrong one.
+     * Not named {@code setParams}: that would give Jackson a second setter for
+     * {@code params} next to the typed {@link Schema} one, and it would pick the wrong one.
      */
     public void declareParams(String... names) {
         this.params = Schema.object();

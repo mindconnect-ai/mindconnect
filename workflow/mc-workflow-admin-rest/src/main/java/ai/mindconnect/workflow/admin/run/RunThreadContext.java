@@ -4,14 +4,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
- * Carries whatever the host keeps on the request thread into the thread a
- * workflow run is handed to. The workflow area knows nothing about what
- * that is — a tenant, a user, a trace — it only promises to run the body
- * through the host's {@link #carry} when it moves work to another thread,
- * and through {@link #call} when the run stays on the request thread: what
- * the host adds for a run, such as the user its steps act for, is not on
- * the request thread by itself either.
- * A host that keeps nothing thread-bound leaves the default in place.
+ * Carries whatever the host keeps on the request thread (a tenant, a user) into
+ * a workflow run, which the workflow area knows nothing about: {@link #carry}
+ * when work moves to another thread, {@link #call} when it stays, since what the
+ * host adds for a run is not on the request thread by itself either.
  */
 @FunctionalInterface
 public interface RunThreadContext {

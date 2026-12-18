@@ -1,0 +1,150 @@
+package ai.mindconnect.agent.admin.ui.llm;
+
+import ai.mindconnect.ui.model.UiTrigger;
+import ai.mindconnect.agent.admin.ui.route.LlmPriceRoutes;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.domain.LlmPrice;
+import ai.mindconnect.llm.management.domain.LlmPriceList;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
+import ai.mindconnect.ui.model.UiTable;
+import ai.mindconnect.ui.model.UiText;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * LLM config screens: the Pricing section under a config, the price periods per model with their
+ * own form.
+ */
+final class LlmPricingComponent {
+
+    public static final String ID = "llm-pricing";
+    public static final String TABLE_ID = ID + "-table";
+    public static final String FORM_ID = "llm-price-form";
+    public static final String DIALOG_ID = "llm-price-dialog";
+
+    private LlmPricingComponent() {
+    }
+
+    public static UiNode render(LlmConfig config, List<LlmPrice> prices, LocalDate today, String currentModel) {
+        UiStack stack = UiStack.of(ID).gap(8);
+        if (config.isAlias()) {
+            stack.child(hint(ID + "-alias", "Priced by " + config.delegatesTo()
+                    + " — an alias has no prices of its own; its calls cost what the config it points at costs."));
+            return stack;
+        }
+        stack.child(table(config, prices, today));
+        stack.child(hint(ID + "-note", "A price applies only to calls this config served with that model"
+                + (currentModel == null || currentModel.isBlank() ? "" : " — it serves " + currentModel + " now")
+                + ". Give each model it serves, or served, its own prices. Rates per million tokens. "
+                + "A period runs from its first day up to, not including, its end (UTC); leave the end empty "
+                + "while the price holds. The cost shown for a session (Usage in an agent's Sessions tab and in "
+                + "the chat) and for each call in its Traces is priced with the rate valid on the call's day, "
+                + "so a correction here applies to past calls too."));
+        return stack;
+    }
+
+    public static UiTable table(LlmConfig config, List<LlmPrice> prices, LocalDate today) {
+        UiTable table = UiTable.of(TABLE_ID, "Pricing").stackOnMobile(true).icon("coins")
+                .column(UiTable.Column.text("model", "Model"))
+                .column(UiTable.Column.text("validFrom", "Valid from"))
+                .column(UiTable.Column.text("validTo", "Valid to"))
+                .column(UiTable.Column.text("currency", "Currency"))
+                .column(UiTable.Column.text("input", "Input / 1M"))
+                .column(UiTable.Column.text("cachedInput", "Cached input / 1M"))
+                .column(UiTable.Column.text("output", "Output / 1M"))
+                .column(UiTable.Column.text("status", "Status"))
+                .rowAction(UiAction.secondary("edit", "Edit").icon("edit")
+                        .onClick(LlmPriceRoutes.editRow(config.id().value())))
+                .rowAction(UiAction.danger("remove", "Remove").icon("delete")
+                        .confirm("Remove this price period? Calls in it are then shown without a price.")
+                        .onClick(LlmPriceRoutes.removeRow(config.id().value())))
+                .action(UiAction.primary(ID + "-add", "Add price…").icon("add")
+                        .onClick(LlmPriceRoutes.newPrice(config.id().value())));
+        for (LlmPrice price : new LlmPriceList(prices).byModel().values().stream().flatMap(List::stream).toList()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("id", price.id().value());
+            row.put("model", price.modelLabel());
+            row.put("validFrom", price.validFrom().toString());
+            row.put("validTo", price.validTo() == null ? "open" : price.validTo().toString());
+            row.put("currency", price.currency());
+            row.put("input", rate(price.inputPerMillion()));
+            row.put("cachedInput", price.cachedInputPerMillion() == null
+                    ? "as input" : rate(price.cachedInputPerMillion()));
+            row.put("output", rate(price.outputPerMillion()));
+            row.put("status", status(price, today));
+            table.row(row);
+        }
+        return table;
+    }
+
+    private static String status(LlmPrice price, LocalDate today) {
+        if (price.isValidOn(today)) return "current";
+        return price.validFrom().isAfter(today) ? "upcoming" : "past";
+    }
+
+    public record Draft(String model, String validFrom, String validTo, String currency, String input,
+                        String output, String cachedInput) {
+
+        public static Draft empty(LocalDate today, String currentModel) {
+            return new Draft(currentModel, today.toString(), null, LlmPrice.DEFAULT_CURRENCY, null, null, null);
+        }
+
+        public static Draft of(LlmPrice price, String currentModel) {
+            return new Draft(price.anyModel() ? currentModel : price.model(), price.validFrom().toString(),
+                    price.validTo() == null ? null : price.validTo().toString(),
+                    price.currency(), rate(price.inputPerMillion()), rate(price.outputPerMillion()),
+                    price.cachedInputPerMillion() == null ? null : rate(price.cachedInputPerMillion()));
+        }
+    }
+
+    public static UiForm form(LlmConfig config, Draft draft, UiTrigger save, boolean isNew, String error) {
+        UiForm form = UiForm.of(FORM_ID, null)
+                .field(UiField.text("model", "Model", draft.model()).asEditable().asRequired()
+                        .placeholder("gpt-6-luna")
+                        .hint("The model as the provider names it. The price applies only to calls this config "
+                                + "served with this model; prefilled with the one it serves now."))
+                .field(UiField.date("validFrom", "Valid from", draft.validFrom()).asEditable().asRequired()
+                        .hint("The first day (UTC) this price applies."))
+                .field(UiField.date("validTo", "Valid to", draft.validTo()).asEditable()
+                        .hint("The first day it no longer applies. Empty: until further notice."))
+                .field(UiField.text("currency", "Currency", draft.currency()).asEditable().asRequired()
+                        .placeholder(LlmPrice.DEFAULT_CURRENCY)
+                        .hint("Three-letter ISO code. Costs are summed per currency."))
+                .field(UiField.text("inputPerMillion", "Input per 1M tokens", draft.input())
+                        .asEditable().asRequired().placeholder("3.00"))
+                .field(UiField.text("cachedInputPerMillion", "Cached input per 1M tokens", draft.cachedInput())
+                        .asEditable().placeholder("0.30")
+                        .hint("Input the provider read from its prompt cache. Empty: priced as input."))
+                .field(UiField.text("outputPerMillion", "Output per 1M tokens", draft.output())
+                        .asEditable().asRequired().placeholder("15.00"))
+                .action(UiAction.primary(FORM_ID + "-save", isNew ? "Add" : "Save").icon("check")
+                        .onClick(save))
+                .action(UiAction.secondary(FORM_ID + "-cancel", "Cancel")
+                        .onClick(DialogPatch.close(DIALOG_ID)));
+        if (error != null) {
+            form.error(error);
+        }
+        return form;
+    }
+
+    public static String rate(BigDecimal value) {
+        if (value == null) return null;
+        BigDecimal plain = value.stripTrailingZeros();
+        return (plain.scale() < 0 ? plain.setScale(0) : plain).toPlainString();
+    }
+
+    private static UiText hint(String id, String text) {
+        UiText node = UiText.of(id, text);
+        node.withCssClass("sui-hint");
+        return node;
+    }
+}

@@ -63,8 +63,6 @@ public final class  Sql {
         return json;
     }
 
-    // ── reading ─────────────────────────────────────────────────────────────
-
     public <T> List<T> query(String sql, RowMapper<T> mapper, Object... params) {
         return withConnection(c -> {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
@@ -95,8 +93,6 @@ public final class  Sql {
         return queryOne(sql, row -> row.raw().getObject(1, type), params).orElse(null);
     }
 
-    // ── writing ─────────────────────────────────────────────────────────────
-
     /** INSERT, UPDATE or DELETE; returns the affected row count. */
     public int update(String sql, Object... params) {
         return withConnection(c -> {
@@ -126,8 +122,6 @@ public final class  Sql {
             throw new JdbcException("Cannot read " + resource + ": " + e.getMessage(), e);
         }
     }
-
-    // ── transactions ────────────────────────────────────────────────────────
 
     public <T> T inTransaction(Function<Sql, T> work) {
         if (pinned != null) {
@@ -165,8 +159,6 @@ public final class  Sql {
             log.warn("Rollback failed: {}", e.toString());
         }
     }
-
-    // ── plumbing ────────────────────────────────────────────────────────────
 
     @FunctionalInterface
     private interface Work<T> {

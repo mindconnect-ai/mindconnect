@@ -41,7 +41,7 @@ public class NestedHaltProbeTest {
         List<String> executed = new ArrayList<>();
         service.addEventListener(new WorkflowEventListener() {
             @Override
-            public void beforeStepExecute(StepInstance<?> instance) {
+            public void onStepStarting(StepInstance<?> instance) {
                 executed.add(instance.getConfig().getName());
             }
         });

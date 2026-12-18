@@ -5,30 +5,10 @@ import ai.mindconnect.workflow.execution.WorkflowContextFactory;
 import ai.mindconnect.workflow.scripting.ScriptExecutor;
 import org.codehaus.groovy.jsr223.GroovyScriptEngineFactory;
 
-/**
- * Registers the Groovy engine with the shared {@link ScriptExecutor}.
- *
- * <p>After this configurer runs, {@link ai.mindconnect.workflow.execution.CodeStep}
- * and {@link ai.mindconnect.workflow.scripting.ScriptExpressionResolver} resolve
- * Groovy code using the alias {@code "groovy"}.
- *
- * <p>Example step data:
- * <pre>{@code
- * CodeData step = new CodeData();
- * step.setLanguage("groovy");
- * step.setCode("price * quantity * 0.9");
- * }</pre>
- *
- * <p>Example inline expression:
- * <pre>{@code
- * assignVariables.add(new VariableAssignment("label", "groovy: amount > 1000 ? 'premium' : 'standard'"));
- * }</pre>
- */
+/** Registers the Groovy engine under {@code "groovy"} with the shared {@link ScriptExecutor}. */
 public final class GroovyWorkflowConfigurer implements WorkflowConfigurer {
 
-    /**
-     * No-arg constructor required by {@link java.util.ServiceLoader}.
-     */
+    /** No-arg constructor required by {@link java.util.ServiceLoader}. */
     public GroovyWorkflowConfigurer() {
     }
 

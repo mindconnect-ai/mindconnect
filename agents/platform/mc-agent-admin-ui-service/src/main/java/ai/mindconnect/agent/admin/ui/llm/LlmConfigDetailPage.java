@@ -1,0 +1,117 @@
+package ai.mindconnect.agent.admin.ui.llm;
+
+import ai.mindconnect.agent.admin.ui.route.LlmConfigTestRoutes;
+import ai.mindconnect.agent.admin.ui.route.LlmConfigRoutes;
+import ai.mindconnect.agent.admin.ui.route.AccessRoutes;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiDetail;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiLink;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiStack;
+
+/**
+ * LLM config screens: the read-only detail page of one config with Edit, Delete or Access actions
+ * and its Pricing section.
+ */
+final class LlmConfigDetailPage {
+
+    public static final String FROM_CONFIGURATION = "from the application's configuration (read-only)";
+
+    private final LlmConfig config;
+    private final UiNode pricing;
+    private final boolean fromConfiguration;
+
+    public LlmConfigDetailPage(LlmConfig config, UiNode pricing, boolean fromConfiguration) {
+        this.config = config;
+        this.pricing = pricing;
+        this.fromConfiguration = fromConfiguration;
+    }
+
+    private String id() {
+        return "llm-config-detail-" + config.id().value();
+    }
+
+    public UiPage render() {
+        String url = LlmConfigListPage.NAVIGATE + "/" + config.id().value();
+        if (pricing == null) return UiPage.of(url, content());
+        return UiPage.of(url, UiStack.of("llm-config-page").gap(16).child(content()).child(pricing));
+    }
+
+    private UiDetail content() {
+        UiDetail detail = UiDetail.of(id(), config.name())
+                .field(UiField.text("name", "Name", config.name()))
+                .field(UiField.bool("isAlias", "Is Alias", config.isAlias()))
+                .field(UiField.text("delegatesTo", "Delegates To", config.delegatesTo()))
+                .field(UiField.text("provider", "Provider",
+                        config.provider() != null ? config.provider().id() : null))
+                .field(UiField.text("type", "Type", config.type().label()));
+        boolean speech = config.isSpeechToText();
+        if (!speech) {
+            detail.field(UiField.text("capabilities", "Capabilities", capabilitiesSummary(config)));
+        }
+        detail.field(UiField.text("model", "Model", config.model()))
+                .field(UiField.text("baseUrl", "Base URL", config.baseUrl()))
+                .field(UiField.text("apiKey", "API Key", "••••••••"));
+        if (!speech) {
+            detail.field(UiField.number("defaultTemperature", "Temperature", config.defaultTemperature()))
+                    .field(UiField.number("maxOutputTokens", "Max Output Tokens", config.maxOutputTokens()))
+                    .field(UiField.number("contextWindowTokens", "Context Window",
+                            config.contextWindowTokens()));
+        }
+        detail.field(UiField.text("retry", "Retry on rate limit", retrySummary(config)))
+                .field(UiField.text("maxConcurrentRequests", "Max Concurrent Requests",
+                        config.rateLimit() == null ? "Unlimited"
+                                : String.valueOf(config.rateLimit().maxConcurrentRequests())))
+                .field(UiField.text("fallbackModels", "Fallback models (on rate limit)",
+                        config.hasFallbackModels()
+                                ? String.join(" → ", config.fallbackModels()) : "None"));
+        if (fromConfiguration) {
+            detail.field(UiField.text("source", "Source", FROM_CONFIGURATION));
+            detail.action(UiAction.secondary("access", "Access").icon("lock").onClick(AccessRoutes.dialog("llm-configs",
+                    config.name())));
+        } else {
+            detail.action(UiAction.primary("edit", "Edit").icon("edit")
+                    .onClick(LlmConfigRoutes.editForm(config.id().value())));
+        }
+        detail.action(UiAction.secondary("test", "Test").icon("flash")
+                .onClick(LlmConfigTestRoutes.testDialog(config.id().value())));
+        if (!fromConfiguration) {
+            detail.action(UiAction.danger("delete", "Delete").icon("delete")
+                    .confirm("Delete config '" + config.name() + "'?")
+                    .onClick(LlmConfigRoutes.delete(config.id().value())));
+        }
+        detail.link(UiLink.of("back", LlmConfigListPage.NAVIGATE, "← Back to LLM Configs"));
+        if (config.provider() != null) {
+            for (var spec : config.provider().additionalParams(config.type())) {
+                detail.field(UiField.text(spec.key(), spec.label(),
+                        paramOrDash(config, spec.key())));
+            }
+        }
+        return detail;
+    }
+
+    private static String paramOrDash(LlmConfig config, String key) {
+        if (config.additionalParams() == null) return "—";
+        Object v = config.additionalParams().get(key);
+        return v == null || v.toString().isBlank() ? "—" : v.toString();
+    }
+
+    private static String capabilitiesSummary(LlmConfig config) {
+        var effective = config.effectiveCapabilities();
+        if (effective.isEmpty()) return config.declaresCapabilities() ? "none (declared)" : "—";
+        String labels = effective.stream()
+                .map(ai.mindconnect.llm.management.domain.LlmCapability::label)
+                .collect(java.util.stream.Collectors.joining(", "));
+        return config.declaresCapabilities() ? labels : labels + " (" + config.provider() + " default)";
+    }
+
+    private static String retrySummary(LlmConfig config) {
+        var r = config.retry();
+        if (r == null || !r.enabled()) return "Off";
+        return r.maxAttempts() + " attempts, backoff " + r.baseBackoffMillis()
+                + "–" + r.maxBackoffMillis() + " ms";
+    }
+}

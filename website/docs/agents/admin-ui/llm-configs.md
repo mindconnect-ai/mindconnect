@@ -31,9 +31,10 @@ stays empty for you to fill in.
 The **Model** field is then a dropdown of the models that endpoint actually
 serves, read live: LM Studio through its native API, every other provider
 through its `/v1/models` listing (Anthropic and Gemini through their
-equivalents). Only the models that fit the config type are offered — image,
-text-to-speech, moderation, realtime and legacy completion models, which no
-config can call, are left out — and a model the provider no longer lists stays
+equivalents). Only the models that fit the config type are offered — a
+text-to-speech config gets the speech models (`tts-1`, `gpt-4o-mini-tts`), which
+a chat config does not; image, moderation, realtime and legacy completion
+models, which no config can call, are left out — and a model the provider no longer lists stays
 selectable so that opening the form never drops it. The listing needs the API
 key (except at OpenRouter, whose catalog is public, and at local servers), so
 entering one reloads the list — as does changing the base URL. When a provider cannot be asked, the field falls
@@ -44,11 +45,13 @@ own name for a model.
 
 The form also covers:
 
-- **Type** — `Chat`, `Embedding` (embedding configs power the vector store)
-  or `Speech to text` (since 0.5.3: a Whisper-style model that turns a
-  recording into text). Only chat configs have sampling settings; a
-  speech-to-text config takes its language, prompt and response format
-  from the provider parameters;
+- **Type** — `Chat`, `Embedding` (embedding configs power the vector store),
+  `Speech to text` (since 0.5.3: a Whisper-style model that turns a
+  recording into text) or `Text to speech` (a model that speaks a text, used
+  by [voice conversations](../voice.md)). Only chat configs have sampling
+  settings; a speech-to-text config takes its language, prompt and response
+  format from the provider parameters, a text-to-speech config its voice,
+  response format, instructions and speed;
 - **Capabilities** (chat configs) — what the model reads and does: tool
   calling, vision (images), documents (PDF), audio input. Vision and documents
   steer the runtime: an image or PDF sent with a message reaches the model as
@@ -77,7 +80,36 @@ A fresh installation is seeded with a `speech-to-text` config: OpenAI's
 `whisper-1` behind `${OPENAI_API_KEY}`. Point `SPEECH_TO_TEXT_BASE_URL` at
 Groq or a local Whisper server to use it without an OpenAI key, and
 `SPEECH_TO_TEXT_MODEL` at another model — the seed pins no response format,
-so switching the model cannot collide with one.
+so switching the model cannot collide with one. A second one,
+`assemblyai-speech-to-text`, transcribes with AssemblyAI behind
+`${ASSEMBLYAI_API_KEY}`; nothing uses it until `speech-to-text` is pointed at
+it (see [Voice conversations](../voice.md#assemblyai)). A third,
+`assemblyai-voice-speech-to-text`, uses AssemblyAI's one-call Sync STT model
+`universal-3-6-pro`, made for the voice conversation. The provider
+`ASSEMBLYAI` is offered for speech-to-text and text-to-speech configs only,
+with a fixed model list per type; for speech-to-text its model decides the
+interface and, with an empty Base URL, the host.
+
+It is also seeded with a `text-to-speech` config: OpenAI's `gpt-4o-mini-tts`
+with the voice `nova`, behind the same key. `TEXT_TO_SPEECH_MODEL` and
+`TEXT_TO_SPEECH_BASE_URL` move it elsewhere; the voice is a provider
+parameter in the form. A second one, `assemblyai-text-to-speech`, speaks with
+AssemblyAI's `assemblyai-tts-1-1` behind `${ASSEMBLYAI_API_KEY}`; nothing
+uses it until an agent or `text-to-speech` is pointed at it (see
+[Voice conversations](../voice.md#assemblyai-speaking)).
+
+## Who may pick it {#access}
+
+The form's **Access** field — *Everyone in the namespace* or *Selected groups
+and people* — decides who may pick the config as a model: the chat's model
+picker lists only the configs a user may use, and switching a chat or a
+Responses API call to another one is refused. A stored agent still runs on
+its own model for whoever may use the agent, and the system's own calls
+(titles, summaries, embeddings, voice, fallbacks, the Test dialog) are not
+asked. A config of the application's configuration has no form: its detail's
+**Access** button opens the same in a dialog. Renaming a config takes its
+grants along, deleting it removes them. See
+[Groups and grants](../permissions.md#groups-and-grants).
 
 ## Pricing {#pricing}
 
@@ -87,7 +119,7 @@ Under a config's fields — on its detail view and on its edit form — sits a
 
 A price is for **one config and one model**. A config's model changes over
 time: someone edits it, or it is a placeholder such as
-`${OPENAI_MODEL:gpt-5.4-mini}` and the variable is set to another model. A
+`${OPENAI_MODEL:gpt-6-luna}` and the variable is set to another model. A
 price therefore names the model it is for, and **a price applies only to calls
 this config served with that model** — calls of another model stay unpriced
 rather than being charged at the wrong rate. One config can carry prices for
@@ -97,7 +129,7 @@ lists each model's periods together, oldest first.
 Each period has
 
 - **Model** — the model as the provider names it, the name a call reports:
-  `gpt-5.4-mini`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
+  `gpt-6-luna`, `claude-sonnet-4-6`. It is compared ignoring case. The dialog
   prefills it with the model the config serves now, a `${VAR:default}`
   placeholder resolved exactly as the server resolves it for a call; any other
   name may be typed — a model the config served before, or one it is about to;
@@ -113,7 +145,7 @@ Each period has
 
 **Add price…** and each row's **Edit** open a small dialog of their own, and
 **Remove** deletes a period. The section is a separate form with its own
-endpoints (`/admin/api/llm-configs/{id}/prices…`): a price is its own entity,
+endpoints (`/admin/llm-configs/{id}/prices…`): a price is its own entity,
 not a field of the config, so saving the config form never touches it. The
 table marks the period of each model valid today as *current*, the others as
 *past* or *upcoming*.
@@ -142,8 +174,11 @@ prices *any* model of its config (the table says *any model*), behind a price
 that names the call's model, and the server logs the first one it reads. Edit
 it to give it a model.
 
-Nothing in the open-source runtime charges anything with the prices; they are
-there for whoever reports on usage. The port, `LlmPriceRepository`, offers
+Nothing in the open-source runtime charges anything with the prices. The admin
+UI prices with them what a session used ([Usage and cost](./agents.md#usage-and-cost))
+and each call in a session's traces; cached input is charged at the cached-input
+rate where the price has one. In code, `LlmCostService` prices a list of usages
+the same way (see [Sessions](../sessions.md#what-a-session-used-and-what-it-cost)). The port, `LlmPriceRepository`, offers
 `priceAt(configName, model, instant)` — the period of that config and model
 valid on that UTC day — and `LlmPrice.cost(inputTokens, cachedInputTokens,
 outputTokens)` does the arithmetic in `BigDecimal`, so a report prices each
@@ -157,16 +192,16 @@ the columns beside it must agree with it:
 
 ```sql
 INSERT INTO mc_llm_price (namespace, id, config_name, model, doc)
-VALUES ('local', 'price-openai-default-gpt-5.4-mini-2026', 'openai-default', 'gpt-5.4-mini',
-        '{"id": "price-openai-default-gpt-5.4-mini-2026",
+VALUES ('local', 'price-openai-default-gpt-6-luna-2026', 'openai-default', 'gpt-6-luna',
+        '{"id": "price-openai-default-gpt-6-luna-2026",
           "configName": "openai-default",
-          "model": "gpt-5.4-mini",
+          "model": "gpt-6-luna",
           "validFrom": "2026-01-01",
           "validTo": null,
           "currency": "USD",
-          "inputPerMillion": 0.40,
-          "outputPerMillion": 1.60,
-          "cachedInputPerMillion": 0.10}'::jsonb);
+          "inputPerMillion": 0.10,
+          "outputPerMillion": 0.50,
+          "cachedInputPerMillion": 0.01}'::jsonb);
 ```
 
 `namespace` is the namespace the config lives in (`local` is the default one).
@@ -197,6 +232,11 @@ with a certificate, an ingress, Cloud Run — is therefore fine; the same server
 reached over plain `http://` on a host name is not, and the placeholder then
 says the page is served over plain HTTP. Typing and file upload are unaffected
 either way.
+
+Beside the microphone, **Voice conversation** talks with the agent instead:
+a hands-free back-and-forth in the open chat, answered aloud through the
+`text-to-speech` config. It needs the same secure context; see
+[Voice conversations](../voice.md#in-the-chat).
 
 ## LM Studio: pick a model instead of typing it {#lm-studio}
 
@@ -234,7 +274,7 @@ before, or start LM Studio and re-enter the base URL to load the list.
 Each config's detail view has a **Test** button. It opens a dialog where you
 type a test message (for an `Embedding` config the button reads **Embed** and
 takes a text to embed), sends a real request to the provider
-(`POST /admin/api/llm-configs/{id}/test`) and shows the outcome:
+(`POST /admin/llm-configs/{id}/test`) and shows the outcome:
 
 - ✅ **OK** — credentials and endpoint work; the model replied. The result also
   reports duration, token counts and finish reason.
@@ -243,7 +283,7 @@ takes a text to embed), sends a real request to the provider
 
 A `Speech to text` config is tested with a recording instead of a message: the
 dialog shows a drop zone, and dropping or picking an audio file (WebM, WAV,
-MP3, M4A, OGG, FLAC) posts it to `POST /admin/api/llm-configs/{id}/test-audio`.
+MP3, M4A, OGG, FLAC) posts it to `POST /admin/llm-configs/{id}/test-audio`.
 The transcript comes back in the same dialog, with the detected language and
 the length of the recording when the model reports them.
 
@@ -253,6 +293,12 @@ browser-only — the recording is made and posted by the page, the server sees a
 ordinary upload. The microphone needs a secure context, so this works on
 `localhost` and over HTTPS; elsewhere the status line says the browser refused,
 and the drop zone still does the job.
+
+A `Text to speech` config is tested with a text: **Speak** posts it to
+`POST /admin/llm-configs/{id}/test-speech`, the audio comes back and plays
+in the dialog, and the status line shows how long it took and how much
+arrived. A failure comes back as the dialog with the error, like any other
+test.
 
 Test a cloud config right after creating it, to confirm the API key and
 `baseUrl` before wiring it into an agent.
@@ -287,6 +333,15 @@ How it works:
   their own key. The other fields skip your own variables: `model` and `baseUrl`
   resolve from the namespace and the process alone. See
   [Environment variables](../environment-variables.md#your-own-and-your-namespaces-variables).
+- Of the process environment only the variables the operator allows resolve —
+  by default the names the seed configs use, such as `ANTHROPIC_API_KEY`; see
+  [which server variables a `${VAR}` may read](../environment-variables.md#which-server-variables-a-var-may-read).
+- The model list in the form never resolves a `${VAR}` or an `enc:` value you
+  type, and sends a saved key only to the saved base URL: change the base URL
+  and enter the key again to list the models there. Saving follows the same
+  rule: a config whose base URL changed is saved only with its key entered again.
+  The REST API and the LLM gateway app hold to it too: a config sent back with
+  the masked key `***` keeps the stored key only for the stored base URL.
 
 So to use Anthropic, you set the config's `apiKey` to `${ANTHROPIC_API_KEY}`
 (the bundled `claude-default` already does this) and export the variable before

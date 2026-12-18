@@ -1,79 +1,71 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "classify-numbers",
   "assignResultToVar" : null,
   "resultFrom" : "labels",
   "steps" : [ {
-    "@class" : "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type" : "assignvariables",
     "name" : "numbers",
     "assignResultToVar" : null,
     "variableAssignments" : [ {
       "varName" : "numbers",
       "expressionOrVarName" : "json:[1, 6, 3, 9]"
-    } ],
-    "type" : "assignvariables"
+    } ]
   }, {
-    "@class" : "ai.mindconnect.workflow.domain.ForEachData",
+    "type" : "foreach",
     "name" : "classify-each",
     "assignResultToVar" : "labels",
     "resultFrom" : "label",
     "steps" : [ {
-      "@class" : "ai.mindconnect.workflow.domain.IfData",
+      "type" : "if",
       "name" : "check-size",
       "assignResultToVar" : null,
       "conditions" : [ {
         "condition" : "mini: n > 4",
         "thenBlock" : {
-          "@class" : "ai.mindconnect.workflow.domain.BlockData",
+          "type" : "block",
           "name" : "big-branch",
           "assignResultToVar" : null,
           "resultFrom" : null,
           "steps" : [ {
-            "@class" : "ai.mindconnect.workflow.domain.CodeData",
+            "type" : "code",
             "name" : "mark-big",
             "assignResultToVar" : "label",
             "language" : "mini",
             "code" : "\"BIG:\" + str(n)",
             "wrapInFunction" : false,
             "injectVariables" : true,
-            "exportVariables" : true,
-            "type" : "code"
-          } ],
-          "type" : "block"
+            "exportVariables" : true
+          } ]
         }
       } ],
       "elseBlock" : {
-        "@class" : "ai.mindconnect.workflow.domain.BlockData",
+        "type" : "block",
         "name" : "small-branch",
         "assignResultToVar" : null,
         "resultFrom" : null,
         "steps" : [ {
-          "@class" : "ai.mindconnect.workflow.domain.CodeData",
+          "type" : "code",
           "name" : "mark-small",
           "assignResultToVar" : "label",
           "language" : "mini",
           "code" : "\"small:\" + str(n)",
           "wrapInFunction" : false,
           "injectVariables" : true,
-          "exportVariables" : true,
-          "type" : "code"
-        } ],
-        "type" : "block"
-      },
-      "type" : "if"
+          "exportVariables" : true
+        } ]
+      }
     } ],
     "loopOver" : "numbers",
     "runVar" : "n",
     "indexVar" : "i",
     "parallel" : false,
     "joinResults" : true,
-    "joinDelimiter" : ", ",
-    "type" : "foreach"
+    "joinDelimiter" : ", "
   } ],
   "uid" : null,
   "params" : [ ],
   "paramDefaults" : { },
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }

@@ -1,0 +1,37 @@
+package ai.mindconnect.agent.admin.ui.vectorstore;
+
+import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiField;
+import ai.mindconnect.ui.model.UiForm;
+import ai.mindconnect.ui.model.UiLink;
+import ai.mindconnect.ui.model.UiPage;
+import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
+
+import java.util.List;
+
+/** Vector stores screen: the form that creates a store from a template. */
+final class VectorStoreFormPage {
+
+    private final List<String> templates;
+
+    public VectorStoreFormPage(List<String> templates) {
+        this.templates = templates;
+    }
+
+    public UiPage render() {
+        List<UiField.Option> templateOptions = templates.stream()
+                .map(name -> UiField.Option.of(name, name)).toList();
+        UiForm form = UiForm.of("vs-store-form", "New Store")
+                .field(UiField.text("name", "Name", null).asEditable()
+                        .hint("Store name, e.g. project-x-knowledge"))
+                .field(UiField.select("template", "Template", VectorStoreTemplate.DEFAULT, templateOptions)
+                        .asEditable()
+                        .hint("The template's settings are copied onto the store at creation"));
+        form.action(UiAction.primary("create", "Create").icon("add")
+                        .onClick(VectorStoreRoutes.createStore("vs-store-form")))
+                .action(UiAction.secondary("cancel", "Cancel").icon("cancel").onClick(VectorStoreRoutes.list()))
+                .link(UiLink.of("back", VectorStoreRoutes.LIST.url(), "← Back to Vector Stores"));
+        return UiPage.of(VectorStoreRoutes.NEW_STORE.url(), form);
+    }
+}

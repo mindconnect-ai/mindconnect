@@ -1,0 +1,18 @@
+#!/bin/sh
+# mc: the agent runtime as a shell command (mc help). Runs the jar the module's build leaves in
+# target/: mvn -o install -f agents/platform/mc-agent-command-app/pom.xml
+# May be linked into a directory on the PATH: the link is followed to find the jar.
+script="$0"
+while [ -h "$script" ]; do
+    link=$(readlink "$script")
+    case "$link" in
+        /*) script="$link" ;;
+        *) script="$(dirname "$script")/$link" ;;
+    esac
+done
+jar=$(ls "$(dirname "$script")"/target/mc-agent-command-app-*-jar-with-dependencies.jar 2>/dev/null | head -n 1)
+if [ -z "$jar" ]; then
+    echo "mc: no jar in $(dirname "$script")/target; build the module first" >&2
+    exit 1
+fi
+exec java ${MC_JAVA_OPTS:-} -jar "$jar" "$@"

@@ -1,24 +1,23 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "approval",
   "assignResultToVar" : null,
   "resultFrom" : "decision",
   "steps" : [ {
-    "@class" : "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type" : "assignvariables",
     "name" : "request",
     "assignResultToVar" : null,
     "variableAssignments" : [ {
       "varName" : "amount",
       "expressionOrVarName" : "4200"
-    } ],
-    "type" : "assignvariables"
+    } ]
   }, {
-    "@class" : "ai.mindconnect.workflow.domain.BlockData",
+    "type" : "block",
     "name" : "await-approval",
     "assignResultToVar" : null,
     "resultFrom" : null,
     "steps" : [ {
-      "@class" : "ai.mindconnect.workflow.domain.HaltData",
+      "type" : "halt",
       "name" : "wait-for-human",
       "assignResultToVar" : null,
       "condition" : null,
@@ -33,25 +32,21 @@
           "comment" : { "type" : "string", "description" : "Optional note" }
         },
         "required" : [ "approver", "verdict" ]
-      },
-      "type" : "halt"
-    } ],
-    "type" : "block"
+      }
+    } ]
   }, {
-    "@class" : "ai.mindconnect.workflow.domain.CodeData",
+    "type" : "code",
     "name" : "record-decision",
     "assignResultToVar" : "decision",
     "language" : "mini",
     "code" : "verdict + \" by \" + approver + \" (\" + str(amount) + \")\"",
     "wrapInFunction" : false,
     "injectVariables" : true,
-    "exportVariables" : true,
-    "type" : "code"
+    "exportVariables" : true
   } ],
   "uid" : null,
   "params" : { "type" : "object", "properties" : { } },
   "paramDefaults" : { },
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }

@@ -1,0 +1,25 @@
+package ai.mindconnect.agent.tool.port.out;
+
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+
+import java.util.Optional;
+
+/**
+ * Decides where a session's files and commands live. Without one in the
+ * {@code ToolEnvironment}, the file tools work on this machine under the
+ * session's roots. With one — a virtual environment
+ * server, say — they work on the session's workspace there, and {@code bash}
+ * runs in its container.
+ *
+ * <p>A tool factory asks per call, with the scope of the call and the agent's
+ * tool binding, so a binding can name the environment it wants.
+ */
+public interface WorkspaceProvider {
+
+    /** The files for this call. */
+    WorkspaceFiles files(ToolCallScope scope, ToolBinding tool);
+
+    /** Where commands for this call run; empty when this provider runs none. */
+    Optional<CommandRunner> commands(ToolCallScope scope, ToolBinding tool);
+}

@@ -1,0 +1,4 @@
+# Plural names for one thing that stay, since renaming them changes an API: record components (and the
+# canonical constructor parameter that mirrors one) are accessors and JSON field names. Read by
+# PluralNameTest; the list may only shrink — remove a line when its variable is gone or renamed.
+agents/platform/mc-agent-command-app/src/main/java/ai/mindconnect/agent/command/SessionUsageSummary.java: record component Usage usageIncludingChildSessions

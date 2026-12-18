@@ -9,9 +9,7 @@ import java.util.stream.*;
 /**
  * MiniScript — a zero-dependency JSR-223 {@link AbstractScriptEngine}.
  *
- * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()} or
- * through the standard {@link ScriptEngineManager} discovery (when the
- * {@code META-INF/services} entry is present on the classpath).
+ * <p>Obtain an instance via {@link MiniScriptEngineFactory#getScriptEngine()}.
  *
  * Syntax overview:
  * ─────────────────────────────────────────────────────
@@ -70,21 +68,24 @@ import java.util.stream.*;
 public class    MiniScriptEngine extends AbstractScriptEngine {
 
     private final MiniScriptEngineFactory factory;
+    /** Method calls only on the plain value types, see {@link MiniScriptEngineFactory#restricted()}. */
+    private final boolean restricted;
 
     MiniScriptEngine(MiniScriptEngineFactory factory) {
-        this.factory = factory;
+        this(factory, false);
     }
 
-    // -----------------------------------------------------------------------
-    // AbstractScriptEngine
-    // -----------------------------------------------------------------------
+    MiniScriptEngine(MiniScriptEngineFactory factory, boolean restricted) {
+        this.factory = factory;
+        this.restricted = restricted;
+    }
 
     @Override
     public Object eval(String script, ScriptContext ctx) throws ScriptException {
         try {
             List<Token> tokens = new Lexer(script).tokenize();
             Node ast = new Parser(tokens).parse();
-            return new Evaluator(ctx).eval(ast);
+            return new Evaluator(ctx, restricted).eval(ast);
         } catch (ScriptException e) {
             throw e;
         } catch (Exception e) {
@@ -112,10 +113,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
     public ScriptEngineFactory getFactory() {
         return factory;
     }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // LEXER
-    // ─────────────────────────────────────────────────────────────────────────
 
     enum TT {
         NUM, STR, BOOL, NULL, IDENT,
@@ -221,7 +218,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
         }
 
         private Token readString(char quote, int sl) throws ScriptException {
-            pos++; // skip opening quote
+            pos++;
             StringBuilder sb = new StringBuilder();
             while (pos < src.length() && src.charAt(pos) != quote) {
                 char c = src.charAt(pos++);
@@ -236,7 +233,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                 }
             }
             if (pos >= src.length()) throw new ScriptException("Unterminated string literal", null, sl);
-            pos++; // skip closing quote
+            pos++;
             return new Token(TT.STR, sb.toString(), sl);
         }
 
@@ -255,10 +252,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             };
         }
     }
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // AST NODES
-    // ─────────────────────────────────────────────────────────────────────────
 
     sealed interface Node permits
             BlockNode, AssignNode, IfNode, ForEachNode, ExprStmtNode,
@@ -299,10 +292,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
     record UnaryOpNode(String op, Node operand) implements Node {}
     record LiteralNode(Object value) implements Node {}
     record IdentNode(String name) implements Node {}
-
-    // ─────────────────────────────────────────────────────────────────────────
-    // PARSER
-    // ─────────────────────────────────────────────────────────────────────────
 
     static class Parser {
         private final List<Token> tokens;
@@ -380,7 +369,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             expect(TT.LPAREN); Node e = parseExpression(); expect(TT.RPAREN); return e;
         }
 
-        // Explicit block parser — only called from if/else, never from parsePrimary.
+        // Explicit block parser — called after if/else/for, never from parsePrimary.
         // Keeps { unambiguous: LBRACE in expression context = map literal.
         private Node parseBlock() throws ScriptException {
             expect(TT.LBRACE);
@@ -550,14 +539,16 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────
-    // EVALUATOR
-    // ─────────────────────────────────────────────────────────────────────────
-
     static class Evaluator {
         private final ScriptContext ctx;
+        private final boolean restricted;
 
-        Evaluator(ScriptContext ctx) { this.ctx = ctx; }
+        Evaluator(ScriptContext ctx) { this(ctx, false); }
+
+        Evaluator(ScriptContext ctx, boolean restricted) {
+            this.ctx = ctx;
+            this.restricted = restricted;
+        }
 
         Object eval(Node node) throws ScriptException {
             return switch (node) {
@@ -604,8 +595,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             };
         }
 
-        // ── for-each ──────────────────────────────────────────────────────
-
         @SuppressWarnings("unchecked")
         private Object evalForEach(ForEachNode fe) throws ScriptException {
             Object collectionVal = eval(fe.collection());
@@ -641,8 +630,7 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             return results;
         }
 
-        // ── variable resolution — searches all scopes in JSR-223 order ────
-
+        /** Searches all scopes in JSR-223 order. */
         private Object resolveVariable(String name) throws ScriptException {
             for (int scope : ctx.getScopes()) {
                 Bindings b = ctx.getBindings(scope);
@@ -650,8 +638,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             }
             throw new ScriptException("Undefined variable: '" + name + "'");
         }
-
-        // ── index access ──────────────────────────────────────────────────
 
         @SuppressWarnings("unchecked")
         private Object evalIndex(IndexNode idx) throws ScriptException {
@@ -686,8 +672,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                     "Cannot index into " + target.getClass().getSimpleName() +
                     " — must be a List, Map, or array");
         }
-
-        // ── operators ─────────────────────────────────────────────────────
 
         private Object evalUnary(UnaryOpNode u) throws ScriptException {
             return switch (u.op()) {
@@ -728,8 +712,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             return false;
         }
 
-        // ── method / property dispatch ────────────────────────────────────
-
         @SuppressWarnings("unchecked")
         private Object evalMethodCall(MethodCallNode m) throws ScriptException {
             Object[] argVals = new Object[m.args().size()];
@@ -762,7 +744,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
                         } else if (name.equals("println")) System.out.println(out);
                         else System.out.print(out);
                     } catch (IOException e) { throw new ScriptException(e); }
-                    // Return the single argument as-is, or the joined string for multi-arg calls
                     return args.length == 1 ? args[0] : out;
                 }
                 case "str"  -> { return args.length == 1 ? String.valueOf(args[0]) : ""; }
@@ -782,9 +763,8 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             throw new ScriptException("Undefined function: '" + name + "'");
         }
 
-        // ── reflection ────────────────────────────────────────────────────
-
         private Object invoke(Object target, String methodName, Object[] args) throws ScriptException {
+            if (restricted) return invokeRestricted(target, methodName, args);
             Class<?> clazz = target.getClass();
 
             Method found = findMethod(clazz, methodName, args.length);
@@ -804,6 +784,60 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             } catch (Exception e) {
                 throw new ScriptException("Error calling " + methodName + ": " + e.getMessage());
             }
+        }
+
+        /** Methods of the value types a restricted script still may not call. */
+        private static final Set<String> DENIED_METHODS = Set.of("getClass", "wait", "notify", "notifyAll");
+
+        /**
+         * A call in a restricted script: the method is looked up on the public
+         * API of the value's type — {@code List}, not {@code ArrayList} — so
+         * nothing an implementation adds, and nothing private, is reachable.
+         * Anything that is not such a value cannot be called at all.
+         */
+        private Object invokeRestricted(Object target, String methodName, Object[] args) throws ScriptException {
+            Class<?> api = restrictedApi(target);
+            if (api == null)
+                throw new ScriptException("Method calls are not allowed on " + target.getClass().getSimpleName()
+                        + " here: only on strings, numbers, booleans, lists, sets and maps");
+            Method found = findPublicMethod(api, methodName, args.length);
+            if (found == null && args.length == 0) found = findPublicMethod(api, toGetter("get", methodName), 0);
+            if (found == null && args.length == 0) found = findPublicMethod(api, toGetter("is",  methodName), 0);
+            if (found == null)
+                throw new ScriptException(String.format("Method not found: %s.%s(%d arg%s)",
+                        api.getSimpleName(), methodName, args.length, args.length == 1 ? "" : "s"));
+            try {
+                return found.invoke(target, coerceArgs(found, args));
+            } catch (InvocationTargetException e) {
+                Throwable cause = e.getCause();
+                throw new ScriptException(cause != null ? cause.getMessage() : e.getMessage());
+            } catch (Exception e) {
+                throw new ScriptException("Error calling " + methodName + ": " + e.getMessage());
+            }
+        }
+
+        /** The type whose public methods a restricted script may call on {@code target}; null for none. */
+        private static Class<?> restrictedApi(Object target) {
+            if (target instanceof String)                  return String.class;
+            if (target instanceof Boolean)                 return Boolean.class;
+            if (target instanceof Character)               return Character.class;
+            if (target instanceof java.math.BigDecimal)    return java.math.BigDecimal.class;
+            if (target instanceof java.math.BigInteger)    return java.math.BigInteger.class;
+            if (target instanceof Integer || target instanceof Long || target instanceof Double
+                    || target instanceof Float || target instanceof Short || target instanceof Byte)
+                return target.getClass();
+            if (target instanceof List<?>)                 return List.class;
+            if (target instanceof Set<?>)                  return Set.class;
+            if (target instanceof Map<?, ?>)               return Map.class;
+            if (target instanceof Map.Entry<?, ?>)         return Map.Entry.class;
+            return null;
+        }
+
+        private static Method findPublicMethod(Class<?> api, String name, int argCount) {
+            if (DENIED_METHODS.contains(name)) return null;
+            for (Method m : api.getMethods())
+                if (m.getName().equals(name) && m.getParameterCount() == argCount) return m;
+            return null;
         }
 
         private Method findMethod(Class<?> clazz, String name, int argCount) {
@@ -837,8 +871,6 @@ public class    MiniScriptEngine extends AbstractScriptEngine {
             if (target == boolean.class || target == Boolean.class)  return isTruthy(val);
             return val;
         }
-
-        // ── helpers ───────────────────────────────────────────────────────
 
         private boolean isTruthy(Object val) {
             return switch (val) {

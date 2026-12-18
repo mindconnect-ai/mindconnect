@@ -6,8 +6,11 @@ import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
 import ai.mindconnect.taskqueue.TaskStore;
+import ai.mindconnect.taskqueue.TaskTrees;
 
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,46 +96,10 @@ public final class InMemoryTaskStore implements TaskStore {
     }
 
     @Override
-    public synchronized int purgeTerminal(java.time.Instant before) {
-        Map<String, List<String>> childIds = new LinkedHashMap<>();
-        List<String> roots = new ArrayList<>();
-        for (TaskRecord record : tasks.values()) {
-            String parent = record.parentTaskId();
-            // A task whose parent is already gone is a root itself — otherwise
-            // it would be unreachable and could never be purged.
-            if (parent == null || !tasks.containsKey(parent)) {
-                roots.add(record.id());
-            } else {
-                childIds.computeIfAbsent(parent, key -> new ArrayList<>()).add(record.id());
-            }
-        }
-        int removed = 0;
-        for (String root : roots) {
-            List<String> tree = new ArrayList<>();
-            collectTree(root, childIds, tree);
-            if (purgeable(tree, before)) {
-                tree.forEach(tasks::remove);
-                removed += tree.size();
-            }
-        }
-        return removed;
-    }
-
-    private void collectTree(String id, Map<String, List<String>> childIds, List<String> into) {
-        into.add(id);
-        for (String child : childIds.getOrDefault(id, List.of())) {
-            collectTree(child, childIds, into);
-        }
-    }
-
-    /** A tree goes only if it is finished as a whole and old enough as a whole. */
-    private boolean purgeable(List<String> tree, java.time.Instant before) {
-        for (String id : tree) {
-            TaskRecord record = tasks.get(id);
-            if (!record.status().terminal()) return false;
-            if (record.endedAt() == null || !record.endedAt().isBefore(before)) return false;
-        }
-        return true;
+    public synchronized int purgeTerminal(Instant before) {
+        List<String> purgeable = TaskTrees.purgeable(tasks.values(), before);
+        purgeable.forEach(tasks::remove);
+        return purgeable.size();
     }
 
     @Override
@@ -155,10 +122,7 @@ public final class InMemoryTaskStore implements TaskStore {
     public synchronized Optional<TaskRecord> requestCancel(String id) {
         TaskRecord record = tasks.get(id);
         if (record == null || record.status().terminal()) return Optional.empty();
-        // nothing is running for QUEUED and WAITING tasks — cancel outright
-        TaskRecord updated = record.status() == TaskStatus.RUNNING
-                ? record.withCancelRequested()
-                : record.cancelled();
+        TaskRecord updated = record.cancelRequestedNow();
         tasks.put(id, updated);
         return Optional.of(updated);
     }
@@ -188,8 +152,7 @@ public final class InMemoryTaskStore implements TaskStore {
         }
         // The park decision is the record's, not the store's — see
         // TaskRecord#parkedOn; a store only resolves WHAT is still open.
-        boolean notificationWait = suspend.awaitedTaskIds().isEmpty() && !suspend.awaitChildren();
-        TaskRecord updated = record.parkedOn(waitingFor, open, notificationWait);
+        TaskRecord updated = record.parkedOn(open, suspend.notificationOnly());
         tasks.put(id, updated);
         return updated;
     }
@@ -198,9 +161,8 @@ public final class InMemoryTaskStore implements TaskStore {
     public synchronized Optional<TaskRecord> notify(String id, TaskNotification notification) {
         TaskRecord record = tasks.get(id);
         if (record == null || record.status().terminal()) return Optional.empty();
-        TaskRecord updated = record.withNotification(notification);
-        boolean wakes = updated.status() == TaskStatus.SUSPENDED;   // a message always wakes
-        if (wakes) updated = updated.requeued();
+        boolean wakes = record.status() == TaskStatus.SUSPENDED;
+        TaskRecord updated = record.notified(notification);
         tasks.put(id, updated);
         return wakes ? Optional.of(updated) : Optional.empty();
     }
@@ -226,7 +188,7 @@ public final class InMemoryTaskStore implements TaskStore {
         return wake(terminal.id());
     }
 
-    /** Internal since {@code finish}: waking is part of turning terminal. */
+    /** Waking is part of turning terminal. */
     private List<TaskRecord> wake(String terminalTaskId) {
         List<TaskRecord> requeued = new ArrayList<>();
         for (Map.Entry<String, TaskRecord> entry : tasks.entrySet()) {
@@ -235,11 +197,6 @@ public final class InMemoryTaskStore implements TaskStore {
                 continue;
             }
             TaskRecord updated = record.notWaitingFor(terminalTaskId);
-            if (record.status() != TaskStatus.SUSPENDED) {
-                // Not parked (woken by a message, or already running): only
-                // keep the ledger honest, the wake decision is not ours here.
-                updated = record.withWaitingFor(updated.waitingFor());
-            }
             entry.setValue(updated);
             if (record.status() == TaskStatus.SUSPENDED
                     && updated.status() == TaskStatus.QUEUED) requeued.add(updated);
@@ -257,7 +214,7 @@ public final class InMemoryTaskStore implements TaskStore {
     }
 
     @Override
-    public synchronized TaskRecord retry(String id, java.time.Duration delay, TaskFailure failure) {
+    public synchronized TaskRecord retry(String id, Duration delay, TaskFailure failure) {
         TaskRecord record = tasks.get(id);
         TaskRecord updated = record.retryAt(clock.instant().plus(delay), failure);
         tasks.put(id, updated);
@@ -265,11 +222,11 @@ public final class InMemoryTaskStore implements TaskStore {
     }
 
     @Override
-    public synchronized Optional<java.time.Instant> nextDueAt(Set<String> types) {
-        java.time.Instant earliest = null;
+    public synchronized Optional<Instant> nextDueAt(Set<String> types) {
+        Instant earliest = null;
         for (TaskRecord record : tasks.values()) {
             if (record.status() != TaskStatus.QUEUED || !types.contains(record.type())) continue;
-            java.time.Instant due = record.runAfter();
+            Instant due = record.runAfter();
             if (due == null) return Optional.of(clock.instant());     // something is due now
             if (earliest == null || due.isBefore(earliest)) earliest = due;
         }

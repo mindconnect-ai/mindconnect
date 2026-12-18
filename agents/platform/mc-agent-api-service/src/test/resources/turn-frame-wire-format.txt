@@ -1,0 +1,41 @@
+asking_llm t1: {"type":"asking_llm"}
+thinking t1: {"type":"thinking","text":"Which files first?"}
+text_delta t1: {"type":"token","text":"Let me look."}
+tool_call_started t1: {"type":"tool_call_started","callId":"c1","toolName":"bash","arguments":{"command":"ls"}}
+tool_call_started t1: {"type":"tool_call_started","callId":"c2","toolName":"read_file","arguments":{"path":"a.txt"}}
+tool_call_result t1: {"type":"tool_call_result","callId":"c1","toolName":"bash","result":"a.txt","durationMillis":12}
+tool_call_failed t1: {"type":"tool_call_failed","callId":"c2","toolName":"read_file","error":"no such file"}
+sub_agent_started t1: -
+sub_agent_started t2: {"type":"sub_agent_started","text":"","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"explorer","subSessionId":"child"}
+asking_llm t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"asking_llm"}}
+thinking t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"thinking","text":"Search the tree."}}
+text_delta t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"token","text":"Found it."}}
+tool_call_started t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"tool_call_started","callId":"c3","toolName":"grep","arguments":{"pattern":"main"}}}
+tool_call_started t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"tool_call_started","callId":"c4","toolName":"glob","arguments":{"pattern":"*.java"}}}
+tool_call_result t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"tool_call_result","callId":"c3","toolName":"grep","result":"Main.java","durationMillis":340}}
+tool_call_failed t2: {"type":"sub_agent_event","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","event":{"type":"tool_call_failed","callId":"c4","toolName":"glob","durationMillis":5000,"error":"timed out"}}
+message t2: {"type":"interruption_requested","interruption":{"turnId":"t2","sessionId":"child","kind":"tool_approval","call":{"callId":"c5","toolName":"bash","arguments":{"command":"rm x"},"tool":"bash"},"details":{"arguments":{"command":"rm x"}}}}
+approval_requested t2: -
+message t1: {"type":"interruption_requested","interruption":{"turnId":"t1","sessionId":"s1","kind":"user_input","call":{"callId":"c7","toolName":"ask_user","arguments":{"question":"Why?"},"tool":"ask_user"},"details":{"question":"Why?"}}}
+input_requested t1: -
+waiting t2: -
+message t2: {"type":"interruption_resolved","status":"timed_out","interruptionId":"c5"}
+approval_resolved t2: -
+message t1: {"type":"interruption_resolved","status":"answered","interruptionId":"c7"}
+resumed t2: -
+steered t2: -
+turn_usage t2: -
+done t2: -
+error t2: -
+sub_agent_done t1: -
+sub_agent_done t2: {"type":"sub_agent_done","text":"Main.java holds it.","status":"completed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"explorer","subSessionId":"child"}
+sub_agent_done t2: {"type":"sub_agent_done","status":"failed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"critic","error":"The model is unreachable.","subSessionId":"child"}
+review.started t1: -
+steered t1: {"type":"steered","text":"Skip vendor C.","messageId":"m1"}
+cancelled t1: {"type":"done","status":"cancelled"}
+turn_usage t1: {"type":"turn_usage","inputTokens":120,"outputTokens":45}
+error t1: {"type":"error","error":"The model is unreachable.","code":"failed"}
+done t1: {"type":"done","text":"","status":"incomplete","incompleteReason":"max_output_tokens"}
+done t1: {"type":"done","text":"So far.","status":"completed","roundCap":5}
+done t1: {"type":"done","text":"Done.","status":"completed"}
+error frame: {"type":"error","error":"The model is unreachable.","code":"failed"}

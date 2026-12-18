@@ -1,0 +1,12 @@
+{
+  "type" : "workflow",
+  "name" : "crm-flow",
+  "assignResultToVar" : null,
+  "resultFrom" : null,
+  "steps" : [ ],
+  "uid" : null,
+  "params" : [ ],
+  "paramDefaults" : { },
+  "subWorkflows" : [ ],
+  "workflowType" : null
+}

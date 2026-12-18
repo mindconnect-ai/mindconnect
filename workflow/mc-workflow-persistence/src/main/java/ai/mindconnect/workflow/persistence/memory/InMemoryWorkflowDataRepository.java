@@ -10,11 +10,8 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * A {@link WorkflowDataRepository} that keeps everything in a map.
- *
- * <p>For tests, and for a runner that ships a fixed set of workflows it never
- * writes back to disk. Nothing here survives a restart — that is the whole
- * difference from the file-backed one, and the reason both exist behind one port.
+ * A {@link WorkflowDataRepository} in a map, for tests and for a runner that ships
+ * a fixed set of workflows; nothing survives a restart.
  */
 public class InMemoryWorkflowDataRepository implements WorkflowDataRepository {
 

@@ -17,10 +17,19 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * The queue's contract on a store: in memory here, and the stores of other modules extend this
+ * class and answer {@link #newStore} with their own, so that each keeps the same contract.
+ */
 class LocalTaskQueueTest {
 
-    private final InMemoryTaskStore store = new InMemoryTaskStore();
+    private final TaskStore store = newStore();
     private LocalTaskQueue queue = new LocalTaskQueue(store);
+
+    /** A new, empty store; called once per test and again where a test needs a second one. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
+    }
 
     @AfterEach
     void tearDown() {
@@ -46,12 +55,12 @@ class LocalTaskQueueTest {
 
     @Test
     void byStatusExposesTheQueueAsTheRegistryOfRunningWork() throws Exception {
-        var started = new java.util.concurrent.CountDownLatch(1);
-        var release = new java.util.concurrent.CountDownLatch(1);
+        var started = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
         queue.register("slow", ctx -> {
             started.countDown();
             try {
-                release.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                release.await(5, TimeUnit.SECONDS);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
             }
@@ -59,7 +68,7 @@ class LocalTaskQueueTest {
         });
 
         String id = queue.submit(TaskSubmission.of("slow", Map.of("sessionId", "s1")).withId("task_s"));
-        assertThat(started.await(5, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
 
         var running = queue.byStatus(TaskStatus.RUNNING, Integer.MAX_VALUE);
         assertThat(running).extracting(TaskRecord::id).contains("task_s");
@@ -95,6 +104,33 @@ class LocalTaskQueueTest {
         // The queue captured the exception itself — the worker only threw.
         assertThat(done.failure().type()).isEqualTo("java.lang.IllegalStateException");
         assertThat(done.failure().stackTrace()).contains("workerExceptionBecomesFailed");
+    }
+
+    @Test
+    void closeWaitsUntilTheEndOfARoundIsTold() throws Exception {
+        // The task thread has left its round and tells the end when close comes; a listener still
+        // writing after close returned would write into a store its owner already let go.
+        CountDownLatch telling = new CountDownLatch(1);
+        List<String> told = new CopyOnWriteArrayList<>();
+        queue.addListener(new TaskListener() {
+            @Override
+            public void onTerminal(TaskRecord task) {
+                telling.countDown();
+                try {
+                    TimeUnit.MILLISECONDS.sleep(200);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                }
+                told.add(task.id());
+            }
+        });
+        queue.register("echo", ctx -> TaskOutcome.done("ran"));
+
+        String id = queue.submit(TaskSubmission.of("echo", Map.of()));
+        assertThat(telling.await(5, TimeUnit.SECONDS)).isTrue();
+        queue.close();
+
+        assertThat(told).containsExactly(id);
     }
 
     @Test
@@ -191,7 +227,7 @@ class LocalTaskQueueTest {
 
     @Test
     void startupSweepFailsOrphanedRunningTasks() {
-        InMemoryTaskStore crashed = new InMemoryTaskStore();
+        TaskStore crashed = newStore();
         crashed.save(TaskRecord.queued("task_orphan", TaskSubmission.of("job", Map.of())).claimed("local"));
         assertThat(crashed.find("task_orphan").orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
 

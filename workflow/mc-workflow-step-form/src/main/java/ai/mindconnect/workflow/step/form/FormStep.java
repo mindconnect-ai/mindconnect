@@ -4,14 +4,8 @@ import ai.mindconnect.workflow.execution.BaseStepInstance;
 import ai.mindconnect.workflow.execution.HaltException;
 
 /**
- * Runs a {@link FormStepData}: it suspends the workflow, and that is all the
- * engine does with it.
- *
- * <p>The form itself is never touched here — it is read from the definition by
- * the admin when it paints the suspended run, not produced at runtime. So this
- * is a plain halt: honour an optional condition, otherwise throw {@link
- * HaltException} to pause. The value the run resumes with comes from the form
- * the user fills, handed back through {@code continueWorkflow}.
+ * Runs a {@link FormStepData} as a plain halt ({@link HaltException}); the form
+ * is read from the definition by the admin, never here.
  */
 public class FormStep extends BaseStepInstance<FormStepData> {
 

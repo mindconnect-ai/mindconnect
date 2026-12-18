@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: mc-llm-gateway-app
+  # A Postgres of its own: podman run -d --name mc-llm-gateway-pg -p 5435:5432
+  #   -e POSTGRES_PASSWORD=gateway -e POSTGRES_DB=llm_gateway postgres:17
+  datasource:
+    url: ${MC_LLM_GATEWAY_DB_URL:jdbc:postgresql://localhost:5435/llm_gateway}
+    username: ${MC_LLM_GATEWAY_DB_USER:postgres}
+    password: ${MC_LLM_GATEWAY_DB_PASSWORD:gateway}
+
+server:
+  port: ${MC_LLM_GATEWAY_PORT:8095}
+
+mindconnect:
+  persistence:
+    llm-configs:
+      # postgres on the data source above, file under mindconnect.data.base-dir, or memory
+      kind: ${MC_LLM_GATEWAY_PERSISTENCE:postgres}
+  llm:
+    # where the OpenAI chat, embedding and transcription configs are seeded
+    seed-namespace: default
+  # The process variables a ${VAR} in a config may read (MINDCONNECT_ENVIRONMENT_ALLOWED_VARIABLES):
+  # unset, the names the seeds use (OPENAI_API_KEY, …); * every one. Any client may write configs here.
+  # environment.allowed-variables: OPENAI_API_KEY
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html

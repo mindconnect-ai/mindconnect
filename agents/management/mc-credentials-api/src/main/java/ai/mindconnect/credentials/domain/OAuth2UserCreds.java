@@ -1,0 +1,46 @@
+package ai.mindconnect.credentials.domain;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * OAuth2 access + refresh token pair plus issuance metadata.
+ *
+ * <p>{@code refreshToken} may be {@code null} when the provider does not
+ * support refresh (e.g. some classic GitHub OAuth flows).
+ */
+public record OAuth2UserCreds(
+        String accessToken,
+        String refreshToken,
+        Instant expiresAt,
+        List<String> scopes,
+        Map<String, String> metadata
+) implements UserCredentials {
+
+    public OAuth2UserCreds {
+        Objects.requireNonNull(accessToken, "accessToken");
+        Objects.requireNonNull(expiresAt,   "expiresAt");
+        scopes   = scopes   == null ? List.of() : List.copyOf(scopes);
+        metadata = metadata == null ? Map.of()  : Map.copyOf(metadata);
+    }
+
+    public OAuth2UserCreds withRefreshToken(String newRefreshToken) {
+        return new OAuth2UserCreds(accessToken, newRefreshToken, expiresAt, scopes, metadata);
+    }
+
+    /** New entries win on key collisions. */
+    public OAuth2UserCreds withMetadata(Map<String, String> extra) {
+        if (extra == null || extra.isEmpty()) return this;
+        var merged = new java.util.HashMap<>(metadata);
+        merged.putAll(extra);
+        return new OAuth2UserCreds(accessToken, refreshToken, expiresAt, scopes, Map.copyOf(merged));
+    }
+
+    /** The tokens never travel into a log or an exception message. */
+    @Override
+    public String toString() {
+        return "OAuth2UserCreds[expiresAt=" + expiresAt + ", scopes=" + scopes + "]";
+    }
+}

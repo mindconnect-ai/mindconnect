@@ -10,6 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.util.Arrays;
 
 /** The sources a resolver can be built from, and how a chain combines them. */
 class EnvVarResolverSourcesTest {
@@ -82,7 +83,7 @@ class EnvVarResolverSourcesTest {
         EnvVarResolver chain = EnvVarResolver.chain(broken, EnvVarResolver.of(Map.of("X", "1")));
 
         assertThatThrownBy(() -> chain.get("X")).isInstanceOf(IllegalStateException.class).hasMessage("store down");
-        assertThatThrownBy(() -> new ChainedEnvVarResolver(java.util.Arrays.asList(EnvVarResolver.none(), null)))
+        assertThatThrownBy(() -> new ChainedEnvVarResolver(Arrays.asList(EnvVarResolver.none(), null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 

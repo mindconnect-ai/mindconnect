@@ -5,15 +5,17 @@ sidebar_position: 5
 
 # Prompt renderer
 
-An agent's `systemPrompt` is a **template**, not a fixed string. Before each
-turn the runtime renders it against a live context — the date, the agent's own
-metadata, its tools, the user's notes, the current todo list — so the same
-definition produces a prompt tailored to the moment.
+An agent's `instructions` (formerly `systemPrompt`) are a **template**, not a fixed string. Before each
+turn the runtime renders them against a live context — the date, the agent's name,
+its tools, the current todo list — so the same definition produces a prompt tailored to the moment.
 
 ## Templating with Pebble
 
-The default `PromptRenderer` uses [Pebble](https://pebbletemplates.io/) (a
-Jinja2-style engine). Three constructs cover almost everything:
+The `PromptRenderer` that ships uses [Pebble](https://pebbletemplates.io/) (a
+Jinja2-style engine): `PebblePromptRenderer` in `mc-agent-loop-pebble`, which
+`mc-agent-starter-bundle` and `mc` bring. A builder without that module reads the
+instructions as they are written, unless it is given `promptRenderer(new PebblePromptRenderer())`.
+Three constructs cover almost everything:
 
 ```text
 {{ current_date }}                      # insert a variable
@@ -21,19 +23,13 @@ Jinja2-style engine). Three constructs cover almost everything:
 {% for item in items %} … {% endfor %}  # loop
 ```
 
-A plain prompt with no `{{ }}` or `{% %}` passes through unchanged, so existing
-text prompts keep working. If a template fails to render, the runtime returns
+A plain prompt with no `{{ }}` or `{% %}` passes through unchanged. If a template fails to render, the runtime returns
 the original string rather than crashing the turn.
 
-Example from a bundled agent:
+For example:
 
 ```text
 Today is {{ current_date }}.
-
-{% if user_notes %}
-What you remember about this user:
-{{ user_notes }}
-{% endif %}
 
 {% if todo_list_md %}
 Your current plan:
@@ -43,19 +39,18 @@ Your current plan:
 
 ## Where the variables come from
 
-Variables are contributed by **`PromptContextProvider`** beans. Each provider
-adds entries to the context map; they are discovered automatically by Spring, so
-adding a new variable means adding a provider class — no change to existing code.
+Variables are contributed by **`PromptVariableProvider`**s. Each one returns
+a map of entries for the agent and the session at hand; a
+[plugin](./plugins.md) contributes one to the runtime, so
+adding a new variable means adding a provider — no change to existing code.
 
-Providers run in `priority()` order (ascending), so a later provider can
-override an earlier one. The built-in providers:
+What ships:
 
-| Provider | Variables |
-|----------|-----------|
-| `CurrentDateProvider` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant |
-| `AgentMetadataProvider` | `agent_name`, `agent_id`, `user_id`, `session_id` |
-| `AgentToolsProvider` | `tools` |
-| `TodoListPromptContextProvider` | `todos`, `todo_list_md` |
+| Contributed by | Variables |
+|----------------|-----------|
+| the session core, always | `agent_name`, `user_id` (`null` for a session nobody owns), `session_id`; `tools`, a list of `name` and `description` |
+| `DateTimePlugin` | `current_date`, `current_datetime`, `current_time`, `time_zone` — the date and time in the [user's time zone](#the-users-time-zone), `current_datetime` as a UTC instant |
+| `TodoPlugin` | `todos`, `todo_list_md` |
 
 Use `snake_case` keys, prefer simple types (strings, numbers, lists, maps), and
 put `null` for absent values so `{% if x %}` blocks behave intuitively.
@@ -121,8 +116,13 @@ mindconnect:
       user-dir: /srv/mindconnect/users/{user}
 ```
 
-The user id fills the placeholder and may name one directory only: an id
-carrying a separator or `..` is refused rather than allowed to climb out.
+The user id fills the placeholder the same way it does in
+`mindconnect.users.home`, so both can point at the same directory: an id of
+letters, digits, `.`, `-` and `_` that does not start with a dot is used as it
+is; any other id is reduced to those characters and gets `+` and a short hash
+of the id appended (`alice@example.com` → `alice_example.com+…`). An id can
+therefore never climb out of its directory or land in another user's. A
+leading `~` stands for the service account's home.
 `off` as the value drops the user scope, leaving only the project's file.
 
 ## Adding your own variable
@@ -130,30 +130,33 @@ carrying a separator or `..` is refused rather than allowed to climb out.
 Contribute a provider and your variable is available to every agent's prompt:
 
 ```java
-@Component
-public class GreetingProvider implements PromptContextProvider {
+public final class GreetingPlugin implements Plugin {
     @Override
-    public void contribute(Map<String, Object> ctx, AgentDefinition def,
-                           AgentSession session, AuthenticationInfo auth) {
-        ctx.put("greeting", "Welcome back");
+    public String name() {
+        return "greeting";
+    }
+
+    @Override
+    public void install(PluginRegistry registry) {
+        registry.contribute(PromptVariableProvider.class,
+                (agent, session) -> Map.of("greeting", "Welcome back"));
     }
 }
 ```
+
+Hand the plugin to the builder, or define it as a bean in a Spring Boot
+application.
 
 ```text
 {{ greeting }}, {{ agent_name }}.
 ```
 
-Expensive providers (database or file-system reads) can return a higher
-`priority()` so they only do work when the prompt actually references their
-variable.
-
 ## Ad-hoc variables
 
-Some call sites inject extra variables for a single render — for example a
-response-reviewer sub-agent receives the user's message and the agent's draft
-answer. These are passed as an `extraVars` map to `render(...)` and override any
-value a provider produced for the same key.
+Some call sites add variables for a single render — a response reviewer's
+prompt receives the user's message, the agent's draft answer and the messages
+before it as `user_message`, `agent_response` and `last_messages`. They
+override any value a provider produced for the same key.
 
 ## The user's time zone
 
@@ -174,12 +177,14 @@ Where the zone comes from:
 3. else `mindconnect.time-zone` (`MC_TIME_ZONE`), the installation's default;
 4. else the JVM's zone.
 
-It is a `TimeZones` port in `mc-agent-tool-spi` — `ZoneId zoneOf(UserId)` —
+It is a `UserTimeZone` port in `mc-agent-tool-api` — `ZoneId zoneOf(UserId)` —
 which the Admin UI and the agent server fill from the user records. An
-embedding sets one with `AgentRuntimeBuilder.timeZones(TimeZones.fixed(zone))`;
-without one, the JVM's zone applies, as before. A tool reaches it with
-`TimeZones.of(env)` in `bind` and asks it per call with the scope's user — see
-[Creating a tool](./creating-a-tool.md).
+embedding provides a `UserTimeZone` (and, for a test, a `Clock`) to the registry, which
+`DateTimePlugin` takes in place of its defaults; without one, the JVM's zone applies.
+The section's last sentence, that the time of day is `get_current_datetime`'s to tell, is written
+only for an agent that has that tool. A tool reaches it with
+`UserTimeZone.of(env)` in `bind` and asks it per call with the scope's user — see
+[Tools](./tools.md).
 
-The section changes every minute, which is why it comes last: everything
-before it stays the same from one round to the next.
+The section changes once a day and comes last: everything before it stays
+the same from one round to the next.

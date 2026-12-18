@@ -1,10 +1,10 @@
 {
-  "@class" : "ai.mindconnect.workflow.domain.WorkflowData",
+  "type" : "workflow",
   "name" : "wf_hello",
   "assignResultToVar" : null,
   "resultFrom" : "greeting",
   "steps" : [ {
-    "@class" : "ai.mindconnect.workflow.domain.AssignVariablesData",
+    "type" : "assignvariables",
     "name" : "assign",
     "assignResultToVar" : "greeting",
     "variableAssignments" : [ {
@@ -15,6 +15,5 @@
   "uid" : null,
   "params" : [ "name" ],
   "subWorkflows" : [ ],
-  "workflowType" : null,
-  "type" : "workflow"
+  "workflowType" : null
 }

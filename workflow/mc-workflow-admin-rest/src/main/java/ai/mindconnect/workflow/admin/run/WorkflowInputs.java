@@ -1,5 +1,6 @@
 package ai.mindconnect.workflow.admin.run;
 
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.schema.Schema;
 import ai.mindconnect.workflow.admin.ui.ParamCoercion;
 import ai.mindconnect.workflow.domain.WorkflowData;
@@ -10,30 +11,27 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A workflow's inputs as a caller outside the admin screen hands them over —
- * the scheduler, a quick action in the mail composer — made ready for the
- * engine, which takes its params as they come: no defaults, no check.
- *
- * <p>Each value its param types is coerced ({@link ParamCoercion}); a param
- * left out gets its declared default; and a required param that is still
- * missing is named before the run starts, rather than failing somewhere in
- * the middle of it.
+ * Makes a caller's inputs ready for the engine, which takes params as they come:
+ * values are coerced ({@link ParamCoercion}), missing ones get their default, and a
+ * still-missing required param is named before the run starts, not mid-run.
  */
 public final class WorkflowInputs {
 
-    private WorkflowInputs() {}
+    private final ParamCoercion coercion;
+
+    /** @param json the host's mapper factory, which an array or object param is read with */
+    public WorkflowInputs(JsonMapperFactory json) {
+        this.coercion = new ParamCoercion(json);
+    }
 
     /**
-     * @param workflow     the workflow to be run
      * @param submitted    what the caller has; may be null
-     * @param declaredOnly keep only the params the workflow declares — for a
-     *                     caller that offers a fixed set of values (the mail's
-     *                     text, subject, recipients) to every workflow alike
-     * @return the params to run with
+     * @param declaredOnly keep only the params the workflow declares, for a caller
+     *                     that offers the same fixed set of values to every workflow
      * @throws IllegalArgumentException naming the required params that have no value
      */
-    public static Map<String, Object> prepare(WorkflowData workflow, Map<String, Object> submitted,
-                                              boolean declaredOnly) {
+    public Map<String, Object> prepare(WorkflowData workflow, Map<String, Object> submitted,
+                                       boolean declaredOnly) {
         Schema params = workflow.getParams();
         Map<String, Schema> declared = params == null || params.getProperties() == null
                 ? Map.of() : params.getProperties();
@@ -43,7 +41,7 @@ public final class WorkflowInputs {
                 if (value != null && (!declaredOnly || declared.containsKey(name))) in.put(name, value);
             });
         }
-        Map<String, Object> out = ParamCoercion.coerce(params, in);
+        Map<String, Object> out = coercion.coerce(params, in);
         declared.forEach((name, schema) -> {
             if (!out.containsKey(name) && schema != null && schema.getDefaultValue() != null) {
                 out.put(name, schema.getDefaultValue());

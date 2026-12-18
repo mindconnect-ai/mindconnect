@@ -50,16 +50,16 @@ public class ClusterDashboardRenderer {
     private final JdbcTaskStore store;
     private final JdbcChannelStore<TaskEvent> channelStore;
     private final ChannelRegistry registry;
-    private final WorkerProcessManager workers;
+    private final WorkerProcessManager workerProcessManager;
     private final ClusterProperties cluster;
 
     public ClusterDashboardRenderer(JdbcTaskStore store, JdbcChannelStore<TaskEvent> channelStore,
-                                    ChannelRegistry registry, WorkerProcessManager workers,
+                                    ChannelRegistry registry, WorkerProcessManager workerProcessManager,
                                     ClusterProperties cluster) {
         this.store = store;
         this.channelStore = channelStore;
         this.registry = registry;
-        this.workers = workers;
+        this.workerProcessManager = workerProcessManager;
         this.cluster = cluster;
     }
 
@@ -168,7 +168,7 @@ public class ClusterDashboardRenderer {
         // The record itself says who runs it — nodeId is stamped at claim time.
         List<TaskRecord> running = store.byStatus(TaskStatus.RUNNING, MAX_ROWS);
 
-        for (WorkerProcessManager.ManagedWorker worker : workers.list()) {
+        for (WorkerProcessManager.ManagedWorker worker : workerProcessManager.list()) {
             String nodeId = "worker:" + worker.port();
             long runningHere = running.stream()
                     .filter(task -> nodeId.equals(task.nodeId())).count();

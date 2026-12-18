@@ -27,7 +27,7 @@
     const renderer = installDefaultHandlers(new SuiRenderer().attach(host));
     // Teach the renderer to draw UiDiagram nodes (the "Diagram" tab). The
     // <sui-diagram> element it produces handles pan/zoom/drag itself and emits
-    // events; for now we wire only the one we need — click-to-open.
+    // events; we wire only the one we need — click-to-open.
     installDiagram(renderer);
 
     const bus = new SuiEventBus(renderer, host);

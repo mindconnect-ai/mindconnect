@@ -79,6 +79,11 @@ Importing has two modes:
   rest. The default; it cannot destroy anything.
 - **Import and overwrite** replaces entities of the same name, keeping their
   local ids — so the agents, aliases and sessions pointing at them keep working.
+  It replaces what was asked for — the entry, or a package's included
+  members — and nothing else: what such an entry requires is installed when
+  it is missing and left as it is when it is here, so an LLM config several
+  agents share is not reset because one of them was. To reset it, overwrite
+  it from its own row.
 
 Nothing is rolled back if one member of a package fails: the others are
 installed, and the report says line by line what happened.
@@ -221,6 +226,26 @@ request time, so the store that holds the registry can never hold a secret.
 export ACME_REGISTRY_TOKEN=ghp_…
 ```
 
+A namespace admin writes the registry; which variables it may name is the
+operator's: list them in `mindconnect.registry.token-env-vars`. Saving a registry
+whose token variable is not listed is refused with a message naming that
+setting — otherwise a registry could hand any variable of the process, an LLM
+key among them, to whatever host it is read from.
+
+```bash
+export MINDCONNECT_REGISTRY_TOKEN_ENV_VARS=ACME_REGISTRY_TOKEN
+```
+
+A registry saved before the list existed keeps reading the variable it names,
+with a warning in the log, until you list it.
+
+The hosts are the operator's too: a registry is read over https only, from a
+host in `mindconnect.registry.allowed-hosts` — by default
+`raw.githubusercontent.com`. Redirects are followed by hand and each one is
+checked against the same list, so a redirect cannot carry the token anywhere
+else. A GitHub Enterprise raw host has to be listed before a registry can name
+it.
+
 ## Configuration
 
 | Property | Default | What it does |
@@ -229,12 +254,14 @@ export ACME_REGISTRY_TOKEN=ghp_…
 | `mindconnect.registry.default-source` | — | `owner/repo[@ref][:index-path]`, added on first start when no registry is configured yet |
 | `mindconnect.registry.cache-ttl` | `PT10M` | how long a fetched index or file is reused; the screen's *Refresh* drops it |
 | `mindconnect.registry.timeout` | `PT20S` | per-request HTTP timeout |
+| `mindconnect.registry.allowed-hosts` | `raw.githubusercontent.com` | hosts a registry may be read from, comma-separated; https only |
+| `mindconnect.registry.token-env-vars` | — | environment variables a registry may name as its token, comma-separated; none when unset |
 
 Registries are stored per namespace under
 `<data-base-dir>/<namespace>/system/registries/<id>.json`. With
-`mindconnect.persistence=postgres` they are rows of `mc_registry_source`, keyed
+`mindconnect.persistence.kind=postgres` they are rows of `mc_registry_source`, keyed
 by `(namespace, id)` (`mc-agent-registry-pg`, brought in by
-`mc-agent-starter-postgres`). A namespace that has no row yet imports its
+`mc-agent-starter-registry`). A namespace that has no row yet imports its
 `system/registries/*.json` once, on first use; the files are left in place.
 
 ### Shipping a registry with an application
@@ -279,11 +306,14 @@ The import screen says this above the buttons, once, before the click.
 
 | Module | Purpose |
 |--------|---------|
-| `mc-agent-registry-core` | What a registry is: domain, the three ports, the import service that walks packages and dependencies |
-| `mc-agent-registry` | The GitHub client, the file-backed store of registries, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-api` | What a registry is: domain, `RegistryService` and the three outbound ports |
+| `mc-agent-registry` | The import service that walks packages and dependencies, the installers for LLM configs, agents and skills |
+| `mc-agent-registry-github` | The GitHub client: raw files over HTTPS, optional token |
+| `mc-agent-registry-file` / `mc-agent-registry-pg` | The store of configured registries on files / on Postgres |
+| `mc-agent-registry-initialdata` | The registries an installation starts with, from `initial-data/registries/` |
 | `mc-agent-registry-admin-ui-rest` | The `/registry` screen |
 
 Installers are contributed by the module that owns the entity, so an installation
 that has no workflow engine simply has no workflow installer — its registry then
 lists workflows it cannot import, and says so, instead of dragging the engine in
-as a dependency. The workflow installer lives in `mc-agent-tools-workflow`.
+as a dependency. The workflow installer is `mc-agent-registry-workflow`, a module of its own.

@@ -1,0 +1,1 @@
+{"id":"team-a","displayName":"Team A","createdBy":"david@example.com","createdAt":"2026-01-02T03:04:05Z","admins":["david@example.com"],"users":["anna@example.com"],"environment":{"API_KEY":"enc:abc123"},"brand":"brand-x"}

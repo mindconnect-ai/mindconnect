@@ -1,7 +1,6 @@
 # Standalone workflow admin — SPA mode, no SSR, no auth.
 #
-# Runs on 9093 (editor-app holds 9092, shop-demo 9091, agent admin 9090).
-# Workflows are stored as JSON files under the directory below.
+# Runs on 9093 (agent admin 9090).
 
 server:
   port: 9093
@@ -18,8 +17,11 @@ spring:
 
 mindconnect:
   # "file" (default, under data.base-dir/<namespace>/workflows) or "postgres" — tables created on start
-  persistence: ${MC_PERSISTENCE:file}
-  postgres:
-    url: ${MC_POSTGRES_URL:jdbc:postgresql://localhost:5432/mindconnect}
-    username: ${MC_POSTGRES_USER:}
-    password: ${MC_POSTGRES_PASSWORD:}
+  persistence:
+    # MC_PERSISTENCE, or the former key mindconnect.persistence, still set it.
+    kind: ${MC_PERSISTENCE:${mindconnect.persistence:file}}
+  # MC_POSTGRES_*, or the former keys mindconnect.postgres.*, still set it.
+  datasource:
+    url: ${MC_POSTGRES_URL:${mindconnect.postgres.url:jdbc:postgresql://localhost:5432/mindconnect}}
+    username: ${MC_POSTGRES_USER:${mindconnect.postgres.username:}}
+    password: ${MC_POSTGRES_PASSWORD:${mindconnect.postgres.password:}}

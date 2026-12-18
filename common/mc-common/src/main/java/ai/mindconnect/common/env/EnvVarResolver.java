@@ -1,8 +1,10 @@
 package ai.mindconnect.common.env;
 
+import ai.mindconnect.common.TestOnly;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -64,6 +66,15 @@ public interface EnvVarResolver {
     }
 
     /**
+     * This resolver answering only for {@code names}: every other variable is absent, by name
+     * and in {@link #asMap()}. What a server's chain ends in — the process environment as far
+     * as the operator allows the configs a namespace writes to read it.
+     */
+    default EnvVarResolver allowing(Set<String> names) {
+        return new AllowedEnvVarResolver(this, names);
+    }
+
+    /**
      * Expands all {@code ${…}} placeholders in {@code value} from this resolver.
      *
      * @throws IllegalStateException if a placeholder has no default and no source has the variable
@@ -77,7 +88,7 @@ public interface EnvVarResolver {
         m.reset();
         while (m.find()) {
             String varName = m.group(1);
-            String fallback = m.group(2); // null if no ':default' was given
+            String fallback = m.group(2);
             String envVal = get(varName).orElse(null);
             if (envVal == null && fallback == null) {
                 throw new IllegalStateException(
@@ -150,6 +161,7 @@ public interface EnvVarResolver {
     }
 
     /** {@code sources} in order; the first one that has the name answers. */
+    @TestOnly
     static EnvVarResolver chain(EnvVarResolver... sources) {
         return new ChainedEnvVarResolver(List.of(sources));
     }

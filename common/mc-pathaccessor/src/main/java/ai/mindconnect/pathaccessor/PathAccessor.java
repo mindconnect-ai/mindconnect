@@ -1,21 +1,10 @@
 package ai.mindconnect.pathaccessor;
 
 /**
- * Strategy for reading a dot-separated path from a root object.
- *
- * <p>Implementations are tried in registration order by {@code StringVariableReplacer}.
- * The first accessor whose {@link #supports} method returns {@code true} for the
- * root object is used to resolve the path.
- *
- * <p>Built-in implementations: {@link MapPathAccessor}, {@link BeanPathAccessor},
- * {@link RecordPathAccessor}.  Additional implementations can be added from other
- * modules and registered on the {@code StringVariableReplacer} instance.
+ * Reads a dot-separated path, with optional {@code [n]} indexes, from a root object.
  */
 public interface PathAccessor {
 
-    /**
-     * Returns {@code true} if this accessor knows how to traverse {@code root}.
-     */
     boolean supports(Object root);
 
     /**

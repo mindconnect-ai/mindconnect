@@ -13,15 +13,10 @@ import java.io.IOException;
 import java.util.Map;
 
 /**
- * Reads and writes {@link Schema} as canonical JSON Schema.
- *
- * <p>{@code Schema} is a Jackson-free type in {@code mc-schema}; all the Jackson
- * wiring lives here, and it delegates to the model's own {@link Schema#toMap()}
- * / {@link Schema#fromMap} bridge. The effect is that a stored workflow keeps
- * its parameters as ordinary JSON Schema — the same shape an LLM tool or MCP
- * uses — rather than as a dump of the Java object's fields. And because
- * {@code fromMap} accepts a bare list of names, workflow files written before
- * params were typed still load.
+ * Reads and writes {@link Schema} as canonical JSON Schema via the model's own
+ * {@link Schema#toMap()} / {@link Schema#fromMap} bridge, so a stored workflow
+ * keeps its parameters in the shape an LLM tool or MCP uses. {@code fromMap}
+ * also accepts a bare list of names.
  */
 public final class SchemaJackson {
 
@@ -45,8 +40,7 @@ public final class SchemaJackson {
     static final class Deserializer extends JsonDeserializer<Schema> {
         @Override
         public Schema deserialize(JsonParser p, DeserializationContext ctxt) throws IOException {
-            // Read the node as plain maps/lists, then let the model interpret it.
-            // A JSON object -> canonical schema; a JSON array of names -> legacy.
+            // A JSON object is a canonical schema; a JSON array is a list of names.
             Object raw = p.readValueAs(Object.class);
             return Schema.fromMap(raw);
         }

@@ -9,18 +9,16 @@ import ai.mindconnect.workflow.domain.StepData;
  */
 public interface StepContainerInstance<T extends StepData> extends StepInstance<T> {
 
-    /** Moves execution to the named step within this container. */
     void jumpTo(String stepName);
 
-    /** Returns the next {@link StepData} to execute, or null when finished. */
+    /** Null when finished. */
     StepData nextStep();
 
-    /** Executes the next step and returns its instance, or null when done. */
+    /** Null when done. */
     StepInstance<?> executeNextStep() throws HaltException, StepExecutionException;
 
-    /** Hook called before the first child step runs. */
     void prepareExecutionOfContainer();
 
-    /** Hook called after all child steps have run (or on halt/error). */
+    /** Also called on halt or error. */
     void finishUpExecutionOfContainer();
 }

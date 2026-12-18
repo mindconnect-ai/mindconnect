@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.time.ZoneId;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Memory does not grow forever: the maintenance loop forgets finished task
@@ -60,11 +62,11 @@ class RetentionTest {
     @Test
     void channelPurgeByAgeForgetsOldEventsEvenWhenTrafficStops() {
         Instant t0 = Instant.parse("2026-01-01T00:00:00Z");
-        var clock = new java.util.concurrent.atomic.AtomicReference<>(t0);
+        var clock = new AtomicReference<>(t0);
         var store = new InMemoryChannelStore<String>(new Clock() {
             @Override public Instant instant() { return clock.get(); }
             @Override public ZoneOffset getZone() { return ZoneOffset.UTC; }
-            @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+            @Override public Clock withZone(ZoneId zone) { return this; }
         });
         store.append("c", "old-1");
         store.append("c", "old-2");

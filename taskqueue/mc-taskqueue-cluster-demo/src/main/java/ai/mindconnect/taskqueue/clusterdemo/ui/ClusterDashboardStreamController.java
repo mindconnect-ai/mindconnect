@@ -46,17 +46,17 @@ public class ClusterDashboardStreamController {
         }
     }
 
-    private final ChannelRegistry channels;
+    private final ChannelRegistry channelRegistry;
     private final ClusterDashboardRenderer dashboard;
-    private final WorkerProcessManager workers;
+    private final WorkerProcessManager workerProcessManager;
     private final ObjectMapper objectMapper;
     private final List<Connection> connections = new CopyOnWriteArrayList<>();
 
-    public ClusterDashboardStreamController(ChannelRegistry channels, ClusterDashboardRenderer dashboard,
-                                            WorkerProcessManager workers, ObjectMapper objectMapper) {
-        this.channels = channels;
+    public ClusterDashboardStreamController(ChannelRegistry channelRegistry, ClusterDashboardRenderer dashboard,
+                                            WorkerProcessManager workerProcessManager, ObjectMapper objectMapper) {
+        this.channelRegistry = channelRegistry;
         this.dashboard = dashboard;
-        this.workers = workers;
+        this.workerProcessManager = workerProcessManager;
         this.objectMapper = objectMapper;
     }
 
@@ -64,7 +64,7 @@ public class ClusterDashboardStreamController {
     void watchWorkerLifecycle() {
         // Off the caller's thread: a process-exit callback must never wait on
         // a slow viewer's socket.
-        workers.onChange(() -> Thread.ofVirtual().start(() -> {
+        workerProcessManager.onChange(() -> Thread.ofVirtual().start(() -> {
             for (Connection connection : connections) {
                 sendPatch(connection, null);
             }
@@ -73,7 +73,7 @@ public class ClusterDashboardStreamController {
 
     @GetMapping(value = "/tasks/api/dashboard-stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public ResponseEntity<SseEmitter> stream(@RequestParam(name = "lastSeq", defaultValue = "0") long lastSeq) {
-        Channel<TaskEvent> channel = channels.channel(TaskChannelBridge.ALL_TASKS);
+        Channel<TaskEvent> channel = channelRegistry.channel(TaskChannelBridge.ALL_TASKS);
         Connection connection = new Connection(new SseEmitter(0L));
         SseEmitter emitter = connection.emitter();
 

@@ -18,7 +18,7 @@ public interface RetryPolicy {
      */
     Optional<Duration> retryIn(TaskRecord task, TaskFailure failure);
 
-    /** Fail on the first error — the default, and what the queue did before. */
+    /** Fail on the first error. */
     static RetryPolicy none() {
         return (task, failure) -> Optional.empty();
     }

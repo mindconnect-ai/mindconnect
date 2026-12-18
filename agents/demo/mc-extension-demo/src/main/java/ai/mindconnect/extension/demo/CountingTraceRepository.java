@@ -1,13 +1,12 @@
 package ai.mindconnect.extension.demo;
 
-import ai.mindconnect.agent.runtime.domain.LlmCallTrace;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTrace;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.runtime.domain.TraceId;
-import ai.mindconnect.agent.runtime.domain.view.LlmCallTraceHeader;
-import ai.mindconnect.message.domain.ChatTurnId;
-import ai.mindconnect.message.domain.ConversationId;
+import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
+import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 
-import ai.mindconnect.agent.runtime.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,7 +34,7 @@ final class CountingTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByTurn(ChatTurnId turn) {
+    public List<LlmCallTrace> findByTurn(TurnId turn) {
         return delegate.findByTurn(turn);
     }
 
@@ -45,17 +44,12 @@ final class CountingTraceRepository implements LlmCallTraceRepository {
     }
 
     @Override
-    public List<LlmCallTrace> findByConversation(ConversationId conversation) {
-        return delegate.findByConversation(conversation);
+    public List<? extends LlmCallTraceHeader> findHeadersBySession(SessionId session) {
+        return delegate.findHeadersBySession(session);
     }
 
     @Override
-    public List<? extends LlmCallTraceHeader> findHeadersByConversation(ConversationId conversation) {
-        return delegate.findHeadersByConversation(conversation);
-    }
-
-    @Override
-    public List<LlmCallTrace> findDescendants(ChatTurnId root) {
+    public List<LlmCallTrace> findDescendants(TurnId root) {
         return delegate.findDescendants(root);
     }
 

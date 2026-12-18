@@ -1,0 +1,130 @@
+package ai.mindconnect.agent.api.service.session;
+
+import java.util.List;
+import java.util.Optional;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.ConflictException;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.domain.ManagedMessage;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.domain.SessionTurnRequest;
+import ai.mindconnect.agent.session.domain.WorkingMemory;
+import ai.mindconnect.filestore.port.out.FileStore;
+
+/**
+ * The sessions of the REST API, one runtime call per endpoint for whoever is bound on the thread; the runtime checks
+ * access, and a session it does not show is refused as not found. Turns and events are streamed on the handles
+ * {@link #submit} and {@link #sessionStream} hand out.
+ */
+public class SessionApiService {
+
+    public record TurnToRun(ManagedSessionHandle session, SessionTurnRequest request) {}
+
+    private final ManagementRuntime runtime;
+    private final MessagePartService messagePartService;
+    private final SessionListingService listing;
+
+    public SessionApiService(ManagementRuntime runtime, FileStore fileStore) {
+        this.runtime = runtime;
+        this.messagePartService = new MessagePartService(fileStore);
+        this.listing = new SessionListingService(runtime);
+    }
+
+    public SessionSummary startSession(StartSessionRequest request) {
+        AgentId agentId = AgentId.of(request.agentId());
+        ManagedAgent agent = runtime.agentManagement().findAgentById(agentId)
+                .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentId.value()));
+        return SessionSummary.of(runtime.openSession(request.sessionSpec(agent, runtime.scope().user())));
+    }
+
+    public SessionSummary getSession(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().findSession(sessionId)
+                        .orElseThrow(RequestRefusedException::noSuchSession),
+                runtime.turnService().findUnfinishedTurn(sessionId));
+    }
+
+    public List<SessionSummary> getOwnSessions(AgentId agentId) {
+        return listing.ownSessions(agentId, runtime.scope().user());
+    }
+
+    public List<SessionSummary> getEveryUsersSessions(AgentId agentId) {
+        return listing.everyUsersSessions(agentId);
+    }
+
+    public UserId userOfPath(String pathUserId) {
+        UserId caller = runtime.scope().user();
+        if (caller != null && ("me".equals(pathUserId) || caller.value().equals(pathUserId))) {
+            return caller;
+        }
+        throw new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND, "No such user");
+    }
+
+    public TurnToRun submit(SessionId sessionId, SubmitTurnRequest request) {
+        ManagedSessionHandle session = open(sessionId);
+        return new TurnToRun(session, request.toTurnRequest(messagePartService::partOf));
+    }
+
+    public ManagedSessionHandle sessionStream(SessionId sessionId) {
+        return open(sessionId);
+    }
+
+    public boolean cancel(SessionId sessionId) {
+        return runtime.turnService().cancel(existing(sessionId)).isPresent();
+    }
+
+    public List<ManagedMessage> getMessages(SessionId sessionId) {
+        return runtime.sessionManagement().getMessages(existing(sessionId));
+    }
+
+    public void deleteSession(SessionId sessionId) {
+        runtime.sessionManagement().delete(existing(sessionId));
+    }
+
+    public SessionSummary rename(SessionId sessionId, String title) {
+        return SessionSummary.of(runtime.sessionManagement().rename(existing(sessionId), title), Optional.empty());
+    }
+
+    public SessionSummary useAgent(SessionId sessionId, AgentId agentId) {
+        return SessionSummary.of(runtime.sessionManagement().useAgent(existing(sessionId), agentId), Optional.empty());
+    }
+
+    public SessionSummary fork(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().fork(existing(sessionId)), Optional.empty());
+    }
+
+    public SessionSummary forkAsChild(SessionId sessionId) {
+        return SessionSummary.of(runtime.sessionManagement().forkAsChild(existing(sessionId)), Optional.empty());
+    }
+
+    public int deleteMessages(SessionId sessionId, int fromSequence, int toSequence) {
+        existing(sessionId);
+        if (fromSequence > toSequence) throw new IllegalArgumentException("fromSequence must be <= toSequence");
+        try {
+            return runtime.sessionManagement().deleteMessagesInRange(sessionId, fromSequence, toSequence);
+        } catch (IllegalStateException turnUnderWay) {
+            throw ConflictException.unfinishedTurn(turnUnderWay);
+        }
+    }
+
+    public WorkingMemory getWorkingMemory(SessionId sessionId) {
+        return runtime.sessionWorkspaceManagement().getWorkingMemory(existing(sessionId));
+    }
+
+    public int compressMemory(SessionId sessionId) {
+        return runtime.sessionWorkspaceManagement().compress(existing(sessionId));
+    }
+
+    private ManagedSessionHandle open(SessionId sessionId) {
+        return runtime.openExistingSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
+    }
+
+    private SessionId existing(SessionId sessionId) {
+        runtime.sessionManagement().findSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
+        return sessionId;
+    }
+}

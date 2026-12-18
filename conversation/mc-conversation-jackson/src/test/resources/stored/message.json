@@ -1,0 +1,1 @@
+{"id":"m-1","conversationId":"c-1","sequence":7,"from":"p-1","content":[{"kind":"text","text":"Look at these"},{"kind":"image","fileId":"file-1","name":"photo.png","mediaType":"image/png","sizeBytes":2048},{"kind":"file","fileId":"file-2","name":"report.pdf","mediaType":"application/pdf","sizeBytes":4096}],"sentAt":"2026-01-02T03:04:05Z","metadata":{"channel":"web"}}

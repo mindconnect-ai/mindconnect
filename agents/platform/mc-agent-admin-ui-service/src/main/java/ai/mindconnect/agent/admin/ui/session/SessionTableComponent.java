@@ -1,0 +1,94 @@
+package ai.mindconnect.agent.admin.ui.session;
+
+import ai.mindconnect.agent.ui.shared.ChatRoutes;
+import ai.mindconnect.agent.admin.ui.route.SessionUsageRoutes;
+import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
+import ai.mindconnect.agent.ui.shared.UiComponent;
+import ai.mindconnect.agent.AgentId;
+
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiTable;
+
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import ai.mindconnect.agent.SessionId;
+
+/** Agent detail page, Sessions tab: the agent's chat sessions as a table, read at render time. */
+public final class SessionTableComponent implements UiComponent {
+
+    private static final DateTimeFormatter DT_FMT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+
+    private final AgentId agent;
+    private final String userId;
+    private final SessionManagement sessionManagement;
+    private final SessionId selectedSessionId;
+
+    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessionManagement) {
+        this(agent, userId, sessionManagement, null);
+    }
+
+    public SessionTableComponent(AgentId agent, String userId, SessionManagement sessionManagement,
+                                  SessionId selectedSessionId) {
+        this.agent = agent;
+        this.userId = userId;
+        this.sessionManagement = sessionManagement;
+        this.selectedSessionId = selectedSessionId;
+    }
+
+    @Override
+    public String id() {
+        return "session-table-" + agent.value();
+    }
+
+    @Override
+    public UiTable render() {
+        List<ManagedSession> ofAgent = sessionManagement.getSessions(UserId.of(userId), agent);
+
+        var table = UiTable.of(id(), "Sessions").stackOnMobile(true)
+                .action(UiAction.primary("new-session", "New Session").icon("add")
+                        .onClick(ChatRoutes.startSession(agent.value())))
+                .action(UiAction.secondary("sessions-usage", "Usage of all sessions").icon("coins")
+                        .onClick(SessionUsageRoutes.agentUsage(agent.value())))
+                .column(UiTable.Column.text("title", "Title").asSortable())
+                .column(UiTable.Column.text("status", "Status"))
+                .column(UiTable.Column.text("userId", "User"))
+                .column(UiTable.Column.date("startedAt", "Started").asSortable())
+                .rowAction(UiAction.secondary("open", "Open").icon("show")
+                        .onClick(ChatRoutes.getSessionRow()))
+                .rowAction(UiAction.secondary("usage", "Usage").icon("coins")
+                        .onClick(SessionUsageRoutes.sessionUsageRow(true)))
+                .rowAction(UiAction.danger("delete", "Delete").icon("delete")
+                        .confirm("Delete this session?")
+                        .onClick(AgentRoutes.deleteSessionRow(agent.value())));
+
+        for (ManagedSession session : ofAgent) {
+            table.row(Map.of(
+                "id",        session.id().value(),
+                "title",     session.title().orElse("(untitled)"),
+                "status",    statusColumnText(session.status()),
+                "userId",    session.userId() != null ? session.userId().value() : "",
+                "startedAt", session.createdAt() != null ? DT_FMT.format(session.createdAt()) : ""
+            ));
+        }
+        if (selectedSessionId != null) table.selectedRow(selectedSessionId.value());
+        return table;
+    }
+
+    static String statusColumnText(SessionStatus status) {
+        if (status == null) {
+            return "";
+        }
+        return switch (status) {
+            case NEEDS_APPROVAL -> "Needs approval";
+            case NEEDS_INPUT -> "Needs input";
+            case IDLE, BUSY -> status.name();
+        };
+    }
+}

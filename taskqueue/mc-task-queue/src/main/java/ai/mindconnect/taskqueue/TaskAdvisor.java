@@ -1,8 +1,8 @@
 package ai.mindconnect.taskqueue;
 
 /**
- * Policy hook: intervenes in queue behavior, synchronously and in-band —
- * the queue's sibling of the runtime's {@code ToolAdvisor}. Two seams:
+ * Policy hook: intervenes in queue behavior, synchronously and in-band.
+ * Two seams:
  *
  * <ul>
  *   <li>{@link #beforeSubmit} — validate, enrich or reject a submission
@@ -10,7 +10,7 @@ package ai.mindconnect.taskqueue;
  *       submit; the caller sees the exception.</li>
  *   <li>{@link #aroundExecute} — wraps every worker execution as a chain:
  *       timing, MDC, retries (call {@code chain.proceed} again), resource
- *       semaphores (the K11 LLM-call limit lives here), or short-circuiting
+ *       semaphores, or short-circuiting
  *       without running the worker at all.</li>
  * </ul>
  *

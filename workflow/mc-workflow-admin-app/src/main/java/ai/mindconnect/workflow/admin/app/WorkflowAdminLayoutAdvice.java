@@ -13,12 +13,9 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 /**
- * Wraps every full {@link UiPage} returned by the embeddable workflow-admin
- * controller with the app's {@link WorkflowAdminLayout} (header + nav + user).
- *
- * <p>Doing it here keeps the rest module chrome-free: it returns bare pages,
- * the app decorates them in one place. Skips {@code UiPatch} responses, dialog
- * pages (modals must not carry a header), and already-wrapped pages.
+ * Wraps every full {@link UiPage} of the workflow-admin controller with the
+ * app's {@link WorkflowAdminLayout}, so the rest module stays chrome-free.
+ * Skips patches, dialog pages (modals carry no header) and wrapped pages.
  */
 @ControllerAdvice(basePackages = "ai.mindconnect.workflow.admin")
 public class WorkflowAdminLayoutAdvice implements ResponseBodyAdvice<Object> {

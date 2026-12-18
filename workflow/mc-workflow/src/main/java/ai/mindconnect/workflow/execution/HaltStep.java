@@ -9,7 +9,6 @@ public class HaltStep extends BaseStepInstance<HaltData> {
     public void execute() throws HaltException {
         HaltData cfg = getConfig();
 
-        // If a condition is specified, only halt when it evaluates to true
         if (cfg.getCondition() != null && !cfg.getCondition().isBlank()) {
             boolean shouldHalt = Boolean.TRUE.equals(resolveExpression(cfg.getCondition()));
             if (!shouldHalt) {

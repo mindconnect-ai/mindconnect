@@ -19,13 +19,18 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class PurgeTerminalTest {
 
-    private InMemoryTaskStore store;
+    private TaskStore store;
     private LocalTaskQueue queue;
 
     @BeforeEach
     void setUp() {
-        store = new InMemoryTaskStore();
+        store = newStore();
         queue = new LocalTaskQueue(store);
+    }
+
+    /** A new, empty store; the stores of other modules extend this class and answer with their own. */
+    TaskStore newStore() {
+        return new InMemoryTaskStore();
     }
 
     @AfterEach

@@ -1,0 +1,10 @@
+{
+  "properties": [
+    {
+      "name": "mindconnect.llm.scripted.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Offers the LLM provider 'scripted', which answers from a script in the user message and asks no model. For tests of a running server only.",
+      "defaultValue": false
+    }
+  ]
+}

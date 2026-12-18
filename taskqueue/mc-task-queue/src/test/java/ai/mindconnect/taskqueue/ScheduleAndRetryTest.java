@@ -17,6 +17,8 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.BooleanSupplier;
 
 /**
  * Delay, fixed point in time, and retry — all three ride on one field,
@@ -28,7 +30,7 @@ class ScheduleAndRetryTest {
     private static final class TestClock extends Clock {
         private volatile Instant now = Instant.parse("2026-01-01T12:00:00Z");
         @Override public ZoneId getZone() { return ZoneOffset.UTC; }
-        @Override public Clock withZone(java.time.ZoneId zone) { return this; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
         @Override public Instant instant() { return now; }
         void advance(Duration by) { now = now.plus(by); }
     }
@@ -72,7 +74,7 @@ class ScheduleAndRetryTest {
 
     @Test
     void aDueTaskDoesNotOvertakeAnUndueOneOfHigherPriority() {
-        List<String> order = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> order = new CopyOnWriteArrayList<>();
         queue.register("job", ctx -> {
             order.add((String) ctx.task().payload().get("name"));
             return TaskOutcome.done(null);
@@ -189,7 +191,7 @@ class ScheduleAndRetryTest {
                 .isPresent());
     }
 
-    private void waitFor(java.util.function.BooleanSupplier condition) {
+    private void waitFor(BooleanSupplier condition) {
         long deadline = System.currentTimeMillis() + 5_000;
         while (System.currentTimeMillis() < deadline) {
             if (condition.getAsBoolean()) return;

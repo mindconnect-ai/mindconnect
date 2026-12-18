@@ -1,0 +1,11 @@
+# Plural names for one thing that stay, since renaming them changes an API: the rules of McArchRules
+# are named after what they assert and are referred to by the areas' arch tests; Schema.items is the
+# JSON Schema keyword and a Lombok property. Read by PluralNameTest; the list may only shrink —
+# remove a line when its variable is gone or renamed.
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule fewMethods
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule jdbcOnlyInDatabasePackages
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule layers
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule narrowConstructors
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule narrowMethods
+common/mc-arch-rules/src/main/java/ai/mindconnect/arch/McArchRules.java: field ArchRule noPackageCycles
+common/mc-schema/src/main/java/ai/mindconnect/schema/Schema.java: field Schema items

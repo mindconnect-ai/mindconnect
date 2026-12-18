@@ -1,0 +1,42 @@
+@startuml
+component "mc-agent-session"
+component "mc-agent-session-api"
+component "mc-agent-session-builder"
+component "mc-agent-plugins-standard"
+component "mc-agent-session-file"
+component "mc-agent-session-pg"
+component "mc-agent-plugin-filestore"
+component "mc-agent-plugin-jtokkit"
+component "mc-agent-plugin-llm"
+component "mc-agent-session-taskqueue"
+component "mc-agent-plugin-toolregistry"
+
+"mc-agent-session" ..> "mc-agent-session-api"
+"mc-agent-session-file" ..> "mc-agent-session"
+"mc-agent-session-builder" ..> "mc-agent-session-taskqueue"
+"mc-agent-session-builder" ..> "mc-agent-session"
+"mc-agent-session-builder" ..> "mc-agent-plugin-llm"
+"mc-agent-session-builder" ..> "mc-agent-plugins-standard"
+"mc-agent-plugins-standard" ..> "mc-agent-session-api"
+"mc-agent-session-pg" ..> "mc-agent-session"
+"mc-agent-plugin-filestore" ..> "mc-agent-session-api"
+"mc-agent-plugin-jtokkit" ..> "mc-agent-session-api"
+"mc-agent-plugin-llm" ..> "mc-agent-session-api"
+"mc-agent-session-taskqueue" ..> "mc-agent-session-api"
+"mc-agent-session-taskqueue" ..> "mc-agent-session"
+"mc-agent-plugin-toolregistry" ..> "mc-agent-session-api"
+' @layout:begin
+' "mc-agent-session" x=1520 y=240
+' "mc-agent-session-file" x=741 y=470
+' "mc-agent-session-api" x=1080 y=375
+' "mc-agent-session-builder" x=900 y=-60
+' "mc-agent-plugins-standard" x=900 y=105
+' "mc-agent-session-pg" x=440 y=380
+' "mc-agent-plugin-filestore" x=770 y=375
+' "mc-agent-plugin-jtokkit" x=1403 y=375
+' "mc-agent-plugin-llm" x=1070 y=470
+' "mc-agent-session-taskqueue" x=1496 y=105
+' "mc-agent-plugin-toolregistry" x=1233 y=105
+' viewport x=1235 y=226 zoom=0.93
+' @layout:end
+@enduml

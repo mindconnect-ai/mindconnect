@@ -1,0 +1,2 @@
+- **chat-ui:** An approval card is drawn the moment the tool asks, also while a sub-agent beside it still runs, and stays when an answer was not taken.
+- **chat-ui:** A cancelled tool call shows the same duration and the "turn was cancelled" note live and after a reload.

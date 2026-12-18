@@ -1,0 +1,116 @@
+package ai.mindconnect.agent.admin.ui.agent;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.admin.ui.route.AgentToolPickerRoutes;
+import ai.mindconnect.agent.management.agent.AgentEditingService;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.tool.domain.ToolBindingId;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
+import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.agent.ui.shared.FormBody;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent;
+import ai.mindconnect.agent.ui.shared.ToolPickerComponent.ToolState;
+import ai.mindconnect.ui.endpoint.UiEndpoint;
+import ai.mindconnect.ui.endpoint.UiGet;
+import ai.mindconnect.ui.endpoint.UiPost;
+import ai.mindconnect.ui.endpoint.UiQuery;
+import ai.mindconnect.ui.endpoint.UiValue;
+import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiPatch;
+
+/**
+ * Agent screens, Tools tab: the "Choose tools" picker over an agent, each click saving at once and
+ * redrawing picker and tool table.
+ */
+@UiEndpoint(name = "AgentToolPicker", value = "/admin/agents/{id}/tools/picker",
+        routes = "ai.mindconnect.agent.admin.ui.route")
+public class AgentToolPickerUiService {
+
+    private static final String DIALOG_ID = "tool-picker-dialog";
+
+    private final ToolRegistry toolRegistry;
+    private final AgentFormReader form;
+    private final AgentDetailLoader detail;
+    private final AgentEditingService agentEditingService;
+    private final ConnectionChipComponent connectionChipComponent;
+
+    public AgentToolPickerUiService(AgentEditingService agentEditingService, ToolRegistry toolRegistry, ObjectMapper objectMapper,
+                                    AgentDetailLoader detail, ChatConnectionSource chatConnectionSource) {
+        this.toolRegistry = toolRegistry;
+        this.form = new AgentFormReader(objectMapper);
+        this.detail = detail;
+        this.agentEditingService = agentEditingService;
+        this.connectionChipComponent = new ConnectionChipComponent(toolRegistry, chatConnectionSource);
+    }
+
+    @UiGet
+    public UiPatch toolPickerDialog(String id, @UiValue UserId user) {
+        return DialogPatch.open(DIALOG_ID, "Tools", picker(agent(id), user));
+    }
+
+    @UiPost
+    public UiPatch setTool(String id, @UiQuery(required = true) String tool, @UiQuery(required = true) ToolState state,
+                           @UiValue UserId user) {
+        return set(id, List.of(tool), state, user);
+    }
+
+    @UiPost("/group")
+    public UiPatch setToolGroup(String id, @UiQuery(required = true) String group,
+                                @UiQuery(required = true) ToolState state, @UiValue UserId user) {
+        return set(id, offeredByGroup().getOrDefault(group, Set.of()), state, user);
+    }
+
+    private UiPatch set(String idValue, Collection<String> names, ToolState state, UserId user) {
+        ManagedAgent updated = agentEditingService.updateTools(agent(idValue).id(), tools -> {
+            List<ToolBinding> next = new ArrayList<>(tools);
+            names.forEach(name -> set(next, name, state));
+            return next;
+        });
+        return detail.of(updated, user).refreshTools()
+                .patch(UiPatch.Operation.replace(ToolPickerComponent.BODY_ID, picker(updated, user)));
+    }
+
+    private void set(List<ToolBinding> tools, String name, ToolState state) {
+        if (state == ToolState.OFF) {
+            tools.removeIf(t -> t.name().equals(name));
+            return;
+        }
+        boolean deferred = state == ToolState.SEARCH;
+        if (tools.stream().noneMatch(t -> t.name().equals(name))) {
+            tools.add(form.newTool(ToolBindingId.random(),
+                    new FormBody(Map.of("builtinName", name, "deferred", deferred))));
+            return;
+        }
+        tools.replaceAll(t -> t.name().equals(name) ? new ToolBinding(name, deferred, t.metadata()) : t);
+    }
+
+    private UiNode picker(ManagedAgent agent, UserId user) {
+        var byGroup = offeredByGroup();
+        String agentId = agent.id().value();
+        return ToolPickerComponent.node(byGroup, ToolPickerComponent.states(agent),
+                ToolPickerComponent.subgroups(toolRegistry, byGroup),
+                (tool, state) -> AgentToolPickerRoutes.setTool(agentId, tool, state),
+                (group, state) -> AgentToolPickerRoutes.setToolGroup(agentId, group, state),
+                connectionChipComponent.forPicker(user, byGroup));
+    }
+
+    private Map<String, Set<String>> offeredByGroup() {
+        return ToolPickerComponent.offeredByGroup(toolRegistry, detail.derivedTools());
+    }
+
+    private ManagedAgent agent(String idValue) {
+        return agentEditingService.getAgent(AgentId.of(idValue));
+    }
+}

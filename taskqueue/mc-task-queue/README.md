@@ -3,8 +3,8 @@
 Task queue ports with a local virtual-thread implementation — deliberately
 agent-agnostic, which is why it lives in its own `taskqueue/` tree rather than
 under `agents/`: agent turns today, workflow runs and ingestion jobs tomorrow,
-a remote queue and a dispatcher UI as siblings. Concepts: [11-task-queue](../../agents/doc/architecture/concepts/11-task-queue.md),
-[12-streams-and-tasks](../../agents/doc/architecture/concepts/12-streams-and-tasks.md).
+a remote queue and a dispatcher UI as siblings. The decisions behind the
+design are recorded in [doc/decisions](../../doc/decisions/).
 
 Ships TWO independent packages in one jar (often used together, never
 coupled — neither imports the other, so a later split is a `git mv`):
@@ -33,7 +33,7 @@ coupled — neither imports the other, so a later split is a `git mv`):
   (materialized/evicted — ops metrics and leak visibility). There is NO
   publish-side advisor: mutating events in flight would fork the truth
   against the store replay (same seq, two contents) and break the reconnect
-  bridge. Policy belongs at the producer (`TaskAdvisor`/`ToolAdvisor`) or
+  bridge. Policy belongs at the producer (`TaskAdvisor`) or
   the transport edge.
 
   Transports (SSE, WebSocket, the cluster event-bus bridge) are thin
@@ -93,10 +93,9 @@ by hand:
 
 ```java
 queue.register("parent", ctx -> {
-    if (ctx.state().isEmpty()) {
+    if (!ctx.isResumed()) {
         ctx.submitChild("child", Map.of("name", "a"));
         ctx.submitChild("child", Map.of("name", "b"));
-        ctx.updateState(Map.of("phase", "await"));
         return TaskOutcome.suspendUntilChildren();           // no ids to collect
     }
     return TaskOutcome.done(join(ctx.children()));          // results from the tree
@@ -248,10 +247,10 @@ bounded per-subscriber queue that keeps a hanging viewer from ever slowing
 the queue.
 
 ```java
-var channels = new ChannelRegistry<TaskEvent>();
+var channels = new ChannelRegistry();
 queue.addListener(TaskChannelBridge.global(channels));          // or .routed(channels, TaskRecord::type)
 
-channels.channel(TaskChannelBridge.ALL_TASKS)
+channels.<TaskEvent>channel(TaskChannelBridge.ALL_TASKS)
         .subscribe(0, e -> render(e.value().type(), e.value().task()));
 ```
 
@@ -285,8 +284,7 @@ a listener, so those few places log directly at WARN.
 |---|---|
 | `TaskQueue` | submit · get · cancel (cascading) · await · register |
 | `SharedStateStore` | putIfAbsent (the atomic claim) · put · get · all · clear — the map several tasks working on one thing agree on |
-| `SharedLockStore` | acquire · renew · release · heldUntil — mutual exclusion across nodes, leased so a dead holder lets go |
 | `TaskStore` | save · find · byStatus · claimNext · requestCancel · suspend · **finish** (terminal write + wake, one atomic step) · notify · drainNotifications · retry · nextDueAt · updateState · byParent · sweepRunning · purgeTerminal |
 | `TaskChannelBridge` | listener → channel: the live task view (`TaskEvent`) |
 | `TaskWorker` / `TaskContext` | `execute(ctx)` → `TaskOutcome` (done / suspendUntil); `ctx.cancelRequested()`, `ctx.state()`, `ctx.updateState()` |
-| `TaskRecord` | id · type · status (incl. SUSPENDED) · payload · priority · parentTaskId · attempt · waitingFor · state · result/error · timestamps |
+| `TaskRecord` | id · type · status (incl. SUSPENDED) · payload · priority · parentTaskId · attempt · waitingFor · state · result/failure · timestamps |

@@ -1,0 +1,1 @@
+- **agents:** **The CLI no longer hangs on a message typed while a question is open:** it asks the question again first, and `/cancel` ends the turn that waits. An approval shows the arguments the tool runs with, the binding's fixed ones in, and a command the runtime refuses says why instead of ending the CLI.

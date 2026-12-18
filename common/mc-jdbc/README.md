@@ -28,8 +28,8 @@ Sql sql = Sql.of(dataSource, new Json(objectMapper));
 
 DocumentTable<LlmConfig> configs = DocumentTable.of(LlmConfig.class)
         .table("mc_llm_config")
-        .id("id", "UUID", LlmConfig::getId)
-        .requiredColumn("name", "TEXT", LlmConfig::getName)
+        .id("id", "UUID", LlmConfig::id)
+        .requiredColumn("name", "TEXT", LlmConfig::name)
         .uniqueIndex("name")
         .build(sql);
 

@@ -31,6 +31,10 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc</artifactId>
         </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jdbc-plugin</artifactId>
+        </dependency>
         <!-- The auto-configuration; a plain-Java embedder never loads it. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

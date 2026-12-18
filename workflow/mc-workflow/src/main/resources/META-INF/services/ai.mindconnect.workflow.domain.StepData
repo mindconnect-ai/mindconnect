@@ -1,0 +1,10 @@
+ai.mindconnect.workflow.domain.WorkflowData
+ai.mindconnect.workflow.domain.BlockData
+ai.mindconnect.workflow.domain.ForEachData
+ai.mindconnect.workflow.domain.IfData
+ai.mindconnect.workflow.domain.HaltData
+ai.mindconnect.workflow.domain.JumpToData
+ai.mindconnect.workflow.domain.AssignVariablesData
+ai.mindconnect.workflow.domain.CallWorkflowData
+ai.mindconnect.workflow.domain.CodeData
+ai.mindconnect.workflow.domain.HttpCallData

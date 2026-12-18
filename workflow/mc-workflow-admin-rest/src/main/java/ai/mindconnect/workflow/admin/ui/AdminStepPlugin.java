@@ -9,16 +9,9 @@ import java.util.Map;
 
 /**
  * SPI for contributing step types to the workflow admin's editor without the
- * admin depending on the contributing module. A module that ships a custom
- * step (its {@code StepData} + engine registration via {@code
- * WorkflowConfigurer}) implements this to make the step authorable: an entry
- * in the add-step picker, a typed edit form, and the mapping of submitted
- * values back onto the step.
- *
- * <p>Discovery: {@link java.util.ServiceLoader}, via
- * {@code META-INF/services/ai.mindconnect.workflow.admin.ui.AdminStepPlugin}.
- * The base fields (name, assign-result-to-var) and the raw-JSON escape hatch
- * are provided by the admin for every step; a plugin only adds its own fields.
+ * admin depending on the contributing module; discovered via
+ * {@link java.util.ServiceLoader}. A plugin only adds its own fields; the base
+ * fields and the raw-JSON editor come from the admin.
  */
 public interface AdminStepPlugin {
 

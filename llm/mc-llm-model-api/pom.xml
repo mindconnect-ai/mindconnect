@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-java-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../mc-java-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-llm-model-api</artifactId>
+    <name>mc-llm-model-api</name>
+    <packaging>jar</packaging>
+    <description>
+        The bottom of llm/, on the JDK alone: what a model implements (chat, embedding and
+        transcription, each called with an endpoint and a resolved request, and the bundle a
+        jar contributes them in, keyed by the provider's id) and every value the model and
+        the gateway layers share: messages and their content, tool definitions and calls, the
+        streamed answer and the result, cancellation, the call listener and its event. It knows
+        no stored config. Whoever writes a model takes this alone; whoever calls a gateway gets it too.
+    </description>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

@@ -1,0 +1,24 @@
+@startuml
+component "mc-agent-loop"
+component "mc-agent-loop-api"
+component "mc-agent-loop-builder"
+component "mc-agent-loop-llm"
+component "mc-agent-loop-pebble"
+component "mc-agent-loop-scripted-model"
+component "mc-agent-loop-tool-annotation"
+component "mc-agent-loop-tools"
+
+"mc-agent-loop" ..> "mc-agent-loop-api"
+"mc-agent-loop-builder" ..> "mc-agent-loop-api"
+"mc-agent-loop-builder" ..> "mc-agent-loop"
+"mc-agent-loop-builder" ..> "mc-agent-loop-llm"
+"mc-agent-loop-builder" ..> "mc-agent-loop-tools"
+"mc-agent-loop-llm" ..> "mc-agent-loop-api"
+"mc-agent-loop-pebble" ..> "mc-agent-loop-api"
+"mc-agent-loop-scripted-model" ..> "mc-agent-loop-api"
+"mc-agent-loop-tool-annotation" ..> "mc-agent-loop-api"
+"mc-agent-loop-tools" ..> "mc-agent-loop-api"
+' @layout:begin
+' viewport x=348 y=114 zoom=1
+' @layout:end
+@enduml

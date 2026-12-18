@@ -13,8 +13,7 @@ import java.util.Optional;
  * <p>That separation is the whole design. A schedule is long-lived, editable
  * and outlives every run it starts, so it is not a task with a
  * {@code runAfter} that re-submits itself: it is its own record, in its own
- * store, and a queue that knows nothing about cron keeps working exactly as
- * before.
+ * store, and the queue knows nothing about cron.
  *
  * @param payload      what every firing submits — data only, same rule as a task payload
  * @param zone         the zone the cron fields are read in. "03:00" is a local

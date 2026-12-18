@@ -2,6 +2,7 @@ package ai.mindconnect.taskqueue.jdbc;
 
 import ai.mindconnect.channel.Channel;
 import ai.mindconnect.channel.jdbc.JdbcChannelStore;
+import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskRecord;
 import ai.mindconnect.taskqueue.TaskStatus;
@@ -18,11 +19,16 @@ import java.sql.DriverManager;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import ai.mindconnect.taskqueue.LeaseLostException;
+import ai.mindconnect.taskqueue.TaskFailure;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import org.assertj.core.api.Assertions;
 
 /**
  * Integration test against a real Postgres. Skipped (via assumption) when no
@@ -71,7 +77,7 @@ class JdbcTaskStoreTest {
     }
 
     private JdbcTaskStore store(String nodeId, Duration lease) {
-        return new JdbcTaskStore(dataSource, nodeId, lease).initSchema();
+        return new JdbcTaskStore(dataSource, nodeId, lease, new JsonMapperFactory(List.of())).initSchema();
     }
 
     @AfterEach
@@ -122,7 +128,7 @@ class JdbcTaskStoreTest {
     void twoQueuesOnOneStoreShareTheWork() throws Exception {
         // Second node: its own queue instance, the same table.
         try (LocalTaskQueue other = new LocalTaskQueue(store("node-2", Duration.ofMinutes(1)))) {
-            var claimed = new java.util.concurrent.ConcurrentHashMap<String, String>();
+            var claimed = new ConcurrentHashMap<String, String>();
             var latch = new CountDownLatch(8);
             for (var entry : Map.of("node-1", queue, "node-2", other).entrySet()) {
                 entry.getValue().register("work", ctx -> {
@@ -135,7 +141,7 @@ class JdbcTaskStoreTest {
                 queue.submit(TaskSubmission.of("work", Map.of("i", i)));
                 other.nudge();
             }
-            assertThat(latch.await(15, java.util.concurrent.TimeUnit.SECONDS)).isTrue();
+            assertThat(latch.await(15, TimeUnit.SECONDS)).isTrue();
             assertThat(claimed).hasSize(8);           // every task ran exactly once
         }
     }
@@ -188,11 +194,11 @@ class JdbcTaskStoreTest {
         var store = store("node-1", Duration.ofMinutes(1));
         TaskRecord child = TaskRecord.queued("child-1",
                 TaskSubmission.of("t", Map.of())).claimed("node-x").failed(
-                        ai.mindconnect.taskqueue.TaskFailure.of("gone", 1));
+                        TaskFailure.of("gone", 1));
         store.save(child);
         TaskRecord parent = TaskRecord.queued("parent-1",
                 TaskSubmission.of("t", Map.of())).claimed("node-x")
-                .suspended(java.util.Set.of("child-1"));
+                .suspended(Set.of("child-1"));
         store.save(parent);
 
         var recovered = store.recoverExpired();
@@ -209,21 +215,21 @@ class JdbcTaskStoreTest {
         // transition write while the row RUNS under node-1's lease — the
         // review found retry() flipping a re-claimed task back to QUEUED.
         var store1 = store("node-1", Duration.ofMinutes(1));
-        var store2 = new JdbcTaskStore(dataSource, "node-2", Duration.ofMinutes(1));
+        var store2 = new JdbcTaskStore(dataSource, "node-2", Duration.ofMinutes(1), new JsonMapperFactory(List.of()));
 
         store1.save(TaskRecord.queued("fenced-1", TaskSubmission.of("t", Map.of())));
-        TaskRecord claimed = store1.claimNext(java.util.Set.of("t")).orElseThrow();
+        TaskRecord claimed = store1.claimNext(Set.of("t")).orElseThrow();
 
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+        Assertions.assertThatThrownBy(() ->
                         store2.retry(claimed.id(), Duration.ZERO,
-                                ai.mindconnect.taskqueue.TaskFailure.of("stale", 1)))
-                .isInstanceOf(ai.mindconnect.taskqueue.LeaseLostException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                                TaskFailure.of("stale", 1)))
+                .isInstanceOf(LeaseLostException.class);
+        Assertions.assertThatThrownBy(() ->
                         store2.updateState(claimed.id(), Map.of("step", 99)))
-                .isInstanceOf(ai.mindconnect.taskqueue.LeaseLostException.class);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                .isInstanceOf(LeaseLostException.class);
+        Assertions.assertThatThrownBy(() ->
                         store2.save(claimed.completed("zombie result")))
-                .isInstanceOf(ai.mindconnect.taskqueue.LeaseLostException.class);
+                .isInstanceOf(LeaseLostException.class);
 
         TaskRecord row = store1.find(claimed.id()).orElseThrow();
         assertThat(row.status()).isEqualTo(TaskStatus.RUNNING);   // untouched
@@ -236,7 +242,7 @@ class JdbcTaskStoreTest {
 
     @Test
     void channelStoreAssignsOneSeqSpacePerChannel() {
-        var store = new JdbcChannelStore<>(dataSource, Map.class).initSchema();
+        var store = new JdbcChannelStore<>(dataSource, Map.class, new JsonMapperFactory(List.of())).initSchema();
 
         assertThat(store.append("tasks", Map.of("n", 1))).isEqualTo(1);
         assertThat(store.append("tasks", Map.of("n", 2))).isEqualTo(2);

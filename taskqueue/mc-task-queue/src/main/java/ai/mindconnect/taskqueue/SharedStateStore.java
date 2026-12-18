@@ -41,6 +41,12 @@ public interface SharedStateStore {
     Map<String, Object> all(String id);
 
     /**
+     * Forgets one key under {@code id}, in one step; whether it was there. Whoever claims the key
+     * afterwards claims it anew.
+     */
+    boolean remove(String id, String key);
+
+    /**
      * Forgets everything under {@code id} and says how many entries went — for
      * the task that knows the work is over. Nothing expires on its own: the
      * store cannot know whether a crawl is finished or merely paused.

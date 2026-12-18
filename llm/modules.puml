@@ -1,0 +1,19 @@
+@startuml
+component "mc-llm-builder"
+component "mc-llm-gateway"
+component "mc-llm-management-api"
+component "mc-llm-model-api"
+component "mc-llm-gateway-api"
+
+"mc-llm-builder" ..> "mc-llm-gateway"
+"mc-llm-builder" ..> "mc-llm-management-api"
+"mc-llm-builder" ..> "mc-llm-gateway-api"
+"mc-llm-gateway" ..> "mc-llm-model-api"
+"mc-llm-gateway" ..> "mc-llm-gateway-api"
+"mc-llm-gateway" ..> "mc-llm-management-api"
+"mc-llm-gateway-api" ..> "mc-llm-model-api"
+"mc-llm-management-api" ..> "mc-llm-model-api"
+' @layout:begin
+' viewport x=173 y=228 zoom=0.96
+' @layout:end
+@enduml

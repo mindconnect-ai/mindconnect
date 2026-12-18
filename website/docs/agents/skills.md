@@ -1,9 +1,12 @@
 ---
 title: Skills
-sidebar_position: 7
 ---
 
 # Skills
+
+Demo: `SkillDemo` in `agents/demo/mc-agent-session-demo`.
+
+Needs: [`mc-agent-bundle`](./dependencies.md#the-bundles).
 
 A **skill** is a piece of know-how written down once and loaded when it is
 needed: how a report is formatted here, what a release involves, the checklist
@@ -70,7 +73,7 @@ tools: file_read, vector_search
 |-------|---------|
 | `name` | what the model passes to the `skill` tool — lower-case letters, digits and dashes. Defaults to the directory (or file) name. |
 | `description` | **the one line the model decides on.** Say *when* to reach for the skill, not what the instructions contain. |
-| `tools` | optional; the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
+| `tools` | optional (`allowed-tools` is read too); the tools the instructions expect. Named to the model when the skill is loaded — this **grants nothing**, the agent's own bindings still decide what it may call. |
 
 The body is Markdown, handed over whole (cut at 50 000 characters). A skill in
 its own directory is handed over with that directory's path, so files beside
@@ -88,14 +91,18 @@ In the admin UI, open the agent's edit form. **Skills** is one of three:
 - **None**: the agent has neither the `skill` tool nor a word about skills in
   its prompt.
 
-Through the REST API, the same setting is one field on the agent — `mode` is
+Through the REST API, the same setting is `definition.metadata.skills` on the
+agent, a list of names: no key is all skills, `[]` is none
+(see [Agent definition JSON](./agent-json.md#definitionmetadata)).
+
+In an agent file of the flat form it is one field — `mode` is
 `ALL`, `SPECIFIC` or `NONE`, and `names` counts for `SPECIFIC` only:
 
 ```json
 { "skills": { "mode": "SPECIFIC", "names": ["weekly-report", "release"] } }
 ```
 
-An agent without the field has all skills. The earlier shape,
+A file without the field has all skills. The earlier shape,
 `{ "enabled": true, "names": [] }`, is still read: on with names is
 `SPECIFIC`, on without names is `ALL`, off is `NONE`.
 
@@ -117,16 +124,31 @@ Stored skills are created, edited, switched off and deleted there; a skill read
 from a file is shown read-only and edited where it lies. A stored name is
 unique: saving a second skill under a name one already has is refused, since
 an agent looks skills up by name. Every stored skill can be fetched as
-a `SKILL.md` (`/admin/api/skills/{id}/markdown`, or `/api/skills/{id}/markdown`)
+a `SKILL.md` (`/api/skills/{id}/markdown`)
 — drop that file into a repository's `.mindconnect/skills/` and it travels with
 the code.
+
+`/api/skills` does what the screen does, with the same rules: it lists the
+stored skills the caller may read, then the caller's own files (`source`
+`user`, the name as id), which it reads and never changes (`409`, code `read_only`).
+A skill is read, created and changed in one shape, the runtime's `Skill`:
+`{id, name, description, group, instructions, tools, enabled, source,
+directory, createdAt, updatedAt, version}`. `POST` takes it whole — `group` is
+`general`, `enabled` `true` and `tools` empty unless it says otherwise; `PATCH`
+takes a [merge patch](./rest-api.md#changing-by-merge-patch) of it — `null`
+clears the description, puts the skill back into the `general` group or empties
+the tools, and `version` is the one the change was made from. `id`, `source`,
+`directory` and the times are the server's and ignored. A skill without a name
+or instructions, and a field a skill does not have, are refused (`400`, code `invalid`).
+Creating, changing and deleting a skill is for those who may manage it — by
+the default rules the namespace's managers.
 
 Skills shipped with the app are installed from `initial-data/skills/*.md`
 into every namespace, the first time the namespace is used, when no stored
 skill carries their name; see [Initial data](./initial-data.md). A stored skill
 is never overwritten by the shipped version — it is prose someone has since
 made their own. A shipped skill that was deleted stays deleted: the namespace
-remembers that it had it. **Install → Migrations** lists it as NEW and brings
+remembers that it had it. **Install → Initial data updates** lists it as NEW and brings
 it back.
 
 A skill can also come from a [registry](./registry.md): an entry of type
@@ -149,12 +171,26 @@ like a project's [`AGENTS.md`](./prompt-renderer.md).
 
 ## Embedding without Spring
 
+`SkillDemo` gives the builder one skill from a directory of `SKILL.md` files and one written in code;
+to the agent they are the same:
+
 ```java
-AgentRuntimeBuilder builder = AgentRuntimeBuilder.useFilePersistence(dataDir)   // mc-agent-runtime-feature-skills on the classpath
-        .agentDefinition(agent.withSkills(AgentDefinition.SkillsConfig.all()));
-builder.feature(SkillsFeature.class).skillFromClasspath("skills/weekly-report.md");
-AgentRuntime runtime = builder.build();
+try (SessionRuntime runtime = new SessionRuntimeBuilder()
+    .model(LlmConfig.of("gpt-6-luna", StandardLlmModelProvider.OPENAI, "gpt-6-luna")
+        .withApiKey(System.getenv("OPENAI_API_KEY")))
+    // One from a file, one in code: to the agent they are the same.
+    .skillDirectory(skills)
+    .skill(SkillDefinition.of("release-notes", "How we write release notes for customers.",
+        "Group the changes under Added, Changed and Fixed, one line each, in plain words."))
+    .build();
 ```
+
+A skill handed to the builder is one every agent may load, unless the agent's
+metadata names its skills (`skills`, a list of names). Skills from the
+user's directory and the project come with `SkillFilePlugin`
+(`mc-agent-session-directory`); `SkillSourcePlugin` (`mc-agent-management`)
+adds the stored ones below them, on top of a store plugin — see
+[Architecture](./architecture.md#what-an-installation-adds).
 
 ## Skills, tools and sub-agents
 

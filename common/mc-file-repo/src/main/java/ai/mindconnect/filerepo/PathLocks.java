@@ -1,5 +1,6 @@
 package ai.mindconnect.filerepo;
 
+import ai.mindconnect.common.file.AtomicFiles;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -29,7 +30,7 @@ import java.util.concurrent.locks.ReentrantLock;
  *       under a burst no writer times out while later ones keep cutting in.</li>
  * </ul>
  *
- * <p>Readers take no lock at all; {@link FileWrites} replaces a file in one
+ * <p>Readers take no lock at all; {@link AtomicFiles} replaces a file in one
  * step, so a reader always holds a whole version. {@code ReentrantLock} rather
  * than {@code synchronized} lets a waiting virtual thread unmount from its carrier.
  */
@@ -93,7 +94,7 @@ public class PathLocks {
     }
 
     /** Whether the current thread is inside {@link #withLock}. */
-    public static boolean isHeldByCurrentThread() {
+    static boolean isHeldByCurrentThread() {
         return HELD.get() != null;
     }
 

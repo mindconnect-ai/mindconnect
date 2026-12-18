@@ -1,0 +1,4 @@
+ai.mindconnect.agent.tool.service.WarmUpProviders$Slow
+ai.mindconnect.agent.tool.service.WarmUpProviders$Flaky
+ai.mindconnect.agent.tool.service.WarmUpProviders$Fast
+ai.mindconnect.agent.tool.service.WarmUpProviders$Throwing

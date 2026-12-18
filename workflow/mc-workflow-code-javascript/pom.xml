@@ -13,7 +13,7 @@
     <groupId>ai.mindconnect</groupId>
     <artifactId>mc-workflow-code-javascript</artifactId>
     <name>mc-workflow-code-javascript</name>
-    <description>JavaScript (Nashorn) script step support for the workflow engine</description>
+    <description>JavaScript (GraalJS) script step support for the workflow engine</description>
     <version>${revision}${sha1}${changelist}</version>
     <packaging>jar</packaging>
 
@@ -21,7 +21,6 @@
         <java.version>21</java.version>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <lombok.version>1.18.40</lombok.version>
     </properties>
 
     <dependencies>
@@ -29,7 +28,6 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow</artifactId>
-            <version>${project.version}</version>
         </dependency>
 
         <!--
@@ -46,14 +44,6 @@
             <groupId>org.graalvm.js</groupId>
             <artifactId>js-language</artifactId>
             <version>25.0.2</version>
-        </dependency>
-
-        <!-- Lombok — compile-time only -->
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <version>${lombok.version}</version>
-            <scope>provided</scope>
         </dependency>
 
         <!-- TEST -->
@@ -80,13 +70,6 @@
                 <version>3.13.0</version>
                 <configuration>
                     <release>21</release>
-                    <annotationProcessorPaths>
-                        <path>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                            <version>${lombok.version}</version>
-                        </path>
-                    </annotationProcessorPaths>
                 </configuration>
             </plugin>
             <plugin>

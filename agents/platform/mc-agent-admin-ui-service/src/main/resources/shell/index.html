@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en" data-default-theme="amethyst">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mindconnect Agent Runtime</title>
+    <link rel="stylesheet" href="/sui/sui.css">
+    <link rel="stylesheet" href="/css/app.css">
+    <!-- Themes: each is an overlay scoped to its own class on <html>. They
+         must stay ahead of chat-ui.css, whose chat rules win over the generic ones. -->
+    <link rel="stylesheet" href="/css/clody.css">
+    <link rel="stylesheet" href="/css/gipiti.css">
+    <link rel="stylesheet" href="/css/sorbet.css">
+    <link rel="stylesheet" href="/css/compact.css">
+    <link rel="stylesheet" href="/sui/sui-dark.css">
+    <link rel="stylesheet" href="/css/amethyst.css">
+    <link rel="stylesheet" href="/css/vscode.css">
+    <script>
+        /*
+         * Theme selection, inline and in <head> so it runs before first paint
+         * and nothing flashes. It knows no theme names: js/theme-switch.js
+         * owns the list; an unknown name renders as the framework default.
+         */
+        (function () {
+            var root = document.documentElement;
+            // A host whose picker is off ignores ?theme= and what this browser
+            // remembers (mindconnect.branding.style-picker).
+            var fixed = root.dataset.themePicker === "off";
+            var url = new URL(window.location.href);
+            var wanted = fixed ? null : url.searchParams.get("theme");
+            if (wanted) {
+                try { localStorage.setItem("sui-theme", wanted); } catch (e) { /* private mode */ }
+            }
+            var active = wanted;
+            if (!active && !fixed) {
+                try { active = localStorage.getItem("sui-theme"); } catch (e) { active = null; }
+            }
+            // The installation's default (mindconnect.branding.theme); the picker still wins per browser.
+            if (!active) active = root.dataset.defaultTheme || "amethyst";
+            if (/^[a-z][a-z0-9-]*$/.test(active) && active !== "default") {
+                root.classList.add("sui-theme-" + active);
+            }
+        })();
+    </script>
+    <script>
+        /*
+         * The browser's time zone becomes a user's zone when they have none yet.
+         * A cookie rather than a header, so every request carries it, the
+         * renderer's own fetches included; it never overrides a chosen zone.
+         */
+        (function () {
+            try {
+                var zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+                if (zone) {
+                    document.cookie = "mc-time-zone=" + encodeURIComponent(zone)
+                        + "; path=/; max-age=31536000; SameSite=Lax";
+                }
+            } catch (e) { /* no Intl, or cookies off: the installation's zone applies */ }
+        })();
+    </script>
+    <!-- Ships with mc-agent-chat-ui-rest. -->
+    <link rel="stylesheet" href="/css/chat-ui.css">
+    <link rel="stylesheet" href="/css/workflow-admin.css">
+    <link rel="stylesheet" href="/sui-ext/workflow/workflow-diagram.css">
+</head>
+<body>
+    <!-- The whole shell is server-rendered (AdminLayout) into this mount point. -->
+    <div id="main">
+        <p>Loading…</p>
+    </div>
+    <script type="module" src="/js/app.js"></script>
+    <!-- Ships with mc-agent-chat-ui-rest. -->
+    <script src="/js/chat-ui.js" defer></script>
+    <script src="/js/theme-switch.js" defer></script>
+    <script src="/js/icon-picker.js" defer></script>
+    <script src="/js/group-picker.js" defer></script>
+    <script src="/js/logout.js" defer></script>
+    <script src="/js/json-viewer-theme.js" defer></script>
+</body>
+</html>
