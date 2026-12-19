@@ -67,7 +67,16 @@ text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
 opening the session again, shows what is still open. A message typed while the
 turn waits is sent once everything is answered: the CLI asks again first, and
 does not send it when something is left open. `/cancel` ends the turn that
-waits without an answer. While an answer streams, `q` and Enter cancels the turn.
+waits without an answer.
+
+While a turn runs, an input line stays under its output, with what the turn
+does now — asking the model, the tools that run — just above it. Esc or Ctrl+C
+cancels the turn. A line entered there is said into the running turn: it is
+taken up once the step under way is done, before the model is asked again, and
+shows as `> …` where it entered. What is typed and not entered when the turn
+stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
+the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
+reads nothing while a turn runs, and the answer comes line by line.
 
 ### Tools & inspection
 

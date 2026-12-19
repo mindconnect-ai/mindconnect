@@ -275,6 +275,16 @@ public class AgentClient {
         return turns().findUnfinishedTurn(sessionId).filter(Turn::waitsForAnswer).map(Turn::id);
     }
 
+    /**
+     * Says {@code text} into the session's turn that runs; it is taken up between two rounds, once the
+     * calls of the model's current answer are done.
+     *
+     * @return whether a turn took it; {@code false} when none runs any more
+     */
+    public boolean steer(SessionId sessionId, String text) {
+        return turns().steer(sessionId, text).isPresent();
+    }
+
     /** Tells the turn to stop; it ends cancelled at the next point it can. */
     public void cancel(TurnId turnId) {
         turns().cancel(turnId);
