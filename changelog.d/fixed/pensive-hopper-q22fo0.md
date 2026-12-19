@@ -11,3 +11,6 @@
   with an empty terminal and the reason in a log file only.
 - **agents:** **the CLI no longer writes `logs/` into the directory it is started in**, which is the
   user's project: its log files are in `~/.mindconnect/logs` (`$MC_HOME/logs`).
+- **agents:** **the CLI follows a turn to its end after an approval.** About once in twenty
+  approvals the prompt came back right after the answer, without the agent's reply, while the turn
+  went on unseen.

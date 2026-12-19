@@ -29,6 +29,8 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 ### Other
 
+- [ ] **agents/session/mc-agent-session** A listener put in place with `TurnService.listen` just before `submitResume` is now and then told `onWaiting` for the interruption being answered (`TurnListenerFeed` knows only the waits it told itself, and a stop from before the answer reaches the new feed), about once in twenty approvals; `AgentClient.ShownTurn` of the CLI passes such a wait by, the other callers of `listen` are unchecked.
+  Found 2026-12-19 in claude/pensive-hopper-q22fo0 by the agent. Size: small. Rule: –.
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
   Found 2026-10-14 by the ArchUnit baseline (41 entries on 2026-10-15) and mc-sandbox refactorings.md. Size: one wave. Rule: D1, reuse.
 - [ ] **agents/runtime/mc-agent-runtime-core** `Persistence.Postgres` takes a `javax.sql.DataSource`; a core type names a JDBC type.
