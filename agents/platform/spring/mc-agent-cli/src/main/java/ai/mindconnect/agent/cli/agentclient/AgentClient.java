@@ -8,7 +8,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -18,24 +17,19 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.view.TurnEventView;
-import ai.mindconnect.agent.session.view.TurnViewListener;
 
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -147,95 +141,6 @@ public class AgentClient {
     }
 
     /**
-     * Shows a turn up to the standstill its state says, as decision 0010 has it: the turn is asked
-     * where it stands, and the listener's own stop of that standstill only says that every view
-     * before it has been handed on. A stop the listener hears of an earlier standstill — on its way
-     * when an answer came — matches nothing and decides nothing.
-     */
-    private static final class ShownTurn extends TurnViewListener {
-
-        /** How long the views may lag behind the state before the turn is shown as it stands. */
-        private static final Duration CATCH_UP = Duration.ofSeconds(2);
-
-        private final Consumer<TurnId> started;
-        private final Consumer<TurnEventView> eventHandler;
-        private final List<Turn> stops = new ArrayList<>();
-        private volatile boolean shown;
-        private volatile Subscription place;
-
-        ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
-            this.started = started;
-            this.eventHandler = eventHandler;
-        }
-
-        @Override
-        public void onListening(TurnId turnId, Subscription place) {
-            super.onListening(turnId, place);
-            this.place = place;
-            started.accept(turnId);
-        }
-
-        @Override
-        protected void view(TurnEventView view) {
-            if (!shown) {
-                eventHandler.accept(view);
-            }
-        }
-
-        @Override
-        public synchronized void onWaiting(Turn stopped) {
-            stops.add(stopped);
-            notifyAll();
-        }
-
-        @Override
-        public synchronized void onEnded(Turn stopped) {
-            stops.add(stopped);
-            notifyAll();
-        }
-
-        /**
-         * Hands on the views up to {@code standing}, lets go of the turn and says how it stands.
-         *
-         * @throws CancellationException if the turn was cancelled
-         * @throws RuntimeException      with the turn's error if it broke off
-         */
-        void showUntil(Turn standing) {
-            awaitStop(standing);
-            shown = true;
-            place.close();
-            if (standing.status() == TurnStatus.CANCELLED) {
-                throw new CancellationException("The turn was cancelled");
-            }
-            if (standing.status() == TurnStatus.FAILED) {
-                throw new RuntimeException(standing.failure().map(TurnFailure::message).orElse("The turn failed"));
-            }
-        }
-
-        private synchronized void awaitStop(Turn standing) {
-            long deadline = System.nanoTime() + CATCH_UP.toNanos();
-            try {
-                for (long left = CATCH_UP.toNanos(); left > 0 && stops.stream().noneMatch(stop -> sameStandstill(stop, standing));
-                        left = deadline - System.nanoTime()) {
-                    TimeUnit.NANOSECONDS.timedWait(this, left);
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
-        }
-    }
-
-    /** Whether two reads of a turn stand at the same point: both ended, or both wait for the same questions. */
-    private static boolean sameStandstill(Turn one, Turn other) {
-        return one.id().equals(other.id()) && one.status().isFinal() == other.status().isFinal()
-                && askedIds(one).equals(askedIds(other));
-    }
-
-    private static Set<String> askedIds(Turn turn) {
-        return turn.interruptions().stream().map(Interruption::id).collect(Collectors.toSet());
-    }
-
-    /**
      * What waits for an answer in the session and every session beneath it — a sub-agent's too, also
      * one in the background after the turn that started it has ended — oldest first.
      */
@@ -262,7 +167,7 @@ public class AgentClient {
         Subscription following = turns().listen(before.get().id(), shown);
         AnswerDelivery delivery = turns().submitResume(sessionId, answers);
         Turn standing = turns().awaitStandstill(before.get().id());
-        if (sameStandstill(before.get(), standing)) {
+        if (ShownTurn.sameStandstill(before.get(), standing)) {
             following.close();
         } else {
             shown.showUntil(standing);
