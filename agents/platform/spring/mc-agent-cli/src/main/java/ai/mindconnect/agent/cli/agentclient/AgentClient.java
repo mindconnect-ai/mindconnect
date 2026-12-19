@@ -17,7 +17,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
@@ -164,11 +164,11 @@ public class AgentClient {
             return turns().submitResume(sessionId, answers);
         }
         ShownTurn shown = new ShownTurn(started, eventHandler);
-        Subscription following = turns().listen(before.get().id(), shown);
+        turns().listen(before.get().id(), shown);
         AnswerDelivery delivery = turns().submitResume(sessionId, answers);
         Turn standing = turns().awaitStandstill(before.get().id());
         if (ShownTurn.sameStandstill(before.get(), standing)) {
-            following.close();
+            shown.letGo();
         } else {
             shown.showUntil(standing);
         }
@@ -215,13 +215,18 @@ public class AgentClient {
     }
 
     /**
-     * Says {@code text} into the session's turn that runs; it is taken up between two rounds, once the
-     * calls of the model's current answer are done.
+     * Says {@code text} into the session: the turn that runs takes it up between two rounds, once the
+     * calls of the model's current answer are done; with none left to take it, it starts the next turn
+     * of the session, so nothing typed waits unsent.
      *
-     * @return whether a turn took it; {@code false} when none runs any more
+     * @return whether a running turn took it; {@code false} when it started a turn of its own
      */
-    public boolean steer(SessionId sessionId, String text) {
-        return turns().steer(sessionId, text).isPresent();
+    public boolean say(SessionId sessionId, String text) {
+        if (turns().steer(sessionId, text).isPresent()) {
+            return true;
+        }
+        turns().submit(TurnRequest.text(sessionId, text), TurnListener.NOBODY);
+        return false;
     }
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */

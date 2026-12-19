@@ -8,3 +8,6 @@
   the one shown — the messages said into a turn that ended or was cancelled before taking them up,
   or a follow-up said elsewhere — is shown as it runs, with the same input line, instead of going on
   unseen behind the prompt.
+- **agents:** **a line entered in the CLI is never left unsent.** One entered just as the turn
+  ended, which no turn takes any more, is sent as the session's next message and shown like the
+  others, instead of waiting as a draft at the prompt.

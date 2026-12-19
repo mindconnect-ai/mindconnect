@@ -11,7 +11,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Predicate;
+import java.util.function.Consumer;
 
 import org.jline.keymap.KeyMap;
 import org.jline.reader.Binding;
@@ -137,11 +137,10 @@ final class CliConsole implements Closeable {
 
     /**
      * Keeps the input line under the turn's output until {@code turn} is done. Esc and Ctrl+C call
-     * {@code cancel}; an entered line goes to {@code said}, which tells whether the turn took it. What
-     * is typed and not entered when the turn is done, and what the turn did not take, stays for
-     * {@link #nextMessage}. Without a terminal this only waits for the turn.
+     * {@code cancel}; an entered line goes to {@code said}. What is typed and not entered when the turn
+     * is done stays for {@link #nextMessage}. Without a terminal this only waits for the turn.
      */
-    void whileRunning(Future<?> turn, Runnable cancel, Predicate<String> said) {
+    void whileRunning(Future<?> turn, Runnable cancel, Consumer<String> said) {
         if (reader == null) {
             awaitDone(turn);
             return;
@@ -171,8 +170,8 @@ final class CliConsole implements Closeable {
                     cancel.run();
                     break;
                 }
-                if (!line.isBlank() && !said.test(line.strip())) {
-                    draft = line.strip();
+                if (!line.isBlank()) {
+                    said.accept(line.strip());
                 }
             }
         } finally {

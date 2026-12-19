@@ -145,7 +145,7 @@ final class SessionFollower {
             return null;
         });
         Thread.ofVirtual().name("cli-turn").start(turn);
-        console.whileRunning(turn, () -> cancel(following.get(), cancelSent), this::steer);
+        console.whileRunning(turn, () -> cancel(following.get(), cancelSent), this::say);
         try {
             turn.get();
         } catch (ExecutionException e) {
@@ -173,11 +173,10 @@ final class SessionFollower {
         }
     }
 
-    /** Says {@code text} into the session's running turn; whether the turn took it. */
-    private boolean steer(String text) {
-        boolean taken = client.steer(session.id(), text);
+    /** Says {@code text} into the session: into the running turn, or else as its next turn. */
+    private void say(String text) {
+        boolean taken = client.say(session.id(), text);
         console.println("\033[90m  " + (taken ? "↪ taken up after the current step: " + text
-                : "↪ the turn is over; it waits at the prompt: " + text) + "\033[0m");
-        return taken;
+                : "↪ sent as the next message: " + text) + "\033[0m");
     }
 }

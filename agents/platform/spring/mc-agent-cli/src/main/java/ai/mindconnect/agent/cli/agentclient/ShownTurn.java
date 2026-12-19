@@ -75,13 +75,18 @@ final class ShownTurn extends TurnViewListener {
     void showUntil(Turn standing) {
         awaitStop(standing);
         shown = true;
-        place.close();
+        letGo();
         if (standing.status() == TurnStatus.CANCELLED) {
             throw new CancellationException("The turn was cancelled");
         }
         if (standing.status() == TurnStatus.FAILED) {
             throw new RuntimeException(standing.failure().map(TurnFailure::message).orElse("The turn failed"));
         }
+    }
+
+    /** Stops listening: what the turn does from now on is not shown. */
+    void letGo() {
+        place.close();
     }
 
     private synchronized void awaitStop(Turn standing) {
