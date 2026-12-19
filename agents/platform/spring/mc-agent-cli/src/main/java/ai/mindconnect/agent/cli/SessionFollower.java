@@ -8,8 +8,10 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -29,6 +31,9 @@ import java.util.function.Consumer;
  */
 final class SessionFollower {
 
+    /** How long the messages said into an ended turn may take to stand in line as a turn of their own. */
+    private static final Duration HAND_ON_PATIENCE = Duration.ofSeconds(5);
+
     private final CliConsole console;
     private final ManagedSession session;
     private final AgentClient client;
@@ -39,17 +44,37 @@ final class SessionFollower {
         this.client = client;
     }
 
-    /** Sends the message and shows the turn it starts until it stands still. */
+    /** Sends the message and shows the turn it starts until it stands still; {@link #follow} goes on from there. */
     void submit(String userMessage) {
         followTurn((started, shown) -> client.submit(session.id(), userMessage, started, shown));
+    }
+
+    /**
+     * Stays with the session until it rests or asks something the user leaves open: answers what is
+     * asked, and shows each turn that comes next — a follow-up said elsewhere, or the turn the
+     * messages said into an ended turn are handed on as — as the turn the user started is shown.
+     */
+    void follow() {
+        while (answerOpenInterruptions()) {
+            Optional<Turn> next = client.nextTurn(session.id(), HAND_ON_PATIENCE);
+            if (next.isEmpty() || next.get().waitsForAnswer() && client.openInterruptions(session.id()).isEmpty()) {
+                return;
+            }
+            if (!next.get().waitsForAnswer()) {
+                TurnId turnId = next.get().id();
+                followTurn((started, shown) -> client.follow(turnId, started, shown));
+            }
+        }
     }
 
     /**
      * Asks at the prompt what waits for an answer in the session and the sessions beneath it, gives
      * the answers together and shows the turn that goes on with them — until nothing waits any more,
      * or the user leaves what is left open with a bare enter.
+     *
+     * @return whether nothing is left open
      */
-    void answerOpenInterruptions() {
+    private boolean answerOpenInterruptions() {
         List<Interruption> open = client.openInterruptions(session.id());
         while (!open.isEmpty()) {
             List<InterruptionAnswer> answers = new ArrayList<>();
@@ -58,7 +83,7 @@ final class SessionFollower {
             }
             if (answers.isEmpty()) {
                 System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
-                return;
+                return false;
             }
             List<NotDelivered> refused = new ArrayList<>();
             followTurn((started, shown) ->
@@ -71,6 +96,7 @@ final class SessionFollower {
             }
             open = client.openInterruptions(session.id());
         }
+        return true;
     }
 
     /**
