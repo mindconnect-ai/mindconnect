@@ -35,6 +35,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.cli.mcp.McpServerListRenderer;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
@@ -87,6 +88,7 @@ class CliRunnerTest {
                     .getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
             new CliRunner(new AgentClient(registry), mock(InitialDataLoader.class),
+                    new McpServerListRenderer(registry),
                     new CliStateStore(new ObjectMapper(), data.toString()), "ada", new ObjectMapper(), data.toString()).run();
         } finally {
             System.setIn(in);

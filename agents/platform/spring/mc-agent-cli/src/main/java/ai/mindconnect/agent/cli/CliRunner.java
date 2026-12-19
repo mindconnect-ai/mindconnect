@@ -12,6 +12,7 @@ import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.cli.mcp.McpServerListRenderer;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -36,6 +37,7 @@ public class CliRunner implements CommandLineRunner {
 
     private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
+    private final McpServerListRenderer mcpServerListRenderer;
     private final CliStateStore stateStore;
     private final String userId;
     /** The runtime's mapper, which indents as {@link CliConfig} says. */
@@ -45,12 +47,14 @@ public class CliRunner implements CommandLineRunner {
 
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
+                     McpServerListRenderer mcpServerListRenderer,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id}") String userId,
                      @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper prettyMapper,
                      @Value("${mindconnect.data.base-dir}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
+        this.mcpServerListRenderer = mcpServerListRenderer;
         this.stateStore = stateStore;
         this.userId = userId;
         this.prettyMapper = prettyMapper;
@@ -148,6 +152,11 @@ public class CliRunner implements CommandLineRunner {
 
                     if (input.equals("/help")) {
                         printHelp();
+                        continue;
+                    }
+
+                    if (input.equals("/mcp")) {
+                        System.out.println(mcpServerListRenderer.render());
                         continue;
                     }
 
@@ -1019,6 +1028,7 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("  <enter>     — show and answer what the agent or a sub-agent asks (an approval: y/a/n)");
         System.out.println("  /cancel     — end the turn that waits for an answer, without one");
         System.out.println("  /tools      — list tools available to this agent");
+        System.out.println("  /mcp        — list the MCP servers of mcp.json and the tools they offer");
         System.out.println("  /tool-calls                    — show tool calls for the current turn (since last user message)");
         System.out.println("  /tool-calls all                — show all tool calls in this session");
         System.out.println("  /tool-calls <n>                — show the last <n> tool calls");

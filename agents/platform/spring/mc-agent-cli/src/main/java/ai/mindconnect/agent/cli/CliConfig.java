@@ -1,12 +1,18 @@
 package ai.mindconnect.agent.cli;
 
+import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.cli.mcp.McpServerFileLoader;
+import ai.mindconnect.agent.cli.mcp.McpServerFileReader;
+import ai.mindconnect.agent.cli.mcp.McpServerListRenderer;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
 import ai.mindconnect.agent.starter.session.ManagementRuntimeBuilderCustomizer;
+import ai.mindconnect.agent.tool.service.UserToolPolicy;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -14,10 +20,13 @@ import com.fasterxml.jackson.databind.SerializationFeature;
 import java.nio.file.Path;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
-/** The CLI's own beans: its JSON, the home's files, its client of the runtime and its seeding. The runtime is the starter's. */
+/** The CLI's own beans: its JSON, the home's files and MCP servers, its client of the runtime and its seeding. The runtime is the starter's. */
 @Configuration
 public class CliConfig {
 
@@ -38,11 +47,45 @@ public class CliConfig {
      */
     @Bean
     ManagementRuntimeBuilderCustomizer homeFiles(@Value("${MC_HOME:}") String home) {
-        Path directory = home == null || home.isBlank() ? SettingsFilePlugin.DEFAULT_HOME : Path.of(home);
+        Path directory = home(home);
         return builder -> builder.instructionFiles(directory)
                 .skillDirectory(directory.resolve("skills"))
                 .settingsFiles(directory)
                 .agentDirectory(directory.resolve("agents"));
+    }
+
+    /**
+     * The one user of the CLI is the admin of their own machine: they may add any tool to their
+     * sessions, the tools of the MCP servers they name in {@code mcp.json} among them, where a server's
+     * users may add only tools that read.
+     */
+    @Bean
+    Plugin userAddsAnyTool() {
+        return Plugin.of("cli-user-adds-any-tool", registry -> registry.provide(UserToolPolicy.class, () -> toolName -> true));
+    }
+
+    @Bean
+    McpServerFileLoader mcpServerFileLoader(PluginRegistry registry, @Value("${MC_HOME:}") String home,
+                                            @Value("${mindconnect.user.id}") String userId) {
+        return new McpServerFileLoader(registry, new McpServerFileReader(registry.get(ObjectMapper.class), System::getenv),
+                home(home).resolve("mcp.json"), UserId.of(userId));
+    }
+
+    /** Before the CLI talks: the servers of {@code mcp.json} are its sessions' tools from the first turn on. */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    ApplicationRunner mcpServersOfTheFile(McpServerFileLoader loader) {
+        return arguments -> loader.load().forEach(line -> System.out.println("\033[90m[" + line + "]\033[0m"));
+    }
+
+    @Bean
+    McpServerListRenderer mcpServerListRenderer(PluginRegistry registry) {
+        return new McpServerListRenderer(registry);
+    }
+
+    /** {@code MC_HOME}, else {@code ~/.mindconnect}, as {@code mc} has it. */
+    private static Path home(String mcHome) {
+        return mcHome == null || mcHome.isBlank() ? SettingsFilePlugin.DEFAULT_HOME : Path.of(mcHome);
     }
 
     @Bean

@@ -24,6 +24,9 @@ mindconnect:
     # for every tool; DENY offers none.
     # tools:
     #   permission-mode: ALLOW
+  mcp:
+    # The servers of mcp.json in the home are started by this machine, as the user asked.
+    allow-process: true
   tools:
     tavily-api-key: ${TAVILY_API_KEY:}
     # Default base directory for bash, file_list, file_read, file_write when a

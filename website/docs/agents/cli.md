@@ -92,6 +92,7 @@ reads nothing while a turn runs, and the answer comes line by line.
 | Command | What it does |
 |---------|--------------|
 | `/tools` | List the tools available to this agent |
+| `/mcp` | List the MCP servers of `mcp.json` and the tools they offer ([MCP servers](#mcp-servers)) |
 | `/tool-calls` | Tool calls for the current turn (since your last message) |
 | `/tool-calls all` | All tool calls in this session |
 | `/tool-calls <n>` | The last `<n>` tool calls |
@@ -165,6 +166,48 @@ deleted. When the CLI finds it, it prints one line saying where it is; to work
 with it, start the CLI with
 `--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
 :::
+
+## MCP servers
+
+The CLI starts the MCP servers named in `mcp.json` in its home
+(`~/.mindconnect/mcp.json`, `$MC_HOME/mcp.json`), in the format other harnesses
+use:
+
+```json
+{
+  "mcpServers": {
+    "fs": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/ada/src/shop"]
+    },
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {"Authorization": "Bearer ${GITHUB_TOKEN}"}
+    }
+  }
+}
+```
+
+A server has either a `command` (with `args` and `env`), which the CLI starts
+as a process, or a `url` (with `headers`); a `url` is `https`, or `http` on
+`localhost`. `${NAME}` in a value is replaced by the environment variable of
+that name when the CLI starts; an unset variable stops that server with a line
+saying so. The name of a server is its id and the prefix of its tools: the
+tools of `fs` are `fs_read_text_file`, `fs_list_directory` and so on. A name is
+1 to 32 letters, digits, `_` or `-`.
+
+The file is read once, at the start. A server removed from the file is removed
+from the CLI's data at the next start; a server of the same name registered
+another way (in the Admin UI on the same data) is left alone and named in a
+line. A process gets a trimmed environment (`PATH`, `HOME`, the locale and the
+proxy variables); anything else it needs goes into its `env`, for example
+`"env": {"NODE_EXTRA_CA_CERTS": "${NODE_EXTRA_CA_CERTS}"}`.
+
+The tools of every server of the file are offered to the agent, and each asks
+before it runs. `/mcp` lists the servers and the tools each offers, or the
+reason it does not answer. The CLI sets `mindconnect.mcp.allow-process=true`,
+because the servers of `mcp.json` are the user's own choice; the server
+starter leaves it off.
 
 ## When to use the CLI vs. the Admin UI
 

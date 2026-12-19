@@ -81,6 +81,17 @@
         <appender-ref ref="FILE_LLM_TRACE"/>
     </logger>
 
+    <!--
+        MCP: to file only. A server writes its own chatter to stderr, which the client logs as WARN,
+        and on the terminal it would break into the input line; /mcp shows whether a server answers.
+    -->
+    <logger name="ai.mindconnect.mcp" level="INFO" additivity="false">
+        <appender-ref ref="FILE"/>
+    </logger>
+    <logger name="io.modelcontextprotocol" level="INFO" additivity="false">
+        <appender-ref ref="FILE"/>
+    </logger>
+
     <!-- Spring/OkHttp: INFO to file only -->
     <logger name="org.springframework" level="INFO" additivity="false">
         <appender-ref ref="FILE"/>
