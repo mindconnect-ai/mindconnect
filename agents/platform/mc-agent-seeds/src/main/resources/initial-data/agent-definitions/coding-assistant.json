@@ -68,7 +68,6 @@
         "deferred": false,
         "metadata": {
           "description": "Runs a shell command in the working directory — the build, the tests, git status.",
-          "needsApproval": true,
           "overrides": {},
           "toolBindingId": "00000003-0000-0000-0000-000000000905"
         }
