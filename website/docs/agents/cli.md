@@ -73,7 +73,10 @@ While a turn runs, an input line stays under its output, with what the turn
 does now — asking the model, the tools that run — just above it. Esc or Ctrl+C
 cancels the turn. A line entered there is said into the running turn: it is
 taken up once the step under way is done, before the model is asked again, and
-shows as `> …` where it entered. What is typed and not entered when the turn
+shows as `> …` where it entered. A message the turn accepted and did not take
+up — it ended or was cancelled first — becomes the session's next turn, and the
+CLI shows that turn as well: it stays with the session until it rests or asks
+something. What is typed and not entered when the turn
 stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
 the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
 reads nothing while a turn runs, and the answer comes line by line.

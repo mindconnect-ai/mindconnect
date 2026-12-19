@@ -108,7 +108,7 @@ public class CliRunner implements CommandLineRunner {
 
             printSessionHeader(selectedAgent, session);
             printHistory(session, client);
-            new SessionFollower(console, session, client).answerOpenInterruptions();
+            new SessionFollower(console, session, client).follow();
 
             while (true) {
                 System.out.println();
@@ -141,7 +141,7 @@ public class CliRunner implements CommandLineRunner {
                             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                             printSessionHeader(selectedAgent, session);
                             printHistory(session, client);
-                            new SessionFollower(console, session, client).answerOpenInterruptions();
+                            new SessionFollower(console, session, client).follow();
                         }
                         continue;
                     }
@@ -262,13 +262,13 @@ public class CliRunner implements CommandLineRunner {
 
                     // A bare enter shows what a sub-agent in the background has asked meanwhile.
                     if (input.isEmpty()) {
-                        new SessionFollower(console, session, client).answerOpenInterruptions();
+                        new SessionFollower(console, session, client).follow();
                         continue;
                     }
 
                     // A message sent now would stand in line behind the turn that waits, and its answer never come.
                     if (client.waitingTurn(session.id()).isPresent()) {
-                        new SessionFollower(console, session, client).answerOpenInterruptions();
+                        new SessionFollower(console, session, client).follow();
                         if (client.waitingTurn(session.id()).isPresent()) {
                             System.out.println("[Not sent: answer what is asked first, or end the turn that waits with /cancel.]");
                             continue;
@@ -522,7 +522,7 @@ public class CliRunner implements CommandLineRunner {
     private void streamAgentResponse(CliConsole console, ManagedSession session, String userMessage, AgentClient client) {
         SessionFollower follower = new SessionFollower(console, session, client);
         follower.submit(userMessage);
-        follower.answerOpenInterruptions();
+        follower.follow();
         printContextBar(session, client);
     }
 

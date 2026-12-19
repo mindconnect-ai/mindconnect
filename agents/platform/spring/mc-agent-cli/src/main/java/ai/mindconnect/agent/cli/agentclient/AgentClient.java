@@ -270,6 +270,40 @@ public class AgentClient {
         return delivery;
     }
 
+    /**
+     * The session's turn that has not ended, once the one before it has: a follow-up that stood in
+     * line, or the turn the messages said into an ended turn are handed on as. Those messages wait in
+     * the session until their turn stands in line, so while any wait this looks again, for at most
+     * {@code patience}. Empty when the session rests.
+     */
+    public Optional<Turn> nextTurn(SessionId sessionId, Duration patience) {
+        long deadline = System.nanoTime() + patience.toNanos();
+        Optional<Turn> next = turns().findUnfinishedTurn(sessionId);
+        while (next.isEmpty() && !turns().getWaitingMessages(sessionId).isEmpty() && System.nanoTime() < deadline) {
+            try {
+                TimeUnit.MILLISECONDS.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
+            next = turns().findUnfinishedTurn(sessionId);
+        }
+        return next;
+    }
+
+    /**
+     * Shows a turn that is already underway as {@link #submit} shows the turn it starts, from now on,
+     * until it stands still.
+     *
+     * @throws CancellationException if the turn was cancelled
+     * @throws RuntimeException      with the turn's error if it broke off
+     */
+    public void follow(TurnId turnId, Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
+        ShownTurn shown = new ShownTurn(started, eventHandler);
+        turns().listen(turnId, shown);
+        shown.showUntil(turns().awaitStandstill(turnId));
+    }
+
     /** The session's turn that waits for an answer: a message sent now would stand in line behind it. */
     public Optional<TurnId> waitingTurn(SessionId sessionId) {
         return turns().findUnfinishedTurn(sessionId).filter(Turn::waitsForAnswer).map(Turn::id);
