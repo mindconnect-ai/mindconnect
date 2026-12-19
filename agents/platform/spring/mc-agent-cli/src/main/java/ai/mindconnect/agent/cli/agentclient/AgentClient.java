@@ -29,9 +29,11 @@ import ai.mindconnect.agent.session.view.TurnViewListener;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
 
@@ -137,22 +139,29 @@ public class AgentClient {
      */
     public void submit(SessionId sessionId, String userMessage, Consumer<TurnId> started,
                        Consumer<TurnEventView> eventHandler) {
-        ShownTurn shown = new ShownTurn(started, eventHandler);
+        ShownTurn shown = new ShownTurn(started, eventHandler, Set.of());
         turns().submit(TurnRequest.text(sessionId, userMessage), shown);
         shown.await();
     }
 
-    /** One turn shown to its first standstill, where its listener lets go: an answer sets it going again. */
+    /**
+     * One turn shown to its first standstill, where its listener lets go: an answer sets it going
+     * again. A turn that goes on with answers may be told once more as waiting for what was just
+     * answered, by a stop that was on its way when the answers came; that is no standstill.
+     */
     private static final class ShownTurn extends TurnViewListener {
 
         private final Consumer<TurnId> started;
         private final Consumer<TurnEventView> eventHandler;
+        private final Set<String> answered;
         private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
         private volatile Subscription place;
 
-        ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
+        /** @param answered the ids of the interruptions the turn goes on with; none for a turn that starts */
+        ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler, Set<String> answered) {
             this.started = started;
             this.eventHandler = eventHandler;
+            this.answered = answered;
         }
 
         @Override
@@ -171,7 +180,9 @@ public class AgentClient {
 
         @Override
         public void onWaiting(Turn stopped) {
-            onEnded(stopped);
+            if (!stopped.interruptions().stream().map(Interruption::id).allMatch(answered::contains)) {
+                onEnded(stopped);
+            }
         }
 
         @Override
@@ -209,7 +220,8 @@ public class AgentClient {
      */
     public AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers, Consumer<TurnId> started,
                                        Consumer<TurnEventView> eventHandler) {
-        ShownTurn shown = new ShownTurn(started, eventHandler);
+        ShownTurn shown = new ShownTurn(started, eventHandler,
+                answers.stream().map(InterruptionAnswer::interruptionId).collect(Collectors.toSet()));
         Optional<TurnId> goesOn = answeredThrough(sessionId, answers);
         Optional<Subscription> following = goesOn.map(turnId -> turns().listen(turnId, shown));
         AnswerDelivery delivery = turns().submitResume(sessionId, answers);

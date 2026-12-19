@@ -91,6 +91,11 @@ class AgentClientTest {
             .withInstructions(LEADS)
             .withTools(List.of("ask_user"))
             .withSubAgents(List.of("operator"));
+    private static final String BUILDS = "You build.";
+    private static final AgentDefinition BUILDER = AgentDefinition.of("builder", "any")
+            .withDescription("Builds and deploys.")
+            .withInstructions(BUILDS)
+            .withTools(List.of("build", "deploy"));
 
     @TempDir
     Path data;
@@ -102,6 +107,7 @@ class AgentClientTest {
         deployed.incrementAndGet();
         return "deployed";
     }));
+    private final Tool build = Tool.of("build", "Builds.", Schema.object(), arguments -> "built");
     private final List<TurnEventView> seen = new CopyOnWriteArrayList<>();
     private PluginRegistry registry;
     private ManagementRuntime runtime;
@@ -114,7 +120,7 @@ class AgentClientTest {
         registry = new DefaultPluginRegistry();
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
-                .tool(deploy).agent(LEAD).agent(OPERATOR)
+                .tool(deploy).tool(build).agent(LEAD).agent(OPERATOR).agent(BUILDER)
                 .without(SessionTitleGeneratorPlugin.class).build();
         return new AgentClient(registry);
     }
@@ -196,6 +202,30 @@ class AgentClientTest {
         assertThat(client.openInterruptions(lead)).isEmpty();
         assertThat(model.prompts).anyMatch(prompt -> prompt.instructions().startsWith(LEADS)
                 && prompt.history().stream().anyMatch(message -> message.text().contains("Deployed.")));
+    }
+
+    /**
+     * The stop that ends the follow too early is one of timing: it is on its way when the answer
+     * comes, about once in twenty approvals. A hundred of them miss it about once in five hundred runs.
+     */
+    @Test
+    @Timeout(120)
+    void an_approved_turn_is_followed_to_its_end_also_when_a_stop_from_before_the_answer_comes_late() {
+        AgentClient client = client();
+        TurnService turns = registry.get(TurnService.class);
+        for (int i = 0; i < 100; i++) {
+            model.add(BUILDS, TurnMessage.toolCalls(List.of(ToolCall.of("b" + i, "build", Map.of()),
+                    ToolCall.of("d" + i, "deploy", Map.of()), ToolCall.of("c" + i, "build", Map.of()))),
+                    TurnMessage.assistant("Built and deployed."));
+            SessionId builder = runtime.get(SessionService.class).createSession(SessionSpec.of(ADA, BUILDER)).id();
+            follow(client, builder, "Ship it.");
+            seen.clear();
+
+            answer(client, builder, InterruptionAnswer.approve("d" + i));
+
+            assertThat(seen).as("approval %d", i).anyMatch(TurnEventView.Done.class::isInstance);
+            turns.awaitIdle(builder, Duration.ofSeconds(10));
+        }
     }
 
     @Test
