@@ -121,6 +121,8 @@ field. Read on every tool call, so an edit holds from the next one.
 - **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply (a
   `permissions.askEveryTime` list of a file from before @mc.version@ is read as `ask`); its `permissions.allow` and its model fields are ignored: a cloned
   repository must not be able to allow a tool or choose a model.
+- A `*` in a name stands for any run of characters: `"allow": ["fs_*"]` lets every tool of the MCP
+  server `fs` run unasked.
 - The files' rules are weighed with every other rule, those given in code (`permissionRule(…)`)
   included: the strongest that covers a tool holds ([which calls ask](./approvals.md#which-calls-ask)). A file's
   `allow` therefore does not loosen a `deny` or an `ask` given in code.
