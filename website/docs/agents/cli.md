@@ -62,8 +62,10 @@ current agent. Everything starting with `/` is a command.
 When a tool needs an approval or the agent asks you something — in the session
 or in a sub-agent's session beneath it, one in the background too — the turn
 waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
-tool for the rest of the session, `n` denies it; a question takes a line of
-text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
+tool for the rest of the session, `n` denies it, and a sentence instead —
+"name the file y.txt instead" — denies it and is said to the agent that asked,
+which reads it right after the denial; a question takes a line of text; then
+Enter. A bare Enter leaves it open: an empty line at `You:`, or
 opening the session again, shows what is still open. A message typed while the
 turn waits is sent once everything is answered: the CLI asks again first, and
 does not send it when something is left open. `/cancel` ends the turn that
