@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.cli;
 
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Import;
@@ -18,6 +23,11 @@ public class AgentCliApplication {
      * program is the one thing the terminal has to say itself.
      */
     public static void main(String[] args) {
+        // A locale without an encoding (POSIX, as in a container) leaves the JVM writing ASCII, and
+        // every other character of a chat as "?". ASCII cannot show them anyway; UTF-8 can.
+        if (StandardCharsets.US_ASCII.equals(System.out.charset())) {
+            System.setOut(new PrintStream(new FileOutputStream(FileDescriptor.out), true, StandardCharsets.UTF_8));
+        }
         try {
             SpringApplication.run(AgentCliApplication.class, args);
         } catch (RuntimeException e) {
