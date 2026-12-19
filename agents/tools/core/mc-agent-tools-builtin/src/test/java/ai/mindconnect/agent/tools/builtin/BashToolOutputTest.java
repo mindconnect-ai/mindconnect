@@ -33,9 +33,12 @@ class BashToolOutputTest {
         long took = System.currentTimeMillis() - start;
 
         assertThat(out).doesNotStartWith("Error").startsWith("line number is now 1\n")
-                .contains("[output cut after " + BashTool.MAX_OUTPUT_CHARS + " chars — ")
-                .contains("more line(s)");
-        assertThat(out.length()).isLessThan(BashTool.MAX_OUTPUT_CHARS + 300);
+                .endsWith("\nline number is now 200000")
+                .contains(" lines) of the output left out here; the whole output is in ");
+        assertThat(out.length()).isLessThan(BashTool.MAX_OUTPUT_CHARS + 400);
+        Path whole = Path.of(out.substring(out.indexOf("is in ") + 6, out.indexOf(" — search it with grep")));
+        assertThat(whole).content().startsWith("line number is now 1\n").endsWith("\nline number is now 200000")
+                .hasLineCount(200_000);
         assertThat(took).as("no false timeout").isLessThan(30_000);
     }
 
@@ -46,32 +49,46 @@ class BashToolOutputTest {
 
         // What curl returning 40 KB of one-line JSON looks like: the head, not just the note.
         String out = bash.execute(Map.of("command", "printf '%*s' 40000 '' | tr ' ' x"));
-        assertThat(out).isEqualTo("x".repeat(max) + "\n\n[output cut after " + max
-                + " chars — 1 more line(s), " + (40_000 - max) + " chars, not shown; pipe through head, tail or grep]");
+        assertThat(out).startsWith("x".repeat(BashTool.HEAD_CHARS) + "\n\n[… " + (40_000 - max)
+                + " characters (1 lines) of the output left out here; the whole output is in ")
+                .endsWith(" — search it with grep …]\n\n" + "x".repeat(BashTool.TAIL_CHARS));
 
         // A line that never ends is not held in memory: it is cut at the cap while it grows.
         String endless = bash.execute(Map.of("command", "yes | tr -d '\\n'", "timeout", 1));
         // How much the command got out before the kill — and so how many lines
         // the note counts — is the machine's business, not this test's.
         assertThat(endless).startsWith("Error: command timed out after 1 seconds\nOutput so far:\nyyyy")
-                .contains("[output cut after " + max + " chars — ")
-                .contains(" chars, not shown");
-        assertThat(endless.length()).isLessThan(max + 400);
+                .contains(" characters (1 lines) of the output left out here");
+        assertThat(endless.length()).isLessThan(max + 500);
     }
 
     @Test
     void theOutputCountsLinesAsTheyWereShown() {
-        BashTool.Output output = new BashTool.Output();
+        BashTool.Output output = new BashTool.Output(tmp);
         char[] crlf = "one\r\ntwo\rthree\n".toCharArray();
         output.add(crlf, 0, crlf.length);
         assertThat(output.text()).as("line breaks normalised, the last one dropped").isEqualTo("one\ntwo\nthree");
 
-        BashTool.Output capped = new BashTool.Output();
-        char[] exact = ("a".repeat(BashTool.MAX_OUTPUT_CHARS) + "\nb\nc\n").toCharArray();
-        capped.add(exact, 0, exact.length);
-        assertThat(capped.text()).as("a line kept whole is not counted, though its break fell past the cap")
-                .isEqualTo("a".repeat(BashTool.MAX_OUTPUT_CHARS) + "\n\n[output cut after " + BashTool.MAX_OUTPUT_CHARS
-                        + " chars — 2 more line(s), 4 chars, not shown; pipe through head, tail or grep]");
+        BashTool.Output fitting = new BashTool.Output(tmp);
+        char[] exact = ("a".repeat(BashTool.MAX_OUTPUT_CHARS - 2) + "\nb\n").toCharArray();
+        fitting.add(exact, 0, exact.length);
+        assertThat(fitting.text()).as("an output of exactly the cap is returned whole, and no file is written")
+                .isEqualTo("a".repeat(BashTool.MAX_OUTPUT_CHARS - 2) + "\nb");
+        assertThat(tmp).isEmptyDirectory();
+
+        BashTool.Output cut = new BashTool.Output(tmp);
+        char[] longer = ("first\n" + "a\n".repeat(BashTool.MAX_OUTPUT_CHARS) + "BUILD SUCCESS\n").toCharArray();
+        cut.add(longer, 0, longer.length);
+        cut.close();
+        assertThat(cut.text()).as("the end of a long output is what a build says last").startsWith("first\na\n")
+                .endsWith("\na\nBUILD SUCCESS").contains("… 30019 characters (15010 lines) of the output left out here");
+        assertThat(tmp).isDirectoryContaining(file -> {
+            try {
+                return Files.readString(file).equals("first\n" + "a\n".repeat(BashTool.MAX_OUTPUT_CHARS) + "BUILD SUCCESS");
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
     }
 
     @Test
@@ -104,7 +121,7 @@ class BashToolOutputTest {
             // An Output slow to take a chunk is how the drain used to be away
             // from the pipe just as the shell exited — and then saw the output
             // end, with the sleep still holding it.
-            BashTool.Output slow = new BashTool.Output() {
+            BashTool.Output slow = new BashTool.Output(tmp) {
                 @Override
                 synchronized void add(char[] chars, int offset, int length) {
                     try {
