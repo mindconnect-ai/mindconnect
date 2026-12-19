@@ -61,7 +61,10 @@ current agent. Everything starting with `/` is a command.
 
 When a tool needs an approval or the agent asks you something — in the session
 or in a sub-agent's session beneath it, one in the background too — the turn
-waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
+waits and the CLI asks at the prompt. For `file_write` and `file_edit` it shows
+what the call would change, as a coloured diff of the file as it is against the
+file as the call would leave it (a new file all added, at most 60 lines);
+other tools show the arguments they run with. `y` allows the call once, `a` allows the
 tool for the rest of the session, `n` denies it, and a sentence instead —
 "name the file y.txt instead" — denies it and is said to the agent that asked,
 which reads it right after the denial; a question takes a line of text; then

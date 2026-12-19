@@ -12,6 +12,7 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -116,8 +117,11 @@ final class SessionFollower {
                 : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
         Optional<ToolCall> approval = asked.toolApproval();
         if (approval.isPresent()) {
-            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
-                    + asked.runsWith() + "\033[0m" + where);
+            Optional<String> change = new FileChangeRenderer(session.directories().workingDirectory()
+                    .orElse(Path.of("").toAbsolutePath())).render(approval.get().toolName(), asked.runsWith());
+            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "'"
+                    + (change.isPresent() ? "" : " " + asked.runsWith()) + "\033[0m" + where);
+            change.ifPresent(System.out::println);
             String line = console.nextLine("  allow? [y] once, [a] for this session, [n] deny,"
                     + " or type what to do instead, then enter: ").trim();
             if (line.isEmpty()) {

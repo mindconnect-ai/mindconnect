@@ -15,3 +15,5 @@
   of `y`, `a` or `n`, it denies the call and is said to the agent that asked, which reads it right
   after the denial. Only `y`, `yes`, `a`, `n` and `no` are keys now; before, any word was taken by
   its first letter.
+- **agents:** **the CLI shows an approval of `file_write` or `file_edit` as a diff** of what the
+  call would change in the file, coloured, instead of the arguments with the whole text in one line.

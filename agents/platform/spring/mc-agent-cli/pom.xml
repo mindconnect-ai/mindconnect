@@ -67,6 +67,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-document</artifactId>
         </dependency>
+        <!-- The file tools' paths and diff, for what an approval of file_write or file_edit would change. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tools-builtin</artifactId>
+        </dependency>
         <!-- The seeds the CLI shares with the admin app, read and diffed by the same code. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
