@@ -84,7 +84,9 @@ session, an installation and the Spring starter.
 under that name or under a name of its own (`ToolBinding.of("my_shell").forTool("bash")`); the
 model calls the *offered name*, and every call carries the tool it stands for (`ToolCall.tool()`).
 A *rule* (`PermissionRule`) names a tool, never an offered name: `deny("bash")` covers `my_shell`
-too, and a rule naming an alias covers nothing. A rule has one of three effects, `allow`, `ask` or
+too, and a rule naming an alias covers nothing. A `*` in a rule's name stands for any run of
+characters: `*` alone covers every tool, `fs_*` every tool of the MCP server whose prefix is `fs`.
+A rule has one of three effects, `allow`, `ask` or
 `deny`. The *permission mode* says what holds where no rule decides: `DEFAULT`, `ALLOW`, `ASK` or
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
