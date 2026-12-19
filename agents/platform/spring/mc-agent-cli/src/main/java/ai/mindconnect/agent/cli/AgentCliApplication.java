@@ -13,7 +13,25 @@ import org.springframework.context.annotation.Import;
 @Import(CliConfig.class)
 public class AgentCliApplication {
 
+    /**
+     * The log goes to a file, so that a chat is not interleaved with it; a failure that ends the
+     * program is the one thing the terminal has to say itself.
+     */
     public static void main(String[] args) {
-        SpringApplication.run(AgentCliApplication.class, args);
+        try {
+            SpringApplication.run(AgentCliApplication.class, args);
+        } catch (RuntimeException e) {
+            System.err.println("The CLI stopped: " + rootCause(e));
+            System.err.println("Details: logs/agent-cli.log in the home ($MC_HOME, else ~/.mindconnect)");
+            System.exit(1);
+        }
+    }
+
+    private static Throwable rootCause(Throwable failure) {
+        Throwable cause = failure;
+        while (cause.getCause() != null) {
+            cause = cause.getCause();
+        }
+        return cause;
     }
 }
