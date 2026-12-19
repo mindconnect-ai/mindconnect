@@ -128,6 +128,11 @@ namespaces) and `task-queue/`.
 The data directory is one process's at a time: while the CLI runs, `mc` (or
 the Admin UI on the same directory) waits or stops with a message saying so.
 
+The CLI's log is written beside the data, to `~/.mindconnect/logs` (`$MC_HOME/logs`):
+`agent-cli.log`, and `agent-cli-llm-trace.log` with every model request and tool call. The terminal
+shows the chat only; a failure that ends the CLI is printed there in one line, with its details in
+the log.
+
 :::note Data of an earlier CLI
 The CLI used to keep its data in `./data` of the directory it was started in,
 as user `mcuser`. That data is left where it is — nothing is moved, merged or
