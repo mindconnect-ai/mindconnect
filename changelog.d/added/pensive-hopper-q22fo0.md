@@ -11,3 +11,7 @@
 - **agents:** **a line entered in the CLI is never left unsent.** One entered just as the turn
   ended, which no turn takes any more, is sent as the session's next message and shown like the
   others, instead of waiting as a draft at the prompt.
+- **agents:** **at an approval in the CLI, a sentence says what to do instead.** Typed in place
+  of `y`, `a` or `n`, it denies the call and is said to the agent that asked, which reads it right
+  after the denial. Only `y`, `yes`, `a`, `n` and `no` are keys now; before, any word was taken by
+  its first letter.

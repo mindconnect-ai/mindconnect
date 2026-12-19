@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.cli;
 
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -15,7 +16,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
@@ -78,13 +81,16 @@ final class SessionFollower {
         List<Interruption> open = client.openInterruptions(session.id());
         while (!open.isEmpty()) {
             List<InterruptionAnswer> answers = new ArrayList<>();
+            List<Map.Entry<SessionId, String>> insteads = new ArrayList<>();
             for (Interruption asked : open) {
-                askAtThePrompt(asked).ifPresent(answers::add);
+                askAtThePrompt(asked, insteads).ifPresent(answers::add);
             }
             if (answers.isEmpty()) {
                 System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
                 return false;
             }
+            // Said before the answers: the turn that waits takes it up once it goes on, after the denial.
+            insteads.forEach(instead -> client.say(instead.getKey(), instead.getValue()));
             List<NotDelivered> refused = new ArrayList<>();
             followTurn((started, shown) ->
                     refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()));
@@ -101,22 +107,29 @@ final class SessionFollower {
 
     /**
      * One thing the session tree waits for, asked at the prompt: an approval takes {@code y}, {@code a}
-     * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
+     * or {@code n}, or a sentence, which denies and is said to the agent that asked, as harnesses take
+     * "do this instead"; a question takes a line of text. Empty when the user leaves it open with a
+     * bare enter.
      */
-    private Optional<InterruptionAnswer> askAtThePrompt(Interruption asked) {
+    private Optional<InterruptionAnswer> askAtThePrompt(Interruption asked, List<Map.Entry<SessionId, String>> insteads) {
         String where = asked.sessionId().equals(session.id()) ? ""
                 : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
         Optional<ToolCall> approval = asked.toolApproval();
         if (approval.isPresent()) {
             System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
                     + asked.runsWith() + "\033[0m" + where);
-            String line = console.nextLine("  allow? [y] once, [a] for this session, [n] deny, then enter: ")
-                    .trim().toLowerCase(Locale.ROOT);
-            char key = line.isEmpty() ? ' ' : line.charAt(0);
-            return key == 'y' || key == 'a' || key == 'n'
-                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n',
-                            key == 'a' ? Optional.of(Remember.SESSION) : Optional.empty()))
-                    : Optional.empty();
+            String line = console.nextLine("  allow? [y] once, [a] for this session, [n] deny,"
+                    + " or type what to do instead, then enter: ").trim();
+            if (line.isEmpty()) {
+                return Optional.empty();
+            }
+            String key = line.toLowerCase(Locale.ROOT);
+            if (!Set.of("y", "yes", "a", "n", "no").contains(key)) {
+                insteads.add(Map.entry(asked.sessionId(), line));
+                System.out.println("\033[90m  ↪ denied; said to the agent: " + line + "\033[0m");
+            }
+            return Optional.of(InterruptionAnswer.approval(asked.id(), key.startsWith("y") || key.equals("a"),
+                    key.equals("a") ? Optional.of(Remember.SESSION) : Optional.empty()));
         }
         System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())
                 + "\033[0m" + where);
