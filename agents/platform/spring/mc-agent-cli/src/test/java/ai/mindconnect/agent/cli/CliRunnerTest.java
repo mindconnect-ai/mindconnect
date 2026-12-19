@@ -103,6 +103,15 @@ class CliRunnerTest {
     }
 
     @Test
+    void a_sentence_typed_at_an_approval_denies_the_call_and_reaches_the_model_after_the_denial() {
+        model.script.add(TurnMessage.toolCalls(List.of(ToolCall.of("d1", "deploy", Map.of()))));
+
+        assertThat(typed("Ship it.", "Deploy to staging instead.")).contains("denied; said to the agent");
+
+        assertThat(model.lastSaid).containsExactly("Ship it.", "Deploy to staging instead.");
+    }
+
+    @Test
     void a_command_the_runtime_refuses_says_why_and_the_prompt_goes_on() {
         model.script.add(ASKS);
 

@@ -61,13 +61,31 @@ current agent. Everything starting with `/` is a command.
 
 When a tool needs an approval or the agent asks you something — in the session
 or in a sub-agent's session beneath it, one in the background too — the turn
-waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
-tool for the rest of the session, `n` denies it; a question takes a line of
-text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
+waits and the CLI asks at the prompt. For `file_write` and `file_edit` it shows
+what the call would change, as a coloured diff of the file as it is against the
+file as the call would leave it (a new file all added, at most 60 lines);
+other tools show the arguments they run with. `y` allows the call once, `a` allows the
+tool for the rest of the session, `n` denies it, and a sentence instead —
+"name the file y.txt instead" — denies it and is said to the agent that asked,
+which reads it right after the denial; a question takes a line of text; then
+Enter. A bare Enter leaves it open: an empty line at `You:`, or
 opening the session again, shows what is still open. A message typed while the
 turn waits is sent once everything is answered: the CLI asks again first, and
 does not send it when something is left open. `/cancel` ends the turn that
-waits without an answer. While an answer streams, `q` and Enter cancels the turn.
+waits without an answer.
+
+While a turn runs, an input line stays under its output, with what the turn
+does now — asking the model, the tools that run — just above it. Esc or Ctrl+C
+cancels the turn. A line entered there is said into the running turn: it is
+taken up once the step under way is done, before the model is asked again, and
+shows as `> …` where it entered; a line entered when the turn has just ended
+is sent as the session's next message. A message the turn accepted and did not take
+up — it ended or was cancelled first — becomes the session's next turn, and the
+CLI shows that turn as well: it stays with the session until it rests or asks
+something. What is typed and not entered when the turn
+stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
+the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
+reads nothing while a turn runs, and the answer comes line by line.
 
 ### Tools & inspection
 
@@ -127,6 +145,11 @@ namespaces) and `task-queue/`.
 
 The data directory is one process's at a time: while the CLI runs, `mc` (or
 the Admin UI on the same directory) waits or stops with a message saying so.
+
+The CLI's log is written beside the data, to `~/.mindconnect/logs` (`$MC_HOME/logs`):
+`agent-cli.log`, and `agent-cli-llm-trace.log` with every model request and tool call. The terminal
+shows the chat only; a failure that ends the CLI is printed there in one line, with its details in
+the log.
 
 :::note Data of an earlier CLI
 The CLI used to keep its data in `./data` of the directory it was started in,
