@@ -3,9 +3,6 @@ package ai.mindconnect.agent.cli;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.Remember;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -13,9 +10,7 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
-import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,17 +24,9 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.NoSuchElementException;
-import java.util.concurrent.CancellationException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 
 @Component
 public class CliRunner implements CommandLineRunner {
@@ -121,7 +108,7 @@ public class CliRunner implements CommandLineRunner {
 
             printSessionHeader(selectedAgent, session);
             printHistory(session, client);
-            answerOpenInterruptions(console, session, client);
+            new SessionFollower(console, session, client).answerOpenInterruptions();
 
             while (true) {
                 System.out.println();
@@ -154,7 +141,7 @@ public class CliRunner implements CommandLineRunner {
                             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                             printSessionHeader(selectedAgent, session);
                             printHistory(session, client);
-                            answerOpenInterruptions(console, session, client);
+                            new SessionFollower(console, session, client).answerOpenInterruptions();
                         }
                         continue;
                     }
@@ -275,13 +262,13 @@ public class CliRunner implements CommandLineRunner {
 
                     // A bare enter shows what a sub-agent in the background has asked meanwhile.
                     if (input.isEmpty()) {
-                        answerOpenInterruptions(console, session, client);
+                        new SessionFollower(console, session, client).answerOpenInterruptions();
                         continue;
                     }
 
                     // A message sent now would stand in line behind the turn that waits, and its answer never come.
                     if (client.waitingTurn(session.id()).isPresent()) {
-                        answerOpenInterruptions(console, session, client);
+                        new SessionFollower(console, session, client).answerOpenInterruptions();
                         if (client.waitingTurn(session.id()).isPresent()) {
                             System.out.println("[Not sent: answer what is asked first, or end the turn that waits with /cancel.]");
                             continue;
@@ -533,122 +520,10 @@ public class CliRunner implements CommandLineRunner {
 
     /** Sends the message and shows the turn, then asks at the prompt what it or a session beneath it waits for. */
     private void streamAgentResponse(CliConsole console, ManagedSession session, String userMessage, AgentClient client) {
-        followTurn(console, session, (started, shown) -> client.submit(session.id(), userMessage, started, shown), client);
-        answerOpenInterruptions(console, session, client);
+        SessionFollower follower = new SessionFollower(console, session, client);
+        follower.submit(userMessage);
+        follower.answerOpenInterruptions();
         printContextBar(session, client);
-    }
-
-    /**
-     * Asks at the prompt what waits for an answer in the session and the sessions beneath it, gives
-     * the answers together and shows the turn that goes on with them — until nothing waits any more,
-     * or the user leaves what is left open with a bare enter.
-     */
-    private void answerOpenInterruptions(CliConsole console, ManagedSession session, AgentClient client) {
-        List<Interruption> open = client.openInterruptions(session.id());
-        while (!open.isEmpty()) {
-            List<InterruptionAnswer> answers = new ArrayList<>();
-            for (Interruption asked : open) {
-                askAtThePrompt(console, session, asked).ifPresent(answers::add);
-            }
-            if (answers.isEmpty()) {
-                System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
-                return;
-            }
-            List<NotDelivered> refused = new ArrayList<>();
-            followTurn(console, session, (started, shown) ->
-                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()), client);
-            for (NotDelivered each : refused) {
-                System.out.println("[Answer to " + each.answer().interruptionId() + switch (each.reason()) {
-                    case NOT_WAITING -> " no longer awaited — answered elsewhere or timed out.]";
-                    case WRONG_KIND -> " not taken — the question asks for another kind of answer.]";
-                });
-            }
-            open = client.openInterruptions(session.id());
-        }
-    }
-
-    /**
-     * One thing the session tree waits for, asked at the prompt: an approval takes {@code y}, {@code a}
-     * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
-     */
-    private Optional<InterruptionAnswer> askAtThePrompt(CliConsole console, ManagedSession session, Interruption asked) {
-        String where = asked.sessionId().equals(session.id()) ? ""
-                : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
-        Optional<ToolCall> approval = asked.toolApproval();
-        if (approval.isPresent()) {
-            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
-                    + asked.runsWith() + "\033[0m" + where);
-            String line = console.nextLine("  allow? [y] once, [a] for this session, [n] deny, then enter: ")
-                    .trim().toLowerCase(Locale.ROOT);
-            char key = line.isEmpty() ? ' ' : line.charAt(0);
-            return key == 'y' || key == 'a' || key == 'n'
-                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n',
-                            key == 'a' ? Optional.of(Remember.SESSION) : Optional.empty()))
-                    : Optional.empty();
-        }
-        System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())
-                + "\033[0m" + where);
-        String reply = console.nextLine("  your answer, then enter: ").trim();
-        return reply.isEmpty() ? Optional.empty() : Optional.of(InterruptionAnswer.text(asked.id(), reply));
-    }
-
-    /**
-     * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
-     * an answer. In a terminal the input line stays under it meanwhile: Esc cancels the turn, and a
-     * line entered there is said into it.
-     */
-    private void followTurn(CliConsole console, ManagedSession session,
-                            BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting, AgentClient client) {
-        System.out.println("\nAgent:" + (console.interactive()
-                ? " \033[90m(Esc cancels; type and press enter to say something into the turn)\033[0m" : ""));
-        TurnRenderer renderer = new TurnRenderer(console);
-        AtomicReference<TurnId> following = new AtomicReference<>();
-        AtomicBoolean cancelSent = new AtomicBoolean(false);
-        FutureTask<Void> turn = new FutureTask<>(() -> {
-            // After a cancel the model may still write until the loop sees it: that is not shown.
-            starting.accept(following::set, view -> {
-                if (!cancelSent.get()) {
-                    renderer.show(view);
-                }
-            });
-            return null;
-        });
-        Thread.ofVirtual().name("cli-turn").start(turn);
-        console.whileRunning(turn, () -> cancel(following.get(), cancelSent, client),
-                text -> steer(console, session, text, client));
-        try {
-            turn.get();
-        } catch (ExecutionException e) {
-            if (!(e.getCause() instanceof CancellationException)) {
-                System.out.println("[Error: " + e.getCause().getMessage() + "]");
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-        renderer.finish();
-        System.out.println();
-        if (cancelSent.get()) {
-            System.out.println("\033[90m(cancelled)\033[0m");
-        }
-        if (renderer.toolCalls() > 0) {
-            System.out.println("\033[90m(" + renderer.toolCalls() + " tool call"
-                    + (renderer.toolCalls() > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
-        }
-    }
-
-    /** Cancels the followed turn once; nothing before it has started. */
-    private static void cancel(TurnId turnId, AtomicBoolean cancelSent, AgentClient client) {
-        if (turnId != null && cancelSent.compareAndSet(false, true)) {
-            client.cancel(turnId);
-        }
-    }
-
-    /** Says {@code text} into the session's running turn; whether the turn took it. */
-    private static boolean steer(CliConsole console, ManagedSession session, String text, AgentClient client) {
-        boolean taken = client.steer(session.id(), text);
-        console.println("\033[90m  " + (taken ? "↪ taken up after the current step: " + text
-                : "↪ the turn is over; it waits at the prompt: " + text) + "\033[0m");
-        return taken;
     }
 
     /**

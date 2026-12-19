@@ -1,0 +1,157 @@
+package ai.mindconnect.agent.cli;
+
+import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.loop.domain.Interruption;
+import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
+import ai.mindconnect.agent.loop.domain.Remember;
+import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.management.domain.ManagedSession;
+import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
+import ai.mindconnect.agent.session.view.TurnEventView;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+/**
+ * Follows a session's turns on the console: shows a turn while it runs, with the input line under
+ * it, and asks at the prompt what the session tree waits for. The REPL around it reads commands and
+ * messages; what happens once a message is sent happens here.
+ */
+final class SessionFollower {
+
+    private final CliConsole console;
+    private final ManagedSession session;
+    private final AgentClient client;
+
+    SessionFollower(CliConsole console, ManagedSession session, AgentClient client) {
+        this.console = console;
+        this.session = session;
+        this.client = client;
+    }
+
+    /** Sends the message and shows the turn it starts until it stands still. */
+    void submit(String userMessage) {
+        followTurn((started, shown) -> client.submit(session.id(), userMessage, started, shown));
+    }
+
+    /**
+     * Asks at the prompt what waits for an answer in the session and the sessions beneath it, gives
+     * the answers together and shows the turn that goes on with them — until nothing waits any more,
+     * or the user leaves what is left open with a bare enter.
+     */
+    void answerOpenInterruptions() {
+        List<Interruption> open = client.openInterruptions(session.id());
+        while (!open.isEmpty()) {
+            List<InterruptionAnswer> answers = new ArrayList<>();
+            for (Interruption asked : open) {
+                askAtThePrompt(asked).ifPresent(answers::add);
+            }
+            if (answers.isEmpty()) {
+                System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
+                return;
+            }
+            List<NotDelivered> refused = new ArrayList<>();
+            followTurn((started, shown) ->
+                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()));
+            for (NotDelivered each : refused) {
+                System.out.println("[Answer to " + each.answer().interruptionId() + switch (each.reason()) {
+                    case NOT_WAITING -> " no longer awaited — answered elsewhere or timed out.]";
+                    case WRONG_KIND -> " not taken — the question asks for another kind of answer.]";
+                });
+            }
+            open = client.openInterruptions(session.id());
+        }
+    }
+
+    /**
+     * One thing the session tree waits for, asked at the prompt: an approval takes {@code y}, {@code a}
+     * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
+     */
+    private Optional<InterruptionAnswer> askAtThePrompt(Interruption asked) {
+        String where = asked.sessionId().equals(session.id()) ? ""
+                : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
+        Optional<ToolCall> approval = asked.toolApproval();
+        if (approval.isPresent()) {
+            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
+                    + asked.runsWith() + "\033[0m" + where);
+            String line = console.nextLine("  allow? [y] once, [a] for this session, [n] deny, then enter: ")
+                    .trim().toLowerCase(Locale.ROOT);
+            char key = line.isEmpty() ? ' ' : line.charAt(0);
+            return key == 'y' || key == 'a' || key == 'n'
+                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n',
+                            key == 'a' ? Optional.of(Remember.SESSION) : Optional.empty()))
+                    : Optional.empty();
+        }
+        System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())
+                + "\033[0m" + where);
+        String reply = console.nextLine("  your answer, then enter: ").trim();
+        return reply.isEmpty() ? Optional.empty() : Optional.of(InterruptionAnswer.text(asked.id(), reply));
+    }
+
+    /**
+     * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
+     * an answer. In a terminal the input line stays under it meanwhile: Esc cancels the turn, and a
+     * line entered there is said into it.
+     */
+    private void followTurn(BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting) {
+        System.out.println("\nAgent:" + (console.interactive()
+                ? " \033[90m(Esc cancels; type and press enter to say something into the turn)\033[0m" : ""));
+        TurnRenderer renderer = new TurnRenderer(console);
+        AtomicReference<TurnId> following = new AtomicReference<>();
+        AtomicBoolean cancelSent = new AtomicBoolean(false);
+        FutureTask<Void> turn = new FutureTask<>(() -> {
+            // After a cancel the model may still write until the loop sees it: that is not shown.
+            starting.accept(following::set, view -> {
+                if (!cancelSent.get()) {
+                    renderer.show(view);
+                }
+            });
+            return null;
+        });
+        Thread.ofVirtual().name("cli-turn").start(turn);
+        console.whileRunning(turn, () -> cancel(following.get(), cancelSent), this::steer);
+        try {
+            turn.get();
+        } catch (ExecutionException e) {
+            if (!(e.getCause() instanceof CancellationException)) {
+                System.out.println("[Error: " + e.getCause().getMessage() + "]");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        renderer.finish();
+        System.out.println();
+        if (cancelSent.get()) {
+            System.out.println("\033[90m(cancelled)\033[0m");
+        }
+        if (renderer.toolCalls() > 0) {
+            System.out.println("\033[90m(" + renderer.toolCalls() + " tool call"
+                    + (renderer.toolCalls() > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
+        }
+    }
+
+    /** Cancels the followed turn once; nothing before it has started. */
+    private void cancel(TurnId turnId, AtomicBoolean cancelSent) {
+        if (turnId != null && cancelSent.compareAndSet(false, true)) {
+            client.cancel(turnId);
+        }
+    }
+
+    /** Says {@code text} into the session's running turn; whether the turn took it. */
+    private boolean steer(String text) {
+        boolean taken = client.steer(session.id(), text);
+        console.println("\033[90m  " + (taken ? "↪ taken up after the current step: " + text
+                : "↪ the turn is over; it waits at the prompt: " + text) + "\033[0m");
+        return taken;
+    }
+}
