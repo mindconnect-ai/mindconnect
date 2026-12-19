@@ -14,3 +14,5 @@
 - **agents:** **the CLI follows a turn to its end after an approval.** About once in twenty
   approvals the prompt came back right after the answer, without the agent's reply, while the turn
   went on unseen.
+- **agents:** **the CLI and `mc` print UTF-8 under a locale without an encoding.** Under `POSIX`
+  (a container, a bare SSH session) every non-ASCII character of an answer came out as `?`.
