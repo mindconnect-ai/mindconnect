@@ -25,6 +25,7 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.session.domain.ToolOffer;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.port.in.SessionSkillCatalog;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
@@ -39,6 +40,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * Each skill loaded is told to whoever follows the session as a
  * {@link SkillLoaded}, with where it was found. A skill the session's user
  * may not use, as the installation's access guard answers, is not there for it.
+ * The same selection is handed out as the {@link SessionSkillCatalog}.
  */
 public final class SkillPlugin implements Plugin {
 
@@ -71,22 +73,22 @@ public final class SkillPlugin implements Plugin {
     public void install(PluginRegistry registry) {
         registry.contribute(PluginTool.class, PluginTool.offered(SkillToolResolver.TOOL));
         SessionSkillResolver every = SessionSkillResolver.combinedEachTime(() -> registry.all(SessionSkillResolver.class));
+        SessionSkillCatalog catalog = (agent, session) -> picked(agent, every.forSession(session), usable(registry, session));
+        registry.provide(SessionSkillCatalog.class, () -> catalog);
         registry.contribute(SessionToolResolver.class,
-                (agent, session) -> new SkillToolResolver(picked(agent, every.forSession(session), usable(registry, session))));
+                (agent, session) -> new SkillToolResolver(catalog.usableBy(agent, session)));
         registry.after(SessionHook.INSTRUCTIONS, (context, instructions) -> {
-            String listing = new SkillToolResolver(picked(context.agent(), every.forSession(context.session()),
-                    usable(registry, context.session()))).listing();
+            String listing = new SkillToolResolver(catalog.usableBy(context.agent(), context.session())).listing();
             return listing.isBlank() ? instructions : instructions + "\n\n" + listing;
         });
         // Offered without the agent naming it: an agent that has skills must be able to load them.
         registry.after(SessionHook.TOOL_OFFER, (context, tools) -> ToolOffer.adding(tools,
-                new SkillToolResolver(picked(context.agent(), every.forSession(context.session()),
-                        usable(registry, context.session()))).toolDefinitions()));
+                new SkillToolResolver(catalog.usableBy(context.agent(), context.session())).toolDefinitions()));
         registry.after(SessionHook.TOOL_CALL, (invocation, output) -> {
             Optional<String> loaded = loadedSkill(invocation);
             if (loaded.isPresent() && output instanceof ToolOutput.Completed done && !done.failed()) {
                 AgentContext context = invocation.context();
-                picked(context.agent(), every.forSession(context.session()), usable(registry, context.session()))
+                catalog.usableBy(context.agent(), context.session())
                         .resolve(loaded.get())
                         .ifPresent(skill -> registry.find(SessionEventPublisher.class).ifPresent(events ->
                                 events.publish(TurnEvent.of(context.session().id(), Optional.ofNullable(context.turnId()), Optional.empty(),

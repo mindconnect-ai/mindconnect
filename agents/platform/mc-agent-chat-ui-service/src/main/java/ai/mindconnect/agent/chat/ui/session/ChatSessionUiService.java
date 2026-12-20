@@ -21,8 +21,6 @@ import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.model.UiPage;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.Map;
@@ -32,8 +30,6 @@ import java.util.Map;
 public class ChatSessionUiService {
 
     public static final String API = "/chat";
-
-    private static final Logger log = LoggerFactory.getLogger(ChatSessionUiService.class);
 
     private final SessionOwnership ownership;
     private final ChatShellPage shellPage;
@@ -154,8 +150,7 @@ public class ChatSessionUiService {
     @UiPost("/sessions/{sessionId}/fork-as-child")
     public UiResponse forkAsChild(String sessionId, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, parent -> {
-            ManagedSession child = sessionManagement.forkAsChild(parent.id());
-            log.info("Chat {} branched off into {}", sessionId, child.id().value());
+            ManagedSession child = lifecycle.forkAsChild(parent.id());
             return shell(child, lifecycle.historyOf(user, child), uiSession);
         });
     }

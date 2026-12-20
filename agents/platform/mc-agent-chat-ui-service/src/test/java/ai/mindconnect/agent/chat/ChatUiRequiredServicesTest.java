@@ -6,6 +6,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -23,7 +24,7 @@ class ChatUiRequiredServicesTest {
         when(runtime.find(any())).thenReturn(Optional.empty());
         when(runtime.find(ToolRegistry.class)).thenReturn(Optional.of(mock(ToolRegistry.class)));
 
-        assertThatThrownBy(() -> new ChatUi(new ChatUiInput(runtime, null, Set::of, null, null, null, null)))
+        assertThatThrownBy(() -> new ChatUi(new ChatUiInput(runtime, null, Set::of, List::of, null, null, null, null)))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("The chat UI needs services no plugin provides: ObjectMapper, SessionAttachmentService,"
                         + " SessionManagement, AgentManagement");

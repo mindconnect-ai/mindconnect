@@ -8,8 +8,8 @@ import java.util.function.Function;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.chat.ui.command.builtin.BuiltInChatCommandList;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
-import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.agent.ui.shared.UiEndpointObjectBinder;
 import ai.mindconnect.ui.endpoint.UiFilter;
@@ -90,8 +90,7 @@ public final class ChatUi implements AutoCloseable {
     private final ChatFileUiService chatFileUiService;
     private final DictationUiService dictationUiService;
     private final ChatHost chatHost;
-    private final UiFilter refusalAsToast = UiFilter.only(route -> !route.equals(ChatSessionRoutes.FORK_AS_CHILD),
-            new NotAppliedToast());
+    private final UiFilter refusalAsToast = NotAppliedToast.onEveryRouteButBranchingOff();
 
     public ChatUi(ChatUiInput input) {
         LocalManagementRuntime runtime = input.runtime();
@@ -108,9 +107,11 @@ public final class ChatUi implements AutoCloseable {
         ChatConnectionSource connectionSource = input.chatConnectionSource();
         this.chatHost = input.chatHost();
 
+        BuiltInChatCommandList builtInCommands = new BuiltInChatCommandList();
         ChatSetup setup = new ChatSetup(llmConfigService, input.environment(), input.voicePath(), chatRuntime,
                 input.chatHost(), new ConnectionChipComponent(toolRegistry, connectionSource),
-                new ChatToolCatalog(toolRegistry, input.offeredPluginTools()));
+                new ChatToolCatalog(toolRegistry, input.offeredPluginTools()),
+                builtInCommands.catalogWith(input.contributedCommands(), runtime));
 
         this.streamBusRegistry = new ChatStreamBusRegistry();
         this.runningTurnStreamRegistry = new RunningTurnStreamRegistry();
@@ -133,12 +134,13 @@ public final class ChatUi implements AutoCloseable {
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
         ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement, subAgentTest);
         ChatDirectoryDialog directoryDialog = new ChatDirectoryDialog(runtime, composer);
+        builtInCommands.assemble(lifecycle, agentCopyEditor, directoryDialog, setup);
 
         this.chatSessionUiService = new ChatSessionUiService(ownership, shellPage, lifecycle, agentCopyEditor,
                 sessionManagement);
         this.chatSettingsUiService = new ChatSettingsUiService(ownership, agentCopyEditor, shellPage, lifecycle);
-        this.turnUiService = new TurnUiService(ownership, turnControl);
-        this.runningTurnUiService = new RunningTurnUiService(ownership, turnControl);
+        this.turnUiService = new TurnUiService(ownership, turnControl, setup.commandCatalog());
+        this.runningTurnUiService = new RunningTurnUiService(ownership, turnControl, setup.commandCatalog());
         this.chatStreamUiService = new ChatStreamUiService(runningTurnStreamRegistry, streamBusRegistry, ownership);
         this.chatToolUiService = new ChatToolUiService(ownership, toolDialog);
         this.subAgentUiService = new SubAgentUiService(ownership, toolDialog);
@@ -146,7 +148,7 @@ public final class ChatUi implements AutoCloseable {
         this.chatDirectoryUiService = new ChatDirectoryUiService(ownership, directoryDialog);
         this.chatFileUiService = new ChatFileUiService(attachmentService, sessionManagement, ownership, composer);
         this.dictationUiService = new DictationUiService(transcription, ownership, runningTurnStreamRegistry,
-                llmConfigService);
+                llmConfigService, composer);
 
         streamPublisher.watchSessions();
     }

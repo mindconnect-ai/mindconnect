@@ -5,7 +5,8 @@ import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
-import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
+import ai.mindconnect.agent.chat.ui.common.ChatComposer;
+import ai.mindconnect.agent.chat.ui.component.ChatMessageField;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -49,9 +50,12 @@ public class DictationUiService {
     private final SessionOwnership ownership;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
     private final LlmConfigService llmConfigService;
+    private final ChatComposer composer;
 
     public DictationUiService(Optional<LlmTranscriptionGateway> transcription, SessionOwnership ownership,
-                              RunningTurnStreamRegistry runningTurnStreamRegistry, LlmConfigService llmConfigService) {
+                              RunningTurnStreamRegistry runningTurnStreamRegistry, LlmConfigService llmConfigService,
+                              ChatComposer composer) {
+        this.composer = composer;
         this.transcription = transcription;
         this.ownership = ownership;
         this.runningTurnStreamRegistry = runningTurnStreamRegistry;
@@ -62,7 +66,7 @@ public class DictationUiService {
     public UiResponse transcribe(String sessionId, @UiUploaded(value = "audio", required = true) UiUploadedFile audio,
                                  @UiQuery("message") String typed, @UiValue UserId user) {
         return OwnedChat.answer(ownership, sessionId, user,
-                session -> transcribe(session.id(), speechToTextConfig(session), audio, typed));
+                session -> transcribe(session, speechToTextConfig(session), audio, typed));
     }
 
     private String speechToTextConfig(ManagedSession session) {
@@ -73,7 +77,8 @@ public class DictationUiService {
                         llmConfigService::findResolvedConfig);
     }
 
-    private UiResponse transcribe(SessionId chat, String configName, UiUploadedFile audio, String typed) {
+    private UiResponse transcribe(ManagedSession session, String configName, UiUploadedFile audio, String typed) {
+        SessionId chat = session.id();
         if (transcription.isEmpty()) {
             return toast(UiToast.error("This server has no speech-to-text gateway.").title("Dictation unavailable"));
         }
@@ -98,7 +103,7 @@ public class DictationUiService {
             return toast(UiToast.info(spoken).title("Heard while the agent was answering").sticky());
         }
         return UiResponse.patch(UiPatch.of().patch(UiPatch.Operation.replace(
-                "message", ChatFormComponent.messageField(join(typed, spoken)))));
+                ChatMessageField.ID, composer.messageField(session).render(join(typed, spoken)))));
     }
 
     private static String join(String typed, String spoken) {

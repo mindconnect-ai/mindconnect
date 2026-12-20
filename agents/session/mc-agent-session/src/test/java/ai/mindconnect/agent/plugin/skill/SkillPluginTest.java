@@ -28,6 +28,7 @@ import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.TurnEvent;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.ToolInvocation;
+import ai.mindconnect.agent.session.port.in.SessionSkillCatalog;
 import ai.mindconnect.agent.session.port.out.SessionEventPublisher;
 import ai.mindconnect.agent.session.port.out.SessionSkillResolver;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
@@ -126,6 +127,41 @@ class SkillPluginTest {
 
         assertThat(adas).contains("java-test").doesNotContain("trading");
         assertThat(systems).contains("java-test", "trading");
+    }
+
+    @Test
+    void the_catalog_answers_the_skills_the_agent_picked_as_far_as_the_sessions_user_may_use_them() {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
+                SkillDefinition.of("java-test", "How tests are written.", "Write a main."),
+                SkillDefinition.of("release", "How a release is cut.", "Tag it."),
+                SkillDefinition.of("trading", "How to trade.", "Buy low."))));
+        registry.provide(AccessGuard.class, () -> new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return true;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return !what.equals(AccessResource.Skill.of("trading"));
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+            }
+        });
+        registry.add(new SkillPlugin());
+        registry.start();
+        SessionSkillCatalog catalog = registry.get(SessionSkillCatalog.class);
+        AgentDefinition picking = CODER.agent().withSkills(List.of("JAVA-TEST", "trading"));
+
+        assertThat(catalog.usableBy(CODER.agent(), SESSION).all()).extracting(SkillDefinition::name)
+                .containsExactly("java-test", "release");
+        assertThat(catalog.usableBy(picking, SESSION).all()).extracting(SkillDefinition::name)
+                .containsExactly("java-test");
+        assertThat(catalog.usableBy(picking, SESSION).resolve("Java-Test")).isPresent();
+        assertThat(catalog.usableBy(picking, SESSION).resolve("release")).isEmpty();
     }
 
     private static void load(PluginRegistry registry, String skill, ToolOutput output) {

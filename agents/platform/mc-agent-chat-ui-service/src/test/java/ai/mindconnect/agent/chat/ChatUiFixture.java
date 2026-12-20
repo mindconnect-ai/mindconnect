@@ -2,6 +2,7 @@ package ai.mindconnect.agent.chat;
 
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
+import ai.mindconnect.agent.chat.ui.command.ChatCommand;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
@@ -25,7 +26,7 @@ public final class ChatUiFixture {
 
     public ChatUiFixture(LocalManagementRuntime runtime, PluginRegistry registry, LlmConfigService llmConfigService) {
         this.chatUi = new ChatUi(new ChatUiInput(runtime, llmConfigService, () -> PluginTool.offeredNames(registry),
-                null, null, null, null));
+                () -> registry.all(ChatCommand.class), null, null, null, null));
         this.chatSession = chatUi.chatSessionUiService();
         this.chatSettings = chatUi.chatSettingsUiService();
         this.turn = chatUi.turnUiService();

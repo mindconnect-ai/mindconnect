@@ -98,12 +98,12 @@ public final class ChatConversationLoader {
         var handleOpt = runningTurnStreamRegistry.findHandle(channelId);
         var page = new ChatConversationComponent(session, agent, history, memory, handleOpt.isPresent(),
                 subAgentCardFactory.reader(chat, handleOpt.map(RunningTurnStreamRegistry.Handle::turn).orElse(null)), objectMapper)
-                .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
-                .withChatHost(setup.chatHost())
-                .withOfferedTools(setup.toolCatalog().names());
+                .withChatHost(setup.chatHost());
         page.withAttachments(session.attachments());
-        page.withDirChoice(setup.dirChoice());
-        page.withVoice(setup.voicePath());
+        page.composer().withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
+                .withAgentCounts(agent, setup.toolCatalog().names())
+                .withDirChoice(setup.dirChoice())
+                .withVoice(setup.voicePath());
         long lastSeq = streamBusRegistry.lastSeq(channelId);
         String agentLabel = agentLabel(agent);
         String returnLabel = session.title().filter(title -> !title.isBlank()).orElse(agentLabel);

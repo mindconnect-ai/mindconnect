@@ -51,10 +51,14 @@ public final class ChatDirectoryDialog {
     }
 
     public UiPatch use(ManagedSessionHandle session, Map<String, Object> raw) {
+        return workIn(session, pathOf(raw)).patch(UiPatch.Operation.remove(ChatShellComponent.DIALOG_ID));
+    }
+
+    /** Makes {@code path} the chat's working directory; null takes the chat back to the server's default. */
+    public UiPatch workIn(ManagedSessionHandle session, String path) {
         var saved = session.changeDirectories(session.getSession().directories()
-                .withWorkingDirectory(Optional.ofNullable(pathOf(raw)).map(Path::of)));
+                .withWorkingDirectory(Optional.ofNullable(path).map(Path::of)));
         return UiPatch.of()
-                .patch(UiPatch.Operation.remove(ChatShellComponent.DIALOG_ID))
                 .patch(composer.refresh(saved))
                 .toast(UiToast.success(saved.directories().workingDirectory().isPresent()
                         ? "Working directory: " + saved.directories().workingDirectory().get()

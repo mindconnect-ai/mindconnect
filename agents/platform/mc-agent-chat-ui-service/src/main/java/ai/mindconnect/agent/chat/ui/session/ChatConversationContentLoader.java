@@ -3,6 +3,7 @@ package ai.mindconnect.agent.chat.ui.session;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.chat.ui.common.ChatRuntime;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
+import ai.mindconnect.agent.chat.ui.component.ChatMessageField;
 import ai.mindconnect.agent.chat.ui.component.InterruptionListComponent;
 import ai.mindconnect.agent.chat.ui.component.WaitingMessagesComponent;
 import ai.mindconnect.agent.chat.ui.stream.ChatSessionTreeWatcher;
@@ -45,6 +46,7 @@ public final class ChatConversationContentLoader {
         List<Interruption> open = streamBusRegistry.watch(SessionOwnership.channelOf(chatId))
                 .map(ChatSessionTreeWatcher::drawOpen).orElseGet(chat::getOpenInterruptions);
         var conversation = conversationLoader.load(chat, session, agent);
+        conversation.composer().withMessageField(new ChatMessageField(setup.commandCatalog().offeredFor(chat)));
         var connectionBadge = setup.connectionChipComponent().badge(session.userId(), agent.definition().tools()
                 .stream().map(ToolBinding::toolName).toList()).orElse(null);
         UiSection content = conversation.renderContent(InterruptionListComponent.render(chatId,

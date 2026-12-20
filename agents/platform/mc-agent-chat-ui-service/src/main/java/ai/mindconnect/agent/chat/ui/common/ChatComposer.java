@@ -6,6 +6,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatAttachmentsComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatImagePreviewComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatMessageField;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -16,6 +17,8 @@ import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.ui.model.UiPatch;
 import ai.mindconnect.ui.model.UiStack;
+
+import java.util.List;
 
 /**
  * Chat UI: redraws the composer whole, keeping Stop while a turn runs, after its counts or folder change, and
@@ -53,8 +56,14 @@ public final class ChatComposer {
                 .withAgentCounts(agent, setup.toolCatalog().names())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
                 .withDirChoice(setup.dirChoice())
+                .withMessageField(messageField(session))
                 .withVoice(setup.voicePath());
         return UiPatch.Operation.replace(form.id(), form.render());
+    }
+
+    public ChatMessageField messageField(ManagedSession session) {
+        return new ChatMessageField(setup.runtime().management().openExistingSession(session.id())
+                .map(setup.commandCatalog()::offeredFor).orElse(List.of()));
     }
 
     public UiPatch attachDialog(ManagedSessionHandle session, String kind) {

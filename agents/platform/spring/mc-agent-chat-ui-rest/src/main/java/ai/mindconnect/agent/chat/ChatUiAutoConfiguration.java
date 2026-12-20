@@ -6,6 +6,7 @@ import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
+import ai.mindconnect.agent.chat.ui.command.ChatCommand;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
@@ -57,7 +58,7 @@ public class ChatUiAutoConfiguration {
     ChatUi chatUi(LocalManagementRuntime runtime, PluginRegistry registry, ObjectProvider<ChatHost> chatHost,
                   ObjectProvider<ChatConnectionSource> connections, ObjectProvider<BrowserVoiceEndpoint> voice) {
         return new ChatUi(new ChatUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
-                () -> PluginTool.offeredNames(registry), registry.get(EnvVarResolver.class), chatHost.getIfAvailable(),
+                () -> PluginTool.offeredNames(registry), () -> registry.all(ChatCommand.class), registry.get(EnvVarResolver.class), chatHost.getIfAvailable(),
                 connections.getIfAvailable(),
                 Optional.ofNullable(voice.getIfAvailable()).map(BrowserVoiceEndpoint::path).orElse(null)));
     }

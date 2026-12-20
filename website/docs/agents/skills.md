@@ -116,6 +116,11 @@ it, one set to `NONE` does not, and you do not add it to the tool list by hand. 
 one parameter, `name`, whose allowed values are exactly the skills that agent
 may load — so a model cannot invent one, and a wrong guess costs no round.
 
+In the admin UI's chat a person can ask for a skill by name: a message that
+begins with `/<skill>` is sent with a line that tells the agent to load that
+skill first ([Agents](admin-ui/agents.md)). Only the skills the chat's agent
+may load are taken that way.
+
 ## Managing skills
 
 The **Skills** screen lists every stored skill — one switched off included,
