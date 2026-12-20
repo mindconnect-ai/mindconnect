@@ -22,6 +22,8 @@ final class TurnRenderer {
     /** The text of the line being written, not yet shown. */
     private final StringBuilder text = new StringBuilder();
     private int toolCalls;
+    /** Whether the model call under way has written text: its answer is then on the screen already. */
+    private boolean textOfThisCall;
 
     TurnRenderer(CliConsole console) {
         this.console = console;
@@ -32,9 +34,11 @@ final class TurnRenderer {
             case TurnEventView.TextDelta delta -> {
                 console.status("");
                 write(delta.text());
+                textOfThisCall = textOfThisCall || !delta.text().isEmpty();
             }
             case TurnEventView.AskingLlm asking -> {
                 endText();
+                textOfThisCall = false;
                 console.status("⏳ asking llm…");
             }
             // The model's reasoning: a status while it lasts, its text is not shown.
@@ -56,7 +60,13 @@ final class TurnRenderer {
             }
             // Not shown: the REPL has no per-turn footer; /memory shows the counts.
             case TurnEventView.TurnUsage usage -> { }
-            case TurnEventView.Done done -> finish();
+            // A model that does not stream sends no deltas: its answer is shown from the turn's end.
+            case TurnEventView.Done done -> {
+                if (!textOfThisCall) {
+                    write(done.text());
+                }
+                finish();
+            }
             case TurnEventView.Failed failed -> finish();
             case TurnEventView.Cancelled cancelled -> finish();
             case TurnEventView.SubAgentStarted started -> line(GREY + "  ↳ sub-agent " + started.agentName() + RESET);

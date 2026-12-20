@@ -129,6 +129,13 @@ class CliRunnerTest {
     }
 
     @Test
+    void the_answer_of_a_model_that_does_not_stream_is_printed() {
+        model.script.add(TurnMessage.assistant("Bremen it is."));
+
+        assertThat(typed("Where to?")).contains("Bremen it is.");
+    }
+
+    @Test
     void a_turn_the_model_ends_without_text_is_not_left_looking_unanswered() {
         model.script.add(TurnMessage.assistant(""));
 

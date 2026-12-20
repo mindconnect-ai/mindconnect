@@ -10,6 +10,7 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /** A turn as the console without a terminal shows it: the model's text in whole lines, no status. */
@@ -39,5 +40,44 @@ class TurnRendererTest {
         assertThat(printed.toString(StandardCharsets.UTF_8))
                 .isEqualTo("I read a.txt first.\nIt says\nfile a\n\033[1m> Stop now.\033[0m\nStopped.\n");
         assertThat(renderer.toolCalls()).isEqualTo(1);
+    }
+
+    private static String printedBy(TurnEventView... views) {
+        PrintStream out = System.out;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        try (CliConsole console = CliConsole.open()) {
+            System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+            TurnRenderer renderer = new TurnRenderer(console);
+            for (TurnEventView view : views) {
+                renderer.show(view);
+            }
+        } finally {
+            System.setOut(out);
+        }
+        return printed.toString(StandardCharsets.UTF_8);
+    }
+
+    private static TurnEventView.Done done(String text) {
+        return new TurnEventView.Done(TurnStatus.COMPLETED, text, Optional.empty(), Optional.empty());
+    }
+
+    @Test
+    void the_answer_of_a_model_that_does_not_stream_is_shown_from_the_turns_end() {
+        assertThat(printedBy(new TurnEventView.AskingLlm(), new TurnEventView.Thinking("hm"), done("Forty-two.")))
+                .isEqualTo("Forty-two.\n");
+    }
+
+    @Test
+    void a_streamed_answer_is_not_shown_a_second_time_at_the_turns_end() {
+        assertThat(printedBy(new TurnEventView.AskingLlm(), new TurnEventView.TextDelta("Forty-two."),
+                done("Forty-two."))).isEqualTo("Forty-two.\n");
+    }
+
+    @Test
+    void text_streamed_before_a_tool_call_does_not_hide_an_answer_that_was_not_streamed() {
+        assertThat(printedBy(new TurnEventView.AskingLlm(), new TurnEventView.TextDelta("Let me look."),
+                new TurnEventView.ToolCallStarted("c1", "read_file", Map.of()),
+                new TurnEventView.ToolCallResult("c1", "read_file", "x", Optional.empty()),
+                new TurnEventView.AskingLlm(), done("It says x."))).isEqualTo("Let me look.\nIt says x.\n");
     }
 }
