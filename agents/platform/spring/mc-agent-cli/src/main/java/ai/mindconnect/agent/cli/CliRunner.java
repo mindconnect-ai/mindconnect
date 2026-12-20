@@ -117,7 +117,7 @@ public class CliRunner implements CommandLineRunner {
             resume = Resume.none();
             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
 
-            printSessionHeader(selectedAgent, session);
+            printSessionHeader(console, selectedAgent, session);
             printHistory(session, client);
             new SessionFollower(console, session, client).follow();
 
@@ -140,7 +140,7 @@ public class CliRunner implements CommandLineRunner {
                     if (input.equals("/new")) {
                         session = client.startSession(selectedAgent.id(), userId, launchDir());
                         stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
-                        printSessionHeader(selectedAgent, session);
+                        printSessionHeader(console, selectedAgent, session);
                         printHistory(session, client);
                         continue;
                     }
@@ -150,7 +150,7 @@ public class CliRunner implements CommandLineRunner {
                         if (picked != null) {
                             session = picked;
                             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
-                            printSessionHeader(selectedAgent, session);
+                            printSessionHeader(console, selectedAgent, session);
                             printHistory(session, client);
                             new SessionFollower(console, session, client).follow();
                         }
@@ -303,48 +303,28 @@ public class CliRunner implements CommandLineRunner {
 
     private ManagedSession pickOrStartSession(CliConsole console, ManagedAgent agent,
                                              UserId userId, AgentClient client) {
-        List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
-        if (sessions.isEmpty()) {
-            return client.startSession(agent.id(), userId, launchDir());
-        }
-
         while (true) {
-            List<ManagedSession> current = client.listSessions(agent.id(), userId);
-            System.out.println("\nSessions for " + agent.definition().name() + ":");
-            System.out.println("  0) [New session]");
-            for (int i = 0; i < current.size(); i++) {
-                System.out.println("  " + (i + 1) + ") " + sessionLabel(current.get(i)));
+            List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
+            if (sessions.isEmpty()) {
+                return client.startSession(agent.id(), userId, launchDir());
             }
-            String input = console.nextLine("Select session (number), /delete <n>, or /back: ").trim();
-
-            if (input.equals("/back") || input.equals("/quit")) return null;
-
-            if (input.startsWith("/delete ")) {
-                try {
-                    int idx = Integer.parseInt(input.substring("/delete ".length()).trim());
-                    if (idx >= 1 && idx <= current.size()) {
-                        ManagedSession toDelete = current.get(idx - 1);
-                        client.deleteSession(toDelete.id());
-                        System.out.println("✓ Session " + idx + " deleted.");
-                    } else {
-                        System.out.println("[Invalid session number.]");
+            List<String> options = new ArrayList<>(List.of("[New session]"));
+            sessions.forEach(session -> options.add(sessionLabel(session)));
+            CliConsole.Pick pick = console.pick("Sessions of " + agent.definition().name(), options, true);
+            switch (pick.kind()) {
+                case BACK -> {
+                    return null;
+                }
+                case CHOSEN -> {
+                    return pick.index() == 0 ? client.startSession(agent.id(), userId, launchDir())
+                            : sessions.get(pick.index() - 1);
+                }
+                case DELETE -> {
+                    if (pick.index() > 0) {
+                        client.deleteSession(sessions.get(pick.index() - 1).id());
                     }
-                } catch (NumberFormatException e) {
-                    System.out.println("[Usage: /delete <n>]");
                 }
-                continue;  // re-display updated list
             }
-
-            try {
-                int idx = Integer.parseInt(input);
-                if (idx == 0) return client.startSession(agent.id(), userId, launchDir());
-                if (idx >= 1 && idx <= current.size()) {
-                    return current.get(idx - 1);
-                }
-            } catch (NumberFormatException ignored) {}
-
-            System.out.println("[Invalid selection, starting new session.]");
-            return client.startSession(agent.id(), userId, launchDir());
         }
     }
 
@@ -355,23 +335,9 @@ public class CliRunner implements CommandLineRunner {
             System.out.println("[No sessions found.]");
             return null;
         }
-
-        System.out.println("\nSessions for " + agent.definition().name() + ":");
-        for (int i = 0; i < sessions.size(); i++) {
-            System.out.println("  " + (i + 1) + ") " + sessionLabel(sessions.get(i)));
-        }
-        String input = console.nextLine("Select session (number) or enter to cancel: ").trim();
-        if (input.isEmpty()) return null;
-
-        try {
-            int idx = Integer.parseInt(input) - 1;
-            if (idx >= 0 && idx < sessions.size()) {
-                return sessions.get(idx);
-            }
-        } catch (NumberFormatException ignored) {}
-
-        System.out.println("[Invalid selection.]");
-        return null;
+        CliConsole.Pick pick = console.pick("Sessions of " + agent.definition().name(),
+                sessions.stream().map(this::sessionLabel).toList(), false);
+        return pick.kind() == CliConsole.Pick.Kind.CHOSEN ? sessions.get(pick.index()) : null;
     }
 
     private String sessionLabel(ManagedSession session) {
@@ -404,7 +370,9 @@ public class CliRunner implements CommandLineRunner {
         }
     }
 
-    private void printSessionHeader(ManagedAgent agent, ManagedSession session) {
+    private void printSessionHeader(CliConsole console, ManagedAgent agent, ManagedSession session) {
+        console.header("mindconnect · " + agent.definition().name() + " · " + session.title().orElse("(untitled)")
+                + session.directories().workingDirectory().map(directory -> " · " + directory).orElse(""));
         System.out.println("\n[Session: " + sessionLabel(session) + "]");
         printDirectories(session);
         System.out.println("Type /back, /sessions, /tools, /tool-calls, /messages, /history, /memory, /compress, /quit or /help.");
@@ -514,26 +482,14 @@ public class CliRunner implements CommandLineRunner {
 
     private ManagedAgent selectAgent(CliConsole console, AgentClient client) {
         List<ManagedAgent> agents = client.listAgents();
-        System.out.println("\nAvailable agents:");
-        for (int i = 0; i < agents.size(); i++) {
-            System.out.println("  " + (i + 1) + ") " + agents.get(i).definition().name()
-                    + " — " + agents.get(i).definition().description());
-        }
-        System.out.println();
-        String input = console.nextLine("Select agent (number) or /quit: ").trim();
-
-        if (input.equals("/quit") || input.equals("/exit")) {
+        console.header("mindconnect");
+        CliConsole.Pick pick = console.pick("Agents", agents.stream()
+                .map(agent -> agent.definition().name() + " — " + agent.definition().description()).toList(), false);
+        if (pick.kind() != CliConsole.Pick.Kind.CHOSEN) {
             System.out.println("Goodbye!");
             return null;
         }
-
-        try {
-            int idx = Integer.parseInt(input) - 1;
-            if (idx >= 0 && idx < agents.size()) return agents.get(idx);
-        } catch (NumberFormatException ignored) {}
-
-        System.out.println("[Invalid selection, please try again.]");
-        return selectAgent(console, client);
+        return agents.get(pick.index());
     }
 
     /** Sends the message and shows the turn, then asks at the prompt what it or a session beneath it waits for. */

@@ -4,63 +4,99 @@ import java.io.BufferedReader;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.concurrent.CountDownLatch;
+import java.util.Optional;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
-import org.jline.keymap.KeyMap;
-import org.jline.reader.Binding;
-import org.jline.reader.EndOfFileException;
-import org.jline.reader.LineReader;
-import org.jline.reader.LineReaderBuilder;
-import org.jline.reader.Reference;
-import org.jline.reader.UserInterruptException;
-import org.jline.reader.impl.LineReaderImpl;
+import org.jline.terminal.Attributes;
+import org.jline.terminal.Size;
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
+import org.jline.utils.Display;
+import org.jline.utils.InfoCmp.Capability;
 
 /**
- * The CLI's terminal. Lines are read at a prompt; while a turn runs, an input line stays under the
- * turn's output, with what the turn does now above it: Esc or Ctrl+C cancel the turn, an entered line
- * is said into it. Without a terminal — input piped in, as in the tests — the same calls read and
- * print plainly, and nothing is read while a turn runs, so piped lines wait for their prompts.
+ * The CLI's terminal, taken whole: a header, the conversation, what the turn does now, the input line
+ * and a line of keys ({@link ChatScreen}). Everything printed to {@code System.out} goes into the
+ * conversation. The input line is there at a prompt and while a turn runs, where Esc or Ctrl+C cancel
+ * the turn and an entered line is said into it. Without a terminal — input piped in, as in the tests —
+ * the same calls read and print plainly, and nothing is read while a turn runs, so piped lines wait
+ * for their prompts.
  */
 final class CliConsole implements Closeable {
 
-    private static final String CANCEL_TURN = "mc-cancel-turn";
-    private static final String SHOW_STATUS = "mc-show-status";
-    /** How long a lone Esc waits for the rest of a key sequence such as an arrow's. */
-    private static final long ESC_TIMEOUT_MILLIS = 100;
+    /** What the user did at a list: chose an option, asked to delete one, or went back. */
+    record Pick(Kind kind, int index) {
 
-    /** The terminal and its reader; {@code null} without a terminal, where {@link #piped} reads. */
+        enum Kind { CHOSEN, DELETE, BACK }
+    }
+
+    /** How long the screen waits for a key before it looks whether the turn ended or the window changed. */
+    private static final long TICK_MILLIS = 100;
+    private static final String PASTE_MARKS_ON = "\033[?2004h";
+    private static final String PASTE_MARKS_OFF = "\033[?2004l";
+    private static final String PROMPT_KEYS = " Enter send · ↑↓ PgUp PgDn scroll · Tab complete a /command · Ctrl+P earlier lines · Ctrl+C leave";
+    private static final String TURN_KEYS = " Esc cancel the turn · Enter say something into it · ↑↓ PgUp PgDn scroll";
+    private static final String LIST_KEYS = " ↑↓ choose · Enter open · Esc back";
+
+    /** The terminal and what draws on it and reads its keys; {@code null} without a terminal, where {@link #piped} reads. */
     private final Terminal terminal;
-    private final LineReaderImpl reader;
+    private final Display display;
+    private final Keyboard keyboard;
+    private final Attributes attributesBefore;
+    private final PrintStream outBefore;
     private final BufferedReader piped;
-    /** What the turn does now, shown above the input line while a turn runs. */
-    private volatile String status = "";
+    private final ChatScreen screen = new ChatScreen();
+    private final InputLine input = new InputLine();
+    private List<String> commands = List.of();
     /** What was typed while a turn ran and not entered: the next message starts with it. */
-    private volatile String draft = "";
+    private String draft = "";
 
     private CliConsole(Terminal terminal, BufferedReader piped) {
         this.terminal = terminal;
         this.piped = piped;
-        this.reader = terminal == null ? null : (LineReaderImpl) LineReaderBuilder.builder().terminal(terminal).build();
-        if (reader != null) {
-            reader.setVariable(LineReader.AMBIGUOUS_BINDING, ESC_TIMEOUT_MILLIS);
-            // A widget called from another thread changes the line but does not draw it.
-            reader.getWidgets().put(SHOW_STATUS, () -> {
-                reader.setPrompt(turnPrompt());
-                reader.redisplay();
-                terminal.flush();
-                return true;
-            });
+        this.outBefore = System.out;
+        if (terminal == null) {
+            this.display = null;
+            this.keyboard = null;
+            this.attributesBefore = null;
+            return;
         }
+        this.attributesBefore = terminal.enterRawMode();
+        // Ctrl+C is a key here: it cancels a turn or leaves at a prompt, and must not end the process.
+        Attributes raw = terminal.getAttributes();
+        raw.setLocalFlag(Attributes.LocalFlag.ISIG, false);
+        terminal.setAttributes(raw);
+        terminal.puts(Capability.enter_ca_mode);
+        // The other screen keeps the cursor where it was: the drawing starts from an empty screen's first cell.
+        terminal.puts(Capability.clear_screen);
+        terminal.puts(Capability.keypad_xmit);
+        terminal.writer().write(PASTE_MARKS_ON);
+        terminal.flush();
+        this.display = new Display(terminal, true);
+        this.keyboard = new Keyboard(terminal);
+        screen.keys(PROMPT_KEYS);
+        System.setOut(new PrintStream(new OutputStream() {
+            @Override
+            public void write(int b) {
+                write(new byte[] {(byte) b}, 0, 1);
+            }
+
+            @Override
+            public void write(byte[] bytes, int from, int length) {
+                screen.print(new String(bytes, from, length, StandardCharsets.UTF_8));
+                draw();
+            }
+        }, true, StandardCharsets.UTF_8));
     }
 
     /**
@@ -80,13 +116,17 @@ final class CliConsole implements Closeable {
 
     /** The tab key completes these commands from here on; without a terminal there is no tab key. */
     void completeCommands(List<String> commands) {
-        if (reader != null) {
-            reader.setCompleter(new SlashCommandCompleter(commands));
-        }
+        this.commands = List.copyOf(commands);
     }
 
     boolean interactive() {
-        return reader != null;
+        return terminal != null;
+    }
+
+    /** Shows what the screen is about in its first row: the agent, the session. Shown only in a terminal. */
+    void header(String text) {
+        screen.header(text);
+        draw();
     }
 
     /**
@@ -105,126 +145,223 @@ final class CliConsole implements Closeable {
         return read(prompt, typed);
     }
 
-    private String read(String prompt, String buffer) {
-        System.out.print(reader == null ? prompt : "");
-        System.out.flush();
-        try {
-            String line = reader == null ? piped.readLine() : reader.readLine(prompt, null, (Character) null, buffer);
-            if (line == null) {
-                throw new NoSuchElementException("The input has ended");
+    private String read(String prompt, String typed) {
+        if (terminal == null) {
+            System.out.print(prompt);
+            System.out.flush();
+            try {
+                String line = piped.readLine();
+                if (line == null) {
+                    throw new NoSuchElementException("The input has ended");
+                }
+                return line;
+            } catch (IOException e) {
+                throw new UncheckedIOException("The input could not be read", e);
             }
-            return line;
-        } catch (EndOfFileException | UserInterruptException e) {
-            throw new NoSuchElementException("The input has ended");
-        } catch (IOException e) {
-            throw new UncheckedIOException("The input could not be read", e);
+        }
+        // A prompt that leaves no room to type stands above the input line.
+        String shown = prompt.length() > terminal.getWidth() / 2 ? "› " : prompt;
+        if (!shown.equals(prompt)) {
+            screen.print(prompt + "\n");
+        }
+        input.set(typed);
+        screen.keys(PROMPT_KEYS);
+        String line = edit(shown, () -> false, null);
+        screen.print(shown + line + "\n");
+        return line;
+    }
+
+    /**
+     * Shows a list and lets the user choose from it: with the arrow keys and enter in a terminal, by
+     * number without one. {@code deletable} offers to delete the marked option.
+     *
+     * @throws NoSuchElementException when the input has ended, or the user left with Ctrl+C or Ctrl+D
+     */
+    Pick pick(String title, List<String> options, boolean deletable) {
+        return terminal == null ? pickByNumber(title, options, deletable) : pickByArrow(title, options, deletable);
+    }
+
+    private Pick pickByNumber(String title, List<String> options, boolean deletable) {
+        while (true) {
+            System.out.println("\n" + title);
+            for (int i = 0; i < options.size(); i++) {
+                System.out.println("  " + (i + 1) + ") " + options.get(i));
+            }
+            String typed = nextLine("Select (number)" + (deletable ? ", /delete <n>" : "") + ", or /back: ").trim();
+            if (typed.isEmpty() || typed.equals("/back") || typed.equals("/quit") || typed.equals("/exit")) {
+                return new Pick(Pick.Kind.BACK, -1);
+            }
+            boolean delete = deletable && typed.startsWith("/delete ");
+            try {
+                int index = Integer.parseInt(delete ? typed.substring("/delete ".length()).trim() : typed) - 1;
+                if (index >= 0 && index < options.size()) {
+                    return new Pick(delete ? Pick.Kind.DELETE : Pick.Kind.CHOSEN, index);
+                }
+            } catch (NumberFormatException notANumber) {
+                // Said below, as for a number that is not in the list.
+            }
+            System.out.println("[Invalid selection, please try again.]");
         }
     }
 
-    /** Prints a whole line: above the input line while one is shown. */
-    void println(String line) {
-        if (reader != null && reader.isReading()) {
-            reader.printAbove(line);
-        } else {
-            System.out.println(line);
+    private Pick pickByArrow(String title, List<String> options, boolean deletable) {
+        int marked = 0;
+        screen.keys(LIST_KEYS + (deletable ? " · d delete" : ""));
+        try {
+            while (true) {
+                screen.menu(title, options, marked);
+                draw();
+                Optional<Keyboard.Stroke> stroke = keyboard.next(TICK_MILLIS);
+                if (stroke.isEmpty()) {
+                    continue;
+                }
+                switch (stroke.get().key()) {
+                    case UP -> marked = Math.max(0, marked - 1);
+                    case DOWN -> marked = Math.min(options.size() - 1, marked + 1);
+                    case HOME, PAGE_UP -> marked = 0;
+                    case END, PAGE_DOWN -> marked = options.size() - 1;
+                    case ENTER -> {
+                        return new Pick(Pick.Kind.CHOSEN, marked);
+                    }
+                    case ESCAPE -> {
+                        return new Pick(Pick.Kind.BACK, -1);
+                    }
+                    case INTERRUPT, END_OF_INPUT -> throw new NoSuchElementException("The input has ended");
+                    case TEXT -> {
+                        if (deletable && stroke.get().text().equals("d") && confirmed(options.get(marked))) {
+                            return new Pick(Pick.Kind.DELETE, marked);
+                        }
+                        screen.keys(LIST_KEYS + (deletable ? " · d delete" : ""));
+                    }
+                    default -> { }
+                }
+            }
+        } finally {
+            screen.noMenu();
+            screen.keys(PROMPT_KEYS);
         }
+    }
+
+    /** One key decides, since a deleted entry does not come back and {@code d} is easily hit by mistake. */
+    private boolean confirmed(String option) {
+        screen.keys(" Delete " + option + "? y delete · any other key keep");
+        while (true) {
+            draw();
+            Optional<Keyboard.Stroke> stroke = keyboard.next(TICK_MILLIS);
+            if (stroke.isPresent()) {
+                return stroke.get().key() == Keyboard.Key.TEXT && stroke.get().text().equalsIgnoreCase("y");
+            }
+        }
+    }
+
+    /** Prints a whole line into the conversation. */
+    void println(String line) {
+        System.out.println(line);
     }
 
     /** How many columns a line has; 0 where that is not known. */
     int width() {
-        return reader == null ? 0 : terminal.getWidth();
+        return terminal == null ? 0 : terminal.getWidth();
     }
 
     /** Shows what the turn does now above the input line; empty for nothing. Shown only in a terminal. */
     void status(String text) {
-        status = text;
-        if (reader != null && reader.isReading()) {
-            callWhileReading(SHOW_STATUS);
-        }
+        screen.status(text);
+        draw();
     }
 
     /**
-     * Keeps the input line under the turn's output until {@code turn} is done. Esc and Ctrl+C call
-     * {@code cancel}; an entered line goes to {@code said}. What is typed and not entered when the turn
-     * is done stays for {@link #nextMessage}. Without a terminal this only waits for the turn.
+     * Keeps the input line until {@code turn} is done. Esc and Ctrl+C call {@code cancel}; an entered
+     * line goes to {@code said}. What is typed and not entered when the turn is done stays for
+     * {@link #nextMessage}. Without a terminal this only waits for the turn.
      */
     void whileRunning(Future<?> turn, Runnable cancel, Consumer<String> said) {
-        if (reader == null) {
+        if (terminal == null) {
             awaitDone(turn);
             return;
         }
-        KeyMap<Binding> main = reader.getKeyMaps().get(LineReader.MAIN);
-        reader.getWidgets().put(CANCEL_TURN, () -> {
-            cancel.run();
-            return true;
-        });
-        main.bind(new Reference(CANCEL_TURN), KeyMap.esc());
-        reader.setOpt(LineReader.Option.ERASE_LINE_ON_FINISH);
-        CountDownLatch left = new CountDownLatch(1);
-        Thread ender = Thread.ofVirtual().start(() -> endInput(turn, left));
-        try {
-            while (!turn.isDone()) {
-                String line;
-                try {
-                    line = reader.readLine(turnPrompt());
-                } catch (UserInterruptException e) {
-                    if (turn.isDone()) {
-                        draft = e.getPartialLine();
-                        break;
-                    }
-                    cancel.run();
-                    continue;
-                } catch (EndOfFileException e) {
-                    cancel.run();
-                    break;
-                }
-                if (!line.isBlank()) {
-                    said.accept(line.strip());
-                }
+        screen.keys(TURN_KEYS);
+        input.set("");
+        while (!turn.isDone()) {
+            String line = edit("› ", turn::isDone, cancel);
+            if (line != null && !line.isBlank()) {
+                said.accept(line.strip());
             }
-        } finally {
-            // An interrupt that came after the line was read is no longer meant for anything.
-            Thread.interrupted();
-            left.countDown();
-            main.unbind(KeyMap.esc());
-            reader.unsetOpt(LineReader.Option.ERASE_LINE_ON_FINISH);
-            reader.getWidgets().remove(CANCEL_TURN);
-            status = "";
         }
-        try {
-            ender.join();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
+        draft = input.text();
+        input.set("");
+        screen.keys(PROMPT_KEYS);
+        status("");
     }
 
     /**
-     * Ends the input line once the turn is done, as Ctrl+C would: the reader waits for a key and takes
-     * nothing else, so it is interrupted. It may be between two lines just then, where the interrupt
-     * does nothing, so it is told again until the input has left.
+     * Shows the input line at {@code prompt} and edits it with the keys typed, until a line is entered
+     * or {@code over} holds.
+     *
+     * @param interrupted what Esc and Ctrl+C do; {@code null} where Esc does nothing and Ctrl+C leaves
+     * @return the entered line, or {@code null} when {@code over} came to hold first
      */
-    private void endInput(Future<?> turn, CountDownLatch left) {
-        awaitDone(turn);
-        try {
-            while (!left.await(20, TimeUnit.MILLISECONDS)) {
-                terminal.raise(Terminal.Signal.INT);
+    private String edit(String prompt, BooleanSupplier over, Runnable interrupted) {
+        screen.prompt(prompt);
+        while (true) {
+            draw();
+            if (over.getAsBoolean()) {
+                return null;
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            Optional<Keyboard.Stroke> stroke = keyboard.next(TICK_MILLIS);
+            if (stroke.isEmpty()) {
+                continue;
+            }
+            synchronized (display) {
+                switch (stroke.get().key()) {
+                    case ENTER -> {
+                        screen.scrollToEnd();
+                        return input.take();
+                    }
+                    case ESCAPE -> {
+                        if (interrupted != null) {
+                            interrupted.run();
+                        }
+                    }
+                    case INTERRUPT, END_OF_INPUT -> {
+                        if (interrupted == null) {
+                            throw new NoSuchElementException("The input has ended");
+                        }
+                        interrupted.run();
+                    }
+                    case TEXT, PASTE -> input.insert(stroke.get().text());
+                    case BACKSPACE -> input.backspace();
+                    case DELETE -> input.delete();
+                    case LEFT -> input.left();
+                    case RIGHT -> input.right();
+                    case HOME -> input.home();
+                    case END -> input.end();
+                    case KILL_LINE -> input.set("");
+                    case KILL_WORD -> input.killWord();
+                    case OLDER -> input.older();
+                    case NEWER -> input.newer();
+                    case COMPLETE -> input.complete(commands);
+                    case UP -> screen.scroll(1);
+                    case DOWN -> screen.scroll(-1);
+                    case PAGE_UP -> screen.scroll(Math.max(1, terminal.getHeight() - 5));
+                    case PAGE_DOWN -> screen.scroll(-Math.max(1, terminal.getHeight() - 5));
+                }
+            }
         }
     }
 
-    /** Calls a widget from outside the reading thread; nothing when the reader stopped reading meanwhile. */
-    private void callWhileReading(String widget) {
-        try {
-            reader.callWidget(widget);
-        } catch (IllegalStateException notReading) {
-            // The line was just entered or ended; the next read shows the prompt as it is now.
+    /** Draws the screen as it stands now; whoever prints or types calls it, from any thread. */
+    private void draw() {
+        if (terminal == null) {
+            return;
         }
-    }
-
-    private String turnPrompt() {
-        return status.isEmpty() ? "› " : "\033[90m" + status + "\033[0m\n› ";
+        synchronized (display) {
+            Size size = terminal.getSize();
+            int height = Math.max(5, size.getRows());
+            int width = Math.max(20, size.getColumns());
+            display.resize(height, width);
+            display.update(screen.rows(height, width, input), size.cursorPos(height - 2, screen.cursorColumn()));
+        }
     }
 
     private static void awaitDone(Future<?> turn) {
@@ -237,12 +374,18 @@ final class CliConsole implements Closeable {
         }
     }
 
-    /** Gives the terminal back as it was; {@code System.in} stays open without one. */
+    /** Gives the terminal back as it was, with the screen it showed before; {@code System.in} stays open without one. */
     @Override
     public void close() {
         if (terminal == null) {
             return;
         }
+        System.setOut(outBefore);
+        terminal.writer().write(PASTE_MARKS_OFF);
+        terminal.puts(Capability.keypad_local);
+        terminal.puts(Capability.exit_ca_mode);
+        terminal.flush();
+        terminal.setAttributes(attributesBefore);
         try {
             terminal.close();
         } catch (IOException e) {

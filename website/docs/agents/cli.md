@@ -25,7 +25,16 @@ java -jar mc-agent-cli-<version>-exec.jar
 
 On start it lets you pick an agent, and resumes or starts a session. It
 remembers where you were (agent and session) and jumps straight back in on the
-next start; in the session picker, `/delete <n>` removes a stored session.
+next start.
+
+In a terminal the CLI takes the whole screen: a header with the agent, the
+session and its working directory, the conversation, and at the bottom a status
+row, the input row and a row naming the keys that work now. The screen the
+terminal showed before comes back when the CLI ends, so the conversation is read
+again with `/history`, not by scrolling the terminal. The agents and the sessions
+are lists: the arrow keys move the mark, Enter opens, Esc goes back; in the list
+of sessions `d` deletes the marked one after a `y`. With its input piped in, the
+lists are numbered from 1 and take the number, `/delete <n>` or `/back`.
 
 ## Environment variables
 
@@ -87,8 +96,9 @@ stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
 the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
 reads nothing while a turn runs, and the answer comes line by line.
 
-In a terminal the tab key completes a command: `/mo` and tab gives `/model`, `/` and tab lists
-them all.
+The arrow keys and PgUp / PgDn scroll the conversation; Ctrl+P and Ctrl+N bring
+back lines entered before. The tab key completes a command as far as it is
+unambiguous: `/mo` and tab gives `/model`.
 
 ### Tools & inspection
 
