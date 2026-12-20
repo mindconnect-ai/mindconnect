@@ -723,12 +723,10 @@ body {
 .sui-menu > .sui-menu-list { flex: 1; }
 #nav-version { margin-top: auto; }
 /* The everyday menu is an accordion: Chat on top with the chats folded under
-   it, and what follows (Office, Settings) stacked at the foot. Open, Chat
-   takes the height between and the chats scroll inside it, so the foot never
-   scrolls away; shut, the foot still stands at the bottom. The rail keeps the
-   framework's fly-outs. */
-#nav-chat + .sui-menu-item { margin-top: auto; }
-#nav-chat ~ #nav-version:not(#nav-chat + *) { margin-top: 0; }
+   it, what follows (Office) right beneath, and Settings at the foot. Open,
+   Chat takes the height between and the chats scroll inside it, so what
+   stands below never scrolls away. The rail keeps the framework's fly-outs. */
+#nav-settings { margin-top: auto; }
 .sui-menu--expanded > .sui-menu-list { min-height: 0; overflow-y: auto; }
 .sui-menu--expanded #nav-chat:has(> .sui-menu-group[open]) {
     flex: 1 1 0;
