@@ -5,6 +5,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ChatUiFixture;
 import ai.mindconnect.agent.chat.ui.component.ChatSection;
 import ai.mindconnect.agent.chat.ui.component.ChatSectionComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSectionRenameComponent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
@@ -97,6 +98,43 @@ class ChatSessionUiServiceSectionTest {
         move(ALICE, "", "");
 
         assertThat(section()).isEmpty();
+    }
+
+    private static String idOf(String section) {
+        return ChatSectionRenameComponent.form(section).getId().substring("chat-section-rename-".length());
+    }
+
+    @Test
+    void renaming_a_section_moves_every_chat_in_it_and_leaves_the_others() {
+        SessionId second = sessionManagement.createSession(SessionSpec.of(ALICE, AgentDefinition.of("helper", "cheap")
+                .withDescription("Helps.").withInstructions("You help."))).id();
+        SessionId elsewhere = sessionManagement.createSession(SessionSpec.of(ALICE, AgentDefinition.of("helper", "cheap")
+                .withDescription("Helps.").withInstructions("You help."))).id();
+        move(ALICE, "", "Work");
+        fixture.chatSession.moveToSection(second.value(), Map.of(ChatSectionComponent.SECTION, "work"), ALICE,
+                UiSession.inMemory());
+        fixture.chatSession.moveToSection(elsewhere.value(), Map.of(ChatSectionComponent.SECTION, "Home"), ALICE,
+                UiSession.inMemory());
+
+        assertThat(fixture.chatSession.renameSection(idOf("Work"), Map.of(ChatSectionRenameComponent.NAME, "Office"),
+                ALICE, UiSession.inMemory())).isInstanceOf(UiResponse.Page.class);
+
+        assertThat(section()).contains("Office");
+        assertThat(ChatSection.of(sessionManagement.getSession(second))).contains("Office");
+        assertThat(ChatSection.of(sessionManagement.getSession(elsewhere))).contains("Home");
+    }
+
+    @Test
+    void a_section_keeps_its_name_when_none_is_given_and_nobody_renames_anothers() {
+        move(ALICE, "", "Work");
+
+        fixture.chatSession.renameSection(idOf("Work"), Map.of(ChatSectionRenameComponent.NAME, " "), ALICE,
+                UiSession.inMemory());
+        assertThat(fixture.chatSession.renameSection(idOf("Work"), Map.of(ChatSectionRenameComponent.NAME, "Mine"),
+                BOB, UiSession.inMemory())).isInstanceOf(UiResponse.NotFound.class);
+        assertThat(fixture.chatSession.renameSectionDialog(idOf("Work"), BOB)).isInstanceOf(UiResponse.NotFound.class);
+
+        assertThat(section()).contains("Work");
     }
 
     @Test

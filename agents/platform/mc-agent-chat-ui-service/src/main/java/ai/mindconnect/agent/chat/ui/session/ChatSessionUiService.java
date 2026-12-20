@@ -6,6 +6,7 @@ import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.chat.ui.component.ChatRenameComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatSection;
 import ai.mindconnect.agent.chat.ui.component.ChatSectionComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSectionRenameComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
@@ -110,6 +111,25 @@ public class ChatSessionUiService {
         String section = named == null || named.isBlank() ? form.str(ChatSectionComponent.SECTION) : named;
         return OwnedChat.page(ownership, sessionId, user, session -> shell(
                 lifecycle.moveToSection(session.id(), section), lifecycle.chats(user), uiSession));
+    }
+
+    @UiGet("/sections/{sectionId}/rename")
+    public UiResponse renameSectionDialog(String sectionId, @UiValue UserId user) {
+        return ChatSection.withId(lifecycle.chats(user), sectionId)
+                .map(section -> UiResponse.patch(DialogPatch.open(ChatShellComponent.DIALOG_ID,
+                        ChatSectionRenameComponent.TITLE, ChatSectionRenameComponent.form(section))))
+                .orElseGet(UiResponse::notFound);
+    }
+
+    @UiPost("/sections/{sectionId}/rename")
+    public UiResponse renameSection(String sectionId, Map<String, Object> raw, @UiValue UserId user,
+                                    UiSession uiSession) {
+        return ChatSection.withId(lifecycle.chats(user), sectionId)
+                .map(section -> {
+                    lifecycle.renameSection(user, section, new FormBody(raw).str(ChatSectionRenameComponent.NAME));
+                    return UiResponse.page(home(user, uiSession));
+                })
+                .orElseGet(UiResponse::notFound);
     }
 
     @UiPost("/sessions/{sessionId}/delete")

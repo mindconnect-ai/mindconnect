@@ -50,7 +50,8 @@ section…** in that menu files a chat under a section of your own — one that
 exists or a new one you name there — and **No section** takes it back to
 **Recents**. Sections stand above **Recents** in alphabetical order, fold shut
 and open with a click, and the browser remembers which are shut; a section is
-gone when its last chat leaves it. The menu button
+gone when its last chat leaves it. A section's own menu, beside its name,
+renames it for every chat in it. The menu button
 in the header collapses the navigation to a rail of icons, which keeps **New
 chat** and drops the list, and brings it back; the choice is remembered. The
 session list of a feature that chats in its own session type, such as a

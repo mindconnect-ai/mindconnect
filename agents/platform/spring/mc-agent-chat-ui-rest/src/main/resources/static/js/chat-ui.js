@@ -246,9 +246,32 @@
         }, 0);
     });
 
-    /** Gives every history row its menu; runs again after each patch. */
+    /** The menu of a section: beside its name, outside the summary, so opening it does not fold the section. */
+    function buildSectionMenu(sectionId) {
+        const el = document.createElement("details");
+        el.className =
+            "sui-menu-button sui-menu-button--icon sui-menu-button--align-end chat-row-menu chat-section-menu";
+        el.dataset.sui = "menu-button";
+        el.innerHTML =
+            '<summary class="sui-menu-button-trigger" role="button" aria-haspopup="menu"' +
+            ' aria-expanded="false" aria-label="Section actions">' +
+            '<span class="sui-menu-button-glyph">' + MORE_SVG + "</span></summary>" +
+            '<div class="sui-menu-button-popover" role="menu">' +
+            '<button type="button" class="sui-menu-button-item" role="menuitem"' +
+            " data-trigger='" + trigger("GET", "/chat/sections/" + sectionId + "/rename") + "'>" +
+            '<span class="sui-menu-button-item-label">Rename section</span></button>' +
+            "</div>";
+        return el;
+    }
+
+    /** Gives every history row and section its menu; runs again after each patch. */
     function decorateRows() {
         foldSections();
+        document.querySelectorAll(SECTION_SELECTOR).forEach((section) => {
+            if (section.querySelector(":scope > .chat-section-menu")) return;
+            section.classList.add("chat-section");
+            section.appendChild(buildSectionMenu(section.dataset.id));
+        });
         document.querySelectorAll("#" + HOST_MENU_ID + " li.sui-menu-item, #" + MENU_ID + " li.sui-menu-item")
             .forEach((row) => {
                 if (!isHistoryRow(row)) return;

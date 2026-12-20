@@ -324,10 +324,33 @@
     transition: opacity 120ms ease;
 }
 
-:is(#chat-menu, #app-menu) li.sui-menu-item:hover .chat-row-menu,
-:is(#chat-menu, #app-menu) li.sui-menu-item:focus-within .chat-row-menu,
+:is(#chat-menu, #app-menu) li.sui-menu-item:hover > .chat-row-menu,
+:is(#chat-menu, #app-menu) li.sui-menu-item:focus-within > .chat-row-menu,
 :is(#chat-menu, #app-menu) .chat-row-menu[open] {
     opacity: 1;
+}
+
+/* A section's menu sits on the line of its name, not half way down its chats,
+   and takes the place of the caret while the pointer is on that line. */
+:is(#chat-menu, #app-menu) li.chat-section {
+    position: relative;
+}
+:is(#chat-menu, #app-menu) li.chat-section > .chat-section-menu {
+    inset-block-start: 6px;
+    margin-block-start: 0;
+}
+:is(#chat-menu, #app-menu) li.chat-section:not(:has(> details > summary:hover, > .chat-section-menu:hover, > .chat-section-menu[open])) > .chat-section-menu {
+    opacity: 0;
+}
+:is(#chat-menu, #app-menu) li.chat-section > details > summary:hover .sui-menu-caret,
+:is(#chat-menu, #app-menu) li.chat-section:has(> .chat-section-menu:hover, > .chat-section-menu[open]) > details > summary .sui-menu-caret {
+    visibility: hidden;
+}
+
+/* The chats of a section step in less than a group's entries elsewhere: a
+   title has little room beside its age as it is. */
+:is(#chat-menu, #app-menu) li.chat-section > details > .sui-menu-sublist {
+    padding-inline-start: 12px;
 }
 
 /* A chat that is busy says so where its age would be (chat-ui.js keeps the

@@ -74,6 +74,13 @@ public final class ChatSessionLifecycle {
         return sessionManagement.setMetadata(sessionId, ChatSection.KEY, section == null ? "" : section.trim());
     }
 
+    /** Gives the section another name: every chat of the user's that stands in it moves along. */
+    public void renameSection(UserId user, String section, String name) {
+        if (name == null || name.isBlank()) return;
+        chats(user).stream().filter(chat -> ChatSection.holds(section, chat))
+                .forEach(chat -> moveToSection(chat.id(), name));
+    }
+
     public ManagedSession deleteToNewest(SessionId sessionId, UserId user) {
         sessionManagement.delete(sessionId);
         log.info("Chat {} deleted", sessionId);
