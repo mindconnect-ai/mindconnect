@@ -114,6 +114,7 @@ move the mark, Tab or Enter takes the marked command, Esc closes the list.
 |---------|--------------|
 | `/tools` | List the tools available to this agent |
 | `/mcp` | List the MCP servers of `mcp.json` and the tools they offer ([MCP servers](#mcp-servers)) |
+| `/mcp trust` | Use the servers of the project's `.mindconnect/mcp.json` as it is now ([a project's servers](#a-projects-servers)) |
 | `/tool-calls` | Tool calls for the current turn (since your last message) |
 | `/tool-calls all` | All tool calls in this session |
 | `/tool-calls <n>` | The last `<n>` tool calls |
@@ -262,8 +263,8 @@ saying so. The name of a server is its id and the prefix of its tools: the
 tools of `fs` are `fs_read_text_file`, `fs_list_directory` and so on. A name is
 1 to 32 letters, digits, `_` or `-`.
 
-The file is read once, at the start. A server removed from the file is removed
-from the CLI's data at the next start; a server of the same name registered
+The file is read at the start and before every turn. A server removed from the
+file is removed from the CLI's data then; a server of the same name registered
 another way (in the Admin UI on the same data) is left alone and named in a
 line. A process gets a trimmed environment (`PATH`, `HOME`, the locale and the
 proxy variables); anything else it needs goes into its `env`, for example
@@ -274,6 +275,17 @@ before it runs. `/mcp` lists the servers and the tools each offers, or the
 reason it does not answer. The CLI sets `mindconnect.mcp.allow-process=true`,
 because the servers of `mcp.json` are the user's own choice; the server
 starter leaves it off.
+
+### A project's servers
+
+A project may bring servers of its own in `.mindconnect/mcp.json`, in the same
+format. They are tools of the sessions that work in that project, beside the
+home's, and of no other session. Such a file starts programs on your machine,
+so one that came with a repository is not used until you have read it and typed
+`/mcp trust` in a session of the project; the first turn there says that the
+file waits. The trust is kept in `mcp-projects.json` in the home and holds for
+the file as it is: a file that changes — after a `git pull`, say — waits again.
+A project's server of a name the home's `mcp.json` has is not loaded.
 
 ## When to use the CLI vs. the Admin UI
 

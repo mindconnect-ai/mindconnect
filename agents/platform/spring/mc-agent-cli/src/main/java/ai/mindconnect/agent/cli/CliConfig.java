@@ -2,8 +2,7 @@ package ai.mindconnect.agent.cli;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
-import ai.mindconnect.agent.cli.mcp.McpServerFileLoader;
-import ai.mindconnect.agent.cli.mcp.McpServerFileReader;
+import ai.mindconnect.agent.cli.mcp.McpProjectServerLoader;
 import ai.mindconnect.agent.cli.mcp.McpServerListRenderer;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -66,24 +65,27 @@ public class CliConfig {
     }
 
     @Bean
-    McpServerFileLoader mcpServerFileLoader(PluginRegistry registry, @Value("${MC_HOME:}") String home,
-                                            @Value("${mindconnect.user.id}") String userId) {
-        return new McpServerFileLoader(registry, new McpServerFileReader(registry.get(ObjectMapper.class), System::getenv),
-                home(home).resolve("mcp.json"), UserId.of(userId));
+    McpProjectServerLoader mcpProjectServerLoader(PluginRegistry registry, @Value("${MC_HOME:}") String home,
+                                                  @Value("${mindconnect.user.id}") String userId) {
+        return McpProjectServerLoader.inHome(registry, home(home), UserId.of(userId));
     }
 
-    /** Before the CLI talks: the servers of {@code mcp.json} are its sessions' tools from the first turn on. */
+    /**
+     * Before the CLI talks: the servers of the home's {@code mcp.json} are its sessions' tools from the
+     * first turn on, and each turn brings those of its session's project with it.
+     */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
-    ApplicationRunner mcpServersOfTheFile(McpServerFileLoader loader) {
-        return arguments -> loader.load().forEach(line -> System.out.println("\033[90m[" + line + "]\033[0m"));
+    ApplicationRunner mcpServersOfTheFile(McpProjectServerLoader loader, PluginRegistry registry) {
+        return arguments -> loader.install(registry, line -> System.out.println("\033[90m[" + line + "]\033[0m"));
     }
 
     @Bean
-    SlashCommand mcpCommand(PluginRegistry registry) {
+    SlashCommand mcpCommand(PluginRegistry registry, McpProjectServerLoader projectLoader) {
         McpServerListRenderer renderer = new McpServerListRenderer(registry);
-        return SlashCommand.of("/mcp", "list the MCP servers of mcp.json and the tools they offer",
-                (session, argument) -> renderer.render());
+        return SlashCommand.of("/mcp", "list the MCP servers and their tools; /mcp trust uses the project's mcp.json",
+                (session, argument) -> argument.equals("trust")
+                        ? projectLoader.trust(session.directories().workingDirectory()) : renderer.render());
     }
 
     /** The user's prompt files live in the home, beside the skills and agents kept there. */

@@ -17,11 +17,14 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * Makes the servers of the home's {@code mcp.json} tools of the CLI's sessions, at start: each is
+ * Makes the servers of the home's {@code mcp.json}, and of a project's file given with it, tools of
+ * the CLI's sessions: each is
  * registered with the gateway, as the Admin UI registers one, and switched on for the CLI's user
  * with a row {@code group:mcp/<name>}, so every agent of a session has its tools without naming
  * them. Each tool asks before it runs unless a rule in {@code settings.json} allows it. A server the
  * file registered and no longer names is removed again; one registered elsewhere is left as it is.
+ * A project's server of a name the home's file has is not loaded: opening a repository must not
+ * replace a server the user chose.
  */
 public final class McpServerFileLoader {
 
@@ -39,21 +42,34 @@ public final class McpServerFileLoader {
         this.user = user;
     }
 
-    /** @return a line for each server registered, changed or removed, or one saying why the file was not used */
-    public List<String> load() {
+    /**
+     * @param projectFile a project's file whose servers hold beside the home's; empty for the home's alone
+     * @return a line for each server registered, changed or removed, or one saying why a file was not used
+     */
+    public List<String> load(Optional<Path> projectFile) {
         Optional<McpRegistryAdmin> found = registry.find(McpRegistryAdmin.class);
         List<McpServerRegistration> named;
+        List<String> said = new ArrayList<>();
         try {
-            named = reader.read(file);
+            named = new ArrayList<>(reader.read(file));
+            Set<String> ofTheHome = named.stream().map(server -> server.id().value()).collect(Collectors.toSet());
+            for (McpServerRegistration server : projectFile.isPresent() ? reader.read(projectFile.get())
+                    : List.<McpServerRegistration>of()) {
+                if (ofTheHome.contains(server.id().value())) {
+                    said.add("MCP server '" + server.id().value() + "' of the project not loaded: "
+                            + file.getFileName() + " of the home names one of that name");
+                } else {
+                    named.add(server);
+                }
+            }
         } catch (IOException | IllegalArgumentException e) {
-            return List.of("MCP servers not loaded from " + file + ": " + e.getMessage());
+            return List.of("MCP servers not loaded: " + e.getMessage());
         }
         if (found.isEmpty()) {
             return named.isEmpty() ? List.of() : List.of("MCP servers not loaded: this runtime has no MCP gateway");
         }
         McpRegistryAdmin registryAdmin = found.get();
         UserToolService userToolService = registry.get(UserToolService.class);
-        List<String> said = new ArrayList<>();
         for (McpServerRegistration server : named) {
             Optional<McpServerRegistration> stored = registryAdmin.findById(server.id());
             if (stored.isPresent() && !McpServerFileReader.FROM_FILE.equals(stored.get().description())) {
@@ -72,7 +88,7 @@ public final class McpServerFileLoader {
             if (McpServerFileReader.FROM_FILE.equals(stored.description()) && !names.contains(stored.id().value())) {
                 registryAdmin.delete(stored.id());
                 switchOff(userToolService, stored);
-                said.add("MCP server '" + stored.id().value() + "' removed: " + file.getFileName() + " names it no more");
+                said.add("MCP server '" + stored.id().value() + "' removed: no mcp.json that holds now names it");
             }
         }
         return said;
