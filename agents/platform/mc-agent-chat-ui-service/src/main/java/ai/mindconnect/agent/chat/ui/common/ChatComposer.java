@@ -5,6 +5,7 @@ import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.component.ChatAgent;
 import ai.mindconnect.agent.chat.ui.component.ChatAttachmentsComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatFormComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatImagePreviewComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
@@ -47,6 +48,8 @@ public final class ChatComposer {
         var form = new ChatFormComponent(session.id(), ChatAgent.id(agent), streaming)
                 .withModelLabel(setup.modelLabel(ChatAgent.model(agent)))
                 .withAttachments(session.attachments())
+                .withPendingImages(ChatImagePreviewComponent.pending(session.attachments(),
+                        sessionManagement.getMessages(session.id())))
                 .withAgentCounts(agent, setup.toolCatalog().names())
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null))
                 .withDirChoice(setup.dirChoice())

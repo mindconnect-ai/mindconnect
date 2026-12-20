@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import org.junit.jupiter.api.Test;
 
 import com.microsoft.playwright.Locator;
+import com.microsoft.playwright.options.AriaRole;
 
 /** An image on the clipboard, pasted into the composer, is attached to the chat; text beside it is pasted as text. */
 class PasteImageBrowserTest extends ChatInBrowser {
@@ -59,6 +60,25 @@ class PasteImageBrowserTest extends ChatInBrowser {
         assertThat(paste(true)).isFalse();
 
         assertThat(attachedCount()).hasText("1");
+    }
+
+    @Test
+    void a_pasted_image_stands_as_a_thumbnail_until_it_is_removed() {
+        open(api.openSession(api.createAgent("paste-thumbnail")));
+        paste(false);
+        paste(false);
+        assertThat(thumbnails()).hasCount(2);
+
+        thumbnails().first().hover();
+        thumbnails().first().getByRole(AriaRole.BUTTON).click();
+
+        assertThat(thumbnails()).hasCount(1);
+        assertThat(attachedCount()).hasText("1");
+    }
+
+    /** The images of the next message, above the composer's text. */
+    private Locator thumbnails() {
+        return composer().locator(".chat-image-preview");
     }
 
     private boolean paste(boolean withText) {

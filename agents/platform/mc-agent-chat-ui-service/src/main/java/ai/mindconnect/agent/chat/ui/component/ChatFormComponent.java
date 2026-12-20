@@ -67,6 +67,14 @@ public final class ChatFormComponent implements UiComponent {
         return this;
     }
 
+    private java.util.List<SessionAttachment> pendingImages = java.util.List.of();
+
+    /** The images that go with the next message; the idle composer shows them as thumbnails. */
+    public ChatFormComponent withPendingImages(java.util.List<SessionAttachment> images) {
+        this.pendingImages = images;
+        return this;
+    }
+
     private int toolCount;
     private int subAgentCount;
 
@@ -165,6 +173,9 @@ public final class ChatFormComponent implements UiComponent {
         var countBadge = ChatPlusMenuComponent.fileCount(sessionId, counts());
         if (countBadge != null) {
             form = form.content(countBadge);
+        }
+        if (!pendingImages.isEmpty()) {
+            form = form.content(ChatImagePreviewComponent.strip(sessionId, pendingImages));
         }
         if (dirChoice) {
             form = form.action(dirAction());

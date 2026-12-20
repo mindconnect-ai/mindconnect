@@ -94,7 +94,7 @@ public final class MessageComponent {
         return "<svg class=\"sui-icon\" aria-hidden=\"true\"><use href=\"/sui/icons.svg#" + name + "\"></use></svg>";
     }
 
-    private static String markdownSafe(String name) {
+    static String markdownSafe(String name) {
         return name == null ? "" : name.replaceAll("[\\[\\]()*_`]", "");
     }
 

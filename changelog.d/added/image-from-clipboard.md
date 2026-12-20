@@ -4,3 +4,7 @@
   next message. Text that lies on the clipboard beside the image (a selection
   copied from a spreadsheet) is pasted into the input as before, so both go
   with the message.
+  The images that go with the next message stand as thumbnails in the message
+  input, whichever way they were attached; the **×** on a thumbnail removes
+  the image from the chat again, and once the message is sent they are shown
+  in the message instead.
