@@ -10,10 +10,9 @@ class InputLineTest {
 
     private final InputLine line = new InputLine();
 
-    private String completed(String typed) {
+    private List<String> offered(String typed) {
         line.set(typed);
-        line.complete(List.of("/model", "/mcp", "/messages", "/message"));
-        return line.text();
+        return line.matching(List.of("/model", "/mcp", "/messages", "/message"));
     }
 
     @Test
@@ -67,21 +66,18 @@ class InputLineTest {
     }
 
     @Test
-    void the_one_command_that_starts_as_typed_is_completed_with_a_space() {
-        assertThat(completed("/mo")).isEqualTo("/model ");
+    void the_commands_that_start_as_typed_are_offered_in_their_order() {
+        assertThat(offered("/mo")).containsExactly("/model");
+        assertThat(offered("/me")).containsExactly("/messages", "/message");
+        assertThat(offered("/")).hasSize(4);
+        assertThat(offered("/x")).isEmpty();
     }
 
     @Test
-    void several_commands_that_start_as_typed_are_completed_as_far_as_they_agree() {
-        assertThat(completed("/me")).isEqualTo("/message");
-        assertThat(completed("/m")).isEqualTo("/m");
-    }
-
-    @Test
-    void a_message_and_a_commands_argument_are_not_completed() {
-        assertThat(completed("mo")).isEqualTo("mo");
-        assertThat(completed("")).isEmpty();
-        assertThat(completed("/cd /m")).isEqualTo("/cd /m");
-        assertThat(completed("look at /m")).isEqualTo("look at /m");
+    void a_message_and_a_commands_argument_are_offered_nothing() {
+        assertThat(offered("mo")).isEmpty();
+        assertThat(offered("")).isEmpty();
+        assertThat(offered("/cd /m")).isEmpty();
+        assertThat(offered("look at /m")).isEmpty();
     }
 }

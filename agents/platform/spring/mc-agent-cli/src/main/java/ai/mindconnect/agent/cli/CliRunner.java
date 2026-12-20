@@ -23,11 +23,12 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.NoSuchElementException;
-import java.util.stream.Stream;
 
 @Component
 public class CliRunner implements CommandLineRunner {
@@ -36,9 +37,26 @@ public class CliRunner implements CommandLineRunner {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
     /** The commands {@link #talk} answers itself, for the tab key; those of the beans come from them. */
-    private static final List<String> BUILT_IN_COMMANDS = List.of("/add-dir", "/back", "/cancel", "/cd",
-            "/compress", "/delete-message", "/dirs", "/exit", "/help", "/history", "/memory",
-            "/message", "/messages", "/new", "/quit", "/sessions", "/tool-calls", "/tools");
+    /** The commands this class runs itself, each with the line offered while it is typed. */
+    private static final Map<String, String> BUILT_IN_COMMANDS = Map.ofEntries(
+            Map.entry("/add-dir", "let the tools reach another directory"),
+            Map.entry("/back", "return to the agents"),
+            Map.entry("/cancel", "end the turn that waits for an answer"),
+            Map.entry("/cd", "change the session's working directory"),
+            Map.entry("/compress", "compress the conversation into a summary"),
+            Map.entry("/delete-message", "delete messages by sequence number"),
+            Map.entry("/dirs", "show the session's directories"),
+            Map.entry("/exit", "leave"),
+            Map.entry("/help", "show all commands"),
+            Map.entry("/history", "show the conversation"),
+            Map.entry("/memory", "show the context and its token usage"),
+            Map.entry("/message", "show one message in full"),
+            Map.entry("/messages", "show the messages of the turn"),
+            Map.entry("/new", "start a new session"),
+            Map.entry("/quit", "leave"),
+            Map.entry("/sessions", "switch to another session"),
+            Map.entry("/tool-calls", "show the tool calls of the turn"),
+            Map.entry("/tools", "list the agent's tools"));
 
     private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
@@ -70,8 +88,9 @@ public class CliRunner implements CommandLineRunner {
     @Override
     public void run(String... args) {
         try (CliConsole console = CliConsole.open()) {
-            console.completeCommands(Stream.concat(BUILT_IN_COMMANDS.stream(),
-                    slashCommands.stream().map(SlashCommand::name)).toList());
+            Map<String, String> commands = new HashMap<>(BUILT_IN_COMMANDS);
+            slashCommands.forEach(command -> commands.put(command.name(), command.usage()));
+            console.offerCommands(commands);
             try {
                 talk(console);
             } catch (NoSuchElementException ended) {

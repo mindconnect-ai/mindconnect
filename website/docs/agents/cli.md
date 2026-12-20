@@ -97,8 +97,9 @@ the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
 reads nothing while a turn runs, and the answer comes line by line.
 
 The arrow keys and PgUp / PgDn scroll the conversation; Ctrl+P and Ctrl+N bring
-back lines entered before. The tab key completes a command as far as it is
-unambiguous: `/mo` and tab gives `/model`.
+back lines entered before. A `/` at the start of the line lists the commands
+above it, each with what it does, and typing on narrows the list; the arrow keys
+move the mark, Tab or Enter takes the marked command, Esc closes the list.
 
 ### Tools & inspection
 

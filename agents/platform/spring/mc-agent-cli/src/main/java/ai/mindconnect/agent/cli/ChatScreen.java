@@ -29,6 +29,9 @@ final class ChatScreen {
     private String prompt = "";
     private String keys = "";
     private Menu menu;
+    /** Commands offered above the input row while one is typed; no title, and empty when none is. */
+    private Menu offered = new Menu("", List.of(), 0);
+    private static final int SUGGESTIONS_SHOWN = 8;
     /** How many rows the conversation is scrolled back from its end. */
     private int scrolledBack;
     private int cursorColumn;
@@ -55,6 +58,11 @@ final class ChatScreen {
 
     synchronized void noMenu() {
         menu = null;
+    }
+
+    /** Offers these lines above the input row, one of them marked; an empty list offers nothing. */
+    synchronized void suggestions(List<String> lines, int marked) {
+        offered = new Menu("", List.copyOf(lines), marked);
     }
 
     /** Adds printed text to the conversation; a line counts once its line break is printed. */
@@ -88,11 +96,15 @@ final class ChatScreen {
         int bodyHeight = Math.max(1, height - 4);
         List<AttributedString> rows = new ArrayList<>();
         rows.add(fitted(new AttributedString(" " + header, AttributedStyle.INVERSE), width, AttributedStyle.INVERSE));
-        List<AttributedString> body = menu == null ? conversationRows(bodyHeight, width) : menuRows(bodyHeight, width);
+        List<AttributedString> offeredRows = menu == null
+                ? optionRows(offered, Math.min(SUGGESTIONS_SHOWN, bodyHeight - 1), width) : List.of();
+        List<AttributedString> body = menu == null
+                ? conversationRows(bodyHeight - offeredRows.size(), width) : menuRows(bodyHeight, width);
         rows.addAll(body);
-        for (int i = body.size(); i < bodyHeight; i++) {
+        for (int i = body.size() + offeredRows.size(); i < bodyHeight; i++) {
             rows.add(AttributedString.EMPTY);
         }
+        rows.addAll(offeredRows);
         String above = scrolledBack > 0 && menu == null ? "↓ " + scrolledBack + " more lines below · PgDn" : status;
         rows.add(fitted(new AttributedString(above, DIM), width, AttributedStyle.DEFAULT));
         rows.add(menu == null ? inputRow(width, input) : AttributedString.EMPTY);
@@ -132,11 +144,17 @@ final class ChatScreen {
         rows.add(AttributedString.EMPTY);
         rows.add(fitted(new AttributedString("  " + menu.title(), AttributedStyle.BOLD), width, AttributedStyle.DEFAULT));
         rows.add(AttributedString.EMPTY);
-        int shown = Math.max(1, height - rows.size());
-        int first = Math.max(0, Math.min(menu.marked() - shown / 2, menu.options().size() - shown));
-        for (int i = first; i < Math.min(menu.options().size(), first + shown); i++) {
-            boolean marked = i == menu.marked();
-            rows.add(fitted(new AttributedString((marked ? "  ❯ " : "    ") + menu.options().get(i),
+        rows.addAll(optionRows(menu, Math.max(1, height - rows.size()), width));
+        return rows;
+    }
+
+    /** At most {@code shown} options of a list, the marked one among them. */
+    private static List<AttributedString> optionRows(Menu list, int shown, int width) {
+        List<AttributedString> rows = new ArrayList<>();
+        int first = Math.max(0, Math.min(list.marked() - shown / 2, list.options().size() - shown));
+        for (int i = first; i < Math.min(list.options().size(), first + shown); i++) {
+            boolean marked = i == list.marked();
+            rows.add(fitted(new AttributedString((marked ? "  ❯ " : "    ") + list.options().get(i),
                     marked ? AttributedStyle.BOLD : AttributedStyle.DEFAULT), width, AttributedStyle.DEFAULT));
         }
         return rows;

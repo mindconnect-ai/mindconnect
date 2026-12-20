@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.cli;
 
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -111,26 +112,14 @@ final class InputLine {
     }
 
     /**
-     * Completes a command being typed: to the one command that starts with it, else as far as those
-     * that do agree. Only a line that is one word beginning with a slash is a command being typed.
+     * The commands the line can still become, in the order given: those that start as typed. Only a
+     * line that is one word beginning with a slash is a command being typed.
      */
-    void complete(List<String> commands) {
+    List<String> matching(Collection<String> commands) {
         String typed = text.toString();
         if (!typed.startsWith("/") || typed.chars().anyMatch(Character::isWhitespace)) {
-            return;
+            return List.of();
         }
-        List<String> matching = commands.stream().filter(command -> command.startsWith(typed)).toList();
-        if (matching.isEmpty()) {
-            return;
-        }
-        String common = matching.getFirst();
-        for (String command : matching) {
-            int same = 0;
-            while (same < common.length() && same < command.length() && common.charAt(same) == command.charAt(same)) {
-                same++;
-            }
-            common = common.substring(0, same);
-        }
-        set(matching.size() == 1 ? common + " " : common);
+        return commands.stream().filter(command -> command.startsWith(typed)).toList();
     }
 }

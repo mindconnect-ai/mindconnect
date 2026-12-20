@@ -83,6 +83,18 @@ class ChatScreenTest {
     }
 
     @Test
+    void commands_offered_stand_right_above_the_status_row_and_take_rows_from_the_conversation() {
+        screen.print("one\ntwo\nthree\nfour\nfive\nsix\n");
+        screen.suggestions(List.of("/model  switch the model", "/mcp    show the servers"), 1);
+
+        assertThat(rows().subList(1, 7)).containsExactly("three", "four", "five", "six",
+                "    /model  switch the model", "  ❯ /mcp    show the servers");
+
+        screen.suggestions(List.of(), 0);
+        assertThat(rows().subList(1, 7)).containsExactly("one", "two", "three", "four", "five", "six");
+    }
+
+    @Test
     void a_list_leaves_the_input_row_empty() {
         screen.prompt("You: ");
         screen.menu("Agents", List.of("planner", "coder"), 0);

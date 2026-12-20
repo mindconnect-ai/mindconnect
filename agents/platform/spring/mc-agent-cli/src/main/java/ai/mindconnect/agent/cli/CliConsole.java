@@ -10,8 +10,11 @@ import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Future;
 import java.util.function.BooleanSupplier;
@@ -44,7 +47,7 @@ final class CliConsole implements Closeable {
     private static final long TICK_MILLIS = 100;
     private static final String PASTE_MARKS_ON = "\033[?2004h";
     private static final String PASTE_MARKS_OFF = "\033[?2004l";
-    private static final String PROMPT_KEYS = " Enter send · ↑↓ PgUp PgDn scroll · Tab complete a /command · Ctrl+P earlier lines · Ctrl+C leave";
+    private static final String PROMPT_KEYS = " Enter send · ↑↓ PgUp PgDn scroll · / commands · Ctrl+P earlier lines · Ctrl+C leave";
     private static final String TURN_KEYS = " Esc cancel the turn · Enter say something into it · ↑↓ PgUp PgDn scroll";
     private static final String LIST_KEYS = " ↑↓ choose · Enter open · Esc back";
 
@@ -57,7 +60,8 @@ final class CliConsole implements Closeable {
     private final BufferedReader piped;
     private final ChatScreen screen = new ChatScreen();
     private final InputLine input = new InputLine();
-    private List<String> commands = List.of();
+    /** The commands offered while one is typed, by name, each with the line that says what it does. */
+    private SortedMap<String, String> commands = new TreeMap<>();
     /** What was typed while a turn ran and not entered: the next message starts with it. */
     private String draft = "";
 
@@ -114,9 +118,12 @@ final class CliConsole implements Closeable {
         }
     }
 
-    /** The tab key completes these commands from here on; without a terminal there is no tab key. */
-    void completeCommands(List<String> commands) {
-        this.commands = List.copyOf(commands);
+    /**
+     * Offers these commands from here on while one is typed, each with the line that says what it
+     * does; without a terminal nothing is offered.
+     */
+    void offerCommands(Map<String, String> commands) {
+        this.commands = new TreeMap<>(commands);
     }
 
     boolean interactive() {
@@ -303,7 +310,14 @@ final class CliConsole implements Closeable {
      */
     private String edit(String prompt, BooleanSupplier over, Runnable interrupted) {
         screen.prompt(prompt);
+        int marked = 0;
+        String closedFor = null;
         while (true) {
+            String typed = input.text();
+            List<String> offered = typed.equals(closedFor) ? List.of() : input.matching(commands.keySet());
+            marked = Math.min(marked, Math.max(0, offered.size() - 1));
+            screen.suggestions(offered.stream()
+                    .map(name -> String.format("%-16s %s", name, commands.get(name))).toList(), marked);
             draw();
             if (over.getAsBoolean()) {
                 return null;
@@ -315,11 +329,18 @@ final class CliConsole implements Closeable {
             synchronized (display) {
                 switch (stroke.get().key()) {
                     case ENTER -> {
+                        if (!offered.isEmpty() && !offered.get(marked).equals(typed)) {
+                            input.set(offered.get(marked) + " ");
+                            break;
+                        }
+                        screen.suggestions(List.of(), 0);
                         screen.scrollToEnd();
                         return input.take();
                     }
                     case ESCAPE -> {
-                        if (interrupted != null) {
+                        if (!offered.isEmpty()) {
+                            closedFor = typed;
+                        } else if (interrupted != null) {
                             interrupted.run();
                         }
                     }
@@ -340,9 +361,25 @@ final class CliConsole implements Closeable {
                     case KILL_WORD -> input.killWord();
                     case OLDER -> input.older();
                     case NEWER -> input.newer();
-                    case COMPLETE -> input.complete(commands);
-                    case UP -> screen.scroll(1);
-                    case DOWN -> screen.scroll(-1);
+                    case COMPLETE -> {
+                        if (!offered.isEmpty()) {
+                            input.set(offered.get(marked) + " ");
+                        }
+                    }
+                    case UP -> {
+                        if (offered.isEmpty()) {
+                            screen.scroll(1);
+                        } else {
+                            marked = Math.max(0, marked - 1);
+                        }
+                    }
+                    case DOWN -> {
+                        if (offered.isEmpty()) {
+                            screen.scroll(-1);
+                        } else {
+                            marked = Math.min(offered.size() - 1, marked + 1);
+                        }
+                    }
                     case PAGE_UP -> screen.scroll(Math.max(1, terminal.getHeight() - 5));
                     case PAGE_DOWN -> screen.scroll(-Math.max(1, terminal.getHeight() - 5));
                 }
