@@ -19,7 +19,6 @@ import ai.mindconnect.credentials.oauth.OAuthFlow;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -50,22 +49,21 @@ public class OAuthCallbackController {
 
     private final ToolConnectionService toolConnectionService;
     private final ManagementRuntime runtime;
-    private final ObjectProvider<OAuthConnections> oauth;
+    private final Optional<OAuthConnections> oauth;
     private final Clock clock = Clock.systemUTC();
 
-    public OAuthCallbackController(ToolConnectionService toolConnectionService, ManagementRuntime runtime,
-                                   ObjectProvider<OAuthConnections> oauth) {
-        this.toolConnectionService = Objects.requireNonNull(toolConnectionService, "toolConnectionService");
+    public OAuthCallbackController(ManagementRuntime runtime) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
-        this.oauth = Objects.requireNonNull(oauth, "oauth");
+        this.toolConnectionService = new ToolConnectionService(runtime);
+        this.oauth = runtime.find(OAuthConnections.class);
     }
 
     @GetMapping("/admin/oauth/authorize/{provider}")
     public ResponseEntity<Void> authorize(@CurrentUser UserId user, @PathVariable("provider") String provider,
                                           @RequestParam(value = "connection", required = false) String connection,
                                           HttpServletRequest request) {
-        OAuthConnections service = oauth.getIfAvailable();
-        ConnectionSpec spec = connectionSpecOf(provider).orElse(null);
+        OAuthConnections service = oauth.orElse(null);
+        ConnectionSpec spec = connectionSpec(provider).orElse(null);
         Acquisition.OAuth acquisition = spec == null ? null : oauthAcquisition(spec).orElse(null);
         if (service == null || acquisition == null) {
             return back("This installation cannot sign you in to " + provider + ".");
@@ -101,7 +99,7 @@ public class OAuthCallbackController {
         if (code == null || code.isBlank()) {
             return back("The provider sent no code back. Try connecting again.");
         }
-        OAuthConnections service = oauth.getIfAvailable();
+        OAuthConnections service = oauth.orElse(null);
         if (service == null) {
             return back("This installation cannot store that connection.");
         }
@@ -170,12 +168,12 @@ public class OAuthCallbackController {
     }
 
     private String label(PendingAuthorization pending) {
-        return connectionSpecOf(pending.connectionProvider())
+        return connectionSpec(pending.connectionProvider())
                 .map(ConnectionSpec::title)
                 .orElse(pending.connectionProvider());
     }
 
-    private Optional<ConnectionSpec> connectionSpecOf(String provider) {
+    private Optional<ConnectionSpec> connectionSpec(String provider) {
         return runtime.find(ConnectionService.class).flatMap(service -> service.findConnectionSpec(provider));
     }
 

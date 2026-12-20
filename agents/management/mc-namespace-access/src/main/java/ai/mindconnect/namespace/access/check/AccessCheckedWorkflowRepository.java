@@ -20,7 +20,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
  * a workflow is not renamed, its id is its name. Reading is not checked: a workflow's grant restricts its chat
  * tool, which the tool hook asks, and running one reads it. The workflow area knows no access, so the registry's
  * store is decorated with this one ({@link AccessCheck}); each write goes through a {@link DefinitionWrite},
- * which also reports it to the audit. Runs are kept elsewhere ({@code WorkflowInstanceRepository}) and are not checked here.
+ * which also reports it to the audit. Runs are kept elsewhere and checked there ({@link AccessCheckedWorkflowInstanceRepository}).
  */
 public final class AccessCheckedWorkflowRepository implements WorkflowDataRepository {
 

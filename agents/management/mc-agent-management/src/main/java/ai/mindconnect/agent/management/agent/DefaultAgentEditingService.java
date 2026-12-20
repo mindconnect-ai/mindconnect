@@ -15,6 +15,7 @@ import ai.mindconnect.agent.plugin.toolresult.ToolResultPlugin;
 import ai.mindconnect.agent.session.setting.DefaultModel;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -97,7 +98,7 @@ public final class DefaultAgentEditingService implements AgentEditingService {
     }
 
     private ManagedAgent stored(AgentId id) {
-        return agents().findAgentById(id).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
+        return agents().findAgentById(id).orElseThrow(() -> NotFoundException.of("Agent", id.value()));
     }
 
     /** The agent as a caller sees it: without the id its definition carries for the tools. */

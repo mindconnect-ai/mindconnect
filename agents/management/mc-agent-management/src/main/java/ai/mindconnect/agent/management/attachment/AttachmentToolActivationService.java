@@ -13,12 +13,16 @@ import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The tools an attached file switches on for its session, kept on the session so they survive restarts: an image
- * {@code view_attachment}, which shows it with the next message only and asks for it again afterwards; a document
- * {@code vector_search}, a PDF {@code view_attachment} as well; a file with a copy on disk {@code file_read} and
- * {@code file_list}, so the prompt's "open it by that path" is advice the agent can follow. Without tool activation in
- * the runtime nothing is switched on.
+ * {@code view_attachment}, which shows it with the next message only and asks for it again afterwards; a document in
+ * the search index {@code vector_search}, a PDF {@code view_attachment} as well; a file with a copy on disk
+ * {@code file_read} and {@code file_list}, a document with one the document tools too, so the prompt's "open it by
+ * that path" is advice the agent can follow. Without tool activation in the runtime nothing is switched on.
  */
 final class AttachmentToolActivationService {
+
+    /** The document tools the prompt names for a PDF or Word file on disk. */
+    private static final List<String> DOCUMENT_TOOLS =
+            List.of("document_outline", "document_sections", "document_read", "document_grep");
 
     private final PluginRegistry registry;
 
@@ -32,10 +36,11 @@ final class AttachmentToolActivationService {
         if (attached.isImage()) {
             tools.add(AttachmentPlugin.VIEW_TOOL);
         } else {
-            tools.add("vector_search");
+            if (attached.indexed()) tools.add("vector_search");
             if (attached.isPdf()) tools.add(AttachmentPlugin.VIEW_TOOL);
         }
         if (copy.isPresent()) tools.addAll(List.of("file_read", "file_list"));
+        if (copy.isPresent() && !attached.isImage()) tools.addAll(DOCUMENT_TOOLS);
         registry.find(ToolActivation.class).ifPresent(activation -> activation.activate(sessionId, tools));
     }
 }

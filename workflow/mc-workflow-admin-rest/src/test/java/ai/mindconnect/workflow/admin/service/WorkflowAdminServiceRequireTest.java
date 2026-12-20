@@ -9,6 +9,7 @@ import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.domain.HaltData;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -45,7 +46,7 @@ class WorkflowAdminServiceRequireTest {
                 throw new IllegalStateException("may not delete " + id);
             }
         };
-        WorkflowAdminService service = new WorkflowAdminService(stored, null, new JsonMapperFactory(List.of()));
+        WorkflowAdminService service = new WorkflowAdminService(stored, null, null, RunCheck.NONE, new JsonMapperFactory(List.of()));
 
         List<String> first = names(service.require("payroll"));
         List<String> again = names(service.require("payroll"));

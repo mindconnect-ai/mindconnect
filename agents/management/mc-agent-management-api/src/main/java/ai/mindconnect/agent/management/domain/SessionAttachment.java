@@ -14,9 +14,11 @@ import java.util.Optional;
  * @param mediaType as it was recorded; empty where it is not known
  * @param path      where a copy lies on disk for the session's tools; empty
  *                  for a file without one
+ * @param indexed   whether its content is in the session's search index;
+ *                  never for an image, which goes with the next message
  */
 public record SessionAttachment(Optional<String> id, String name, Optional<String> mediaType, long sizeBytes,
-                                Optional<String> path) {
+                                Optional<String> path, boolean indexed) {
 
     /**
      * By media type, or by extension when the upload recorded none or only
@@ -34,7 +36,11 @@ public record SessionAttachment(Optional<String> id, String name, Optional<Strin
     }
 
     public SessionAttachment withPath(String path) {
-        return new SessionAttachment(id, name, mediaType, sizeBytes, Optional.of(path));
+        return new SessionAttachment(id, name, mediaType, sizeBytes, Optional.of(path), indexed);
+    }
+
+    public SessionAttachment withIndexed(boolean indexed) {
+        return new SessionAttachment(id, name, mediaType, sizeBytes, path, indexed);
     }
 
     private boolean says() {

@@ -87,7 +87,7 @@ public final class LlmConfigPlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        String encryptionKey = blankToNull(registry.setting(ENCRYPTION_KEY));
+        String encryptionKey = blankToNull(registry.getSetting(ENCRYPTION_KEY));
         SecretCipher encryption = new SecretCipher(encryptionKey);
         if (encryptionKey != null) {
             // Its presence is what makes the store keep credentials encrypted.
@@ -125,7 +125,7 @@ public final class LlmConfigPlugin implements Plugin {
                 .map(source -> source.resolver().get())
                 .sorted(Comparator.comparing(source -> !source.personal()))
                 .toList());
-        sources.add(processVariables(registry.setting(ALLOWED_VARIABLES)));
+        sources.add(processVariables(registry.getSetting(ALLOWED_VARIABLES)));
         return EnvVarResolver.chain(sources);
     }
 

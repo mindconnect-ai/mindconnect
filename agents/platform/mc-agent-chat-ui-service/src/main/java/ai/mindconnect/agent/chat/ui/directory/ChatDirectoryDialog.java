@@ -97,12 +97,12 @@ public final class ChatDirectoryDialog {
         } catch (RuntimeException e) {
             listing = ownersBrowser.list(null);
         }
-        return DirectoryPickerComponent.form(session.id(), session, chat.getOwnDirectory(), listing);
+        return DirectoryPickerComponent.form(session.id(), session, chat.findOwnDirectory(), listing);
     }
 
     private UiPatch redrawnPicker(ManagedSessionHandle chat, ManagedSession session, WorkingDirectoryListing listing) {
         return UiPatch.of().patch(UiPatch.Operation.replace(DirectoryPickerComponent.ID,
-                DirectoryPickerComponent.form(session.id(), session, chat.getOwnDirectory(), listing)));
+                DirectoryPickerComponent.form(session.id(), session, chat.findOwnDirectory(), listing)));
     }
 
     /** The folders the chat's owner may pick from, in the namespace of the request. */

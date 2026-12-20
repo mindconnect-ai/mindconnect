@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.builtin;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.service.FileRootedToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.CommandRunner;
@@ -11,8 +11,9 @@ import ai.mindconnect.plugin.setting.Setting;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
-public final class BashToolFactory extends FileRootedToolFactory {
+public final class BashToolFactory extends FileRootedToolProvider {
 
     /**
      * The names of environment variables a {@code bash} command inherits beyond what any command needs
@@ -26,22 +27,22 @@ public final class BashToolFactory extends FileRootedToolFactory {
 
     private InheritedEnvironment inheritedEnvironment = InheritedEnvironment.standard();
 
-    @Override public String name() { return BashTool.NAME; }
+    @Override public Set<String> toolNames() { return Set.of(BashTool.NAME); }
 
     @Override public String group() { return "files"; }
 
     @Override public void bind(ToolEnvironment env) {
         super.bind(env);
-        this.inheritedEnvironment = InheritedEnvironment.of(env.setting(INHERITED_VARIABLES));
+        this.inheritedEnvironment = InheritedEnvironment.of(env.getSetting(INHERITED_VARIABLES));
     }
 
-    @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+    @Override public Optional<Tool> create(ToolRequest request) {
         // A bound workspace provider that runs commands: bash goes into its container.
-        Optional<CommandRunner> runner = caller.flatMap(scope -> workspaces.flatMap(provider -> provider.commands(scope, binding)));
+        Optional<CommandRunner> runner = request.caller().flatMap(scope -> workspaces.flatMap(provider -> provider.commands(scope, request.binding())));
         if (runner.isPresent()) {
-            return new RemoteBashTool(runner.get());
+            return Optional.of(new RemoteBashTool(runner.get()));
         }
-        return new BashTool(FileRootedToolFactory.roots(caller, binding, defaultBaseDir),
-                caller.flatMap(ToolCallScope::sessionId).orElse(null), inheritedEnvironment);
+        return Optional.of(new BashTool(FileRootedToolProvider.roots(request.caller(), request.binding(), defaultBaseDir),
+                request.caller().flatMap(ToolCallScope::sessionId).orElse(null), inheritedEnvironment));
     }
 }

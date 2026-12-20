@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tool.port.out;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -19,10 +20,8 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.service.SpiToolRegistry;
@@ -40,7 +39,7 @@ class ConnectionTesterTest {
     void byProvider() {
         try (SpiToolRegistry registry = registryOf(List.of(Tested.class))) {
 
-            Optional<ConnectionTester> tester = registry.connectionTesterOf("mailbox");
+            Optional<ConnectionTester> tester = registry.connectionTester("mailbox");
 
             assertThat(tester).isPresent();
             assertThat(tester.get().test(null).message()).isEqualTo("signed in");
@@ -52,15 +51,15 @@ class ConnectionTesterTest {
     void noneWhenNotOffered() {
         try (SpiToolRegistry registry = registryOf(List.of(Untested.class))) {
 
-            assertThat(registry.connectionTesterOf("files")).isEmpty();
-            assertThat(registry.connectionTesterOf("nobody")).isEmpty();
-            assertThat(registry.connectionTesterOf(null)).isEmpty();
+            assertThat(registry.connectionTester("files")).isEmpty();
+            assertThat(registry.connectionTester("nobody")).isEmpty();
+            assertThat(registry.connectionTester(null)).isEmpty();
         }
     }
 
     // ── sources ─────────────────────────────────────────────────────────────
 
-    public static final class Tested implements MultiToolProvider {
+    public static final class Tested implements ToolProvider {
         @Override public Set<String> toolNames() { return Set.of("mail_read"); }
         @Override public Optional<ConnectionSpec> connectionSpec() {
             return Optional.of(ConnectionSpec.form("mailbox", "Mailbox", ai.mindconnect.schema.Schema.object()));
@@ -68,17 +67,17 @@ class ConnectionTesterTest {
         @Override public Optional<ConnectionTester> connectionTester() {
             return Optional.of(connection -> ConnectionTest.ok("signed in"));
         }
-        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
 
-    public static final class Untested implements MultiToolProvider {
+    public static final class Untested implements ToolProvider {
         @Override public Set<String> toolNames() { return Set.of("file_list"); }
         @Override public Optional<ConnectionSpec> connectionSpec() {
             return Optional.of(ConnectionSpec.form("files", "Files", ai.mindconnect.schema.Schema.object()));
         }
-        @Override public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        @Override public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
@@ -88,8 +87,7 @@ class ConnectionTesterTest {
     private static SpiToolRegistry registryOf(List<Class<?>> providers) {
         String names = String.join("\n", providers.stream().map(Class::getName).toList());
         return new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
-                Map.of("META-INF/services/" + MultiToolProvider.class.getName(), names,
-                       "META-INF/services/" + ToolFactory.class.getName(), "")));
+                Map.of("META-INF/services/" + ToolProvider.class.getName(), names)));
     }
 
     private static final class ServicesClassLoader extends ClassLoader {

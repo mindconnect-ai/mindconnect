@@ -21,7 +21,9 @@ server:
 mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
   # "postgres" — every repository in the database, tables created on start.
-  persistence: ${MC_PERSISTENCE:file}
+  persistence:
+    # MC_PERSISTENCE, or the former key mindconnect.persistence, still set it.
+    kind: ${MC_PERSISTENCE:${mindconnect.persistence:file}}
   # The default namespace: start-up work runs in it, and a request that names no
   # other. Each namespace has its file data under data.base-dir/<namespace>, its
   # rows in Postgres under a namespace key column.
@@ -40,10 +42,11 @@ mindconnect:
     jwt:
       issuer-uri: ${KC_ISSUER_URI:}
       audiences: ${MC_JWT_AUDIENCES:}
-  postgres:
-    url: ${MC_POSTGRES_URL:jdbc:postgresql://localhost:5432/mindconnect}
-    username: ${MC_POSTGRES_USER:}
-    password: ${MC_POSTGRES_PASSWORD:}
+  # MC_POSTGRES_*, or the former keys mindconnect.postgres.*, still set it.
+  datasource:
+    url: ${MC_POSTGRES_URL:${mindconnect.postgres.url:jdbc:postgresql://localhost:5432/mindconnect}}
+    username: ${MC_POSTGRES_USER:${mindconnect.postgres.username:}}
+    password: ${MC_POSTGRES_PASSWORD:${mindconnect.postgres.password:}}
   agent:
     # The permission mode, for a tool no rule decides (MINDCONNECT_AGENT_TOOLS_PERMISSION_MODE).
     # DEFAULT: a tool that changes something — bash, file_write, mail_send, an MCP

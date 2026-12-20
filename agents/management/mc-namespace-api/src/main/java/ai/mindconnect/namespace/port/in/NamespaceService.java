@@ -36,8 +36,13 @@ public interface NamespaceService {
     /** What an id may look like: safe as a directory name and as a path segment. */
     Pattern ID = Pattern.compile("[a-z0-9][a-z0-9_-]{0,63}");
 
-    /** Ids no namespace may take: the installation's own directory, and the URL prefixes. */
-    Set<String> RESERVED = Set.of("system", "ns", "api", "admin", "v1");
+    /**
+     * Ids no namespace may take: the URL prefixes, and the directories beside the namespaces' under the data
+     * directory — the installation's {@code system}, the file task queue's {@code task-queue}, the code sandbox's
+     * {@code code-exec}, the {@code tools} a server's tools work in outside a chat, and {@code home}, where
+     * installations put their users. Only creating is refused: a namespace stored under one of them still loads.
+     */
+    Set<String> RESERVED = Set.of("system", "ns", "api", "admin", "v1", "task-queue", "home", "code-exec", "tools");
 
     /** A namespace and whether the call that asked for it is what brought it into being. */
     record Created(NamespaceDefinition namespace, boolean fresh) {
@@ -139,8 +144,8 @@ public interface NamespaceService {
      * Puts {@code entry} — an e-mail address, of somebody who need not have signed
      * in yet — into {@code id} in {@code role}. Admins invite.
      *
-     * @throws IllegalArgumentException when the namespace does not exist, is the open default one,
-     *                                  or {@code inviter} does not shape it
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
+     * @throws IllegalArgumentException when it is the open default one, or {@code inviter} does not shape it
      */
     NamespaceDefinition invite(Namespace id, UserId inviter, Email entry, NamespaceRole role);
 
@@ -165,8 +170,8 @@ public interface NamespaceService {
      * namespace cannot be deleted at all, since it is where the installation
      * itself works.
      *
-     * @throws IllegalArgumentException when the namespace does not exist, is the default one,
-     *                                  or {@code actor} did not create it
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
+     * @throws IllegalArgumentException when it is the default one, or {@code actor} did not create it
      * @throws IllegalStateException    when a store could not purge its data — the record stays, try again
      */
     void delete(Namespace id, UserId actor);
@@ -189,7 +194,7 @@ public interface NamespaceService {
      * {@code MANAGE} on the namespace — so that an installation's admin and the system may too.
      *
      * @return the namespace afterwards
-     * @throws IllegalArgumentException when the namespace does not exist
+     * @throws ai.mindconnect.common.NotFoundException when the namespace does not exist
      */
     NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change);
 }

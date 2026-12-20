@@ -22,7 +22,6 @@ import com.fasterxml.jackson.annotation.PropertyAccessor;
 import javax.sql.DataSource;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -39,11 +38,6 @@ public final class PgVectorStorePlugin implements Plugin {
     }
 
     @Override
-    public Set<Class<? extends Plugin>> dependsOn() {
-        return Set.of(VectorStorePlugin.class);
-    }
-
-    @Override
     public void install(PluginRegistry registry) {
         PersistenceSetting setting = VectorStorePlugin.setting(registry);
         boolean postgres = setting.kind() == Persistence.POSTGRES;
@@ -54,10 +48,10 @@ public final class PgVectorStorePlugin implements Plugin {
                     registry.find(ScopeSupplier.class).orElseGet(ScopeSupplier::local)).initSchema());
             registry.contribute(LegacyStoreSource.class, new VsTableLegacyStoreSource(database));
         }
-        String url = registry.setting(VectorStorePlugin.URL);
+        String url = registry.getSetting(VectorStorePlugin.URL);
         Optional<IndexDefinition> vectorStoreDatabase = url.isBlank() ? Optional.empty()
                 : Optional.of(IndexDefinition.pgvector(IndexDefinition.DEFAULT).withDatabase(url,
-                        registry.setting(VectorStorePlugin.USER), registry.setting(VectorStorePlugin.PASSWORD)));
+                        registry.getSetting(VectorStorePlugin.USER), registry.getSetting(VectorStorePlugin.PASSWORD)));
         IndexDatabases databases = new IndexDatabases(
                 () -> postgres ? Optional.of(database.get()) : Optional.empty(), vectorStoreDatabase,
                 () -> registry.find(SecretCipher.class),

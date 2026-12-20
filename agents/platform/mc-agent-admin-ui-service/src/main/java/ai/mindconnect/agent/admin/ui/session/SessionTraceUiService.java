@@ -22,6 +22,7 @@ import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiPath;
@@ -96,7 +97,7 @@ public class SessionTraceUiService {
         var trace = repository.findById(TraceId.of(traceIdValue))
                 .filter(t -> t.context() == null || t.context().sessionId() == null
                         || collectSessionTree(sessionId).contains(t.context().sessionId()))
-                .orElseThrow(() -> DomainException.notFound("Trace", traceIdValue));
+                .orElseThrow(() -> NotFoundException.of("Trace", traceIdValue));
         SessionId owner = trace.context() != null && trace.context().sessionId() != null
                 ? trace.context().sessionId() : sessionId;
         List<ManagedMessage> history;
@@ -112,7 +113,7 @@ public class SessionTraceUiService {
 
     private ManagedSession ownedOrAdministeredElseNotFound(SessionId sessionId) {
         return sessionAccess.findForInspecting(sessionId)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
+                .orElseThrow(() -> NotFoundException.of("Session", sessionId.value()));
     }
 
     private LlmCallTraceRepository traceRepositoryOrUnavailable() {

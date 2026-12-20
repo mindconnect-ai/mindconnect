@@ -24,17 +24,25 @@ It is a **library** (a plain `jar`), not a server. The main ports:
 - **`LlmTranscriptionGateway`** (in-port) — speech to text, since 0.5.3: hand
   over one recording with a config's name (`LlmTranscriptionGatewayRequest`), get one
   transcript (`LlmTranscriptionResult`). Routing works as it does for chat, so
-  an alias is followed.
+  an alias is followed. A recording as a job on the task queue is the management runtime's
+  `TranscriptionService` (`mc-agent-plugin-llm`, `runtime.get(TranscriptionService.class)`):
+  `submit(TranscriptionSubmission.of(audio, filename))` queues it, `findTranscription(id, wait)` reads it,
+  and `listen(id, afterSeq, (event, sequence) -> …)` hands over each `TranscriptionEvent` with its
+  sequence number — the `afterSeq` of the next call, so a dropped connection resumes without a gap.
 - **`LlmSpeechGateway`** (in-port) — text to speech, the other direction: a
   text with a config's name (`LlmSpeechGatewayRequest`), back comes the encoded
   audio (`LlmSpeechResult`), aliases followed. Used by
   [voice conversations](./voice.md).
 - **`LlmChatModel`** (out-port) — the connection to one provider; an
-  `LlmModelBundle` hands out one per provider it serves, by the provider's id.
+  `LlmModelBundle` hands out one per provider it serves, by the provider's id
+  (`chatModels()`), and the same for the other kinds: `embeddingModels()`,
+  `transcriptionModels()`, `speechModels()`. A config goes to the model its provider's id names.
   A model is called with an `LlmModelEndpoint` (base URL and key) and an
   `LlmChatModelRequest` whose values are all resolved; it never sees a config.
 - **`LlmTranscriptionModel`**, **`LlmSpeechModel`** and **`LlmEmbeddingModel`**
-  (out-ports) — the same for speech-to-text, text-to-speech and embeddings.
+  (out-ports) — the same for speech-to-text, text-to-speech and embeddings, each
+  called with an endpoint and its own request (`LlmTranscriptionModelRequest`,
+  `LlmSpeechModelRequest`, `LlmEmbeddingModelRequest`).
   `OpenAiTranscriptionModel` calls the OpenAI-compatible
   `/v1/audio/transcriptions` endpoint, which OpenAI, Groq and a local Whisper
   server all speak; `OpenAiSpeechModel` calls `/v1/audio/speech`.
@@ -88,26 +96,27 @@ practice the whole chain happens before the user sees a single token.
 
 ### What a rate limit looks like in the log
 
-Every 429/529 is logged with the config, the model, the provider's
-`Retry-After` hint, what happens next, and the provider's own error body — so
-the log says which of a dozen models was limited and whether anything is
-configured to deal with it:
+Every 429/529 is logged by the model with the provider, the model, the provider's
+`Retry-After` hint and the provider's own error body; the retry and the gateway
+then log what happens next, each naming the config:
 
 ```
-WARN  LLM RATE LIMIT (HTTP 429) from Anthropic — config 'claude-default',
-      model 'claude-sonnet-4-6', Retry-After 20 s; retrying up to 4 attempt(s),
-      then falling back to openai-default → gemini-default
+WARN  LLM RATE LIMIT (HTTP 429) from Anthropic — model 'claude-sonnet-4-6', Retry-After 20 s
       — provider said: {"type":"error","error":{"type":"rate_limit_error",…}}
 WARN  LLM rate limit (HTTP 429) for config 'claude-default'
       (model claude-sonnet-4-6), attempt 1/4 — retrying in 20000 ms (provider Retry-After)
+WARN  LLM rate limit (HTTP 429) exhausted after 4 attempt(s) for config 'claude-default'
+      (model claude-sonnet-4-6) — no attempt left
 WARN  LLM rate limit HTTP 429 on config 'claude-default' (model claude-sonnet-4-6)
       — falling back to 'openai-default' (model gpt-6-luna), fallback 1 of 2
 INFO  LLM fallback succeeded: config 'openai-default' (model gpt-6-luna)
       answered for rate-limited 'claude-default'
 ```
 
-`no fallback models configured` in that first line is the part worth grepping
-for: it is the case an admin can fix from the Admin UI.
+A config with neither retries nor fallbacks logs
+`retry is off and no fallback models are configured; the call fails` instead — the part worth
+grepping for: it is the case an admin can fix from the Admin UI. A 529 reads
+`LLM OVERLOADED (HTTP 529)` in the first line.
 
 ## Implementations
 
@@ -131,9 +140,10 @@ endpoint, so a config may leave `baseUrl` out. AssemblyAI is no OpenAI-compatibl
 `AssemblyAiPreRecordedTranscriptionModel` (every other model) and `AssemblyAiSpeechModel` (text to
 speech) live in `mc-llm-model-assemblyai`, and its host follows the interface, so the provider has no
 default base URL. Its `AssemblyAiModelBundle` serves them for that provider alone
-(`LlmModelBundle.transcriptionModelByProvider()`, `speechModelByProvider()`); the gateway sends a
-speech-to-text or text-to-speech config of `ASSEMBLYAI` there and every other one to the OpenAI-compatible
-model.
+(`LlmModelBundle.transcriptionModels()`, `speechModels()`); the gateway sends a
+speech-to-text or text-to-speech config of `ASSEMBLYAI` there, and one of any of our other providers to the
+OpenAI-compatible model the standard bundle keys under each of them. A provider of one's own gets an embedding,
+transcription or speech model only from a bundle that names it.
 The Spring apps take the bundle beside our standard models; with `LlmGatewayBuilder`, add
 `.modelBundle(AssemblyAiModelBundle.create())`. Everything but OpenAI, Anthropic,
 Azure OpenAI and Gemini is served by the OpenAI-compatible chat model, which the apps
@@ -177,7 +187,7 @@ You don't compose them by hand: `DefaultLlmChatGateway` wraps every call as
 
 ## Configuration
 
-A chat model is selected per agent through its `llmConfigName`, which points at an
+A chat model is selected per agent through its `modelSettings.model`, which points at an
 [LLM config](./llm-config-json.md). Switching model or provider — Claude to
 GPT to a local LM Studio model — is a config change, never a code change. See
 the [LLM configs reference](./llm-configs-reference.md) for every field.

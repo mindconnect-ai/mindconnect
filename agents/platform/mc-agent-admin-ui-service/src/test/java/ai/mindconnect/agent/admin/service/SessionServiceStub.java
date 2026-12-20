@@ -40,11 +40,13 @@ public final class SessionServiceStub implements SessionService {
     }
 
     @Override
-    public SessionUsage getUsage(SessionId sessionId, boolean withChildSessions) {
-        if (!withChildSessions) {
-            throw new UnsupportedOperationException();
-        }
+    public SessionUsage getUsageWithChildSessions(SessionId sessionId) {
         return withChildren.get(sessionId);
+    }
+
+    @Override
+    public SessionUsage getUsage(SessionId sessionId) {
+        throw new UnsupportedOperationException();
     }
 
     @Override public Session createSession(SessionSpec spec) { throw new UnsupportedOperationException(); }

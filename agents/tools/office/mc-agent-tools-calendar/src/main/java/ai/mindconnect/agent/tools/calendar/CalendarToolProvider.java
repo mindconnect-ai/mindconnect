@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.tools.calendar;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tools.mail.OfficeTool;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
@@ -27,7 +27,7 @@ import java.util.Set;
  * <p>The three that change something are tools of their own, so an agent's
  * binding can make them ask the user first while reading runs freely.
  */
-public class CalendarToolProvider implements MultiToolProvider {
+public class CalendarToolProvider implements ToolProvider {
 
     private CalendarTools calendar;
     /** Where the host shows one appointment; null when it has no screen for it, and the tools list no links. */
@@ -46,16 +46,14 @@ public class CalendarToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public String subgroup(String toolName) {
-        return "Calendar";
-    }
+    public Optional<String> subgroup(String toolName) { return Optional.of("Calendar"); }
 
     /** The host's own {@link CalendarAccounts} when it has one, else one on the runtime's connections. */
     @Override
     public void bind(ToolEnvironment env) {
-        link = env.get(EventLink.class).orElse(null);
-        bind(env.get(CalendarAccounts.class)
-                .orElseGet(() -> env.get(ConnectionResolver.class).map(CalendarAccounts::new).orElse(null)),
+        link = env.find(EventLink.class).orElse(null);
+        bind(env.find(CalendarAccounts.class)
+                .orElseGet(() -> env.find(ConnectionResolver.class).map(CalendarAccounts::new).orElse(null)),
                 UserTimeZone.of(env));
     }
 
@@ -88,10 +86,10 @@ public class CalendarToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
-        UserId user = caller.flatMap(ToolCallScope::userId).orElse(null);
-        if (calendar == null || (user == null && caller.isPresent())) return Optional.empty();
+    public Optional<Tool> create(ToolRequest request) {
+        UserId user = request.caller().flatMap(ToolCallScope::userId).orElse(null);
+        if (calendar == null || (user == null && request.caller().isPresent())) return Optional.empty();
         // Asked by nobody in particular, a catalog wants to look at the tool: it runs for a user only.
-        return user == null ? calendar.create(toolName, null).map(OfficeTool::toLookAt) : calendar.create(toolName, user);
+        return user == null ? calendar.create(request.toolName(), null).map(OfficeTool::toLookAt) : calendar.create(request.toolName(), user);
     }
 }

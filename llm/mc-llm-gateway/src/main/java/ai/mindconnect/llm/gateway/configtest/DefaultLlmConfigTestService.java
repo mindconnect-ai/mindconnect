@@ -101,7 +101,7 @@ public final class DefaultLlmConfigTestService implements LlmConfigTestService {
                     });
             int inTokens = done[0] != null ? done[0].inputTokens() : 0;
             int outTokens = done[0] != null ? done[0].outputTokens() : 0;
-            String finish = done[0] != null && done[0].finishReason() != null ? done[0].finishReason().name() : "";
+            String finish = done[0] != null && done[0].finishReason() != null ? done[0].finishReason().name().toLowerCase(java.util.Locale.ROOT) : "";
             log.info("LLM test '{}' OK in {} ms ({} in / {} out tokens)",
                     config.name(), elapsed.getAsLong(), inTokens, outTokens);
             return Result.ok(text.toString(), inTokens, outTokens, elapsed.getAsLong(), finish);

@@ -3,20 +3,20 @@ package ai.mindconnect.agent.api.rest.controller;
 import org.springframework.boot.autoconfigure.web.servlet.MultipartProperties;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import java.util.Map;
+import ai.mindconnect.agent.api.service.ApiError;
+
 
 /**
  * What an upload above the multipart limits gets instead of a bare 413.
  * Spring throws {@link MaxUploadSizeExceededException} while it parses the
  * request, before any controller is chosen, so only a global advice can
- * answer it; this one keeps the 413 and adds a body that names the limits
+ * answer it; this one keeps the 413 and adds an {@link ApiError} whose message names the limits
  * ({@code spring.servlet.multipart.max-file-size} and {@code max-request-size}).
  *
  * <p>Lowest precedence, so a UI module's own advice is asked first.
@@ -32,11 +32,8 @@ public class UploadLimitAdvice {
     }
 
     @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<Map<String, Object>> tooLarge(MaxUploadSizeExceededException e) {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(Map.of(
-                "error", message(multipart),
-                "maxFileSize", human(multipart.getMaxFileSize()),
-                "maxRequestSize", human(multipart.getMaxRequestSize())));
+    public ResponseEntity<ApiError> tooLarge(MaxUploadSizeExceededException e) {
+        return ApiErrorAdvice.answer(ApiError.of(ApiError.Code.TOO_LARGE, message(multipart)));
     }
 
     /** The one sentence a person needs: the two limits, and what to do about them. */

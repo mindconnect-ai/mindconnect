@@ -7,11 +7,11 @@ import ai.mindconnect.agent.api.service.session.ChangeDirectoriesRequest;
 import ai.mindconnect.agent.api.service.session.SessionDirectoryApiService;
 import ai.mindconnect.agent.api.service.session.SessionSummary;
 import ai.mindconnect.agent.management.domain.WorkingDirectoryListing;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import io.swagger.v3.oas.annotations.Operation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -33,14 +33,8 @@ public class SessionDirectoryApiController {
 
     private final SessionDirectoryApiService sessionDirectoryApiService;
 
-    public SessionDirectoryApiController(SessionDirectoryApiService sessionDirectoryApiService) {
-        this.sessionDirectoryApiService = sessionDirectoryApiService;
-    }
-
-    /** A directory that does not exist, lies outside the root or may not be chosen at all: the caller's mistake. */
-    @ExceptionHandler(IllegalArgumentException.class)
-    public ResponseEntity<Map<String, String>> badRequest(IllegalArgumentException e) {
-        return ResponseEntity.badRequest().body(Map.of("error", e.getMessage() == null ? "bad request" : e.getMessage()));
+    public SessionDirectoryApiController(ManagementRuntime runtime) {
+        this.sessionDirectoryApiService = new SessionDirectoryApiService(runtime);
     }
 
     @Operation(tags = "Sessions", summary = "List the directories the caller may work in",

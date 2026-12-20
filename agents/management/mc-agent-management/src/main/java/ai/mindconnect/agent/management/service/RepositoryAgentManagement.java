@@ -9,6 +9,7 @@ import java.util.function.UnaryOperator;
 
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.common.StaleVersionException;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
@@ -78,13 +79,13 @@ public final class RepositoryAgentManagement implements AgentManagement {
             return new ManagedAgent(id, identified(changed.definition(), id), changed.group(),
                     changed.icon(), changed.welcomeMessage(), changed.status(), stored.createdAt(),
                     Optional.of(Instant.now()), stored.version() + 1);
-        }).orElseThrow(() -> DomainException.notFound("Agent", id.value()));
+        }).orElseThrow(() -> NotFoundException.of("Agent", id.value()));
     }
 
     @Override
     public ManagedAgent copy(AgentId id) {
         ManagedAgent original = agentRepository.findById(id).orElseThrow(() ->
-                DomainException.notFound("Agent", id.value()));
+                NotFoundException.of("Agent", id.value()));
         AgentDefinition definition = original.definition();
         return create(new ManagedAgent(null, definition.withName(freeNameLike(definition.name())),
                 original.group(), original.icon(), original.welcomeMessage(), original.status(), Optional.empty(),
@@ -93,7 +94,9 @@ public final class RepositoryAgentManagement implements AgentManagement {
 
     @Override
     public void delete(AgentId id) {
-        agentRepository.deleteById(id);
+        if (!agentRepository.deleteById(id)) {
+            throw NotFoundException.of("Agent", id.value());
+        }
     }
 
     /** The earlier form of the whole agent, dropped on write. */

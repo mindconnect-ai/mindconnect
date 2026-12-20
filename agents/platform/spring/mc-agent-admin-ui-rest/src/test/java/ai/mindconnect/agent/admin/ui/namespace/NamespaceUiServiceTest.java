@@ -7,7 +7,7 @@ import ai.mindconnect.agent.admin.namespace.NamespaceMemberService;
 import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;

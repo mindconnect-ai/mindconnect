@@ -34,7 +34,7 @@ public final class FileTodoListRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(TodoListRepository.class, () -> new FileTodoListRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(TodoListRepository.class, () -> new FileTodoListRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

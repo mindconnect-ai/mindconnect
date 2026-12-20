@@ -14,6 +14,7 @@ import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.plugin.toolregistry.ToolRegistryPlugin;
 import ai.mindconnect.agent.session.domain.AgentContext;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
@@ -147,7 +148,7 @@ public final class UserMcpDemo {
     /** What a turn of this session would offer the model, put together without asking it. */
     private static List<String> offered(PluginRegistry registry, Session session, AgentDefinition agent) {
         // The agent a turn runs as: the session's, with the user's own tools.
-        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, session, ignored -> agent);
+        AgentDefinition turnAgent = registry.run(SessionHook.TURN_AGENT, TurnAgentContext.of(session), ignored -> agent);
         List<ToolDefinition> named = SessionToolResolver.combinedEachTime(() -> registry.all(SessionToolResolver.class))
                 .forSession(turnAgent, session).toolDefinitions();
         return registry.run(SessionHook.TOOL_OFFER, new AgentContext(session, turnAgent, null), context -> named)

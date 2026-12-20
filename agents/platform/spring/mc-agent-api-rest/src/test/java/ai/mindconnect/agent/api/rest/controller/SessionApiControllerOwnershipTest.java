@@ -2,7 +2,6 @@ package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.filestore.port.out.FileStore;
 
-import ai.mindconnect.agent.api.service.session.RunningTurnApiService;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.CAROL;
@@ -34,7 +33,6 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.RequestRefusedAdvice;
 import ai.mindconnect.agent.api.rest.config.HostJson;
 import ai.mindconnect.agent.api.service.SessionFixture;
-import ai.mindconnect.agent.api.service.session.SessionApiService;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
@@ -76,11 +74,16 @@ class SessionApiControllerOwnershipTest {
     }
 
     @Test
-    void aSessionStartsForTheCallerWhateverTheBodySays() throws Exception {
+    void aSessionStartsForTheCallerAndABodyNamingAnotherUserIsRefused() throws Exception {
         api.actAs(ALICE);
 
         mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"agentId\":\"" + api.helper.id().value() + "\",\"userId\":\"" + BOB.value() + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith("Unknown key \"userId\"")));
+        mvc.perform(post("/api/sessions").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"agentId\":\"" + api.helper.id().value() + "\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(ALICE.value()));
 
@@ -108,15 +111,15 @@ class SessionApiControllerOwnershipTest {
         api.actAs(ALICE);
         mvc.perform(get("/api/sessions").param("agentId", agent).param("userId", BOB.value()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.contains(alices)));
         mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
-                .andExpect(jsonPath("$[*].id", Matchers.contains(alices)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.contains(alices)));
 
         api.actAs(CAROL);
         mvc.perform(get("/api/sessions").param("agentId", agent).param("all", "true"))
-                .andExpect(jsonPath("$[*].id", Matchers.containsInAnyOrder(alices, bobs)));
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder(alices, bobs)));
         mvc.perform(get("/api/sessions").param("agentId", agent))
-                .andExpect(jsonPath("$.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
@@ -150,12 +153,12 @@ class SessionApiControllerOwnershipTest {
         mvc.perform(get("/api/sessions/{id}", alices))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(ALICE.value()));
-        mvc.perform(get("/api/sessions/{id}/history", alices)).andExpect(status().isOk());
+        mvc.perform(get("/api/sessions/{id}/messages", alices)).andExpect(status().isOk());
         mvc.perform(post("/api/sessions/{id}/compress", alices)).andExpect(status().isForbidden());
         mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isForbidden());
-        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("Hello"))
+        mvc.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.TEXT_PLAIN).content("Stop."))
+        mvc.perform(post("/api/sessions/{id}/steer", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Stop.\"}"))
                 .andExpect(status().isForbidden());
         mvc.perform(delete("/api/sessions/{id}", alices)).andExpect(status().isNoContent());
 
@@ -167,9 +170,9 @@ class SessionApiControllerOwnershipTest {
         String alices = api.sessionOf(ALICE).id().value();
         api.actAs(ALICE);
 
-        mvc.perform(get("/api/sessions/{id}/history", alices))
+        mvc.perform(get("/api/sessions/{id}/messages", alices))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").isEmpty());
+                .andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get("/api/sessions/{id}/interruptions", alices)).andExpect(status().isOk());
         mvc.perform(get("/api/sessions/{id}/waiting-messages", alices)).andExpect(status().isOk());
         mvc.perform(post("/api/sessions/{id}/fork-as-child", alices))
@@ -199,17 +202,17 @@ class SessionApiControllerOwnershipTest {
                         .inTurn(TurnId.of("t1"))));
         MockMvc fixture = overTheFixture(sessions);
 
-        fixture.perform(get("/api/sessions/{id}/history", alices))
+        fixture.perform(get("/api/sessions/{id}/messages", alices))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].sequence").value(1))
-                .andExpect(jsonPath("$[0].message.type").value("USER"))
-                .andExpect(jsonPath("$[0].message.turnId").value("t1"))
-                .andExpect(jsonPath("$[0].message.content[0].kind").value("text"))
-                .andExpect(jsonPath("$[0].message.content[0].text").value("What time is it?"))
-                .andExpect(jsonPath("$[1].message.type").value("TOOL_CALL"))
-                .andExpect(jsonPath("$[1].message.toolCalls[0].callId").value("call_1"))
-                .andExpect(jsonPath("$[1].message.toolCalls[0].toolName").value("clock"));
-        fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSeq", "2").param("toSeq", "2"))
+                .andExpect(jsonPath("$.data[0].sequence").value(1))
+                .andExpect(jsonPath("$.data[0].message.type").value("user"))
+                .andExpect(jsonPath("$.data[0].message.turnId").value("t1"))
+                .andExpect(jsonPath("$.data[0].message.content[0].kind").value("text"))
+                .andExpect(jsonPath("$.data[0].message.content[0].text").value("What time is it?"))
+                .andExpect(jsonPath("$.data[1].message.type").value("tool_call"))
+                .andExpect(jsonPath("$.data[1].message.toolCalls[0].callId").value("call_1"))
+                .andExpect(jsonPath("$.data[1].message.toolCalls[0].toolName").value("clock"));
+        fixture.perform(delete("/api/sessions/{id}/messages", alices).param("fromSequence", "2").param("toSequence", "2"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.deletedMessages").value(1));
         assertThat(sessions.management().getMessages(SessionId.of(alices))).hasSize(1);
@@ -225,49 +228,54 @@ class SessionApiControllerOwnershipTest {
         org.mockito.Mockito.when(session.submit(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
                 .thenThrow(new TurnRefusedException("no account numbers"));
         TurnFrameStream frameStream = org.mockito.Mockito.mock(TurnFrameStream.class);
-        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
+        org.mockito.Mockito.when(frameStream.stream(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any()))
                 .thenAnswer(call -> {
-                    call.<java.util.function.Consumer<TurnListener>>getArgument(0).accept(TurnListener.NOBODY);
+                    call.<java.util.function.Consumer<TurnListener>>getArgument(1).accept(TurnListener.NOBODY);
                     return null;
                 });
-        MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(
-                        new SessionApiService(sessions.runtime(), null),
-                        new RunningTurnApiService(sessions.runtime()),
+        withoutFileStore(sessions);
+        MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
 
-        fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.TEXT_PLAIN).content("IBAN DE00"))
+        fixture.perform(post("/api/sessions/{id}/chat", alices).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"IBAN DE00\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.error").value("The turn was refused: no account numbers"));
     }
 
     private MockMvc overTheFixture(SessionFixture sessions) {
         org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
-        return MockMvcBuilders.standaloneSetup(new SessionApiController(new SessionApiService(sessions.runtime(),
-                        (FileStore) null), new RunningTurnApiService(sessions.runtime()),
+        withoutFileStore(sessions);
+        return MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
                         new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
-                .setControllerAdvice(new RequestRefusedAdvice()).build();
+                .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
+    }
+
+    /** The fixture's runtime has no file store: no endpoint here stores a file. */
+    private static void withoutFileStore(SessionFixture sessions) {
+        org.mockito.Mockito.doReturn(null).when(sessions.runtime()).get(FileStore.class);
     }
 
     /** One request for every endpoint under {@code /api/sessions/{sessionId}} that names the session. */
     private static List<MockHttpServletRequestBuilder> sessionEndpoints(String sessionId) {
         return List.of(
                 get("/api/sessions/{id}", sessionId),
-                post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.TEXT_PLAIN).content("Hello"),
+                post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Hello\"}"),
                 post("/api/sessions/{id}/chat", sessionId).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"message\":\"Hello\"}"),
-                delete("/api/sessions/{id}/chat", sessionId),
+                post("/api/sessions/{id}/cancel", sessionId),
                 get("/api/sessions/{id}/stream", sessionId),
-                get("/api/sessions/{id}/history", sessionId),
-                delete("/api/sessions/{id}/messages", sessionId).param("fromSeq", "1").param("toSeq", "2"),
-                get("/api/sessions/{id}/memory", sessionId),
+                get("/api/sessions/{id}/messages", sessionId),
+                delete("/api/sessions/{id}/messages", sessionId).param("fromSequence", "1").param("toSequence", "2"),
+                get("/api/sessions/{id}/working-memory", sessionId),
                 post("/api/sessions/{id}/compress", sessionId),
                 get("/api/sessions/{id}/interruptions", sessionId),
                 post("/api/sessions/{id}/interruptions/{interruptionId}/answer", sessionId, "call-1")
                         .contentType(MediaType.APPLICATION_JSON).content("{\"approved\":true}"),
-                post("/api/sessions/{id}/steer", sessionId).contentType(MediaType.TEXT_PLAIN).content("Stop."),
+                post("/api/sessions/{id}/steer", sessionId).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Stop.\"}"),
                 get("/api/sessions/{id}/waiting-messages", sessionId),
                 delete("/api/sessions/{id}/waiting-messages/{message}", sessionId, "m1"),
                 put("/api/sessions/{id}/directories", sessionId).contentType(MediaType.APPLICATION_JSON)

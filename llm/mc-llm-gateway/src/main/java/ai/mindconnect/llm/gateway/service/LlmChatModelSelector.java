@@ -35,7 +35,7 @@ final class LlmChatModelSelector implements LlmChatModelCall {
 
     /** @throws IllegalArgumentException if no chat model is registered for the config's provider */
     private LlmChatModel modelFor(LlmConfig config) {
-        LlmModelProviderId providerId = config.provider() == null ? null : config.provider().providerId();
+        LlmModelProviderId providerId = config.provider() == null ? null : new LlmModelProviderId(config.provider().id());
         LlmChatModel chatModel = providerId == null ? null : chatModelByProvider.get(providerId);
         if (chatModel == null) {
             throw new IllegalArgumentException("No LlmChatModel registered for provider: " + providerId

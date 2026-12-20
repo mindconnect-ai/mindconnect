@@ -9,6 +9,7 @@ import ai.mindconnect.mail.domain.MailPage;
 import ai.mindconnect.mail.domain.MailQuery;
 import ai.mindconnect.mail.domain.MailStoreException;
 import ai.mindconnect.mail.domain.Outcome;
+import ai.mindconnect.mail.domain.SavedDraft;
 
 import ai.mindconnect.mail.domain.MailMessage;
 
@@ -186,6 +187,27 @@ public interface MailStore extends AutoCloseable {
      * @return a sentence for the toast: who it went to
      */
     String send(MailDraft draft);
+
+    /**
+     * Keeps the message in the mailbox's drafts folder, flagged as a draft,
+     * without sending it — the user finishes and sends it from their own
+     * client. Nothing leaves the mailbox.
+     *
+     * <p>With {@code replacedDraftId} the message takes the place of that
+     * draft: whole, not as a patch. Only a message of the drafts folder can be
+     * replaced, and a failure leaves the old draft where it was.
+     *
+     * <p>The default refuses, as {@link #attachment} does, for a store that
+     * cannot keep drafts yet.
+     *
+     * @param replacedDraftId the id of a draft in the drafts folder, or null for a new one
+     * @return where the draft is now — the folder, and its id there, which a
+     *         replaced draft does not keep — and the replaced draft's subject
+     * @throws MailStoreException when the mailbox has no drafts folder, or no draft {@code replacedDraftId}
+     */
+    default SavedDraft saveDraft(MailDraft draft, String replacedDraftId) {
+        throw new MailStoreException("This mailbox cannot keep drafts.");
+    }
 
     @Override
     void close();

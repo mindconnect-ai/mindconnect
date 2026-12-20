@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class WorkflowAdminLayoutAdviceTest {
 
     private static WorkflowAdminLayoutAdvice advice() {
-        return new WorkflowAdminLayoutAdvice(new PlainAdminLayoutFactory());
+        return new WorkflowAdminLayoutAdvice(PlainAdminUi.withPlainLayout());
     }
 
     @Test

@@ -3,8 +3,6 @@ package ai.mindconnect.agent.cli;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 
-import ai.mindconnect.agent.loop.domain.Interruption;
-import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -12,11 +10,11 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
-import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.port.out.SessionStore;
-import ai.mindconnect.agent.session.view.TurnEventView;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
@@ -25,15 +23,12 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.Scanner;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
+import java.util.NoSuchElementException;
 
 @Component
 public class CliRunner implements CommandLineRunner {
@@ -41,8 +36,31 @@ public class CliRunner implements CommandLineRunner {
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
 
+    /** The commands {@link #talk} answers itself, for the tab key; those of the beans come from them. */
+    /** The commands this class runs itself, each with the line offered while it is typed. */
+    private static final Map<String, String> BUILT_IN_COMMANDS = Map.ofEntries(
+            Map.entry("/add-dir", "let the tools reach another directory"),
+            Map.entry("/back", "return to the agents"),
+            Map.entry("/cancel", "end the turn that waits for an answer"),
+            Map.entry("/cd", "change the session's working directory"),
+            Map.entry("/compress", "compress the conversation into a summary"),
+            Map.entry("/delete-message", "delete messages by sequence number"),
+            Map.entry("/dirs", "show the session's directories"),
+            Map.entry("/exit", "leave"),
+            Map.entry("/help", "show all commands"),
+            Map.entry("/history", "show the conversation"),
+            Map.entry("/memory", "show the context and its token usage"),
+            Map.entry("/message", "show one message in full"),
+            Map.entry("/messages", "show the messages of the turn"),
+            Map.entry("/new", "start a new session"),
+            Map.entry("/quit", "leave"),
+            Map.entry("/sessions", "switch to another session"),
+            Map.entry("/tool-calls", "show the tool calls of the turn"),
+            Map.entry("/tools", "list the agent's tools"));
+
     private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
+    private final SlashCommandCatalog slashCommandCatalog;
     private final CliStateStore stateStore;
     private final String userId;
     /** The runtime's mapper, which indents as {@link CliConfig} says. */
@@ -52,21 +70,33 @@ public class CliRunner implements CommandLineRunner {
 
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
+                     SlashCommandCatalog slashCommandCatalog,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id}") String userId,
-                     ObjectMapper prettyMapper,
+                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper prettyMapper,
                      @Value("${mindconnect.data.base-dir}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
+        this.slashCommandCatalog = slashCommandCatalog;
         this.stateStore = stateStore;
         this.userId = userId;
         this.prettyMapper = prettyMapper;
         this.dataDirectory = Path.of(dataDirectory);
     }
 
+    /** Ctrl+C or Ctrl+D at a prompt, and the end of piped input, leave the CLI as {@code /quit} does. */
     @Override
     public void run(String... args) {
-        Scanner scanner = new Scanner(System.in);
+        try (CliConsole console = CliConsole.open()) {
+            try {
+                talk(console);
+            } catch (NoSuchElementException ended) {
+                System.out.println("Goodbye!");
+            }
+        }
+    }
+
+    private void talk(CliConsole console) {
         UserId userId = UserId.of(this.userId);
 
         printBanner();
@@ -75,8 +105,7 @@ public class CliRunner implements CommandLineRunner {
         initialDataLoader.load((type, name, diff) -> {
             System.out.println("\n\033[33m⚠ Initial data update: " + type + " '" + name + "' differs from stored version:\033[0m");
             System.out.print(diff);
-            System.out.print("Overwrite stored version? [y/N] ");
-            String answer = scanner.nextLine().trim();
+            String answer = console.nextLine("Overwrite stored version? [y/N] ").trim();
             return answer.equalsIgnoreCase("y");
         });
 
@@ -85,7 +114,7 @@ public class CliRunner implements CommandLineRunner {
         while (true) {
             ManagedAgent selectedAgent = resume.agent != null
                     ? resume.agent
-                    : selectAgent(scanner, client);
+                    : selectAgent(console, client);
             if (selectedAgent == null) break;
 
             ManagedSession session;
@@ -94,7 +123,7 @@ public class CliRunner implements CommandLineRunner {
                 System.out.println("[Resumed session " + sessionLabel(session) + "]");
             } else {
                 stateStore.save(CliState.sessionList(selectedAgent.id().value()));
-                session = pickOrStartSession(scanner, selectedAgent, userId, client);
+                session = pickOrStartSession(console, selectedAgent, userId, client);
                 if (session == null) {
                     resume = Resume.none();
                     stateStore.save(CliState.agentList());
@@ -104,13 +133,16 @@ public class CliRunner implements CommandLineRunner {
             resume = Resume.none();
             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
 
-            printSessionHeader(selectedAgent, session);
-            printHistory(session, client);
-            answerOpenInterruptions(scanner, session, client);
+            printSessionHeader(console, selectedAgent, session);
+            printHistory(console, session, client);
+            new SessionFollower(console, session, client).follow();
 
             while (true) {
-                System.out.print("\nYou: ");
-                String input = scanner.nextLine().trim();
+                System.out.println();
+                Map<String, String> commands = new HashMap<>(slashCommandCatalog.described(session));
+                commands.putAll(BUILT_IN_COMMANDS);
+                console.offerCommands(commands);
+                String input = console.nextMessage("You: ").trim();
 
                 try {
                     if (input.equals("/quit") || input.equals("/exit")) {
@@ -127,25 +159,32 @@ public class CliRunner implements CommandLineRunner {
                     if (input.equals("/new")) {
                         session = client.startSession(selectedAgent.id(), userId, launchDir());
                         stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
-                        printSessionHeader(selectedAgent, session);
-                        printHistory(session, client);
+                        printSessionHeader(console, selectedAgent, session);
+                        printHistory(console, session, client);
                         continue;
                     }
 
                     if (input.equals("/sessions")) {
-                        ManagedSession picked = pickSession(scanner, selectedAgent, userId, client);
+                        ManagedSession picked = pickSession(console, selectedAgent, userId, client);
                         if (picked != null) {
                             session = picked;
                             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
-                            printSessionHeader(selectedAgent, session);
-                            printHistory(session, client);
-                            answerOpenInterruptions(scanner, session, client);
+                            printSessionHeader(console, selectedAgent, session);
+                            printHistory(console, session, client);
+                            new SessionFollower(console, session, client).follow();
                         }
                         continue;
                     }
 
                     if (input.equals("/help")) {
                         printHelp();
+                        continue;
+                    }
+
+                    Optional<SlashCommand> command = slashCommandCatalog.command(input);
+                    if (command.isPresent()) {
+                        System.out.println(command.get().run(session,
+                                input.substring(command.get().name().length()).trim()));
                         continue;
                     }
 
@@ -171,7 +210,7 @@ public class CliRunner implements CommandLineRunner {
                     if (input.equals("/history") || input.startsWith("/history ")) {
                         String arg = input.length() > "/history".length()
                                 ? input.substring("/history".length()).trim() : "";
-                        printHistoryWithArg(session, client, arg);
+                        printHistoryWithArg(console, session, arg);
                         continue;
                     }
 
@@ -260,20 +299,20 @@ public class CliRunner implements CommandLineRunner {
 
                     // A bare enter shows what a sub-agent in the background has asked meanwhile.
                     if (input.isEmpty()) {
-                        answerOpenInterruptions(scanner, session, client);
+                        new SessionFollower(console, session, client).follow();
                         continue;
                     }
 
                     // A message sent now would stand in line behind the turn that waits, and its answer never come.
                     if (client.waitingTurn(session.id()).isPresent()) {
-                        answerOpenInterruptions(scanner, session, client);
+                        new SessionFollower(console, session, client).follow();
                         if (client.waitingTurn(session.id()).isPresent()) {
                             System.out.println("[Not sent: answer what is asked first, or end the turn that waits with /cancel.]");
                             continue;
                         }
                     }
 
-                    streamAgentResponse(scanner, session, input, client);
+                    streamAgentResponse(console, session, slashCommandCatalog.prompt(session, input).orElse(input), client);
                 } catch (RuntimeException e) {
                     System.out.println("[Failed: " + rootMessage(e) + "]");
                 }
@@ -281,79 +320,43 @@ public class CliRunner implements CommandLineRunner {
         }
     }
 
-    private ManagedSession pickOrStartSession(Scanner scanner, ManagedAgent agent,
+    private ManagedSession pickOrStartSession(CliConsole console, ManagedAgent agent,
                                              UserId userId, AgentClient client) {
-        List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
-        if (sessions.isEmpty()) {
-            return client.startSession(agent.id(), userId, launchDir());
-        }
-
         while (true) {
-            List<ManagedSession> current = client.listSessions(agent.id(), userId);
-            System.out.println("\nSessions for " + agent.definition().name() + ":");
-            System.out.println("  0) [New session]");
-            for (int i = 0; i < current.size(); i++) {
-                System.out.println("  " + (i + 1) + ") " + sessionLabel(current.get(i)));
+            List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
+            if (sessions.isEmpty()) {
+                return client.startSession(agent.id(), userId, launchDir());
             }
-            System.out.print("Select session (number), /delete <n>, or /back: ");
-            String input = scanner.nextLine().trim();
-
-            if (input.equals("/back") || input.equals("/quit")) return null;
-
-            if (input.startsWith("/delete ")) {
-                try {
-                    int idx = Integer.parseInt(input.substring("/delete ".length()).trim());
-                    if (idx >= 1 && idx <= current.size()) {
-                        ManagedSession toDelete = current.get(idx - 1);
-                        client.deleteSession(toDelete.id());
-                        System.out.println("✓ Session " + idx + " deleted.");
-                    } else {
-                        System.out.println("[Invalid session number.]");
+            List<String> options = new ArrayList<>(List.of("[New session]"));
+            sessions.forEach(session -> options.add(sessionLabel(session)));
+            CliConsole.Pick pick = console.pick("Sessions of " + agent.definition().name(), options, true);
+            switch (pick.kind()) {
+                case BACK -> {
+                    return null;
+                }
+                case CHOSEN -> {
+                    return pick.index() == 0 ? client.startSession(agent.id(), userId, launchDir())
+                            : sessions.get(pick.index() - 1);
+                }
+                case DELETE -> {
+                    if (pick.index() > 0) {
+                        client.deleteSession(sessions.get(pick.index() - 1).id());
                     }
-                } catch (NumberFormatException e) {
-                    System.out.println("[Usage: /delete <n>]");
                 }
-                continue;  // re-display updated list
             }
-
-            try {
-                int idx = Integer.parseInt(input);
-                if (idx == 0) return client.startSession(agent.id(), userId, launchDir());
-                if (idx >= 1 && idx <= current.size()) {
-                    return current.get(idx - 1);
-                }
-            } catch (NumberFormatException ignored) {}
-
-            System.out.println("[Invalid selection, starting new session.]");
-            return client.startSession(agent.id(), userId, launchDir());
         }
     }
 
-    private ManagedSession pickSession(Scanner scanner, ManagedAgent agent,
+    private ManagedSession pickSession(CliConsole console, ManagedAgent agent,
                                       UserId userId, AgentClient client) {
         List<ManagedSession> sessions = client.listSessions(agent.id(), userId);
         if (sessions.isEmpty()) {
             System.out.println("[No sessions found.]");
             return null;
         }
-
-        System.out.println("\nSessions for " + agent.definition().name() + ":");
-        for (int i = 0; i < sessions.size(); i++) {
-            System.out.println("  " + (i + 1) + ") " + sessionLabel(sessions.get(i)));
-        }
-        System.out.print("Select session (number) or enter to cancel: ");
-        String input = scanner.nextLine().trim();
-        if (input.isEmpty()) return null;
-
-        try {
-            int idx = Integer.parseInt(input) - 1;
-            if (idx >= 0 && idx < sessions.size()) {
-                return sessions.get(idx);
-            }
-        } catch (NumberFormatException ignored) {}
-
-        System.out.println("[Invalid selection.]");
-        return null;
+        CliConsole.Pick pick = console.pick("Sessions of " + agent.definition().name(),
+                sessions.stream().map(this::sessionLabel).toList(), false);
+        return pick.kind() == CliConsole.Pick.Kind.CHOSEN ? sessions.get(pick.index()) : null;
     }
 
     private String sessionLabel(ManagedSession session) {
@@ -386,14 +389,16 @@ public class CliRunner implements CommandLineRunner {
         }
     }
 
-    private void printSessionHeader(ManagedAgent agent, ManagedSession session) {
+    private void printSessionHeader(CliConsole console, ManagedAgent agent, ManagedSession session) {
+        console.header("mindconnect · " + agent.definition().name() + " · " + session.title().orElse("(untitled)")
+                + session.directories().workingDirectory().map(directory -> " · " + directory).orElse(""));
         System.out.println("\n[Session: " + sessionLabel(session) + "]");
         printDirectories(session);
         System.out.println("Type /back, /sessions, /tools, /tool-calls, /messages, /history, /memory, /compress, /quit or /help.");
     }
 
-    private void printHistory(ManagedSession session, AgentClient client) {
-        renderHistory(session, client, client.loadHistory(session.id()), null);
+    private void printHistory(CliConsole console, ManagedSession session, AgentClient client) {
+        renderHistory(console, session, client.loadHistory(session.id()), null);
     }
 
     /**
@@ -404,7 +409,7 @@ public class CliRunner implements CommandLineRunner {
      *   <li>integer N      → only the last N CHAT pairs (each pair = user + agent)</li>
      * </ul>
      */
-    private void printHistoryWithArg(ManagedSession session, AgentClient client, String arg) {
+    private void printHistoryWithArg(CliConsole console, ManagedSession session, String arg) {
         List<ManagedMessage> all = client.loadHistory(session.id());
         Integer pairLimit = null;
         if (arg != null && !arg.isEmpty() && !arg.equalsIgnoreCase("all")) {
@@ -420,7 +425,7 @@ public class CliRunner implements CommandLineRunner {
                 return;
             }
         }
-        renderHistory(session, client, all, pairLimit);
+        renderHistory(console, session, all, pairLimit);
     }
 
     /**
@@ -428,13 +433,13 @@ public class CliRunner implements CommandLineRunner {
      * summarised as a one-line hint. The full list is passed even with a
      * {@code pairLimit}, so the tool-call counts of a kept message stay correct.
      */
-    private void renderHistory(ManagedSession session, AgentClient client,
+    private void renderHistory(CliConsole console, ManagedSession session,
                                 List<ManagedMessage> history, Integer pairLimit) {
         if (history.isEmpty()) {
             String welcome = session.agentId().flatMap(client::findAgent)
                     .flatMap(ManagedAgent::welcomeMessage).orElse(null);
             if (welcome != null && !welcome.isBlank()) {
-                System.out.println("\nAgent:\n" + welcome);
+                System.out.println("\nAgent:\n" + console.markdown().text(welcome));
             } else {
                 System.out.println("\n[No messages in this session yet.]");
             }
@@ -481,7 +486,8 @@ public class CliRunner implements CommandLineRunner {
                         j++;
                     }
                 }
-                System.out.print("\n" + speaker + ":\n" + m.message().text());
+                System.out.print("\n" + speaker + ":\n"
+                        + (isFromUser(m) ? m.message().text() : console.markdown().text(m.message().text())));
                 if (toolCallCount > 0) {
                     System.out.print("\n\033[90m(" + toolCallCount
                             + " tool call" + (toolCallCount > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
@@ -494,259 +500,24 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("── End of history ───────────────────────");
     }
 
-    private ManagedAgent selectAgent(Scanner scanner, AgentClient client) {
+    private ManagedAgent selectAgent(CliConsole console, AgentClient client) {
         List<ManagedAgent> agents = client.listAgents();
-        System.out.println("\nAvailable agents:");
-        for (int i = 0; i < agents.size(); i++) {
-            System.out.println("  " + (i + 1) + ") " + agents.get(i).definition().name()
-                    + " — " + agents.get(i).definition().description());
-        }
-        System.out.print("\nSelect agent (number) or /quit: ");
-        String input = scanner.nextLine().trim();
-
-        if (input.equals("/quit") || input.equals("/exit")) {
+        console.header("mindconnect");
+        CliConsole.Pick pick = console.pick("Agents", agents.stream()
+                .map(agent -> agent.definition().name() + " — " + agent.definition().description()).toList(), false);
+        if (pick.kind() != CliConsole.Pick.Kind.CHOSEN) {
             System.out.println("Goodbye!");
             return null;
         }
-
-        try {
-            int idx = Integer.parseInt(input) - 1;
-            if (idx >= 0 && idx < agents.size()) return agents.get(idx);
-        } catch (NumberFormatException ignored) {}
-
-        System.out.println("[Invalid selection, please try again.]");
-        return selectAgent(scanner, client);
+        return agents.get(pick.index());
     }
 
     /** Sends the message and shows the turn, then asks at the prompt what it or a session beneath it waits for. */
-    private void streamAgentResponse(Scanner scanner, ManagedSession session, String userMessage, AgentClient client) {
-        followTurn(session, (started, shown) -> client.submit(session.id(), userMessage, started, shown), client);
-        answerOpenInterruptions(scanner, session, client);
+    private void streamAgentResponse(CliConsole console, ManagedSession session, String userMessage, AgentClient client) {
+        SessionFollower follower = new SessionFollower(console, session, client);
+        follower.submit(userMessage);
+        follower.follow();
         printContextBar(session, client);
-    }
-
-    /**
-     * Asks at the prompt what waits for an answer in the session and the sessions beneath it, gives
-     * the answers together and shows the turn that goes on with them — until nothing waits any more,
-     * or the user leaves what is left open with a bare enter.
-     */
-    private void answerOpenInterruptions(Scanner scanner, ManagedSession session, AgentClient client) {
-        List<Interruption> open = client.openInterruptions(session.id());
-        while (!open.isEmpty()) {
-            List<InterruptionAnswer> answers = new ArrayList<>();
-            for (Interruption asked : open) {
-                askAtThePrompt(scanner, session, asked).ifPresent(answers::add);
-            }
-            if (answers.isEmpty()) {
-                System.out.println("\033[90m[Left open — press enter at the prompt to be asked again.]\033[0m");
-                return;
-            }
-            List<NotDelivered> refused = new ArrayList<>();
-            followTurn(session, (started, shown) ->
-                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()), client);
-            for (NotDelivered each : refused) {
-                System.out.println("[Answer to " + each.answer().interruptionId() + switch (each.reason()) {
-                    case NOT_WAITING -> " no longer awaited — answered elsewhere or timed out.]";
-                    case WRONG_KIND -> " not taken — the question asks for another kind of answer.]";
-                });
-            }
-            open = client.openInterruptions(session.id());
-        }
-    }
-
-    /**
-     * One thing the session tree waits for, asked at the prompt: an approval takes {@code y}, {@code a}
-     * or {@code n}, a question a line of text. Empty when the user leaves it open with a bare enter.
-     */
-    private Optional<InterruptionAnswer> askAtThePrompt(Scanner scanner, ManagedSession session, Interruption asked) {
-        String where = asked.sessionId().equals(session.id()) ? ""
-                : "  \033[90m(sub-agent session " + asked.sessionId().value().substring(0, 8) + "…)\033[0m";
-        Optional<ToolCall> approval = asked.toolApproval();
-        if (approval.isPresent()) {
-            System.out.println("\n\033[33m⚠ approval required: tool '" + approval.get().toolName() + "' "
-                    + asked.runsWith() + "\033[0m" + where);
-            System.out.print("  allow? [y] once, [a] for this session, [n] deny, then enter: ");
-            String line = scanner.nextLine().trim().toLowerCase(Locale.ROOT);
-            char key = line.isEmpty() ? ' ' : line.charAt(0);
-            return key == 'y' || key == 'a' || key == 'n'
-                    ? Optional.of(InterruptionAnswer.approval(asked.id(), key != 'n', key == 'a'))
-                    : Optional.empty();
-        }
-        System.out.println("\n\033[33m? " + asked.question().orElse(asked.kind() + " " + asked.details())
-                + "\033[0m" + where);
-        System.out.print("  your answer, then enter: ");
-        String reply = scanner.nextLine().trim();
-        return reply.isEmpty() ? Optional.empty() : Optional.of(InterruptionAnswer.text(asked.id(), reply));
-    }
-
-    /**
-     * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
-     * an answer — while {@code q} + enter cancels it.
-     */
-    private void followTurn(ManagedSession session, BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting,
-                            AgentClient client) {
-        System.out.println("\nAgent: \033[90m(press q + enter to cancel)\033[0m");
-        boolean[] inStatus = {false};       // true while a status line is being shown
-        boolean[] textActive = {false};     // true while we are currently printing tokens on a line
-        int[] toolCallCount = {0};
-        ToolCallLine toolCallLine = new ToolCallLine();
-        int[] streamedLines = {0};
-        StringBuilder[] streamed = {new StringBuilder()};
-        AtomicBoolean streamDone = new AtomicBoolean(false);
-        AtomicBoolean cancelSent = new AtomicBoolean(false);
-        AtomicReference<TurnId> following = new AtomicReference<>();
-        Thread cancelWatcher = startCancelWatcher(client, following, streamDone, cancelSent);
-        try {
-            starting.accept(following::set, event -> {
-                // After the user has pressed q, drop any further events. The LLM
-                // stream keeps producing tokens until the loop checks the cancel
-                // flag — without this filter those tokens would still render.
-                if (cancelSent.get()) return;
-                switch (event) {
-                    case TurnEventView.TextDelta t -> {
-                        if (inStatus[0]) {
-                            System.out.print("\r\033[K");
-                            inStatus[0] = false;
-                        }
-                        System.out.print(t.text());
-                        System.out.flush();
-                        streamed[0].append(t.text());
-                        textActive[0] = !t.text().endsWith("\n");
-                        for (int i = 0; i < t.text().length(); i++) {
-                            if (t.text().charAt(i) == '\n') streamedLines[0]++;
-                        }
-                    }
-                    case TurnEventView.AskingLlm a -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.print("\r\033[K  ⏳ asking llm…");
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    // The model's reasoning: a status line while it lasts, its text is not printed.
-                    case TurnEventView.Thinking th -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.print("\r\033[K  ⏳ thinking…");
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    case TurnEventView.ToolCallStarted s -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.print("\r\033[K  " + toolCallLine.started(s));
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    case TurnEventView.ToolCallResult r -> {
-                        endTextLine(textActive, streamedLines);
-                        toolCallCount[0]++;
-                        System.out.print("\r\033[K  " + toolCallLine.ended(r.callId(), "✓ " + r.toolName()));
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    // Not printed: the REPL has no per-turn footer; /memory shows the counts.
-                    case TurnEventView.TurnUsage u -> { }
-                    case TurnEventView.Done d -> endOfTurn(inStatus, textActive, streamedLines);
-                    case TurnEventView.Failed f -> endOfTurn(inStatus, textActive, streamedLines);
-                    case TurnEventView.Cancelled c -> endOfTurn(inStatus, textActive, streamedLines);
-                    case TurnEventView.ToolCallFailed f -> {
-                        endTextLine(textActive, streamedLines);
-                        toolCallCount[0]++;
-                        System.out.print("\r\033[K  "
-                                + toolCallLine.ended(f.callId(), "✗ " + f.toolName() + ": " + f.error()));
-                        System.out.flush();
-                        inStatus[0] = true;
-                    }
-                    case TurnEventView.SubAgentStarted s -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.println("  \033[90m↳ sub-agent " + s.agentName() + "\033[0m");
-                        streamedLines[0]++;
-                    }
-                    case TurnEventView.SubAgentEvent se -> {
-                        endTextLine(textActive, streamedLines);
-                        if (inStatus[0]) {
-                            System.out.print("\r\033[K");
-                            inStatus[0] = false;
-                        }
-                        int extraLines = renderSubEvent(se, 1);
-                        streamedLines[0] += extraLines;
-                    }
-                    case TurnEventView.SubAgentDone sd -> {
-                        endTextLine(textActive, streamedLines);
-                        System.out.println("  \033[90m↳ done: " + sd.agentName() + "\033[0m");
-                        streamedLines[0]++;
-                    }
-                    // Asked at the prompt once the turn stands still (answerOpenInterruptions).
-                    case TurnEventView.InterruptionRequested asked -> {
-                        if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
-                    }
-                    // Answered here or elsewhere, or timed out.
-                    case TurnEventView.InterruptionResolved resolved -> {
-                        System.out.println("\033[90m  " + resolved.kind() + ": " + resolved.resolution() + "\033[0m");
-                        streamedLines[0]++;
-                    }
-                    // A message of the user's that entered the running turn: shown as what the user said.
-                    case TurnEventView.Steered st -> {
-                        if (inStatus[0]) { System.out.print("\r\033[K"); inStatus[0] = false; }
-                        endTextLine(textActive, streamedLines);
-                        System.out.println("\033[1m> " + st.text() + "\033[0m");
-                        streamedLines[0]++;
-                    }
-                }
-            });
-        } catch (Exception e) {
-            System.out.println("\n[Error: " + e.getMessage() + "]");
-        } finally {
-            streamDone.set(true);
-            cancelWatcher.interrupt();
-        }
-        System.out.println();
-        if (cancelSent.get()) {
-            System.out.println("\033[90m(cancelled)\033[0m");
-        }
-        if (toolCallCount[0] > 0) {
-            System.out.println("\033[90m(" + toolCallCount[0] + " tool call"
-                    + (toolCallCount[0] > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
-        }
-    }
-
-    /**
-     * A daemon thread that cancels the followed turn on {@code q} + enter, until
-     * {@code streamDone}. It polls {@code System.in.available()} because
-     * {@code System.in.read()} blocks uninterruptibly and would eat the next prompt.
-     */
-    private Thread startCancelWatcher(AgentClient client, AtomicReference<TurnId> following,
-                                       AtomicBoolean streamDone, AtomicBoolean cancelSent) {
-        Thread t = new Thread(() -> {
-            try {
-                while (!streamDone.get() && !Thread.currentThread().isInterrupted()) {
-                    if (System.in.available() > 0) {
-                        int b = System.in.read();
-                        if (b == -1) return;
-                        TurnId turnId = following.get();
-                        if ((b == 'q' || b == 'Q') && turnId != null && !cancelSent.get()) {
-                            try {
-                                client.cancel(turnId);
-                                cancelSent.set(true);
-                            } catch (Exception ex) {
-                                // network blip — silently ignore, the stream will end normally
-                            }
-                        }
-                        // Drain any trailing chars on the same line so they don't
-                        // pollute the next user prompt.
-                        while (System.in.available() > 0) {
-                            int x = System.in.read();
-                            if (x == '\n' || x == -1) break;
-                        }
-                    } else {
-                        Thread.sleep(100);
-                    }
-                }
-            } catch (InterruptedException | java.io.IOException ignored) {
-                // ends the watcher
-            }
-        }, "cli-cancel-watcher");
-        t.setDaemon(true);
-        t.start();
-        return t;
     }
 
     /**
@@ -768,73 +539,6 @@ public class CliRunner implements CommandLineRunner {
                     color, bar, used, max, pct, reset, hint);
         } catch (Exception e) {
             // non-critical — silently skip if stats can't be fetched
-        }
-    }
-
-    /** The turn is over, however it ended: the status line goes and the text line is closed. */
-    private void endOfTurn(boolean[] inStatus, boolean[] textActive, int[] streamedLines) {
-        if (inStatus[0]) {
-            System.out.print("\r\033[K");
-            inStatus[0] = false;
-        }
-        endTextLine(textActive, streamedLines);
-    }
-
-    /**
-     * Closes the current line of streamed agent text by emitting a newline, so a
-     * subsequent status line (e.g. {@code ⏳ asking llm}) is rendered on its own
-     * line and does not overwrite the just-streamed text. No-op when no text was
-     * being printed.
-     */
-    private void endTextLine(boolean[] textActive, int[] streamedLines) {
-        if (textActive[0]) {
-            System.out.println();
-            streamedLines[0]++;
-            textActive[0] = false;
-        }
-    }
-
-    /**
-     * Renders a sub-agent event as a permanent line, indented per nesting level; a
-     * transient status line would flicker against the parent's. Sub-agent text is
-     * suppressed: its answer reaches the parent as a tool result, so the user sees it once.
-     *
-     * @return number of lines emitted
-     */
-    private int renderSubEvent(TurnEventView.SubAgentEvent wrapper, int depth) {
-        TurnEventView inner = wrapper.inner();
-        while (inner instanceof TurnEventView.SubAgentEvent next) {
-            inner = next.inner();
-            depth++;
-        }
-        String indent = "  ".repeat(depth) + "↳ ";
-        switch (inner) {
-            case TurnEventView.AskingLlm a -> {
-                System.out.println("\033[90m" + indent + "⏳ asking llm…\033[0m");
-                return 1;
-            }
-            case TurnEventView.ToolCallStarted s -> {
-                System.out.println("\033[90m" + indent + "⚙ " + ToolCallLine.label(s) + "…\033[0m");
-                return 1;
-            }
-            case TurnEventView.ToolCallResult r -> {
-                System.out.println("\033[90m" + indent + "✓ " + r.toolName() + "\033[0m");
-                return 1;
-            }
-            case TurnEventView.ToolCallFailed f -> {
-                System.out.println("\033[90m" + indent + "✗ " + f.toolName() + ": " + f.error() + "\033[0m");
-                return 1;
-            }
-            case TurnEventView.SubAgentStarted s -> {
-                System.out.println("\033[90m" + indent + "sub-agent " + s.agentName() + "\033[0m");
-                return 1;
-            }
-            case TurnEventView.SubAgentDone sd -> {
-                System.out.println("\033[90m" + indent + "done: " + sd.agentName() + "\033[0m");
-                return 1;
-            }
-            // Text, thinking and the rest: intentionally suppressed for sub-agent activity.
-            default -> { return 0; }
         }
     }
 
@@ -1095,11 +799,10 @@ public class CliRunner implements CommandLineRunner {
             String role = isFromUser(m) ? "USER" : "AGENT";
             String type = m.message().type().name();
             String time = time(m);
-            String tokens = m.tokens().isPresent() ? m.tokens().getAsInt() + "t" : "—";
             String dur = m.durationMillis().isPresent() ? "  (" + m.durationMillis().getAsLong() + "ms)" : "";
             String compressedTag = shownAs(m) != null ? "  \033[33m[compressed]\033[0m" : "";
-            System.out.printf("  seq=%-3d %-12s %-6s [%s]  %s%s%s%n",
-                    m.sequence(), type, role, time, tokens, dur, compressedTag);
+            System.out.printf("  seq=%-3d %-12s %-6s [%s]%s%s%n",
+                    m.sequence(), type, role, time, dur, compressedTag);
             String preview = previewFor(m);
             if (!preview.isEmpty()) {
                 System.out.println("    " + preview);
@@ -1257,7 +960,6 @@ public class CliRunner implements CommandLineRunner {
             meta.put("type",           msg.message().type());
             meta.put("sequence",       msg.sequence());
             meta.put("sentAt",         msg.sentAt() == null ? null : msg.sentAt().toString());
-            meta.put("tokens",         msg.tokens().isPresent() ? msg.tokens().getAsInt() : null);
             meta.put("durationMillis", msg.durationMillis().isPresent() ? msg.durationMillis().getAsLong() : null);
             if (!msg.message().toolCalls().isEmpty()) {
                 meta.put("toolCalls", msg.message().toolCalls());
@@ -1311,6 +1013,8 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("  <enter>     — show and answer what the agent or a sub-agent asks (an approval: y/a/n)");
         System.out.println("  /cancel     — end the turn that waits for an answer, without one");
         System.out.println("  /tools      — list tools available to this agent");
+        slashCommandCatalog.commands().forEach(command ->
+                System.out.println("  " + String.format("%-11s", command.name()) + " — " + command.usage()));
         System.out.println("  /tool-calls                    — show tool calls for the current turn (since last user message)");
         System.out.println("  /tool-calls all                — show all tool calls in this session");
         System.out.println("  /tool-calls <n>                — show the last <n> tool calls");
@@ -1326,6 +1030,7 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("  /delete-message last-<n>       — delete the last <n> messages");
         System.out.println("  /memory                        — show full context: system prompt + current window + token usage");
         System.out.println("  /compress   — compress all messages into summary, clear working memory");
+        System.out.println("  /<name>     — send the prompt file commands/<name>.md of the home or of the project's .mindconnect");
         System.out.println("  /cd <dir>   — change the session's working directory (/cd alone clears it)");
         System.out.println("  /add-dir <dir> — let the tools reach another directory by absolute path");
         System.out.println("  /dirs       — show the session's working and additional directories");

@@ -20,6 +20,7 @@ import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.agent.tools.mcp.McpServer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.plugin.Plugin;
@@ -39,11 +40,11 @@ final class SessionAdapterFactory {
             "ai.mindconnect.llm.model.standard.bundle.StandardLlmModelBundle");
 
     /**
-     * Fails at once, naming the artifact, when the module {@code model(LlmConfig...)} needs is missing —
-     * unless the program's registry brings a model bundle of its own.
+     * Fails, naming the artifact, when the module {@code model(LlmConfig...)} needs is missing — unless a
+     * plugin brings a model bundle of its own. Asked once every plugin is installed.
      */
     static void requireLlmModel(PluginRegistry registry) {
-        if (registry == null || !registry.provides(LlmModelBundle.class)) {
+        if (!registry.provides(LlmModelBundle.class)) {
             STANDARD_MODEL.require("model(LlmConfig...)");
         }
     }
@@ -56,26 +57,14 @@ final class SessionAdapterFactory {
      */
     static List<Plugin> llmGateway(List<LlmConfig> configs) {
         List<LlmConfig> given = List.copyOf(configs);
-        Plugin configured = new Plugin() {
-            @Override
-            public String name() {
-                return "llm-configs-given";
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
+        Plugin configured = Plugin.of("llm-configs-given", registry -> {
+            if (STANDARD_MODEL.isPresent()) {
                 registry.provideDefault(LlmModelBundle.class, StandardModels::create);
-                installedIn = registry;
             }
-
-            private PluginRegistry installedIn;
-
-            @Override
-            public void start() {
-                LlmConfigRepository stored = installedIn.get(LlmConfigRepository.class);
-                given.forEach(stored::save);
-            }
-        };
+            // Stored as the runtime starts, in the store the plugins chose.
+            registry.before(RegistryHook.START, RegistryHook.preparing(
+                    () -> given.forEach(registry.get(LlmConfigRepository.class)::save)));
+        });
         return List.of(new LlmConfigPlugin(), configured, new LlmGatewayPlugin(), new ModelGatewayPlugin());
     }
 

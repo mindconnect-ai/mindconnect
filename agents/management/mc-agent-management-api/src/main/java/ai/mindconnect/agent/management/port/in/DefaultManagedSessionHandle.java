@@ -31,6 +31,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The {@link ManagedSessionHandle} of every {@link ManagementRuntime}: each method is one call on a service
@@ -131,6 +132,11 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
+    public int withdrawAllMessages() {
+        return turnService().withdrawAllMessages(sessionId);
+    }
+
+    @Override
     public List<Session> getSubAgentSessions() {
         return sessionService().getSubAgentSessions(sessionId);
     }
@@ -179,7 +185,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     @Override
     public ManagedSession getManagedSession() {
         return runtime.sessionManagement().findSession(sessionId).orElseThrow(() ->
-                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
+                NotFoundException.of("Session", sessionId.value()));
     }
 
     @Override
@@ -208,8 +214,8 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public Optional<String> getOwnDirectory() {
-        return workspaceManagement().getOwnDirectory(sessionId);
+    public Optional<String> findOwnDirectory() {
+        return workspaceManagement().findOwnDirectory(sessionId);
     }
 
     @Override
@@ -218,11 +224,8 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     }
 
     @Override
-    public ManagedSession useAgent(String agentName) {
-        requireOpen();
-        AgentId agent = runtime.agentManagement().findAgentByName(agentName).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + agentName)).id();
-        return runtime.sessionManagement().useAgent(sessionId, agent);
+    public ManagedSession useAgent(AgentId agent) {
+        return sessionManagement().useAgent(sessionId, agent);
     }
 
     @Override
@@ -257,7 +260,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
     @Override
     public Session getSession() {
         return runtime.get(SessionService.class).findSession(sessionId).orElseThrow(() ->
-                new IllegalStateException("The session " + sessionId.value() + " no longer exists"));
+                NotFoundException.of("Session", sessionId.value()));
     }
 
     /**
@@ -309,7 +312,7 @@ public final class DefaultManagedSessionHandle implements ManagedSessionHandle {
 
     private ManagedSessionHandle handOut(SessionId opened) {
         return runtime.openExistingSession(opened).orElseThrow(() ->
-                new IllegalArgumentException("There is no session " + opened.value()));
+                new NotFoundException("There is no session " + opened.value()));
     }
 
     /**

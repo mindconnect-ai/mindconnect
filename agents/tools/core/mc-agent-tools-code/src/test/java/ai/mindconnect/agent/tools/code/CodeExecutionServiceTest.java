@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tools.code;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -208,8 +209,8 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Tool tool = factory.create(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(
-                UserId.of("u"), SessionId.random(), new SessionDirectories(Optional.of(work), List.of(docs)))));
+        Tool tool = factory.create(new ToolRequest(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(
+                UserId.of("u"), SessionId.random(), new SessionDirectories(Optional.of(work), List.of(docs)))))).orElseThrow();
         answer(tool, Map.of("language", "python", "code", "print(1)"));
 
         assertThat(tool.definition().description()).contains(work.toString()).contains(docs.toString());
@@ -297,15 +298,13 @@ class CodeExecutionServiceTest {
         service = null; // factory owns its service; nothing extra to close here
 
         var binding = ToolBinding.of("code_execute").withOverrides(Map.of("network", "bridge"));
-        Tool bridged = factory.create(binding,
-                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
+        Tool bridged = factory.create(new ToolRequest(binding, Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())))).orElseThrow();
         assertThat(bridged.definition().description()).contains("Network is on");
         answer(bridged, Map.of("language", "python", "code", "print(1)"));
         assertThat(calls()).anySatisfy(c -> assertThat(c).startsWith("run ").contains("--network bridge"));
 
         var invalid = ToolBinding.of("code_execute").withOverrides(Map.of("network", "host"));
-        Tool fallback = factory.create(invalid,
-                Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())));
+        Tool fallback = factory.create(new ToolRequest(invalid, Optional.of(ToolCallScope.ofSession(UserId.of("u"), SessionId.random())))).orElseThrow();
         assertThat(fallback.definition().description()).contains("There is no network");
     }
 
@@ -318,7 +317,7 @@ class CodeExecutionServiceTest {
                 "dataBaseDir", dir.resolve("data").toString())));
         service = null;
 
-        Map<String, Object> schema = factory.overridesSchema();
+        Map<String, Object> schema = factory.overridesSchema("code_execute").orElseThrow().toMap();
 
         @SuppressWarnings("unchecked")
         Map<String, Object> properties = (Map<String, Object>) schema.get("properties");
@@ -343,7 +342,7 @@ class CodeExecutionServiceTest {
         assertThat(withRuntime.isAvailable()).isTrue();
 
         SessionId sessionId = SessionId.random();
-        Tool tool = withRuntime.create(null, Optional.of(ToolCallScope.ofSession(UserId.of("user"), sessionId)));
+        Tool tool = withRuntime.create(new ToolRequest(ToolBinding.of("code_execute"), Optional.of(ToolCallScope.ofSession(UserId.of("user"), sessionId)))).orElseThrow();
         assertThat(answer(tool, Map.of("language", "node", "code", "console.log(1)")))
                 .contains("ran[console.log(1)]");
         // The scratch dir is keyed by the session id's bare value, as before the ids were typed.
@@ -352,8 +351,8 @@ class CodeExecutionServiceTest {
 
     private static ToolEnvironment env(Map<String, String> strings) {
         return new ToolEnvironment() {
-            @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-            @Override public Optional<String> getString(String key) {
+            @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) {
                 return Optional.ofNullable(strings.get(key)).filter(s -> !s.isBlank());
             }
         };

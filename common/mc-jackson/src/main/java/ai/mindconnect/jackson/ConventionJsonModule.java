@@ -7,6 +7,7 @@ import java.lang.reflect.Modifier;
 import java.lang.reflect.RecordComponent;
 import java.util.Optional;
 
+import ai.mindconnect.common.JsonByWireName;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.JsonParser;
 import com.fasterxml.jackson.core.Version;
@@ -35,7 +36,9 @@ import com.fasterxml.jackson.datatype.jdk8.Jdk8Module;
  * <ul>
  *   <li>a record of exactly one {@code String} component with a static {@code of(String)}
  *       — an id, an address — is its plain value, as a value and as a map key;</li>
- *   <li>an enum with {@code wireName()} and a static {@code fromWire(String)} is its wire name;</li>
+ *   <li>an enum marked {@link JsonByWireName}, with {@code wireName()} and a static {@code fromWire(String)},
+ *       is its wire name; an enum with the two methods but without the mark is its {@code name()}, so that
+ *       adding {@code fromWire} never changes what is stored;</li>
  *   <li>an {@link Optional} — a record component that may be empty — is its value, or {@code null}
  *       when empty, and reads back empty from {@code null} or a missing property: the form a
  *       nullable component had, so a component that becomes an {@code Optional} keeps what is
@@ -93,7 +96,7 @@ public final class ConventionJsonModule extends Module {
                 if (components.length != 1 || components[0].getType() != String.class) return Optional.empty();
                 return factory(type, "of").map(of -> new ValueShape(type, components[0].getAccessor(), of));
             }
-            if (type.isEnum()) {
+            if (type.isEnum() && type.isAnnotationPresent(JsonByWireName.class)) {
                 Optional<Method> wireName = method(type, "wireName")
                         .filter(found -> !Modifier.isStatic(found.getModifiers()))
                         .filter(found -> found.getReturnType() == String.class);

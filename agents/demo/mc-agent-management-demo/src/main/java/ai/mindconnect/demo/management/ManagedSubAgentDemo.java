@@ -81,7 +81,7 @@ public final class ManagedSubAgentDemo {
                     .withDescription("Looks things up in the archive of the company Nordlicht.")
                     .withInstructions("Search the archive with a few keywords, then answer in one sentence from what it returns.")
                     .withTools("archive_search")));
-            ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead", "gpt-6-luna")
+            ManagedAgent lead = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("lead", "gpt-6-luna")
                     .withDescription("Answers questions about the company Nordlicht.")
                     .withInstructions("You have no archive: hand every question about Nordlicht to the researcher with run_agent, "
                             + "without a session name. A Nordlicht question on its own: wait for the answer. A Nordlicht "
@@ -91,10 +91,10 @@ public final class ManagedSubAgentDemo {
                     .withSubAgents("researcher")));
 
             Map<SessionId, String> labels = new ConcurrentHashMap<>();
-            try (ManagedSessionHandle session = ada.openSession("lead")) {
+            try (ManagedSessionHandle session = ada.openSession(lead.id())) {
                 session.listen(new SessionListener() {
                     @Override
-                    public void event(TurnEvent event) {
+                    public void onEvent(TurnEvent event) {
                         switch (event.event()) {
                             case TurnStreamEvent.ToolCallStarted call -> System.out.println(
                                     "  [" + who(event.sessionId()) + "] calls " + call.toolName() + " " + call.arguments());
@@ -107,12 +107,12 @@ public final class ManagedSubAgentDemo {
 
                     // Told for every turn of the tree, the researcher's in the background too.
                     @Override
-                    public void ended(Turn turn) {
+                    public void onEnded(Turn turn) {
                         System.out.println("  [" + who(turn.sessionId()) + "] answers: " + turn.text());
                     }
 
                     @Override
-                    public void session(SessionLifecycleEvent event) {
+                    public void onEvent(SessionLifecycleEvent event) {
                         // Opened, renamed, status changed: what a list of sessions would show, not this demo.
                     }
 

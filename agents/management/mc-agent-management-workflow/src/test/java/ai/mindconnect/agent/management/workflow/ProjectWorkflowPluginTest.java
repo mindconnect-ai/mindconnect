@@ -35,7 +35,7 @@ import ai.mindconnect.agent.session.builder.SessionRuntimeBuilder;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionRuntime;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.project.ProjectWorkflowFiles;
 import ai.mindconnect.agent.tools.workflow.step.AgentInvokers;
@@ -77,16 +77,16 @@ class ProjectWorkflowPluginTest {
                     @Override
                     public void install(PluginRegistry registry) {
                         registry.provide(ScopeSupplier.class, () -> scope);
-                        registry.contribute(ToolFactory.class, ToolFactory.of(echo("lookup", false)));
-                        registry.contribute(ToolFactory.class, ToolFactory.of(echo("file_write", true)));
-                        registry.contribute(ToolFactory.class, ToolFactory.of(echo("ticket_open", false)));
-                        registry.contribute(ToolFactory.class, ToolFactory.of(echo("secret", false)));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(echo("lookup", false)));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(echo("file_write", true)));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(echo("ticket_open", false)));
+                        registry.contribute(ToolProvider.class, ToolProvider.of(echo("secret", false)));
                     }
                 }, new ManagementPlugin(), new ToolRegistryPlugin(), new ProjectWorkflowPlugin())
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();
         // The steps call the runtime as a host without a scope supplier wires them.
-        ToolInvokers.set(new RuntimeToolInvoker(pluginRegistry.get(ToolRegistry.class), new WorkflowCaller(null)));
+        ToolInvokers.set(new RuntimeToolInvoker(pluginRegistry.supplier(ToolRegistry.class), new WorkflowCaller(null)));
         AgentInvokers.set(new RuntimeAgentInvoker(pluginRegistry, new WorkflowCaller(null), Duration.ofSeconds(20)));
     }
 

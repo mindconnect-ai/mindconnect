@@ -75,7 +75,7 @@ public final class BackgroundApprovalDemo {
             CompletableFuture<Void> idle = new CompletableFuture<>();
             session.listen(new SessionListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     if (event.event() instanceof TurnStreamEvent.ToolCallResult result
                         && !event.sessionId().equals(session.sessionId())) {
                         System.out.printf("[operator's %s] %s%n", result.toolName(), result.result());
@@ -83,7 +83,7 @@ public final class BackgroundApprovalDemo {
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
@@ -92,7 +92,7 @@ public final class BackgroundApprovalDemo {
                 // A turn under no other is the one to answer: the operator's in the background, or the
                 // lead's own, which also lists what a sub-agent it waits for asks.
                 @Override
-                public void waiting(Turn turn) {
+                public void onWaiting(Turn turn) {
                     if (turn.parentId().isPresent()) {
                         return;
                     }
@@ -106,12 +106,12 @@ public final class BackgroundApprovalDemo {
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     System.out.printf("%n[%s's turn %s]%n", turn.agent().name(), turn.status());
                 }
 
                 @Override
-                public void session(SessionLifecycleEvent event) {
+                public void onEvent(SessionLifecycleEvent event) {
                     if (event instanceof SessionLifecycleEvent.StatusChanged changed) {
                         System.out.printf("[session %s]%n", changed.status());
                         if (changed.status() == SessionStatus.IDLE) {

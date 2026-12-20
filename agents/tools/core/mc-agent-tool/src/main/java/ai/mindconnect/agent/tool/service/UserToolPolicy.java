@@ -19,8 +19,8 @@ public interface UserToolPolicy {
     /** What users may add where the namespace's admins did not say otherwise: tools that only read. */
     Set<String> DEFAULT = Set.of("get_current_datetime", "web_search", "web_read",
             "file_read", "file_list", "glob", "grep",
-            "read_document", "read_document_section", "document_outline", "document_sections",
-            "document_file_read", "grep_document",
+            "document_read", "document_section_read", "document_outline", "document_sections",
+            "document_file_read", "document_grep",
             "vector_search",
             "mail_folders", "mail_list", "mail_read",
             "calendar_calendars", "calendar_events", "calendar_read");

@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 import ai.mindconnect.agent.SessionId;
@@ -35,7 +34,7 @@ class MessageListInterruptionTest {
     private final ManagedMessage said = stored(1, TurnMessage.user("Deploy it.").inTurn(TURN));
     private final ManagedMessage call = stored(2,
             TurnMessage.toolCalls(List.of(ToolCall.of("c1", "deploy", Map.of("stage", "prod")))).inTurn(TURN));
-    private final TurnMessage question = TurnMessage.interruption("c1", "deploy", Interruption.TOOL_APPROVAL,
+    private final TurnMessage question = TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()), Interruption.TOOL_APPROVAL,
             Map.of(Interruption.ARGUMENTS, Map.of("stage", "prod"))).inTurn(TURN).stored("m-3");
     private final ManagedMessage result = stored(4, TurnMessage.toolResult("c1", "deploy", "deployed", false).inTurn(TURN));
     private final ManagedMessage answer = stored(5, TurnMessage.assistant("It is deployed.").inTurn(TURN));
@@ -65,6 +64,6 @@ class MessageListInterruptionTest {
 
     private static ManagedMessage stored(int sequence, TurnMessage message) {
         return new ManagedMessage("m-" + sequence, sequence, Instant.parse("2026-01-01T10:00:00Z"), message,
-                OptionalLong.empty(), OptionalInt.empty());
+                OptionalLong.empty());
     }
 }

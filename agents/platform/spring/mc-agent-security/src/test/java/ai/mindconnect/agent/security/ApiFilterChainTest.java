@@ -4,7 +4,9 @@ import ai.mindconnect.user.service.DefaultApiTokenService;
 import ai.mindconnect.user.service.DefaultUserService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -82,9 +84,22 @@ class ApiFilterChainTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.error").value("Unauthorized"))
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.code").value("unauthorized"))
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED))
+                .andExpect(jsonPath("$.status").doesNotExist())
+                .andExpect(jsonPath("$.message").doesNotExist());
+    }
+
+    @Test
+    void theOpenAiCompatibleApiAnswersItsRefusalInOpenAisShape() throws Exception {
+        mvc.perform(get("/v1/responses"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.type").value("authentication_error"))
+                .andExpect(jsonPath("$.error.message").value(ApiErrorResponder.TOKEN_REQUIRED))
+                .andExpect(jsonPath("$.code").doesNotExist());
+        mvc.perform(get("/v1/responses").header("Authorization", "Bearer mct_forged"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error.type").value("authentication_error"));
     }
 
     @Test
@@ -106,8 +121,8 @@ class ApiFilterChainTest {
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/me").header("Authorization", "Bearer mct_forged"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.status").value(401))
-                .andExpect(jsonPath("$.message").value("Invalid, expired or revoked API token"));
+                .andExpect(jsonPath("$.code").value("unauthorized"))
+                .andExpect(jsonPath("$.error").value("Invalid, expired or revoked API token"));
     }
 
     @Test
@@ -130,7 +145,7 @@ class ApiFilterChainTest {
     void aWriteWithoutTokenAndSessionAnswers401NotACsrfError() throws Exception {
         mvc.perform(post("/api/me"))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED));
     }
 
     @Test
@@ -145,7 +160,7 @@ class ApiFilterChainTest {
 
         mvc.perform(get("/api/me").session(session))
                 .andExpect(status().isUnauthorized())
-                .andExpect(jsonPath("$.message").value(ApiErrorResponder.TOKEN_REQUIRED));
+                .andExpect(jsonPath("$.error").value(ApiErrorResponder.TOKEN_REQUIRED));
         mvc.perform(post("/api/me").session(session))
                 .andExpect(status().isUnauthorized());
     }
@@ -186,7 +201,7 @@ class ApiFilterChainTest {
 
     @Configuration
     @EnableWebSecurity
-    @Import({Echo.class, CurrentUserWebConfig.class})
+    @Import(Echo.class)
     static class TestApp {
 
         @Bean
@@ -207,6 +222,16 @@ class ApiFilterChainTest {
         }
 
         @Bean
+        WebMvcConfigurer currentUserParameters(ScopeSupplier scope) {
+            return new WebMvcConfigurer() {
+                @Override
+                public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+                    resolvers.add(new RequestCaller.Resolver(scope));
+                }
+            };
+        }
+
+        @Bean
         JwtDecoder jwtDecoder() throws Exception {
             return NimbusJwtDecoder.withPublicKey(SIGNING_KEY.toRSAPublicKey()).build();
         }
@@ -218,7 +243,7 @@ class ApiFilterChainTest {
 
         @Bean
         SecurityFilterChain api(HttpSecurity http, ApiAuthentication api) throws Exception {
-            api.apply(http.securityMatcher("/api/**")
+            api.apply(http.securityMatcher("/api/**", "/v1/**")
                     .authorizeHttpRequests(auth -> auth.anyRequest().authenticated()));
             return http.build();
         }

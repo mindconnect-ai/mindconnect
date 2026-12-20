@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.TokenGroupAttribute;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.security.SecurityCurrentUserResolver;
 import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -110,6 +112,12 @@ public class ScopeBindingFilter extends OncePerRequestFilter {
             if (path.startsWith(prefix)) return true;
         }
         return false;
+    }
+
+    /** The version is for anybody and reads nothing of a namespace: no scope, no namespace told back in a header. */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return ApiVersionController.answers(request);
     }
 
     /** The error page renders in the default namespace; a 403 or 400 from above must not repeat itself there. */

@@ -1,2 +1,1 @@
-ai.mindconnect.agent.starter.workflow.AgentWorkflowStepsAutoConfiguration
-ai.mindconnect.agent.starter.workflow.NamespacedWorkflowStoresAutoConfiguration
+ai.mindconnect.agent.starter.workflow.WorkflowAdminRunAutoConfiguration

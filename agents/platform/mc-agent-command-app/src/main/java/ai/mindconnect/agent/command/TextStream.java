@@ -47,12 +47,12 @@ final class TextStream implements SessionListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         // Only the answer as it is written is printed; the whole steps are in the result.
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (printing && delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(sessionId)
                 && !delta.ofSubAgent()) {
             print(delta.turnId(), delta.text());
@@ -60,14 +60,14 @@ final class TextStream implements SessionListener {
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         if (turn.sessionId().equals(sessionId) && turn.parentId().isEmpty()) {
             endOf(turn.id()).complete(null);
         }
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         // What changes about the session as a whole is not printed.
     }
 

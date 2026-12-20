@@ -12,6 +12,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
@@ -35,6 +36,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.service.DefaultSessionStore;
+import ai.mindconnect.common.NotFoundException;
 import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -146,7 +148,7 @@ class RepositorySessionManagementTest {
         assertThat(management.findSession(id)).contains(management.getSession(id));
         assertThat(management.findSession(SessionId.of("gone"))).isEmpty();
         assertThatThrownBy(() -> management.getSession(SessionId.of("gone")))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("There is no session gone");
+                .isInstanceOf(NotFoundException.class).hasMessage("There is no session gone");
     }
 
     @Test
@@ -174,7 +176,7 @@ class RepositorySessionManagementTest {
                 .isEqualTo(SessionDirectories.NONE);
         assertThat(runtime.findById(id).orElseThrow().metadata()).doesNotContainKey(Session.WORKING_DIRECTORY);
         assertThatThrownBy(() -> management.rename(SessionId.of("unknown"), "x"))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -203,7 +205,7 @@ class RepositorySessionManagementTest {
         assertThat(management.useAgent(id, owl.id()).agent())
                 .contains(new SessionAgent(edited.definition(), false, Optional.empty()));
         assertThatThrownBy(() -> management.useAgent(id, AgentId.of("no-such-agent")))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -355,18 +357,19 @@ class RepositorySessionManagementTest {
     @Test
     void a_session_holds_one_file_of_a_name_and_gives_it_up_again() {
         SessionId id = open("s1", "ada", null, "2026-11-01T00:00:00Z", Map.of()).id();
-        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty());
-        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"));
+        SessionAttachment owl = new SessionAttachment(Optional.of("f-1"), "owl.png", Optional.of("image/png"), 3, Optional.empty(), false);
+        SessionAttachment notes = new SessionAttachment(Optional.of("f-2"), "notes.docx", Optional.empty(), 9, Optional.of("/srv/ada/notes.docx"), true);
 
         management.attachFile(id, owl);
         assertThat(management.attachFile(id, notes).attachments()).containsExactly(owl, notes);
-        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty());
+        SessionAttachment larger = new SessionAttachment(Optional.of("f-3"), "owl.png", Optional.of("image/png"), 30, Optional.empty(), false);
         assertThat(management.attachFile(id, larger).attachments()).containsExactly(notes, larger);
         // The runtime finds them where it reads a session's attachments.
         assertThat(runtime.findById(id).orElseThrow().metadata().get(ManagedSession.ATTACHMENTS))
                 .isEqualTo(List.of(Map.of("id", "f-2", "name", "notes.docx", "sizeBytes", 9L,
-                                "path", "/srv/ada/notes.docx"),
-                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L)));
+                                "path", "/srv/ada/notes.docx", "indexed", true),
+                        Map.of("id", "f-3", "name", "owl.png", "mediaType", "image/png", "sizeBytes", 30L,
+                                "indexed", false)));
 
         assertThat(management.detachFile(id, "notes.docx").attachments()).containsExactly(larger);
         assertThat(management.detachFile(id, "unknown.txt").attachments()).containsExactly(larger);
@@ -436,7 +439,7 @@ class RepositorySessionManagementTest {
                 TurnMessage.user("First question").inTurn(TurnId.of("t1")),
                 TurnMessage.assistant("First answer").inTurn(TurnId.of("t1")),
                 TurnMessage.user("Second question").inTurn(asking),
-                TurnMessage.interruption("c1", "bash", "tool_approval", Map.of()).inTurn(asking)));
+                TurnMessage.interruption(ToolCall.of("c1", "bash", Map.of()), "tool_approval", Map.of()).inTurn(asking)));
         java.util.concurrent.atomic.AtomicReference<Optional<ai.mindconnect.agent.session.domain.Turn>> unfinished =
                 new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.session.domain.Turn(
                         asking, Optional.empty(), id, HELPER, ai.mindconnect.agent.session.domain.TurnStatus.INTERRUPTED,
@@ -467,9 +470,9 @@ class RepositorySessionManagementTest {
 
         assertThat(runtime.findMessages(id)).extracting(TurnMessage::text).containsExactly("one");
         assertThatThrownBy(() -> management.deleteMessagesFrom(id, "no-such-message"))
-                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no-such-message");
+                .isInstanceOf(NotFoundException.class).hasMessageContaining("no-such-message");
         assertThatThrownBy(() -> management.deleteMessagesFrom(SessionId.of("gone"), second))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -497,7 +500,7 @@ class RepositorySessionManagementTest {
         management.delete(SessionId.of("never-there"));
 
         assertThat(management.getSessions(ADA)).extracting(session -> session.id().value()).containsExactly("other");
-        assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> management.getSession(child)).isInstanceOf(NotFoundException.class);
         // Whoever keeps something per session hears of each one that went, the one under it first.
         assertThat(cleanedUp).extracting(session -> session.id().value()).containsExactly("child", "top");
         assertThat(messages.findBySession(child)).isEmpty();
@@ -541,14 +544,14 @@ class RepositorySessionManagementTest {
         watched.listen(ADA, told::add);
 
         for (SessionStatus status : List.of(SessionStatus.NEEDS_APPROVAL, SessionStatus.BUSY, SessionStatus.NEEDS_INPUT)) {
-            lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, status));
+            lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, status));
 
             assertThat(kept(sessions, top)).isEqualTo(status.name());
             assertThat(watched.getSessions(ADA)).singleElement().extracting(ManagedSession::status).isEqualTo(status);
         }
         // Told again what is kept already: nothing changes, and the user is not told twice.
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.NEEDS_INPUT));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(top, SessionStatus.IDLE));
         assertThat(sessions.findById(top).orElseThrow().metadata()).doesNotContainKey(ManagedSession.STATUS);
         assertThat(kept(sessions, SessionId.of("below"))).isNull();
 
@@ -591,12 +594,12 @@ class RepositorySessionManagementTest {
         telling.rename(below, "Mice");
         telling.rename(id, "Owls");
         // What the turns of its tree do reaches the list as the status the runtime tells for the session at the top.
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
-        lifecycle.session(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.NEEDS_APPROVAL));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.BUSY));
+        lifecycle.onEvent(new SessionLifecycleEvent.StatusChanged(id, SessionStatus.IDLE));
         // A title was found for it: the runtime's title plugin says so.
-        lifecycle.session(new SessionLifecycleEvent.Renamed(id, "Owls at night"));
+        lifecycle.onEvent(new SessionLifecycleEvent.Renamed(id, "Owls at night"));
         telling.delete(id);
 
         for (int i = 0; i < 200 && ada.size() < 8; i++) {
@@ -613,6 +616,6 @@ class RepositorySessionManagementTest {
                 new SessionLifecycleEvent.Renamed(id, "Owls at night"),
                 new SessionLifecycleEvent.Deleted(id));
         assertThat(bob).isEmpty();
-        assertThatThrownBy(() -> telling.getSession(id)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> telling.getSession(id)).isInstanceOf(NotFoundException.class);
     }
 }

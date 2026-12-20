@@ -49,11 +49,8 @@ public class UserStream implements AutoCloseable {
     private final ObjectMapper objectMapper;
     private final Map<UiEventSink, Attached> attached = new ConcurrentHashMap<>();
     private final Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer;
-    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(r -> {
-        Thread t = new Thread(r, "user-stream-heartbeat");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("user-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     public UserStream(TaskMonitor taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
                       Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer) {
@@ -87,15 +84,15 @@ public class UserStream implements AutoCloseable {
                 Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer).orElse(attachedIn);
                 page.send(UiEventSink.PATCH_EVENT, event.seq(), json(TaskMonitorComponent.livePatch(
                         taskMonitor.seenBy(event.value(), viewer, boardNamespace), userId)));
-            } catch (Exception e) {
-                detach(page);
+            } catch (RuntimeException e) {
+                end(page, e);
             }
         });
         var sessionSubscription = sessionManagement.listen(viewer, event -> {
             try {
                 page.send("user", json(ManagedSessionEvent.of(event)));
-            } catch (Exception e) {
-                detach(page);
+            } catch (RuntimeException e) {
+                end(page, e);
             }
         });
         Attached previous = attached.put(page, new Attached(taskSubscription, sessionSubscription));
@@ -129,9 +126,16 @@ public class UserStream implements AutoCloseable {
         for (UiEventSink page : attached.keySet()) {
             try {
                 page.heartbeat();
-            } catch (Exception e) {
-                detach(page);
+            } catch (RuntimeException e) {
+                end(page, e);
             }
         }
+    }
+
+    /** A page the stream failed for: closed, so the browser sees the stream end and reconnects (a sink that lost its client does not throw). */
+    private void end(UiEventSink page, RuntimeException failure) {
+        log.warn("User stream ended after a failure: {}", failure.toString(), failure);
+        detach(page);
+        page.close();
     }
 }

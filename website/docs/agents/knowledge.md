@@ -20,7 +20,7 @@ id-addressed file storage for uploads:
 | `mc-vector-store-file` | The stores and the index on files under the data directory. |
 | `mc-vector-store-pgvector` | All Postgres: `PgEmbeddingIndex` in one pgvector table and the stores' records in tables, on plain JDBC. |
 | `mc-agent-tools-vector` | The `knowledge` tool group (`vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`). |
-| `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — with a `filesystem` backend built in. |
+| `mc-file-store` | Id-addressed file storage (OpenAI-Files-API style): save bytes once, read by id — on files with `mc-file-store-file` (`file`), in Postgres with `mc-file-store-pg`. |
 
 ## An agent that answers from a document
 
@@ -119,14 +119,14 @@ only again when its version changes:
 
 ```java
 EntityRef mail = EntityRef.of(EntityType.MAIL, "email.freemail", "1712345678-42").withContainer("INBOX");
-index.replace(mail, alice, etag, model, chunks);             // atomic, serialised per entity
+index.replace(mail, Optional.of(alice), etag, model, chunks); // atomic, serialised per entity
 index.relocate(mail, mail.movedTo("Archive", "1712345699-7")); // moved, not re-embedded
-EntityRef file = EntityRef.file(storedFile.id());            // the same ref in every store that lists it
+EntityRef file = EntityRef.file(storedFile.id().value());    // the same ref in every store that lists it
 ```
 
-`EntityType` names the kinds this repository indexes (`file`, `document`,
-`mail`, `calendar-event`, `todo`, `drive-item`); a module that brings another
-kind names it with `EntityType.of("…")`. `source` is the account or store an
+`EntityType` is the enum of the kinds this repository indexes (`file`, `document`,
+`mail`, `calendar-event`, `todo`, `drive-item`); `EntityType.fromWire("…")` reads one
+from that name. `source` is the account or store an
 entity comes from, `container` where it lies in it — a mail folder, a calendar,
 a todo list — so a search can take "Alice's mail in `INBOX`" without listing
 ids.
@@ -209,6 +209,36 @@ store.removeMember(ref);   // a document of the store leaves the index; a stored
 A search only ever sees the store's members, and may narrow down further — to
 some of them, by metadata.
 
+The handle also chunks for itself and shows what it holds:
+
+```java
+EntityRef file = EntityRef.file(fileId);
+if (!store.isIngested(file)) {
+    String summary = store.ingest(file, "handbook.md", text);   // chunks, embeds and lists it
+}
+Set<EntityRef> picked = store.select(List.of(EntitySelector.of(fileId).withType(EntityType.FILE)));
+ChunkPage page = store.findChunks(Optional.of(picked), Optional.of("holiday"), 0, 20);
+List<IndexedEntity> members = store.findIndexedMembers();   // owner, version and chunk count of each
+VectorStore uploads = vectorStores.getOrCreateChatStore(sessionId, Optional.of(userId));
+```
+
+- `ingest(ref, name, text)` chunks the text with `DefaultChunker`'s defaults
+  ([Splitting text](#splitting-text)) and indexes it; each chunk carries `name` as its `file` metadata.
+  It returns a sentence for people. A stored file indexed already is only listed.
+- `isIngested(ref)` says whether `ingest` would embed nothing. Only a stored file can be told without
+  its text: for a document it is always `false`. `isIndexed(ref)` asks at any version.
+- `select(selectors)` returns the members an `EntitySelector` picks: by id, and by type, source or
+  container where the id alone is ambiguous.
+- `findChunks(within, text, offset, limit)` is one page of the members' chunks, among `within` only and
+  containing `text`, both optional; `ChunkPage.total()` counts them all.
+- `findIndexedMembers()` lists the members as the index knows them.
+- `VectorStoreService.get(name)` reads a store and registers nothing: a name nobody registered answers an
+  empty store of the default template, since a chat's store is searched before its first upload.
+  `findDefinition(name)` tells a typo from an empty store.
+- `VectorStoreService.getOrCreateChatStore(chat, user)` returns a chat's upload store, made from the
+  `chat-uploads` template and owned by `user`
+  ([A chat's upload store belongs to its user](#a-chats-upload-store-belongs-to-its-user)).
+
 ### Indexes
 
 A store says what belongs together; an **index** says where its chunks are
@@ -221,7 +251,7 @@ kept. Each template names one (`index`), and its stores use it:
 | your own | a pgvector table in the application's database — on file persistence the one `mindconnect.vector-store.url` names — or in another one (JDBC URL, user, password), or a directory of files |
 
 A namespace defines its own indexes in the admin UI's **Indexes** tab or
-through `POST /api/vector-stores/indexes`; saving one under a built-in name
+through `PUT /api/vector-stores/indexes/{name}`; saving one under a built-in name
 moves that index for the namespace — a tenant's `default` into a database of
 its own, say. Passwords are stored encrypted like an LLM config's key; a
 `${VAR}` placeholder is read from the environment. A pgvector index whose

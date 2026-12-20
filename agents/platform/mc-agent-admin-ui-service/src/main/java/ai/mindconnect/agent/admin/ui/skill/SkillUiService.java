@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin.ui.skill;
 
 import ai.mindconnect.agent.admin.ui.common.DefinitionAccess;
 import ai.mindconnect.agent.admin.ui.common.VersionedForm;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiPut;
@@ -74,7 +75,7 @@ public class SkillUiService {
     @UiGet("/{id}/edit")
     public UiPage editForm(String id) {
         Skill skill = skillEditingService.getSkill(SkillId.of(id));
-        if (skill.source() != SkillSource.MANAGED) throw DomainException.notFound("Skill", id);
+        if (skill.source() != SkillSource.MANAGED) throw NotFoundException.of("Skill", id);
         return withAccess(new SkillFormPage(skill).render(), skill);
     }
 

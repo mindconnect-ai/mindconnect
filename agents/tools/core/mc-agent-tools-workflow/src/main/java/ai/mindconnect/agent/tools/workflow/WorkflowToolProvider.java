@@ -1,14 +1,12 @@
 package ai.mindconnect.agent.tools.workflow;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.workflow.execution.ThreadHandOver;
 import ai.mindconnect.workflow.execution.WorkflowExecutorService;
-import java.util.Map;
-import java.util.function.Supplier;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -19,6 +17,8 @@ import org.slf4j.LoggerFactory;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * Exposes every workflow of the host's {@link WorkflowDataRepository} as an agent tool named
@@ -26,7 +26,7 @@ import java.util.Set;
  * offers no workflow tools. {@link #toolNames()} re-lists the store on every call, so a new
  * workflow is a tool on the very next lookup.
  */
-public final class WorkflowToolProvider implements MultiToolProvider {
+public final class WorkflowToolProvider implements ToolProvider {
 
     /** Machine namespace: tool names compose as {@code group() + "_" + workflowId}. */
     public static final String GROUP = "workflow";
@@ -50,12 +50,12 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     /** @throws IllegalStateException when the environment carries no {@link WorkflowDataRepository} */
     @Override
     public void bind(ToolEnvironment env) {
-        environment = env.get(EnvVarResolver.class)
+        environment = env.find(EnvVarResolver.class)
                 .<Supplier<Map<String, String>>>map(vars -> vars.shared()::asMap)
                 .orElse(WorkflowExecutorService::processEnvironment);
-        json = env.require(JsonMapperFactory.class);
-        handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
-        repository = env.get(WorkflowDataRepository.class).orElseThrow(() -> new IllegalStateException(
+        json = env.get(JsonMapperFactory.class);
+        handOver = ScopeHandOver.of(env.find(ScopeSupplier.class));
+        repository = env.find(WorkflowDataRepository.class).orElseThrow(() -> new IllegalStateException(
                 "WorkflowToolProvider: the tool environment carries no WorkflowDataRepository"
                         + " — no workflow tools available"));
         log.info("WorkflowToolProvider: offering the host's workflows as tools (currently {})",
@@ -85,15 +85,15 @@ public final class WorkflowToolProvider implements MultiToolProvider {
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
-        if (repository == null || !toolName.startsWith(TOOL_NAME_PREFIX)) {
+    public Optional<Tool> create(ToolRequest request) {
+        if (repository == null || !request.toolName().startsWith(TOOL_NAME_PREFIX)) {
             return Optional.empty();
         }
-        String workflowId = toolName.substring(TOOL_NAME_PREFIX.length());
+        String workflowId = request.toolName().substring(TOOL_NAME_PREFIX.length());
         // The run acts for this scope: its tool steps resolve their tools with it.
-        // The tool catalog probes with no caller, which a run tolerates.
+        // The tool catalog probes with no request.caller(), which a run tolerates.
         return repository.findById(workflowId)
-                .map(wf -> new WorkflowTool(repository, workflowId, wf, attributes(caller), environment, json));
+                .map(wf -> new WorkflowTool(repository, workflowId, wf, attributes(request.caller()), environment, json));
     }
 
     /** What a run carries: on whose behalf, where there is a caller, and the scope to its threads. */

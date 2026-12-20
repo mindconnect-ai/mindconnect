@@ -18,11 +18,15 @@ import ai.mindconnect.llm.model.catalog.ProviderModelCatalog;
 import ai.mindconnect.llm.model.catalog.lmstudio.LmStudioModelCatalog;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.List;
 import java.time.Clock;
 
 /** Admin UI, LLM part: the LLM configs with their form, test and prices, asking the model catalogs. */
 @Facade
 public final class LlmAdminUi {
+
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, SecretCipher.class, LlmPriceService.class,
+            LlmConfigTestService.class);
 
     private final LlmConfigUiService llmConfigUiService;
     private final LlmConfigFormUiService llmConfigFormUiService;
@@ -48,6 +52,10 @@ public final class LlmAdminUi {
                 providerListing);
         this.llmConfigTestUiService = new LlmConfigTestUiService(llmConfigService,
                 runtime.get(LlmConfigTestService.class));
+    }
+
+    public List<Object> endpoints() {
+        return List.of(llmConfigUiService, llmConfigFormUiService, llmConfigTestUiService, llmPriceUiService);
     }
 
     public LlmConfigUiService llmConfigUiService() {

@@ -52,7 +52,7 @@ public final class DefaultSessionWorkspaceManagement implements SessionWorkspace
     }
 
     @Override
-    public Optional<String> getOwnDirectory(SessionId sessionId) {
+    public Optional<String> findOwnDirectory(SessionId sessionId) {
         return directoryPolicy.get().ownDirectory(sessionManagement.get().getSession(sessionId));
     }
 }

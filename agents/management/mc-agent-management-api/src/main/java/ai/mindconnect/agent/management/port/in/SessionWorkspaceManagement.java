@@ -16,7 +16,7 @@ public interface SessionWorkspaceManagement {
      * What the session's agent would be sent if a turn asked the model now, as
      * {@link ManagedSessionHandle#getWorkingMemory()} says.
      *
-     * @throws IllegalArgumentException if there is no such session, or it has no agent
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session; IllegalArgumentException if it has no agent
      * @throws IllegalStateException    where the runtime keeps no working memory
      */
     WorkingMemory getWorkingMemory(SessionId sessionId);
@@ -31,10 +31,10 @@ public interface SessionWorkspaceManagement {
     int compress(SessionId sessionId);
 
     /**
-     * The directory the session was given and always keeps, as {@link ManagedSessionHandle#getOwnDirectory()}
+     * The directory the session was given and always keeps, as {@link ManagedSessionHandle#findOwnDirectory()}
      * says; empty where sessions get none of their own.
      *
-     * @throws IllegalArgumentException if there is no such session
+     * @throws ai.mindconnect.common.NotFoundException if there is no such session
      */
-    Optional<String> getOwnDirectory(SessionId sessionId);
+    Optional<String> findOwnDirectory(SessionId sessionId);
 }

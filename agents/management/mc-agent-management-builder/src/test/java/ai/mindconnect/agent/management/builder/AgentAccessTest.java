@@ -24,6 +24,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.session.domain.SessionSpec;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.Plugin;
 
 /**
@@ -99,7 +100,7 @@ class AgentAccessTest {
             assertThatThrownBy(() -> annas.delete(created.id())).isInstanceOf(AccessDeniedException.class);
 
             assertThat(annas.findAgentByName("assistant")).isPresent();
-            assertThat(anna.openSession("assistant").ask("Hello?")).isEqualTo("Answered.");
+            assertThat(anna.openSession(StoredAgents.named(anna, "assistant")).ask("Hello?")).isEqualTo("Answered.");
         }
     }
 
@@ -116,10 +117,9 @@ class AgentAccessTest {
             assertThat(anna.agentManagement().findAgentByName("trader")).as("not found, not refused").isEmpty();
             assertThat(anna.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
                     .doesNotContain("trader");
-            assertThatThrownBy(() -> anna.openSession("trader")).isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("There is no agent trader");
+            assertThatThrownBy(() -> anna.openSession(StoredAgents.named(anna, "trader"))).isInstanceOf(NotFoundException.class);
 
-            assertThat(runtime.in(Scope.of(ACME, CAROL)).openSession("trader").ask("Buy?")).isEqualTo("Answered.");
+            assertThat(runtime.in(Scope.of(ACME, CAROL)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, CAROL)), "trader")).ask("Buy?")).isEqualTo("Answered.");
         }
     }
 
@@ -131,8 +131,8 @@ class AgentAccessTest {
             var session = anna.openSession(SessionSpec.of(ASSISTANT)).sessionId();
 
             assertThatThrownBy(() -> anna.sessionManagement().useAgent(session, trader.id()))
-                    .as("a stored agent she may not read is none").isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("There is no agent " + trader.id().value());
+                    .as("a stored agent she may not read is none").isInstanceOf(NotFoundException.class)
+                    .hasMessage("Agent not found: " + trader.id().value());
             assertThatThrownBy(() -> anna.sessionManagement().changeAgent(session, TRADER))
                     .isInstanceOf(AccessDeniedException.class);
         }

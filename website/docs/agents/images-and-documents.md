@@ -46,8 +46,8 @@ reads a part depends on the model; the session keeps every part with the message
 returns a `StoredFile` with a generated id; `find`, `content`, `list`,
 `delete` work by id. Which chat or vector store uses a file is somebody else's
 association. Content access is stream-based, so consumers stay
-backend-agnostic — the built-in `filesystem` backend streams from disk
-(default `data/files`); an s3-style backend is a `FileStoreBackend`
+backend-agnostic — the built-in `file` backend (`file-store.persistence=file`; formerly `filesystem`) streams from disk
+(`<data.base-dir>/<namespace>/files`); an s3-style backend is a `FileStoreBackend`
 ServiceLoader drop away.
 
 The Admin UI's chat **file attachments** and the vector-store file upload run
@@ -55,20 +55,29 @@ through it.
 
 ### How the agent learns about an attachment
 
-A file attached to a chat is ingested into the session's vector store and
-`vector_search` is activated for the session — with two exceptions that
-reach the model directly instead (see
-[images and documents](#images-and-documents-as-message-parts) below): an
-**image** is not ingested at all, a **PDF** is ingested *and* sent with the
-next message. For everything else the model is told twice, in two different
-places:
+A file attached to a chat is copied into the session's own directory, and
+the file and document tools are switched on for the session: the agent opens
+it by its path. A document is also ingested into the session's vector store
+and `vector_search` activated only where the session's agent says so — the
+agent form's **Add uploaded files to the search index**, kept in the agent's
+metadata as `uploadIndexing: SEARCH_INDEX` — or where the attach chooses it:
+the `SessionAttachmentService` call with `Indexing.SEARCH_INDEX` or `NONE`
+instead of `AS_AGENT`, the REST endpoint `POST /api/sessions/{id}/attachments`
+with `indexing` (`search_index`, `none` or `as_agent`: over REST in lower case). Indexing is the way into a large file and needs an
+embedding model; without it no embedding model is asked. An
+ingestion that fails leaves the file attached and unindexed, and the answer
+says why — for a scanned PDF, that no text was found in it. Files indexed
+before stay searchable. An **image** is never indexed, and an image or
+**PDF** is also sent with the next message (see
+[images and documents](#images-and-documents-as-message-parts) below). For
+every other file the model is told twice, in two different places:
 
 - **In the user's next message.** That message records the newly attached
   files in its metadata; when the request is built, the model reads a short
   system note ahead of the user's text — the file names, their kind, and
   how to reach them: a file stored on disk by its path, with the file and
-  document tools; a file without a path through `vector_search`, because it
-  is not on the filesystem. The stored text stays what the user typed; the
+  document tools; a file without a path through `vector_search`, where it
+  is indexed, because it is not on the filesystem. The stored text stays what the user typed; the
   chat shows a 📎 line above it.
 - **In the system prompt.** An "Attached files" section lists every file
   currently attached, rendered fresh each round.
@@ -86,7 +95,12 @@ request to the model is built.
 A message is made of **content parts** — its text, plus the images and
 files sent with it, referenced by the id the file store holds them under.
 An image or PDF attached to the chat becomes a part of the user's next
-message, so a model that reads it sees the picture with the question:
+message, so a model that reads it sees the picture with the question. In the
+Admin UI's chat an image is attached through **+ → Add images**, or pasted
+from the clipboard into the message input (a screenshot, a copied picture);
+text that lies on the clipboard beside the image is pasted into the input as
+well. Until the message is sent its images stand as thumbnails in the input,
+each with a **×** that removes it again:
 
 - The model's `LlmConfig` says what it reads — `capabilities` with `VISION`
   for images, `DOCUMENTS` for PDFs, or the provider's default when the config
@@ -94,8 +108,8 @@ message, so a model that reads it sees the picture with the question:
   [LLM config reference](./llm-configs-reference.md)). A part the model
   reads travels inline, as the provider's content block; otherwise a
   placeholder line stands in for it — what the file is, and why it is not
-  here. A PDF a model does not read still reaches it through
-  `vector_search`, the placeholder says so. One caveat on OpenAI-compatible
+  here. A PDF a model does not read still reaches it through the
+  document tools, or `vector_search` where it is indexed. One caveat on OpenAI-compatible
   servers: the `file` content block is OpenAI's own (OpenRouter and Azure
   take it too); on LM Studio, Ollama, Groq, Mistral and the like a config
   that declares `DOCUMENTS` gets the document as a text note, images as
@@ -120,4 +134,4 @@ Images are not named in the attachment notice or the system-prompt
 section — they are not indexed, and the part (or its placeholder) speaks
 for itself.
 
-How an attached document is also searched: [Knowledge (vector stores)](./knowledge.md).
+How an indexed document is searched: [Knowledge (vector stores)](./knowledge.md).

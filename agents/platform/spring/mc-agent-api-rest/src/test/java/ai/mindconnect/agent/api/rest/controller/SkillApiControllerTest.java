@@ -4,10 +4,9 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.agent.api.service.skill.SkillApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.management.skill.DefaultSkillEditingService;
 import ai.mindconnect.agent.management.skill.SkillEditingService;
 import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
@@ -55,8 +54,8 @@ class SkillApiControllerTest {
     Path dir;
 
     private final InMemorySkillRepository repository = new InMemorySkillRepository(ScopeSupplier.local());
-    private final SkillApiController controller = new SkillApiController(new SkillApiService(
-            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON));
+    private final SkillApiController controller = new SkillApiController(
+            RegistryRuntime.over(skillEditing()), AgentApiControllerAgentTest.JSON);
 
     private PluginRegistry skillEditing() {
         PluginRegistry registry = new DefaultPluginRegistry();
@@ -85,8 +84,8 @@ class SkillApiControllerTest {
     private MockMvc mvc() {
         return MockMvcBuilders.standaloneSetup(controller)
                 .setMessageConverters(new StringHttpMessageConverter(),
-                        new MappingJackson2HttpMessageConverter(AgentApiControllerAgentTest.JSON))
-                .setCustomArgumentResolvers(new CurrentUserWebConfig.Resolver(
+                        new MappingJackson2HttpMessageConverter(WireJson.of(AgentApiControllerAgentTest.JSON)))
+                .setCustomArgumentResolvers(new RequestCaller.Resolver(
                         ScopeSupplier.withHome(Scope.of(Namespace.DEFAULT, DEV))))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
     }
@@ -132,10 +131,10 @@ class SkillApiControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"release\",\"description\":\"d\",\"instructions\":\"i\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("NAME_TAKEN"));
+                .andExpect(jsonPath("$.code").value("name_taken"));
         mvc.perform(get("/api/skills/" + ai.mindconnect.agent.EntityId.randomValue()))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("not_found"));
     }
 
     @Test
@@ -150,7 +149,7 @@ class SkillApiControllerTest {
         mvc.perform(post("/api/skills").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"empty\",\"instructions\":\"\"}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
         Skill release = repository.findByName("release").orElseThrow();
         mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"group\":null,\"tools\":[\"bash\"],\"enabled\":false}"))
@@ -173,18 +172,18 @@ class SkillApiControllerTest {
         var mvc = mvc();
 
         mvc.perform(post("/api/skills").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":\"mine\",\"source\":\"USER\",\"directory\":\"/etc\",\"version\":7,"
+                        .content("{\"id\":\"mine\",\"source\":\"user\",\"directory\":\"/etc\",\"version\":7,"
                                 + "\"name\":\"release\",\"instructions\":\"Tag.\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.not("mine")))
-                .andExpect(jsonPath("$.source").value("MANAGED"))
-                .andExpect(jsonPath("$.directory").doesNotExist());
+                .andExpect(jsonPath("$.source").value("managed"))
+                .andExpect(jsonPath("$.directory").value(org.hamcrest.Matchers.nullValue()));
         Skill release = repository.findByName("release").orElseThrow();
         mvc.perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":\"other\",\"source\":\"USER\",\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
+                        .content("{\"id\":\"other\",\"source\":\"user\",\"createdAt\":\"2020-01-01T00:00:00Z\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(release.id().value()))
-                .andExpect(jsonPath("$.source").value("MANAGED"));
+                .andExpect(jsonPath("$.source").value("managed"));
         assertThat(repository.findById(release.id()).orElseThrow().createdAt()).isEqualTo(release.createdAt());
     }
 
@@ -196,7 +195,7 @@ class SkillApiControllerTest {
         mvc().perform(patch("/api/skills/" + release.id().value()).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"version\":" + release.version() + ",\"description\":\"Stale.\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("STALE_VERSION"))
+                .andExpect(jsonPath("$.code").value("stale_version"))
                 .andExpect(jsonPath("$.expectedVersion").value(release.version()))
                 .andExpect(jsonPath("$.storedVersion").value(release.version() + 1));
     }
@@ -210,18 +209,18 @@ class SkillApiControllerTest {
 
         mvc.perform(get("/api/skills"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].name").value("release"))
-                .andExpect(jsonPath("$[1].name").value("notes"))
-                .andExpect(jsonPath("$[1].source").value("USER"));
+                .andExpect(jsonPath("$.data[0].name").value("release"))
+                .andExpect(jsonPath("$.data[1].name").value("notes"))
+                .andExpect(jsonPath("$.data[1].source").value("user"));
         mvc.perform(get("/api/skills/notes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.instructions").value("Write them down."));
         mvc.perform(patch("/api/skills/notes").contentType(MediaType.APPLICATION_JSON).content("{\"description\":\"x\"}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("READ_ONLY"));
+                .andExpect(jsonPath("$.code").value("read_only"));
         mvc.perform(delete("/api/skills/notes"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("READ_ONLY"));
+                .andExpect(jsonPath("$.code").value("read_only"));
     }
 
     @Test
@@ -234,6 +233,6 @@ class SkillApiControllerTest {
                 .andExpect(content().string(release.toMarkdown()));
         mvc.perform(get("/api/skills/nobody/markdown"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+                .andExpect(jsonPath("$.code").value("not_found"));
     }
 }

@@ -39,32 +39,32 @@ class SessionRecording implements SessionListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         events.add(event);
         told.add("event " + event.kind());
         onEvent.accept(event);
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         deltas.add(delta);
         told.add("delta " + delta.kind());
     }
 
     @Override
-    public void waiting(Turn turn) {
+    public void onWaiting(Turn turn) {
         waits.add(turn);
         told.add("waiting " + turn.id().value());
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         ends.add(turn);
         told.add("ended " + turn.id().value());
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         lifecycle.add(event);
         told.add("session " + event.getClass().getSimpleName()
                 + (event instanceof SessionLifecycleEvent.StatusChanged changed ? " " + changed.status() : ""));

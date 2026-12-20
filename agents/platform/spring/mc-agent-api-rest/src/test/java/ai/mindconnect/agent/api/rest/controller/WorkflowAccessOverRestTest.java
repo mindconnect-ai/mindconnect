@@ -36,6 +36,9 @@ import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.memory.InMemoryWorkflowRepositoryFactory;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 /**
  * Over REST a workflow the caller may not read does not exist — not listed, 404 to read, change, delete or
  * run — and running one the caller may read but not use is a 403, as its chat tool is refused. The run check
@@ -87,7 +90,7 @@ class WorkflowAccessOverRestTest {
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).build();
 
         mvc.perform(get("/api/workflows")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].id", Matchers.containsInAnyOrder("premium", "open")));
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder("premium", "open")));
         mvc.perform(get("/api/workflows/secret")).andExpect(status().isNotFound());
         String document = mvc.perform(get("/api/workflows/open")).andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
@@ -98,5 +101,34 @@ class WorkflowAccessOverRestTest {
         mvc.perform(post("/api/workflows/premium/run")).andExpect(status().isForbidden());
         mvc.perform(post("/api/workflows/open/run")).andExpect(status().isOk());
         assertThat(stored.findById("secret")).get().extracting(WorkflowData::getName).isEqualTo("secret");
+    }
+
+    @Test
+    void a_run_streams_its_frames_in_the_envelope_of_every_stream() throws Exception {
+        JsonMapperFactory mappers = new JsonMapperFactory(List.of());
+        InMemoryWorkflowRepositoryFactory stores = new InMemoryWorkflowRepositoryFactory(instances, () -> "local",
+                mappers);
+        WorkflowDataRepository stored = stores.workflowDataRepository();
+        WorkflowData workflow = new WorkflowData();
+        workflow.setName("open");
+        stored.save("open", workflow);
+        WorkflowAdminService service = new WorkflowAdminService(stored, stores.workflowInstanceRepository(),
+                Map::of, RunCheck.NONE, mappers);
+        MockMvc mvc = MockMvcBuilders.standaloneSetup(new WorkflowApiController(service, mappers)).build();
+
+        var response = mvc.perform(post("/api/workflows/open/run/stream")).andReturn().getResponse();
+        long until = System.currentTimeMillis() + 5_000;
+        while (!response.getContentAsString().contains("\"result\"") && System.currentTimeMillis() < until) {
+            Thread.sleep(20);
+        }
+
+        String body = response.getContentAsString();
+        assertThat(body).doesNotContain("event:");
+        String last = body.lines().filter(line -> line.startsWith("data:")).reduce((first, second) -> second)
+                .orElseThrow().substring("data:".length());
+        JsonNode event = new ObjectMapper().readTree(last)
+                .path("event");
+        assertThat(event.path("type").asText()).isEqualTo("result");
+        assertThat(event.path("outcome").asText()).isEqualTo("success");
     }
 }

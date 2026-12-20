@@ -15,6 +15,7 @@ import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.tools.todo.TodoListService;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -106,12 +107,12 @@ public class SessionUiService {
 
     private ManagedSessionHandle openedOrAdministeredElseNotFound(SessionId sessionId) {
         return sessionAccess.openForInspecting(sessionId)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
+                .orElseThrow(() -> NotFoundException.of("Session", sessionId.value()));
     }
 
     private ManagedSession ownedOrAdministeredElseNotFound(SessionId sessionId) {
         return sessionAccess.findForInspecting(sessionId)
-                .orElseThrow(() -> DomainException.notFound("Session", sessionId.value()));
+                .orElseThrow(() -> NotFoundException.of("Session", sessionId.value()));
     }
 
     private String agentNameOf(ManagedSession session) {

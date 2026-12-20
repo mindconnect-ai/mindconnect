@@ -8,9 +8,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
-import java.util.function.BooleanSupplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -19,7 +17,7 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 
 /**
  * A model the test speaks for, shared by every "process" of a test: each call takes the next
@@ -50,19 +48,18 @@ final class ScriptedModel implements ModelGateway {
     final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
 
     @Override
-    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                         BooleanSupplier cancelRequested) {
-        prompts.add(request);
-        Object next = take(request.instructions());
+    public LlmAnswer ask(ModelRequest request) {
+        prompts.add(request.prompt());
+        Object next = take(request.prompt().instructions());
         if (next instanceof Held held) {
-            next = waitFor(request.instructions(), held);
+            next = waitFor(request.prompt().instructions(), held);
         }
         if (next instanceof RuntimeException failure) {
             throw failure;
         }
         if (next instanceof Streamed streamed) {
             for (String word : streamed.text().split("(?<= )")) {
-                events.onEvent(new TurnStreamEvent.TextDelta(word));
+                request.listener().onEvent(new TurnStreamEvent.TextDelta(word));
             }
             return LlmAnswer.of(List.of(TurnMessage.assistant(streamed.text())), Usage.of(10, 2));
         }

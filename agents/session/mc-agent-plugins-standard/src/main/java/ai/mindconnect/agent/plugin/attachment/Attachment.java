@@ -17,8 +17,10 @@ import ai.mindconnect.agent.session.domain.Session;
  *                  only the name says what the file is
  * @param path      where a copy lies on disk for the session's tools;
  *                  {@code null} for a file that is reached through search
+ * @param indexed   whether its content is in the session's search index; an
+ *                  entry from before the choice was offered was indexed
  */
-public record Attachment(String id, String name, String mediaType, long sizeBytes, String path) {
+public record Attachment(String id, String name, String mediaType, long sizeBytes, String path, boolean indexed) {
 
     /** The files attached to the session, in the order they were attached. */
     public static List<Attachment> of(Session session) {
@@ -38,7 +40,8 @@ public record Attachment(String id, String name, String mediaType, long sizeByte
                         String.valueOf(entry.get("name")),
                         entry.get("mediaType") instanceof String mediaType ? mediaType : null,
                         entry.get("sizeBytes") instanceof Number size ? size.longValue() : 0,
-                        entry.get("path") instanceof String path ? path : null))
+                        entry.get("path") instanceof String path ? path : null,
+                        !(entry.get("indexed") instanceof Boolean indexed) || indexed))
                 .toList();
     }
 

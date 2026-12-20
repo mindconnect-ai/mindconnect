@@ -24,20 +24,15 @@ import java.util.Map;
 public class DefaultLlmSpeechGateway implements LlmSpeechGateway {
 
     private final LlmConfigRepository configRepository;
-    private final LlmSpeechModel speechModel;
-    private final Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider;
+    private final Map<LlmModelProviderId, LlmSpeechModel> speechModels;
     private final SecretResolver secretResolver;
 
-    /**
-     * @param speechModel           for a config of any provider not in the map; {@code null} for none
-     * @param speechModelByProvider for a config of a provider it names
-     */
-    public DefaultLlmSpeechGateway(LlmConfigRepository configRepository, LlmSpeechModel speechModel,
-                                   Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider,
+    /** @param speechModels the speech model of each provider, by the provider's id */
+    public DefaultLlmSpeechGateway(LlmConfigRepository configRepository,
+                                   Map<LlmModelProviderId, LlmSpeechModel> speechModels,
                                    SecretResolver secretResolver) {
         this.configRepository = configRepository;
-        this.speechModel = speechModel;
-        this.speechModelByProvider = Map.copyOf(speechModelByProvider);
+        this.speechModels = Map.copyOf(speechModels);
         this.secretResolver = secretResolver;
     }
 
@@ -56,13 +51,6 @@ public class DefaultLlmSpeechGateway implements LlmSpeechGateway {
     }
 
     private LlmSpeechModel speechModelOf(LlmConfig config) {
-        LlmSpeechModel own = config.provider() == null ? null
-                : speechModelByProvider.get(config.provider().providerId());
-        if (own != null) return own;
-        if (speechModel == null) {
-            throw new IllegalStateException("No speech model serves provider " + config.provider()
-                    + " of LLM config '" + config.name() + "'");
-        }
-        return speechModel;
+        return LlmModelRequestMapper.modelOf(speechModels, config, "speech");
     }
 }

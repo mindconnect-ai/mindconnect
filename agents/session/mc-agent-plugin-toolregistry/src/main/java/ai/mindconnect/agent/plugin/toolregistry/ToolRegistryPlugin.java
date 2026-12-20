@@ -1,16 +1,17 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
 import java.util.ArrayList;
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.plugin.setting.Setting;
 import java.util.List;
 
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProviderSource;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
@@ -22,12 +23,13 @@ import ai.mindconnect.agent.tool.service.SpiToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolRegistryRef;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 
 /**
  * The tools of an installation: every tool a module on the classpath
  * offers, less the ones the operator disabled, with the operator's settings
- * laid over them. Tools a program contributes under {@link ToolFactory} join
- * the classpath's, as if found there.
+ * laid over them. Tools a program contributes under {@link ToolProvider}, or
+ * makes later through a {@link ToolProviderSource}, join the classpath's, as if found there.
  */
 public final class ToolRegistryPlugin implements Plugin {
 
@@ -72,14 +74,17 @@ public final class ToolRegistryPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         RegistryToolEnvironment.install(registry);
         registry.provide(ToolRegistryPlugin.class, () -> this);
         registry.provide(ToolRegistryRef.class, ToolRegistryRef::new);
         registry.provide(ToolRegistry.class, () -> {
             // Deferred: the tools bind their providers on warmUp, once the host is up.
-            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class),
-                    registry.all(ToolFactory.class));
-            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.setting(DISABLED)));
+            List<ToolProvider> given = new ArrayList<>(registry.all(ToolProvider.class));
+            registry.all(ToolProviderSource.class).forEach(source -> given.addAll(source.providers()));
+            spiToolRegistry = SpiToolRegistry.deferred(registry.get(ToolEnvironment.class), given);
+            ToolRegistry offered = ConfiguredToolRegistry.of(spiToolRegistry, blankToNull(registry.getSetting(DISABLED)));
             for (Layer layer : registry.all(Layer.class)) {
                 offered = layer.over(offered);
             }
@@ -103,14 +108,14 @@ public final class ToolRegistryPlugin implements Plugin {
         // The user's own tools join the agent a turn runs as, so the offer, the rules and every hook of the
         // turn see one agent. Whoever keeps them: a service of the runtime or of the host, or nobody.
         registry.after(SessionHook.TURN_AGENT, (session, agent) -> withUserTools(agent, session,
-                registry.get(ToolEnvironment.class).get(UserToolSource.class).orElseGet(UserToolSource::none)));
+                registry.get(ToolEnvironment.class).find(UserToolSource.class).orElseGet(UserToolSource::none)));
     }
 
     /**
      * {@code agent} with the tools the session's user keeps laid over its own, in a session that user chats
      * in. A sub-agent keeps its own, since somebody chose them for a narrow job.
      */
-    static AgentDefinition withUserTools(AgentDefinition agent, Session session, UserToolSource userToolSource) {
+    static AgentDefinition withUserTools(AgentDefinition agent, TurnAgentContext session, UserToolSource userToolSource) {
         if (session.parentId().isPresent() || session.userId() == null) {
             return agent;
         }
@@ -119,9 +124,8 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Every plugin is installed: the services the providers bind to are there. */
-    @Override
-    public void start() {
-        if (installedIn.setting(WARM_UP_AT_START)) {
+    private void prepare() {
+        if (installedIn.getSetting(WARM_UP_AT_START)) {
             warmUp();
         }
     }
@@ -133,8 +137,7 @@ public final class ToolRegistryPlugin implements Plugin {
     }
 
     /** Stops the warm-up and lets go of what the tools hold: pooled connections, started containers. */
-    @Override
-    public void close() {
+    private void close() {
         if (spiToolRegistry != null) {
             spiToolRegistry.close();
         }

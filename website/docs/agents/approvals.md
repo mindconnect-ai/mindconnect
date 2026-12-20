@@ -25,12 +25,12 @@ try (SessionRuntime runtime = new SessionRuntimeBuilder()
 ```
 
 The turn stands still while it waits, holding no thread. The listener of `submit` is told
-`waiting(turn)` with everything the turn asks; the program reads `y` or `n` per call and sets the turn
+`onWaiting(turn)` with everything the turn asks; the program reads `y` or `n` per call and sets the turn
 going again:
 
 ```java
 @Override
-public void waiting(Turn turn) {
+public void onWaiting(Turn turn) {
     List<InterruptionAnswer> answers = new ArrayList<>();
     for (Interruption waiting : turn.interruptions()) {
         System.out.println("Allow " + waiting.call().toolName() + " " + waiting.runsWith() + "? [y/n]");
@@ -84,7 +84,9 @@ session, an installation and the Spring starter.
 under that name or under a name of its own (`ToolBinding.of("my_shell").forTool("bash")`); the
 model calls the *offered name*, and every call carries the tool it stands for (`ToolCall.tool()`).
 A *rule* (`PermissionRule`) names a tool, never an offered name: `deny("bash")` covers `my_shell`
-too, and a rule naming an alias covers nothing. A rule has one of three effects, `allow`, `ask` or
+too, and a rule naming an alias covers nothing. A `*` in a rule's name stands for any run of
+characters: `*` alone covers every tool, `fs_*` every tool of the MCP server whose prefix is `fs`.
+A rule has one of three effects, `allow`, `ask` or
 `deny`. The *permission mode* says what holds where no rule decides: `DEFAULT`, `ALLOW`, `ASK` or
 `DENY` (`permissionMode(…)` on every builder, the setting `agent.tools.permission-mode`, in the
 Spring starter `mindconnect.agent.tools.permission-mode`; `agent.tools.unruled` is still read).
@@ -148,7 +150,7 @@ while (turn.waitsForAnswer()) {
 
 `session.resume(answers)` (by id `turnService.resume(turnId, answers)`) answers the turn's own questions and those of a sub-agent it waits
 for; interruptions left unanswered stay open, and the turn comes back with them. An answer is made
-with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` and
+with `approve`, `approveForSession`, `reject` and `text` and read with `approved()`, `remember()` (an `Optional<Remember>`, `Remember.SESSION` after `approveForSession`) and
 `text()`. It names its call and answers what that call asked last — a call that asks for approval and
 then asks the user is answered twice under the same id — and it has the kind of its question:
 `approve`, `approveForSession` and `reject` answer an approval, `text` every other question. An
@@ -174,7 +176,9 @@ first — `turnService.listen(turnId, listener)`, or to the session — and answ
 given with `submit` is still in place.
 
 What a call asks is a message of the session that asked — type `INTERRUPTION`, with the call, the kind
-and the details in its metadata — and the answer is written onto that message. A question is open
+and the details in its metadata (`TurnMessage.interruption(call, kind, details)`; `interruptionCall()` reads
+the call with its arguments, `interruptionKind()`, `interruptionDetails()` and `interruptionAnswer()` the rest) —
+and the answer is written onto that message. A question is open
 while it has no answer and its call still waits, so a restart finds it where it was. The call that
 asks waits by itself: the calls beside it run on, and each writes its result into the session the
 moment it ends. `getMessages` holds the questions; no model is sent one, nor the dispatch markers
@@ -194,11 +198,11 @@ your own does it in `updateMessageMetadata`, a session store in the message repo
 An answered turn goes on where it stood — until it completes or asks again — so the
 question may be answered from anywhere, much later. A question a sub-agent
 raises reaches the turn you ran. A listener is told the moment a call asks: an
-`approval_requested` event for that call, once, then `waiting(turn)` once the turn stands still —
+`approval_requested` event for that call, once, then `onWaiting(turn)` once the turn stands still —
 nothing of it works any more, so a turn two calls of which ask side by side tells it once, with
-both — and `waiting(turn)` again when it stands still anew after an answer let it work on.
+both — and `onWaiting(turn)` again when it stands still anew after an answer let it work on.
 
-A session's listener is told `waiting(turn)` for every turn of its tree — a
+A session's listener is told `onWaiting(turn)` for every turn of its tree — a
 sub-agent's too, also one that runs in the background and belongs to no turn you
 ran. The turn carries what the answer needs, so a program answers without
 searching: `turnService.submitResume(turn.id(), …)` for a turn without a parent
@@ -207,9 +211,10 @@ one, which is told to wait as well. `BackgroundApprovalDemo` shows it, and
 [Listening](./streaming.md#listening) says who is told what.
 
 An interruption has one id, `Interruption.id()` — the id of the call that waits — which an answer
-names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. On the
-wire and in the stored events it goes out as `callId`; an event an older version stored under
-`requestId` reads back as well.
+names (`InterruptionAnswer.interruptionId()`) and the events carry as `interruptionId()`. A stored
+event keeps it in its details as `callId`; an event an older version stored under
+`requestId` reads back as well. Over REST an interruption carries it as `id` (and its call as
+`call.callId`), an answer names it as `interruptionId`, and so does the `interruption_resolved` frame.
 
 When the answer reaches the turn, `approval_resolved` says how: `APPROVED`,
 `REJECTED` or `TIMED_OUT`. An approval nobody answers is rejected after
@@ -223,7 +228,8 @@ as a `message` with its answer says it, for every kind. A client that draws ques
 there: `TurnEventViewMapper` (`mc-agent-session-view`) makes `InterruptionRequested` of a question
 told as it is asked and `InterruptionResolved` — `APPROVED`, `REJECTED`, `TIMED_OUT`, or `ANSWERED`
 for a reply in words — of one told with its answer, which the REST API sends as
-`interruption_requested` and `interruption_resolved` and answers under
+`interruption_requested` and `interruption_resolved` (its `status` in lower case there: `approved`,
+`rejected`, `timed_out`, `answered`) and answers under
 [`…/interruptions`](./rest-api.md#interruptions). A listener that wants these views of a turn extends
 `TurnViewListener` from the same module and is handed each of them.
 
@@ -235,7 +241,7 @@ answers it on the lead's session, which finds the turn in the tree:
 
 ```java
 @Override
-public void waiting(Turn turn) {
+public void onWaiting(Turn turn) {
     if (turn.parentId().isPresent()) {
         return;
     }

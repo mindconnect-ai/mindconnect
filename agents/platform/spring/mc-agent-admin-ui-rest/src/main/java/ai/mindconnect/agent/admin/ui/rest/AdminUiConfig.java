@@ -9,36 +9,42 @@ import org.springframework.boot.info.GitProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.csrf.CsrfToken;
 
 import okhttp3.OkHttpClient;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.agent.admin.chat.AdminChatConnectionSource;
+import ai.mindconnect.agent.admin.chat.AdminChatHost;
 import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
-import ai.mindconnect.agent.admin.ui.rest.web.ServletChatNavigation;
-import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.ui.shared.ChatHistorySource;
-import ai.mindconnect.agent.admin.ui.AdminExtensionInput;
-import ai.mindconnect.agent.admin.ui.AdminHost;
+import ai.mindconnect.agent.admin.ui.AdminEndpointContribution;
 import ai.mindconnect.agent.admin.ui.AdminUi;
-import ai.mindconnect.agent.admin.ui.AdminUiInput;
-import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
+import ai.mindconnect.agent.chat.UiEndpointFilterSelection;
+import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
+import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
+import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.registry.port.in.RegistryService;
-import ai.mindconnect.agent.session.domain.PluginTool;
-import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
-import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
-import ai.mindconnect.initialdata.spring.InitialDataPatternResolver;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
+import ai.mindconnect.plugin.Ordered;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.ui.endpoint.UiAppShell;
+import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
+import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
+import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
 
 /**
- * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows
- * (branding, build, request, the beans the runtime does not hold); the configs beside it hand its services to
- * Spring. All are found by component scanning, so extension auto-configurations can ask for their beans.
+ * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows, and
+ * hands Spring what Spring calls of it: {@link AdminUi#mountOn} inside the endpoint filter beans, the request values
+ * and the SPA shell bean the shell advice of the annotated controllers reads, the seeding
+ * once every bean is there, and what the chat and the workflow screens, modules that cannot see the {@link AdminUi},
+ * take from it. Found by component scanning, so extension auto-configurations can ask for the {@link AdminUi}.
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminUiConfig {
@@ -49,39 +55,77 @@ public class AdminUiConfig {
         return new BrandingProperties();
     }
 
+    /**
+     * Which namespace a brand's address stands for: the scope binding filter of the namespace starter finds it as
+     * a bean, the admin UI gets the same one through its host. Without the bean the filter knows no brand.
+     */
     @Bean
     BrandHostNamespaceResolver brandHostNamespaceResolver(BrandingProperties branding) {
         return new BrandHostNamespaceResolver(branding);
     }
 
     @Bean(destroyMethod = "close")
-    AdminUi adminUi(LocalManagementRuntime runtime, LlmConfigService llmConfigService,
-                    WorkflowDataRepository workflowDataRepository,
-                    PluginRegistry registry, BrandingProperties branding, Optional<BuildProperties> build,
+    AdminUi adminUi(LocalManagementRuntime runtime, PluginRegistry registry, BrandingProperties branding,
+                    BrandHostNamespaceResolver hostNamespaceResolver, Optional<BuildProperties> build,
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
-                    ObjectProvider<SuiAssetRegistry> assetRegistry, ObjectProvider<ExtensionAudit> extensionAudit,
-                    ObjectProvider<ContributionChecker> contributionChecker,
+                    ObjectProvider<SuiAssetRegistry> assetRegistry,
                     ObjectProvider<AdminMenuContribution> menuContributions,
-                    ObjectProvider<ChatHistorySource> chatHistorySource, ScopeSupplier scope) {
-        AdminHost host = new AdminHost(branding, buildInfo(build, git),
-                environment.getProperty("mindconnect.auth.enabled", Boolean.class, false)
-                        ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
-                runtime.find(RegistryService.class).isPresent()
-                        ? AdminHost.AgentRegistry.INSTALLED : AdminHost.AgentRegistry.ABSENT,
-                httpClient, InitialDataPatternResolver::resolve);
-        AdminExtensionInput extensionInput = new AdminExtensionInput(Optional.ofNullable(assetRegistry.getIfAvailable()),
-                extensionAudit.getIfAvailable(ExtensionAudit::clean),
-                Optional.ofNullable(contributionChecker.getIfAvailable()), menuContributions.orderedStream().toList(),
-                new ServletChatNavigation(() -> Optional.ofNullable(chatHistorySource.getIfAvailable()), scope));
-        return new AdminUi(new AdminUiInput(runtime, llmConfigService, workflowDataRepository,
-                new ServletAdminRequest(),
-                () -> registry.all(PluginTool.class), host, extensionInput));
+                    ObjectProvider<AdminEndpointContribution> endpointContributions,
+                    ChatNavigation chatNavigation) {
+        return SpringAdminHost.adminUi(runtime, registry,
+                SpringAdminHost.host(runtime, branding, hostNamespaceResolver, SpringAdminHost.buildInfo(build, git),
+                        environment, httpClient),
+                SpringAdminHost.extensionInput(registry, assetRegistry, menuContributions, endpointContributions,
+                        chatNavigation));
     }
 
-    private static BuildInfo buildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
-        return new BuildInfo(build.map(BuildProperties::getVersion).orElse(null),
-                build.map(BuildProperties::getTime).orElse(null),
-                git.map(GitProperties::getShortCommitId).orElse(null),
-                git.map(GitProperties::getBranch).orElse(null));
+    @Bean
+    UiRequestCustomizer formTokenAndSignInOfTheRequest() {
+        return (http, request) -> {
+            request.value(CsrfFormToken.class, () -> http.getAttribute(CsrfToken.class.getName())
+                    instanceof CsrfToken token ? new CsrfFormToken(token.getParameterName(), token.getToken()) : null);
+            if (http.getUserPrincipal() instanceof Authentication signedIn
+                    && signedIn.getPrincipal() instanceof OidcUser user) {
+                request.value(ProfileUiService.SIGN_IN_NAME, user.getFullName());
+                request.value(ProfileUiService.SIGN_IN_EMAIL, user.getEmail());
+            }
+        };
+    }
+
+    @Bean
+    UiEndpointFilter forgetSessionNamespaceAfterSwitch() {
+        return NamespaceSwitch.forgetSessionNamespaceAfterSwitch();
+    }
+
+    @Bean
+    UiRouterCustomizer adminEndpoints(AdminUi adminUi, ObjectProvider<UiEndpointFilter> endpointFilters) {
+        return router -> adminUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters));
+    }
+
+    @Bean
+    UiAppShell spaShell(AdminUi adminUi) {
+        return adminUi.appShell();
+    }
+
+    /** As the runtime prepares, after the migrations: a namespace is seeded once its data is migrated. */
+    @Bean
+    Plugin namespaceSeedingOnFirstUse(ObjectProvider<AdminUi> adminUi) {
+        return Plugin.before(RegistryHook.START, RegistryHook.preparing(
+                () -> SpringAdminHost.seedNamespacesOnFirstUse(adminUi.getObject())), Ordered.LAST + 2);
+    }
+
+    @Bean
+    AdminChatConnectionSource adminChatConnectionSource(AdminUi adminUi) {
+        return adminUi.profileAdminUi().adminChatConnectionSource();
+    }
+
+    @Bean
+    AdminChatHost adminChatHost(AdminUi adminUi) {
+        return adminUi.profileAdminUi().adminChatHost();
+    }
+
+    @Bean
+    public static WorkflowAccessDialog workflowAccessDialog() {
+        return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
     }
 }

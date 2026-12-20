@@ -105,7 +105,9 @@ class LlmGatewayBuilderTest {
 
     @Test
     void embeddingWithoutAModelSaysSo() {
-        LlmGatewayBundle llm = new LlmGatewayBuilder().build();
+        LlmGatewayBundle llm = new LlmGatewayBuilder()
+                .chatModel(StandardLlmModelProvider.OPENAI, (endpoint, request, handler, cancellation, listener) -> { })
+                .build();
 
         assertThatThrownBy(llm::embeddingGateway).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("embedding model");
@@ -113,7 +115,9 @@ class LlmGatewayBuilderTest {
 
     @Test
     void speechWithoutAModelSaysSo() {
-        LlmGatewayBundle llm = new LlmGatewayBuilder().build();
+        LlmGatewayBundle llm = new LlmGatewayBuilder()
+                .chatModel(StandardLlmModelProvider.OPENAI, (endpoint, request, handler, cancellation, listener) -> { })
+                .build();
 
         assertThatThrownBy(llm::speechGateway).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("speech model");
@@ -122,7 +126,7 @@ class LlmGatewayBuilderTest {
     @Test
     void aSpeechModelGivenToTheBuilderSpeaksForATextToSpeechConfig() {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
-                .speech((endpoint, request) -> new LlmSpeechResult(request.model().getBytes(), "audio/mpeg"))
+                .speechModel(StandardLlmModelProvider.OPENAI, (endpoint, request) -> new LlmSpeechResult(request.model().getBytes(), "audio/mpeg"))
                 .config(LlmConfig.of("voice", StandardLlmModelProvider.OPENAI, "gpt-4o-mini-tts")
                         .withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key"))
                 .build();
@@ -136,13 +140,13 @@ class LlmGatewayBuilderTest {
         LlmTranscriptionModel assemblyAi = (endpoint, request) -> LlmTranscriptionResult.of(request.model());
         LlmModelBundle assemblyAiBundle = new LlmModelBundle() {
             @Override
-            public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+            public Map<LlmModelProviderId, LlmChatModel> chatModels() {
                 return Map.of();
             }
 
             @Override
-            public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModelByProvider() {
-                return Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi);
+            public Map<LlmModelProviderId, LlmTranscriptionModel> transcriptionModels() {
+                return Map.of(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()), assemblyAi);
             }
         };
         LlmGatewayBundle llm = new LlmGatewayBuilder()
@@ -160,18 +164,18 @@ class LlmGatewayBuilderTest {
         LlmSpeechModel assemblyAi = (endpoint, request) -> new LlmSpeechResult("assemblyai".getBytes(), "audio/mpeg");
         LlmModelBundle assemblyAiBundle = new LlmModelBundle() {
             @Override
-            public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+            public Map<LlmModelProviderId, LlmChatModel> chatModels() {
                 return Map.of();
             }
 
             @Override
-            public Map<LlmModelProviderId, LlmSpeechModel> speechModelByProvider() {
-                return Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi);
+            public Map<LlmModelProviderId, LlmSpeechModel> speechModels() {
+                return Map.of(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()), assemblyAi);
             }
         };
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .modelBundle(assemblyAiBundle)
-                .speech((endpoint, request) -> new LlmSpeechResult("openai".getBytes(), "audio/mpeg"))
+                .speechModel(StandardLlmModelProvider.OPENAI, (endpoint, request) -> new LlmSpeechResult("openai".getBytes(), "audio/mpeg"))
                 .config(LlmConfig.of("assemblyai", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-tts-1-1")
                         .withType(LlmConfigType.TEXT_TO_SPEECH).withApiKey("key"))
                 .config(LlmConfig.of("voice", StandardLlmModelProvider.OPENAI, "gpt-4o-mini-tts")
@@ -217,7 +221,7 @@ class LlmGatewayBuilderTest {
         LlmGatewayBundle llm = new LlmGatewayBuilder()
                 .modelBundle(modelBundle("standard", closed), new LlmModelBundle() {
                     @Override
-                    public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+                    public Map<LlmModelProviderId, LlmChatModel> chatModels() {
                         return Map.of();
                     }
 
@@ -325,8 +329,8 @@ class LlmGatewayBuilderTest {
     private LlmModelBundle modelBundle(String name, List<String> closed) {
         return new LlmModelBundle() {
             @Override
-            public Map<LlmModelProviderId, LlmChatModel> chatModel() {
-                return Map.of(StandardLlmModelProvider.OPENAI.providerId(), echo);
+            public Map<LlmModelProviderId, LlmChatModel> chatModels() {
+                return Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), echo);
             }
 
             @Override

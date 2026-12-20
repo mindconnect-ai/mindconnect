@@ -15,11 +15,11 @@ A port is an interface. This is the one for sessions (excerpt from `SessionRepos
 
 ```java
 public interface SessionRepository {
-    Session create(Session session);
-    Optional<Session> find(SessionId id);
+    Session insert(Session session);
+    Optional<Session> findById(SessionId id);
     Optional<Session> update(SessionId id, UnaryOperator<Session> change);
     List<Session> findAll();
-    boolean delete(SessionId id);
+    boolean deleteById(SessionId id);
     // …
 }
 ```
@@ -45,7 +45,8 @@ public final class PgSessionRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(SessionRepository.class,
-                () -> new PgSessionRepository(sql.get(), registry.get(ScopeSupplier.class)).initSchema());
+                () -> new PgSessionRepository(sql.get(), registry.get(ScopeSupplier.class),
+                        AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))).initSchema());
         // …
     }
 }
@@ -82,7 +83,9 @@ A plugin reads it with `get(PersistenceSetting.class, "sessions")` on the `Setti
 5. the default, `file`
 
 So the class path brings the candidates and the setting picks one. A store that no plugin provides
-stays in memory. Everything else just asks the registry: `registry.get(SessionRepository.class)`.
+stays in memory. Everything else in the runtime just asks the registry: `registry.get(SessionRepository.class)`.
+That is the store as it is, below the access checks: a host reaches sessions through
+`sessionManagement()`, the `SessionService` and the `TurnService` ([Permissions](../permissions.md#where-the-runtime-asks)).
 
 ## Data sources
 
@@ -98,8 +101,9 @@ public interface DataSourceService {
 ```
 
 `HikariDataSourcePlugin` provides it. It creates one HikariCP pool per name on first use, configured
-by the `DataSourceSetting` of that name (`url`, `username`, `password`, `poolSize`). In Spring, the
-default is the application's own pool.
+by the `DataSourceSetting` of that name (`url`, `username`, `password`, `poolSize`). In Spring the
+default is the same: a pool of the runtime's own from `mindconnect.datasource.*` (the bean
+`mindconnectDataSource`), not the application's `DataSource`.
 
 ## One adapter, many namespaces
 
@@ -107,7 +111,7 @@ An adapter is built once and asks the current scope for the namespace on every c
 `PgSessionRepository`):
 
 ```java
-public Optional<Session> find(SessionId id) {
+public Optional<Session> findById(SessionId id) {
     return sessions.findById(scope.namespace().value(), id.value());
 }
 ```
@@ -115,6 +119,21 @@ public Optional<Session> find(SessionId id) {
 A file adapter picks the namespace's directory, and a memory adapter keeps a separate store per
 namespace. The scope is bound per request and per queued task. Nothing above the repositories names
 a namespace. More in [Many users and namespaces](../many-users.md).
+
+## How an enum is spelled
+
+The stores write their records with the runtime's `ObjectMapper`, and an enum in a stored document is
+its constant name: a managed agent is `"status": "ACTIVE"`, a task `"status": "QUEUED"`. An enum is its
+wire name instead only when it says so with `@JsonByWireName` (`mc-common`) and has a public
+`wireName()` and a public static `fromWire(String)`: `IndexKind` (`"pgvector"`), `EntityType`
+(`"calendar-event"`), `RegistryItemType` (`"llm-config"`) and `ExtensionRuntime` (`"jar"`). The two
+methods alone change nothing, so adding `fromWire` to an enum never changes what is stored. A change of
+spelling needs a [migration](./migrations.md); `StoredEnumSpellingTest` holds every enum of a stored
+document to its spelling.
+
+One enum is spelled two ways: the type of a user memory entry is `"type": "USER"` in the JSON of
+`mc_user_memory`, and `type: user` in the front matter of the Markdown file the file store writes.
+Each store reads its own spelling.
 
 ## Next
 

@@ -14,9 +14,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * The stored sessions, messages, steering, managed agents and workflows in Postgres: the {@code doc} of the rows
- * of {@code mc_session}, {@code mc_session_message}, {@code mc_session_steering}, {@code mc_managed_agent} and
- * {@code mc_workflow} in the namespace of the current call (the workflow table's partition); and the tasks of
+ * The stored sessions, messages, steering, managed agents, skills and workflows in Postgres: the {@code doc} of the
+ * rows of {@code mc_session}, {@code mc_session_message}, {@code mc_session_steering}, {@code mc_managed_agent},
+ * {@code mc_skill} and {@code mc_workflow} in the namespace of the current call (the workflow table's partition);
+ * every row of {@code mc_user_tool}, the tools users keep, which belong to the whole installation; and the tasks of
  * the installation, every row of {@code mc_task}, as an object of its {@code id}, {@code type}, {@code payload}
  * and {@code state}, of which the payload and the state are written back. A table that is not there holds nothing.
  */
@@ -33,7 +34,10 @@ public final class PgStoredDocuments implements StoredDocuments {
     /** A row's key beside its namespace, and its document. */
     private record Row(List<Object> keyValues, String doc) { }
 
-    /** Where documents of a kind lie: the table, its namespace column and the columns that key a row in it. */
+    /**
+     * Where documents of a kind lie: the table, its namespace column ({@code null} for a table of the whole
+     * installation) and the columns that key a row in it.
+     */
     private record Table(String name, String namespaceColumn, List<String> keyColumns) { }
 
     @Override
@@ -45,7 +49,7 @@ public final class PgStoredDocuments implements StoredDocuments {
     }
 
     private boolean exists(String table) {
-        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, "public." + table));
+        return Boolean.TRUE.equals(sql.scalar("SELECT to_regclass(?) IS NOT NULL", Boolean.class, table));
     }
 
     private static Table table(Kind kind) {
@@ -55,14 +59,20 @@ public final class PgStoredDocuments implements StoredDocuments {
             case MANAGED_AGENT -> new Table("mc_managed_agent", "namespace", List.of("id"));
             case WORKFLOW -> new Table("mc_workflow", "partition_key", List.of("id"));
             case STEERING -> new Table("mc_session_steering", "namespace", List.of("session_id"));
+            case SKILL -> new Table("mc_skill", "namespace", List.of("id"));
+            case USER_TOOL -> new Table("mc_user_tool", null, List.of("id"));
             case TASK -> throw new IllegalArgumentException("Tasks are no namespace's");
         };
     }
 
     private int rewrite(Table table, Set<String> keys, Change change) {
-        String namespace = scope.namespace().value();
-        List<Object> params = new ArrayList<>();
-        params.add(namespace);
+        List<Object> scoped = new ArrayList<>();
+        String inScope = "";
+        if (table.namespaceColumn() != null) {
+            scoped.add(scope.namespace().value());
+            inScope = table.namespaceColumn() + " = ? AND ";
+        }
+        List<Object> params = new ArrayList<>(scoped);
         List<String> named = new ArrayList<>();
         for (String key : keys) {
             named.add("doc::text LIKE ?");
@@ -70,7 +80,7 @@ public final class PgStoredDocuments implements StoredDocuments {
         }
         String keyColumns = String.join(", ", table.keyColumns());
         List<Row> rows = sql.query("SELECT " + keyColumns + ", doc::text AS doc FROM " + table.name() + " WHERE "
-                        + table.namespaceColumn() + " = ? AND (" + String.join(" OR ", named) + ") ORDER BY " + keyColumns,
+                        + inScope + "(" + String.join(" OR ", named) + ") ORDER BY " + keyColumns,
                 row -> {
                     List<Object> keyValues = new ArrayList<>();
                     for (String column : table.keyColumns()) {
@@ -78,16 +88,16 @@ public final class PgStoredDocuments implements StoredDocuments {
                     }
                     return new Row(keyValues, row.string("doc"));
                 }, params.toArray());
-        String keyMatch = table.keyColumns().stream().map(column -> " AND " + column + " = ?")
-                .collect(Collectors.joining());
+        String keyMatch = table.keyColumns().stream().map(column -> column + " = ?")
+                .collect(Collectors.joining(" AND "));
         int written = 0;
         for (Row row : rows) {
             ObjectNode document = object(row.doc());
             if (change.apply(document)) {
-                List<Object> update = new ArrayList<>(List.of(Jsonb.of(document.toString()), namespace));
+                List<Object> update = new ArrayList<>(List.of(Jsonb.of(document.toString())));
+                update.addAll(scoped);
                 update.addAll(row.keyValues());
-                sql.update("UPDATE " + table.name() + " SET doc = ? WHERE " + table.namespaceColumn() + " = ?" + keyMatch,
-                        update.toArray());
+                sql.update("UPDATE " + table.name() + " SET doc = ? WHERE " + inScope + keyMatch, update.toArray());
                 written++;
             }
         }

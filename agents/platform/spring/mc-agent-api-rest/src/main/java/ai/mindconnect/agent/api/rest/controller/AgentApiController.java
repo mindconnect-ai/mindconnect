@@ -3,11 +3,16 @@ package ai.mindconnect.agent.api.rest.controller;
 import java.util.List;
 
 import ai.mindconnect.agent.AgentId;
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,22 +33,22 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/agents")
 public class AgentApiController {
 
-    private static final String REFUSALS = " Refused with 400 (INVALID) for a field the agent does not have, a value "
-            + "of the wrong type or one no agent could run with, 403 (FORBIDDEN) when the caller may not manage the "
-            + "agent, 404 (NOT_FOUND) for an agent the caller cannot see, 409 for a name another agent has "
-            + "(NAME_TAKEN) or a `version` that is no longer the stored one (STALE_VERSION, with expectedVersion and "
+    private static final String REFUSALS = " Refused with 400 (invalid) for a field the agent does not have, a value "
+            + "of the wrong type or one no agent could run with, 403 (forbidden) when the caller may not manage the "
+            + "agent, 404 (not_found) for an agent the caller cannot see, 409 for a name another agent has "
+            + "(name_taken) or a `version` that is no longer the stored one (stale_version, with expectedVersion and "
             + "storedVersion); the body is {error, code}.";
 
     private final AgentApiService agentApiService;
 
-    public AgentApiController(AgentApiService agentApiService) {
-        this.agentApiService = agentApiService;
+    public AgentApiController(ManagementRuntime runtime, @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
+        this.agentApiService = new AgentApiService(runtime, WireJson.of(json));
     }
 
     @Operation(summary = "List agents")
     @GetMapping
-    public List<ManagedAgent> getAgents() {
-        return agentApiService.getAgents();
+    public ApiList<ManagedAgent> getAgents() {
+        return ApiList.of(agentApiService.getAgents());
     }
 
     @Operation(summary = "Get an agent")
@@ -55,7 +60,7 @@ public class AgentApiController {
     @Operation(summary = "Create an agent",
             description = "The agent in the shape GET returns, laid over a new one: only `definition.name` is "
                     + "needed. `definition.modelSettings.model` is the installation's default model and refused "
-                    + "(400) where there is none, `definition.maxRounds` is 20, `status` ACTIVE, a list or map "
+                    + "(400) where there is none, `definition.maxRounds` is 20, `status` active, a list or map "
                     + "left out is empty. `id`, `createdAt`, `updatedAt` and `version` are the store's and "
                     + "ignored." + REFUSALS)
     @PostMapping

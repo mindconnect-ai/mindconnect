@@ -95,7 +95,7 @@ public final class TaskScheduler implements AutoCloseable {
     public synchronized void start() {
         if (running) return;
         running = true;
-        ticker = Thread.ofPlatform().name("task-scheduler").daemon(true).start(this::loop);
+        ticker = Thread.ofPlatform().name("task-scheduler").daemon(true).inheritInheritableThreadLocals(false).start(this::loop);
     }
 
     @Override

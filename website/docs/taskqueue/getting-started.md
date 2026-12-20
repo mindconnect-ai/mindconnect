@@ -11,7 +11,7 @@ sidebar_position: 2
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-task-queue</artifactId>
-  <version>@mc.version@</version>
+  <version>0.9.0</version>
 </dependency>
 ```
 

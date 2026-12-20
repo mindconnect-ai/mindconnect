@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.session.taskqueue;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -14,7 +14,6 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -43,7 +42,6 @@ import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.SkillResolver;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.guard.InputGuardPlugin;
 import ai.mindconnect.agent.plugin.guard.OutputGuardPlugin;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
@@ -111,10 +109,9 @@ class TaskQueueWithPluginsTest {
         private final java.util.Set<String> cutOff = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            requests.add(request);
-            requestIds.add(requestId);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            requests.add(request.prompt());
+            requestIds.add(request.turnId());
             // Past the script's end it is the title that is asked for, after a turn the test did not follow.
             TurnMessage next = script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop();
             return new LlmAnswer(List.of(next), Usage.of(100, 10), cutOff.contains(next.text()));
@@ -150,7 +147,7 @@ class TaskQueueWithPluginsTest {
 
     @BeforeEach
     void assemble_the_runtime() {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "namespace-fixed";
@@ -161,10 +158,10 @@ class TaskQueueWithPluginsTest {
                 into.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
             }
         });
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
-        registry.install(new Plugin() {
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "model-scripted";
@@ -176,16 +173,16 @@ class TaskQueueWithPluginsTest {
             }
         });
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
+        registry.add(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         registry.contribute(SessionSkillResolver.class, SessionSkillResolver.of(SkillResolver.of(
                 SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("bash"), tool("read_pdf")))));
-        registry.install(new SkillPlugin());
-        registry.install(new ToolSearchPlugin());
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new SkillPlugin());
+        registry.add(new ToolSearchPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.around(SessionHook.MODEL_CALL, (call, next) -> watched("model_call " + call.purpose(),
                 () -> next.apply(call)));
         registry.around(SessionHook.TOOL_CALL, (invocation, next) -> watched("tool_call " + invocation.call().toolName(),
@@ -200,14 +197,13 @@ class TaskQueueWithPluginsTest {
                     }
                     return next.apply(invocation);
                 }));
-        registry.install(new InputGuardPlugin());
-        registry.install(new OutputGuardPlugin());
-        registry.install(new ResponseReviewPlugin());
-        registry.install(new SessionTitleGeneratorPlugin());
+        registry.add(new InputGuardPlugin());
+        registry.add(new OutputGuardPlugin());
+        registry.add(new ResponseReviewPlugin());
+        registry.add(new SessionTitleGeneratorPlugin());
         registry.contribute(PermissionRuleSource.class, any -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
-        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         session = sessions.createSession(SessionSpec.of(UserId.of("ada"), LEAD));

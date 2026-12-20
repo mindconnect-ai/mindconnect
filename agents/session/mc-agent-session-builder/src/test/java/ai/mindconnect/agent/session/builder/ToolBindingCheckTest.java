@@ -23,7 +23,7 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.schema.Schema;
 
@@ -126,7 +126,7 @@ class ToolBindingCheckTest {
     private static ToolRegistry registry(Optional<String> unavailableBecause) {
         return new ToolRegistry() {
             @Override
-            public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+            public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
 

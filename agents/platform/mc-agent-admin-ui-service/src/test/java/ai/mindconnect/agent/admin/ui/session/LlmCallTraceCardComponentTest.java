@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,7 +51,7 @@ class LlmCallTraceCardComponentTest {
                 List.of(), new LlmCallEvent.ResponseSummary(null, List.of(new ToolCall("c1", "query", Map.of()))),
                 null, null);
         var answer = new ManagedMessage("m1", 2, Instant.parse("2026-11-01T00:00:01Z"),
-                TurnMessage.toolResult("c1", "query", result, false), OptionalLong.empty(), OptionalInt.empty());
+                TurnMessage.toolResult("c1", "query", result, false), OptionalLong.empty());
         return JSON.writeValueAsString(new LlmCallTraceCardComponent(trace, Map.of("c1", answer), JSON).render());
     }
 }

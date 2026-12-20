@@ -61,10 +61,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>
         </dependency>
+        <!-- Found on the class path by the runtime where the application has it, as the bundle starter brings it. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-loop-pebble</artifactId>
-            <optional>true</optional>
+            <scope>test</scope>
         </dependency>
         <!-- The installation's plugins, in their order, with the users' homes and the stores. -->
         <dependency>
@@ -133,10 +134,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-assemblyai</artifactId>
         </dependency>
+        <!-- Found on the class path by the runtime where the application has it, as the bundle starter brings it. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-plugin-jtokkit</artifactId>
-            <optional>true</optional>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -154,6 +156,12 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Spring Boot makes its ObjectMapper only beside spring-web: the application's mapper, for HostObjectMapperTest. -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-web</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

@@ -48,7 +48,8 @@ class InstalledPluginsTest {
                         "mindconnect.sessions.delete-directory=true")
                 // Each store in Postgres opens its table when made: nothing here may open a connection.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, UnreachableDataSource::new)))
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override
                     public String name() {
@@ -60,8 +61,8 @@ class InstalledPluginsTest {
                         registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { });
                     }
                 })
-                .run(context -> assertThat(InstalledPlugins.of(context.getBean(PluginRegistry.class))
-                        .replace(dataDirectory.toString(), "<data>"))
+                .run(context -> assertThat(InstalledPlugins.keptAs(persistence, InstalledPlugins.of(
+                        context.getBean(PluginRegistry.class)).replace(dataDirectory.toString(), "<data>")))
                         .isEqualTo(expected(persistence)));
     }
 

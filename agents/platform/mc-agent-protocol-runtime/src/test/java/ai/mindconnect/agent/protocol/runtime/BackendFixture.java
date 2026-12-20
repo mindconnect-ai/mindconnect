@@ -6,24 +6,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.plugin.ManagementPlugin;
 import ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.out.AgentRepository;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.memory.InMemorySessionMessageRepository;
@@ -60,12 +57,11 @@ final class BackendFixture implements AutoCloseable {
                 .registry(pluginRegistry)
                 .modelGateway(new ModelGateway() {
                     @Override
-                    public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                         BooleanSupplier cancelRequested) {
+                    public LlmAnswer ask(ModelRequest request) {
                         Optional<Supplier<TurnMessage>> own;
                         synchronized (script) {
                             own = scripts.entrySet().stream()
-                                    .filter(entry -> request.instructions().contains(entry.getKey()))
+                                    .filter(entry -> request.prompt().instructions().contains(entry.getKey()))
                                     .findFirst().map(entry -> entry.getValue().pop());
                             if (own.isEmpty()) {
                                 return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));

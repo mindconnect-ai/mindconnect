@@ -16,6 +16,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.namespace.domain.Email;
@@ -63,7 +64,7 @@ public final class GrantsDemo {
         namespaceService.invite(ACME, CAROL, namespaceService.actor(BEN).email(), NamespaceRole.USER);
 
         ManagementRuntime carol = runtime.in(Scope.of(ACME, CAROL));
-        carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helpdesk", "gpt-6-luna")
+        ManagedAgent helpdesk = carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("helpdesk", "gpt-6-luna")
                 .withDescription("Answers support questions.").withInstructions("Answer in one short sentence.")));
         carol.agentManagement().create(ManagedAgent.of(AgentDefinition.of("writer", "gpt-6-luna")
                 .withDescription("Writes.").withInstructions("Write one short sentence.")));
@@ -75,15 +76,15 @@ public final class GrantsDemo {
 
         ManagementRuntime sam = runtime.in(Scope.of(ACME, SAM));
         System.out.println("sam lists " + names(sam));
-        try (ManagedSessionHandle session = sam.openSession("helpdesk")) {
+        try (ManagedSessionHandle session = sam.openSession(helpdesk.id())) {
             System.out.println("sam asks helpdesk: " + session.ask("How do I reset my password?"));
         }
 
         ManagementRuntime ben = runtime.in(Scope.of(ACME, BEN));
         System.out.println("ben lists " + names(ben));
         try {
-            ben.openSession("helpdesk").close();
-        } catch (IllegalArgumentException refused) {
+            ben.openSession(helpdesk.id()).close();
+        } catch (NotFoundException refused) {
             System.out.println("ben may not run helpdesk: " + refused.getMessage());
         }
     }

@@ -61,25 +61,25 @@ final class AccessCheckedUserToolService implements UserToolService {
     }
 
     @Override
-    public Optional<UserTool> update(UserId userId, UserToolId id, UserToolChange change) {
+    public UserTool update(UserId userId, UserToolId id, UserToolChange change) {
         require(userId);
         return userToolService.update(userId, id, change);
     }
 
     @Override
-    public Optional<UserTool> updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members) {
+    public UserTool updateMembers(UserId userId, UserToolId id, Map<String, UserTool.Member> members) {
         require(userId);
         return userToolService.updateMembers(userId, id, members);
     }
 
     @Override
-    public boolean delete(UserId userId, UserToolId id) {
+    public void delete(UserId userId, UserToolId id) {
         require(userId);
-        return userToolService.delete(userId, id);
+        userToolService.delete(userId, id);
     }
 
     @Override
-    public Optional<UserTool> setEnabled(UserId userId, UserToolId id, boolean enabled) {
+    public UserTool setEnabled(UserId userId, UserToolId id, boolean enabled) {
         require(userId);
         return userToolService.setEnabled(userId, id, enabled);
     }

@@ -17,25 +17,80 @@ pick another store is on [Choosing where data is stored](./index.md).
 ## The data directory
 
 Below the data directory there is one folder per namespace — a default installation's data lives
-under `data/local/`, a namespace `acme` under `data/acme/`. The main parts of a namespace's folder:
+under `data/local/`, a namespace `acme` under `data/acme/` — and beside them what the whole
+installation shares. The whole tree, as the file stores write it:
 
 ```
-<data dir>/<namespace>/managed-agents/<agent id>.json     stored agents
-<data dir>/<namespace>/system/skills/                     stored skills
-<data dir>/<namespace>/system/llm-configs/, llm-prices/   LLM configs (credentials encrypted) and prices
-<data dir>/<namespace>/system/migrations/<id>.json        the migration log
-<data dir>/<namespace>/sessions/<session id>/             a session, its messages, its todo list
-<data dir>/<namespace>/conversations/<session id>/traces/ the LLM call traces, per turn
-<data dir>/<namespace>/memory/                            what agents remember about a user
-<data dir>/<namespace>/workflows/                         workflow definitions and suspended runs
-<data dir>/<namespace>/files/                             uploads (file-store.persistence=file)
-<data dir>/<namespace>/embeddings/                        the embedding index on files
+<data dir>/
+  system/                                  per installation: shared by every namespace
+    namespaces/<namespace>.json            the namespaces themselves
+    users/<user>.json                      users
+    preferences/<user>/<scope>.json        a user's preferences
+    api-tokens/<token id>.json             API tokens
+    user-tools/<id>.json                   a user's own tool bindings
+    notifications/<id>.json                a user's notifications
+    connections/<id>.json                  the accounts users attached
+    oauth-providers/<id>.json              OAuth app registrations
+    extension-brands/<brand>/<id>.json     which extensions a brand switched on or off
+  task-queue/                              the turns' task queue (task-queue.persistence=file), below
+  code-exec/                               scratch directories of code_execute
+  tools/                                   tools.base-dir in the server profile (see below)
+
+  <namespace>/                             per namespace
+    managed-agents/<agent id>.json         stored agents
+    system/skills/                         stored skills
+    system/llm-configs/, llm-prices/       LLM configs (credentials encrypted) and prices
+    system/mcp-servers/<id>.json           registered MCP servers
+    system/mcp-schema-cache/<id>.json      the tool lists read from MCP servers
+    system/registries/<id>.json            the configured registries
+    system/extensions/<id>.json            which extensions the namespace switched on or off
+    system/tool-settings.json              the tool settings, one document
+    system/installed-seeds.json            which initial data the namespace had
+    system/migrations/<id>.json            the migration log
+    sessions/<session id>/                 a session: runtime-session.json, steering.json,
+                                           messages/, todos.json
+    conversations/<session id>/traces/     the LLM call traces, per turn
+    memory/<user>/                         what agents remember about a user
+    workflows/, workflows/instances/       workflow definitions and suspended runs
+    files/<file id>/                       uploads (file-store.persistence=file), each with meta.json
+    vector-stores/templates/, instances/,  the vector stores' registry
+      members/, indexes/
+    embeddings/                            the embedding index on files
+    embeddings-chat-uploads/               the index of the files attached to chats
+    home/<user>/sessions/<session id>/     a user's home and each session's own directory,
+                                           with its uploads/
+    tools/                                 where a tool call without a working directory works
 ```
 
-Users, API tokens and the namespaces themselves are installation-wide and live under
-`<data dir>/system/` (in Spring the `mc-agent-starter-file` starter keeps those). The LLM-config
-store is wrapped in an `EncryptingLlmConfigRepository` when an encryption key is set. The
-installation's task queue, where it is on files, is under `<data dir>/task-queue/` (below).
+Every folder a store opens (`system/` and each namespace) holds a `.mc-partition.lock`, held while
+the process runs. `system` is one of the [reserved names](#the-data-directory), so no namespace can take that folder.
+
+What a setting moves elsewhere:
+
+- `mindconnect.data.base-dir` — the whole tree.
+- `mindconnect.users.home` — the users' homes, a path with `{user}`; unset, they are
+  `<data dir>/<namespace>/home/<user>`.
+- `mindconnect.tools.working-dir-root` — the tree sessions may work in; unset, each user's home. It
+  moves no stored data.
+- `mindconnect.tools.base-dir` — where a tool works when a session has no working directory, and
+  where uploads into a vector store are spooled (`vector-store-uploads/<store>` below it). The
+  default is the account's home; the `server` profile sets `<data dir>/tools`.
+- `mindconnect.tools.namespace-confined` — on, a call without a working directory works in
+  `<data dir>/<namespace>/tools` instead of `tools.base-dir`.
+- `mindconnect.persistence.<store>.kind` — one store in Postgres or in memory; its folder is then
+  not written ([Choosing where data is stored](./index.md)).
+
+All of them are on [Environment variables](../environment-variables.md#runtime-configuration-spring-properties).
+
+In Spring the `mc-agent-starter-file` starter keeps the installation-wide stores under
+`<data dir>/system/`. The LLM-config store is wrapped in an `EncryptingLlmConfigRepository` when
+an encryption key is set.
+
+Because those folders lie beside the namespaces', no namespace may be created with their names:
+`system`, `task-queue`, `code-exec` (the sandbox of `code_execute`), `tools` (where the `server`
+profile's tools work outside a chat), `home` (where installations put their users' homes), and the
+URL prefixes `ns`, `api`, `admin` and `v1` (`NamespaceService.RESERVED`). A namespace stored under
+one of them before it was reserved still loads.
 
 Every store asks the current scope on every call which namespace to work in, and resolves that
 namespace's folder; nothing above the stores names a namespace. See
@@ -49,9 +104,9 @@ through, which is right only for **one process per data directory**.
 
 The sessions and their messages are not all a restart has to find: what a call asks and what it is
 answered are messages of the session, but the turn that waits for the answer, or is queued behind
-another, lives in the task queue, and the queue keeps its tasks in memory unless a plugin brings
-another one. `FileTaskQueuePlugin` (module `mc-agent-session-taskqueue-file`) is that plugin for
-files: beside the sessions on files, it provides a queue over `mc-task-queue-file`'s stores under the
+another, lives in the task queue, and the queue keeps its tasks in memory unless `task-queue.persistence` is
+set; `file` or `postgres` make waiting turns outlive the process. `FileTaskQueuePlugin` (module
+`mc-agent-session-taskqueue-file`) is the plugin for `file`: beside the sessions on files, it provides a queue over `mc-task-queue-file`'s stores under the
 same data directory. `RestartDemo` in `agents/demo/mc-agent-session-demo` builds its runtime that way:
 
 ```java
@@ -70,6 +125,7 @@ private static SessionRuntime runtimeOver(Path dataDirectory) {
         .dataDirectory(dataDirectory)
         // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
         .plugin(new FileTaskQueuePlugin())
+        .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
         .build();
 }
 ```
@@ -81,7 +137,7 @@ private static SessionRuntime runtimeOver(Path dataDirectory) {
 <data dir>/task-queue/shared-state/.lock
 ```
 
-`ManagementRuntimeBuilder` installs this plugin where `persistence.kind` is `file`; a Spring
+`ManagementRuntimeBuilder` installs this plugin and uses it where `task-queue.persistence=file`; a Spring
 application where `mindconnect.task-queue.persistence=file`
 ([areas with a switch of their own](./index.md#areas-with-a-switch-of-their-own)).
 

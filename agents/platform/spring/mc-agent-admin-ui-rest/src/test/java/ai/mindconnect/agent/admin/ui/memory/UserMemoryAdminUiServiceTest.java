@@ -208,7 +208,7 @@ class UserMemoryAdminUiServiceTest {
             registry.provide(UserMemoryService.class, () -> memory);
         }
         registry.set(ai.mindconnect.namespace.access.plugin.AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, !authEnabled);
-        registry.install(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
+        registry.add(new ai.mindconnect.namespace.access.plugin.AccessPlugin());
         registry.start();
         LocalManagementRuntime runtime = RegistryRuntime.over(registry);
         return (LocalManagementRuntime) Proxy.newProxyInstance(getClass().getClassLoader(),

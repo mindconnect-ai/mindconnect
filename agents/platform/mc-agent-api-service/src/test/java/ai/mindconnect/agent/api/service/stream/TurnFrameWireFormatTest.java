@@ -14,10 +14,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.jackson.IdJsonModule;
+import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
@@ -47,12 +49,14 @@ class TurnFrameWireFormatTest {
     private static final TurnId TURN = TurnId.of("t1");
     private static final TurnId SUB_TURN = TurnId.of("t2");
 
-    private static final TurnMessage APPROVAL = TurnMessage.interruption("c5", "bash", Interruption.TOOL_APPROVAL,
+    private static final TurnMessage APPROVAL = TurnMessage.interruption(ToolCall.of("c5", "bash", Map.of("command", "rm x")), Interruption.TOOL_APPROVAL,
             Map.of(Interruption.ARGUMENTS, Map.of("command", "rm x"))).inTurn(SUB_TURN);
-    private static final TurnMessage QUESTION = TurnMessage.interruption("c7", "ask_user", Interruption.USER_INPUT,
+    private static final TurnMessage QUESTION = TurnMessage.interruption(ToolCall.of("c7", "ask_user", Map.of("question", "Why?")), Interruption.USER_INPUT,
             Map.of(Interruption.QUESTION, "Why?")).inTurn(TURN);
 
-    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create();
+    /** As the REST API's streams write a frame: without the fields its type does not use. */
+    private final ObjectMapper mapper = new JsonMapperFactory(List.of(new IdJsonModule())).create()
+            .setDefaultPropertyInclusion(JsonInclude.Include.NON_NULL);
 
     @Test
     void every_runtime_event_becomes_the_frame_the_golden_file_holds() throws IOException {
@@ -113,8 +117,9 @@ class TurnFrameWireFormatTest {
                 sub(new TurnStreamEvent.TurnUsage(3, 4, 0, 0)),
                 sub(new SessionStreamEvent.Done(TurnStatus.COMPLETED, "Found it.", Optional.empty(), Optional.empty())),
                 sub(new SessionStreamEvent.Failed(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "broken"))),
-                own(new SessionStreamEvent.SubAgentDone("explorer", "ignored")),
-                sub(new SessionStreamEvent.SubAgentDone("explorer", "Main.java holds it.")),
+                own(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "ignored", null)),
+                sub(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "Main.java holds it.", null)),
+                sub(new SessionStreamEvent.SubAgentDone("critic", TurnStatus.FAILED, null, "The model is unreachable.")),
                 Told.of(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(),
                         Map.of("reviewer", "critic"))),
                 own(new SessionStreamEvent.Steered("m1", "Skip vendor C.")),

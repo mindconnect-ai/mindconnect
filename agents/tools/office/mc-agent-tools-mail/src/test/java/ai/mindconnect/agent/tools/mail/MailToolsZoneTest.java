@@ -1,9 +1,10 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.ToolCall;
-import java.util.Optional;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
@@ -15,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -38,7 +40,7 @@ class MailToolsZoneTest {
     }
 
     private static String call(MailToolProvider provider, String tool, UserId user, Map<String, Object> args) {
-        return answer(provider.create(tool, null, Optional.of(ToolCallScope.detached(user))).orElseThrow(), args);
+        return answer(provider.create(new ToolRequest(ToolBinding.of(tool), Optional.of(ToolCallScope.detached(user)))).orElseThrow(), args);
     }
 
     @Test

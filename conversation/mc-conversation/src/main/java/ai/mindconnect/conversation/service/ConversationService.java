@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.common.PageRequest;
 import ai.mindconnect.conversation.domain.ContentPart;
 import ai.mindconnect.conversation.domain.Conversation;
@@ -39,7 +40,7 @@ public final class ConversationService implements ConversationManager {
     @Override
     public Conversation open(String topic, String channel, Map<String, Object> metadata) {
         if (channel != null && channelNamed(channel).isEmpty()) {
-            throw new IllegalArgumentException("There is no channel " + channel);
+            throw NotFoundException.of("Channel", channel);
         }
         return conversationRepository.save(new Conversation(ConversationId.random(), topic, channel, ConversationStatus.OPEN,
                 List.of(), metadata, clock.instant(), clock.instant()));
@@ -117,7 +118,7 @@ public final class ConversationService implements ConversationManager {
 
     private Conversation existing(ConversationId conversation) {
         return conversationRepository.findById(conversation)
-                .orElseThrow(() -> new IllegalArgumentException("There is no conversation " + conversation));
+                .orElseThrow(() -> NotFoundException.of("Conversation", conversation));
     }
 
     private Optional<ConversationChannel> channelNamed(String name) {

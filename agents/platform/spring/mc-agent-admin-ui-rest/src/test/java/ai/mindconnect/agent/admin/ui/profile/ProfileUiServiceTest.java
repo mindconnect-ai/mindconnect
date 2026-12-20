@@ -11,7 +11,7 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.namespace.NamespaceOffer;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.credentials.port.in.ConnectionService;

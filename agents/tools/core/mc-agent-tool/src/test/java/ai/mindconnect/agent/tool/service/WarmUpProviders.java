@@ -1,12 +1,14 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
@@ -36,6 +38,8 @@ public final class WarmUpProviders {
     /** Sessions {@link Fast} was asked to release, in order. */
     static final java.util.List<ai.mindconnect.agent.SessionId> fastReleases =
             new java.util.concurrent.CopyOnWriteArrayList<>();
+    /** The scope {@link Fast} was bound in; empty where its thread had none. */
+    static volatile Optional<Scope> fastBindScope = Optional.empty();
     /** How often {@link Fast} was closed. */
     static final AtomicInteger fastCloses = new AtomicInteger();
 
@@ -47,10 +51,11 @@ public final class WarmUpProviders {
         flakyBinds.set(0);
         fastReleases.clear();
         fastCloses.set(0);
+        fastBindScope = Optional.empty();
     }
 
     /** Ready, but not at once — like an MCP server that has to be spawned. */
-    public static final class Slow implements MultiToolProvider {
+    public static final class Slow implements ToolProvider {
         private volatile boolean bound;
 
         @Override public Set<String> toolNames() { return bound ? Set.of("slow_tool") : Set.of(); }
@@ -72,13 +77,13 @@ public final class WarmUpProviders {
         @Override public boolean isAvailable() { return bound; }
 
         @Override
-        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
 
     /** Ready the moment it is asked — like every in-process provider. */
-    public static final class Fast implements MultiToolProvider, AutoCloseable {
+    public static final class Fast implements ToolProvider, AutoCloseable {
         private volatile boolean bound;
 
         @Override public Set<String> toolNames() { return bound ? Set.of("fast_tool") : Set.of(); }
@@ -89,20 +94,27 @@ public final class WarmUpProviders {
             fastReleases.add(sessionId);
         }
 
-        @Override public void bind(ToolEnvironment env) { bound = true; }
+        @Override
+        public void bind(ToolEnvironment env) {
+            // Like a provider that lists a namespace's store while it binds: the scope of the binding thread.
+            fastBindScope = env.find(ScopeSupplier.class).filter(ThreadBoundScopeSupplier.class::isInstance)
+                    .map(ThreadBoundScopeSupplier.class::cast).filter(ThreadBoundScopeSupplier::isBound)
+                    .map(ScopeSupplier::get);
+            bound = true;
+        }
 
         @Override public boolean isAvailable() { return bound; }
 
         @Override public void close() { fastCloses.incrementAndGet(); }
 
         @Override
-        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
 
     /** Cannot say whether it is ready — a broken health check. */
-    public static final class Throwing implements MultiToolProvider {
+    public static final class Throwing implements ToolProvider {
         @Override public Set<String> toolNames() { return Set.of("throwing_tool"); }
 
         @Override public String group() { return "warmup-throwing"; }
@@ -116,13 +128,13 @@ public final class WarmUpProviders {
         }
 
         @Override
-        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
 
     /** Fails a few times first — like a container runtime that starts late. */
-    public static final class Flaky implements MultiToolProvider {
+    public static final class Flaky implements ToolProvider {
         private volatile boolean bound;
 
         @Override public Set<String> toolNames() { return bound ? Set.of("flaky_tool") : Set.of(); }
@@ -140,7 +152,7 @@ public final class WarmUpProviders {
         @Override public boolean isAvailable() { return bound; }
 
         @Override
-        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }

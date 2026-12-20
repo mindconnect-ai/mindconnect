@@ -95,9 +95,9 @@ public final class LocalTaskQueue implements TaskQueue, AutoCloseable {
             // at construction time, so there is no onTerminal to fire.)
             store.finish(record);
         });
-        this.dispatcher = Thread.ofPlatform().name("task-queue-dispatcher").daemon(true)
+        this.dispatcher = Thread.ofPlatform().name("task-queue-dispatcher").daemon(true).inheritInheritableThreadLocals(false)
                 .start(this::dispatchLoop);
-        this.maintenance = Thread.ofPlatform().name("task-queue-maintenance").daemon(true)
+        this.maintenance = Thread.ofPlatform().name("task-queue-maintenance").daemon(true).inheritInheritableThreadLocals(false)
                 .start(this::maintenanceLoop);
     }
 

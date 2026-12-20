@@ -18,8 +18,13 @@ import org.springframework.web.multipart.MultipartFile;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
+import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.file.FileApiService;
+import ai.mindconnect.agent.api.service.file.FileView;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.StoredFile;
+import ai.mindconnect.filestore.port.out.FileStore;
 
 /**
  * Files API, OpenAI-style: upload once, reference the returned id from chats
@@ -49,32 +54,32 @@ public class FileApiController {
 
     private final FileApiService fileApiService;
 
-    public FileApiController(FileApiService fileApiService) {
-        this.fileApiService = fileApiService;
+    public FileApiController(ManagementRuntime runtime) {
+        this.fileApiService = new FileApiService(runtime.get(FileStore.class), runtime);
     }
 
     @Operation(summary = "Upload a file",
             description = "Stores the file as the caller's and returns its metadata; the id is "
-                    + "the handle for chat attach (POST /api/sessions/{id}/files) and vector-store "
+                    + "the handle for chat attach (POST /api/sessions/{id}/attachments) and vector-store "
                     + "ingestion (POST /api/vector-stores/stores/{name}/ingest).")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public StoredFile upload(@RequestParam("file") MultipartFile file)
+    public FileView upload(@RequestParam("file") MultipartFile file)
             throws IOException {
         try (var content = file.getInputStream()) {
-            return fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content);
+            return FileView.of(fileApiService.upload(file.getOriginalFilename(), file.getContentType(), content));
         }
     }
 
     @Operation(summary = "List the caller's files")
     @GetMapping
-    public List<StoredFile> getFiles() {
-        return fileApiService.getFiles();
+    public ApiList<FileView> getFiles() {
+        return ApiList.of(fileApiService.getFiles().stream().map(FileView::of).toList());
     }
 
     @Operation(summary = "Get file metadata")
     @GetMapping("/{id}")
-    public ResponseEntity<StoredFile> findFile(@PathVariable String id) {
-        return ResponseEntity.of(fileApiService.findFile(id));
+    public FileView getFile(@PathVariable String id) {
+        return fileApiService.findFile(id).map(FileView::of).orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Download the file content")
@@ -84,7 +89,7 @@ public class FileApiController {
         return fileApiService.content(id)
                 .map(found -> StoredFileResponse.ok(found.file().name(), found.file().contentType(), false)
                         .body(new InputStreamResource(found.content())))
-                .orElseGet(() -> ResponseEntity.notFound().build());
+                .orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Delete a file",
@@ -92,7 +97,12 @@ public class FileApiController {
                     + "upload. Chunks already ingested into vector stores stay.")
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable String id) throws IOException {
-        return fileApiService.delete(id)
-                ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build();
+        if (!fileApiService.delete(id)) throw notFound(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /** Someone else's file answers as one that does not exist. */
+    private static NotFoundException notFound(String id) {
+        return new NotFoundException("There is no file " + id);
     }
 }

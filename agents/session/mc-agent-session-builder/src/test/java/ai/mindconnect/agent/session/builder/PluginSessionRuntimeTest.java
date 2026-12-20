@@ -12,6 +12,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import org.junit.jupiter.api.Test;
 
 /** The runtime as a container: it hands out the services its registry provides, and closes. */
@@ -40,24 +41,15 @@ class PluginSessionRuntimeTest {
     void closing_stops_the_workers_and_then_closes_the_registry() {
         List<String> closed = new ArrayList<>();
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.install(new Plugin() {
-            @Override
-            public String name() {
-                return "closing";
-            }
+        registry.add(Plugin.of("closing", installedIn -> installedIn.after(RegistryHook.CLOSE, (closing, none) -> {
+            closed.add("registry");
+            return none;
+        })));
+        PluginSessionRuntime runtime = new PluginSessionRuntime(registry, () -> closed.add("workers"));
+        runtime.start();
 
-            @Override
-            public void install(PluginRegistry installedIn) {
-            }
-
-            @Override
-            public void close() {
-                closed.add("registry");
-            }
-        });
-        registry.start();
-
-        new PluginSessionRuntime(registry, () -> closed.add("workers")).close();
+        runtime.close();
+        runtime.close();
 
         assertThat(closed).containsExactly("workers", "registry");
     }

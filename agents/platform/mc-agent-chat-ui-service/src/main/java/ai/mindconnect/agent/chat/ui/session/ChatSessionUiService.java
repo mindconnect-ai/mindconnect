@@ -10,6 +10,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatSectionRenameComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -47,6 +48,11 @@ public class ChatSessionUiService {
         this.lifecycle = lifecycle;
         this.agentCopyEditor = agentCopyEditor;
         this.sessionManagement = sessionManagement;
+    }
+
+    /** The chats this service opens, as a host that lists them in its own navigation reads them. */
+    public ChatHistorySource chatHistory() {
+        return new ManagedChatHistorySource(sessionManagement, lifecycle, shellPage);
     }
 
     @UiGet

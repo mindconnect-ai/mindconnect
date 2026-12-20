@@ -89,7 +89,7 @@ public final class ConnectionChipComponent {
         if (connectHref == null || user == null || toolNames == null) return Optional.empty();
         var providerSetsTheToolsNeed = new LinkedHashSet<Set<String>>();
         toolNames.forEach(name -> {
-            Set<String> providers = toolRegistry.connectionProvidersOf(name);
+            Set<String> providers = toolRegistry.connectionProviders(name);
             if (!providers.isEmpty()) providerSetsTheToolsNeed.add(new TreeSet<>(providers));
         });
         if (providerSetsTheToolsNeed.isEmpty()) return Optional.empty();
@@ -119,7 +119,7 @@ public final class ConnectionChipComponent {
         var providersByGroup = new LinkedHashMap<String, Set<String>>();
         toolNamesByGroup.forEach((group, names) -> {
             var providers = new TreeSet<String>();
-            names.forEach(name -> providers.addAll(toolRegistry.connectionProvidersOf(name)));
+            names.forEach(name -> providers.addAll(toolRegistry.connectionProviders(name)));
             if (!providers.isEmpty()) providersByGroup.put(group, providers);
         });
         if (providersByGroup.isEmpty()) return Map.of();

@@ -36,7 +36,7 @@ public final class MapToolEnvironment implements ToolEnvironment {
     public static Builder builder() { return new Builder(); }
 
     @Override
-    public <T> Optional<T> get(Class<T> type) {
+    public <T> Optional<T> find(Class<T> type) {
         Object value = services.get(type);
         if (value == null) {
             value = services.values().stream().filter(type::isInstance).findFirst().orElse(null);
@@ -48,16 +48,16 @@ public final class MapToolEnvironment implements ToolEnvironment {
     }
 
     @Override
-    public Optional<String> getString(String key) {
+    public Optional<String> findString(String key) {
         String value = strings.get(key);
         return value != null ? Optional.of(value) : moreStrings.apply(key).filter(text -> !text.isBlank());
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    public <T> T setting(Setting<T> setting) {
+    public <T> T getSetting(Setting<T> setting) {
         if (settings == null) {
-            return ToolEnvironment.super.setting(setting);
+            return ToolEnvironment.super.getSetting(setting);
         }
         Object value = settings.apply(setting);
         return value == null || value instanceof String text && text.isBlank()
@@ -101,7 +101,7 @@ public final class MapToolEnvironment implements ToolEnvironment {
         }
 
         /**
-         * Where {@link ToolEnvironment#setting} reads, asked on every call; without one a setting is
+         * Where {@link ToolEnvironment#getSetting} reads, asked on every call; without one a setting is
          * read from the string under its key. A {@code null} or blank answer means the setting's default.
          */
         public Builder settings(Function<Setting<?>, Object> source) {

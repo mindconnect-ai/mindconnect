@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.service.session;
 
 import java.util.List;
-import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.ApiError;
@@ -26,8 +25,20 @@ public class RunningTurnApiService {
         this.runtime = runtime;
     }
 
-    public boolean steer(SessionId sessionId, String message) {
-        return runtime.turnService().steer(existing(sessionId), message).isPresent();
+    /**
+     * Says {@code message} into the session's running turn: its text alone, because steering a session takes
+     * text (a running turn's own handle takes parts, the session's does not).
+     *
+     * @throws IllegalArgumentException for a message without text, or one with parts
+     */
+    public boolean steer(SessionId sessionId, SubmitTurnRequest message) {
+        if (message.parts() != null && !message.parts().isEmpty()) {
+            throw new IllegalArgumentException("Steering takes the message's text, no parts");
+        }
+        if (message.message() == null || message.message().isBlank()) {
+            throw new IllegalArgumentException("Steering needs a message");
+        }
+        return runtime.turnService().steer(existing(sessionId), message.message()).isPresent();
     }
 
     public List<WaitingMessage> getWaitingMessages(SessionId sessionId) {
@@ -42,8 +53,8 @@ public class RunningTurnApiService {
         return runtime.turnService().getOpenInterruptions(existing(sessionId));
     }
 
-    public AnswerDelivery answerInterruption(SessionId sessionId, String interruptionId, Map<String, Object> answer) {
-        InterruptionAnswer given = InterruptionAnswer.of(interruptionId, answer);
+    public AnswerDelivery answerInterruption(SessionId sessionId, String interruptionId, AnswerInterruptionRequest answer) {
+        InterruptionAnswer given = answer.toAnswer(interruptionId);
         return refuseAnswerOfWrongKind(runtime.turnService().submitResume(existing(sessionId), List.of(given)), given);
     }
 

@@ -69,6 +69,7 @@ gateway, its proxy and the MCP SDK.
 
 ## What it pulls in
 
-Two dependencies, both type pom with their versions from `mc-bom`: `mc-agent-bundle` (loop, sessions,
+Three dependencies with their versions from `mc-bom`: the bundles `mc-agent-bundle` (loop, sessions,
 model, built-in tools) and `mc-agent-mcp-bundle` (the MCP tools, the MCP gateway, the tool registry and
-the user's tools on files); plus `slf4j-simple` at run time.
+the user's tools on files), both type pom, and `mc-llm-management` (`LlmConfig`, `LlmConfigPlugin`);
+plus `slf4j-simple` at run time.

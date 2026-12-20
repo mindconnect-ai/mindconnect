@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
 import ai.mindconnect.agent.protocol.item.ConversationItem;
@@ -37,20 +38,32 @@ class ResponsesMapperTest {
     }
 
     @Test
+    void aTurnStoppedAtItsRoundCapSaysSo_notAsAToolCallLimitOpenAiCountsDifferently() {
+        Response response = new Response("resp_1", "c1", "s1", "default-chat", ResponseStatus.INCOMPLETE,
+                IncompleteReason.MAX_ROUNDS, null, null, List.of(), null, null, Map.of(), Instant.EPOCH, Instant.EPOCH);
+
+        assertThat(JSON.valueToTree(mapper.toDto(response, "default-chat")).path("incomplete_details").toString())
+                .isEqualTo("{\"reason\":\"max_rounds\"}");
+    }
+
+    @Test
     void aQuestionIsAnOutputItemInTheWordsOfTheInterruptionsResource() {
         var item = mapper.toOutputItem(new ConversationItemRecord("item_2", 2, new ConversationItem.InterruptionRequest(
                 "call_2", "user_input", "ask_user", Map.of("question", "Which stage?"))));
 
         assertThat(JSON.valueToTree(item).toString()).isEqualTo("{\"id\":\"call_2\","
-                + "\"kind\":\"user_input\",\"toolName\":\"ask_user\",\"details\":{\"question\":\"Which stage?\"},"
+                + "\"kind\":\"user_input\",\"name\":\"ask_user\",\"details\":{\"question\":\"Which stage?\"},"
                 + "\"type\":\"interruption_request\"}");
     }
 
     @Test
     void anAnswerIsAnInputItemWithADecisionOrAReplyInWords() throws Exception {
         assertThat(mapper.toItems(JSON.readTree("""
-                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": true}]""")))
+                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": "session"}]""")))
                 .containsExactly(new ConversationItem.InterruptionResponse("call_1", true, true, null, null));
+        assertThatThrownBy(() -> mapper.toItems(JSON.readTree("""
+                [{"type": "interruption_response", "id": "call_1", "approved": true, "remember": true}]""")))
+                .as("as on /api: the session is named").isInstanceOf(IllegalArgumentException.class);
         assertThat(mapper.toItems(JSON.readTree("""
                 [{"type": "interruption_response", "id": "call_2", "text": "On staging"}]""")))
                 .containsExactly(ConversationItem.InterruptionResponse.reply("call_2", "On staging"));

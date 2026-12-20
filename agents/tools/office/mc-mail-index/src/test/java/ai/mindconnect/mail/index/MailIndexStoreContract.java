@@ -28,7 +28,7 @@ abstract class MailIndexStoreContract {
         List<MailMessage> list = new java.util.ArrayList<>();
         for (int i = heads; i >= 1; i--) {
             list.add(new MailMessage(String.valueOf(i), at, "Mail " + i, "Anna <anna@example.com>",
-                    List.of("me@example.com"), Instant.parse("2026-09-23T12:00:00Z").minusSeconds(60L * (heads - i)),
+                    List.of("me@example.com"), List.of(), Instant.parse("2026-09-23T12:00:00Z").minusSeconds(60L * (heads - i)),
                     i % 2 == 0, false, List.of(), "preview " + i, true));
         }
         return new FolderWindow(at, list, 2_500, Instant.parse("2026-09-23T12:00:00Z"), 1_000);

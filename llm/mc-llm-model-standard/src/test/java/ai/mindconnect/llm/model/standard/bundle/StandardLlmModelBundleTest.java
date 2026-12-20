@@ -28,14 +28,14 @@ class StandardLlmModelBundleTest {
 
     @Test
     void everyProviderHasAChatModel() {
-        assertThat(standard.chatModel()).containsOnlyKeys(everyStandardProvider());
+        assertThat(standard.chatModels()).containsOnlyKeys(everyStandardProvider());
     }
 
     @Test
     void openAiSpeaksTheResponsesApiAndAProviderWithoutItsOwnProtocolTheCompatibleOne() {
-        assertThat(standard.chatModel().get(StandardLlmModelProviderId.OPENAI.id())).isInstanceOf(OpenAiResponsesChatModel.class);
-        assertThat(standard.chatModel().get(StandardLlmModelProviderId.ANTHROPIC.id())).isInstanceOf(ClaudeChatModel.class);
-        assertThat(standard.chatModel().get(StandardLlmModelProviderId.LM_STUDIO.id())).isInstanceOf(OpenAiCompatibleChatModel.class);
+        assertThat(standard.chatModels().get(StandardLlmModelProviderId.OPENAI.id())).isInstanceOf(OpenAiResponsesChatModel.class);
+        assertThat(standard.chatModels().get(StandardLlmModelProviderId.ANTHROPIC.id())).isInstanceOf(ClaudeChatModel.class);
+        assertThat(standard.chatModels().get(StandardLlmModelProviderId.LM_STUDIO.id())).isInstanceOf(OpenAiCompatibleChatModel.class);
     }
 
     @Test
@@ -91,7 +91,7 @@ class StandardLlmModelBundleTest {
     @Test
     void createNeedsNothingFromTheCaller() {
         try (StandardLlmModelBundle created = StandardLlmModelBundle.create()) {
-            assertThat(created.chatModel()).containsOnlyKeys(everyStandardProvider());
+            assertThat(created.chatModels()).containsOnlyKeys(everyStandardProvider());
         }
     }
 

@@ -21,7 +21,7 @@ An agent can call the agents its sub-agents name (`subAgents()` of its
 definition, set with `withSubAgents(…)`), and no others: naming them is what gives it `run_agent`, `run_agents` and
 `list_agents` in the first place, and an agent without one has none of them —
 unless its session brings agents of its own, as a project does (below).
-Agents marked `callableByAgents: false` — the runtime's own helpers, like the
+Agents marked `callable: false` in their metadata (formerly `callableByAgents`, still read) — the runtime's own helpers, like the
 title generator — are never callable, whatever an agent's sub-agents say.
 
 The sub-agents are one list on `AgentDefinition`: `withSubAgents(names)` sets the
@@ -33,8 +33,9 @@ list `callableAgents`, which the REST API still reads.
 The sub-agent runs in its **own session** — own prompt, tools and model — does
 its work, and returns the result. Sub-agents can call sub-agents recursively,
 up to a depth of **5** (`mindconnect.agent.sub-agents.max-depth`); a call
-beyond it fails with an error the calling agent reads. Each sub-agent call
-times out after 2 hours.
+beyond it fails with an error the calling agent reads. A sub-agent call has
+no time limit: the calling turn waits until the sub-agent's turn has ended,
+or until it is cancelled.
 
 ## Sub-agents in code and from a file
 
@@ -96,10 +97,10 @@ lead's turn if one has not ended, otherwise as a new turn of the lead, as a
 `send_to_parent` message is; a turn that failed or was cancelled is reported
 the same way, as an error. A task of the queue waits for the turn and
 delivers the answer, so the delivery survives a restart where the task queue
-does (`FileTaskQueuePlugin`). `send_to_agent` to the session meanwhile is
+does (`FileTaskQueuePlugin` with `task-queue.persistence=file`). `send_to_agent` to the session meanwhile is
 steered into the running turn. An approval the background sub-agent needs is
 asked on its own turn, which waits for it; the lead's turn does not show it,
-but the lead's session does: its `SessionListener` is told `waiting(turn)` with the turn to answer
+but the lead's session does: its `SessionListener` is told `onWaiting(turn)` with the turn to answer
 ([Listening](./streaming.md#listening)),
 `TurnService.getOpenInterruptions(leadSession)` lists it, and
 `TurnService.submitResume(leadSession, answers)` answers it, with any other answers given at once. `TurnService.awaitIdle(leadSession, timeout)`
@@ -108,11 +109,11 @@ with, or returns `NEEDS_APPROVAL` once it asks and nothing in the tree works any
 rejected after the approval time limit (`agent.approval.time-limit`, 10
 minutes by default), and the sub-agent goes on with that result.
 Its start and end are told to the lead's listeners as a waiting sub-agent's
-are: `sub_agent_started` when its turn begins and `sub_agent_done` with its
-answer when the turn comes to an outcome, both from the sub-agent's session
-and turn, with the lead turn that called it as `parentTurnId`. A turn that
-failed or was cancelled ends with its own `error` or `cancelled` instead,
-also as with a waiting sub-agent. A listener of the lead's session and the
+are: `sub_agent_started` when its turn begins and `sub_agent_done` when the
+turn ends, however it ends — with its status (`COMPLETED`, `INCOMPLETE`,
+`CANCELLED`, `FAILED`; in lower case over REST), its answer and, for one that
+failed, the error — both from the sub-agent's session
+and turn, with the lead turn that called it as `parentTurnId`. A listener of the lead's session and the
 session's stream over SSE hear them; a turn that
 outlives a restart where the task queue survives one tells its end in the
 next process (its start was told in the one before).

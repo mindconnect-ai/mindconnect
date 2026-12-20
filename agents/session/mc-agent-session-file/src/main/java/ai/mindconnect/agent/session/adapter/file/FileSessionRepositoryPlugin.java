@@ -37,9 +37,9 @@ public final class FileSessionRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(SessionRepository.class, () -> new FileSessionRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(SessionRepository.class, () -> new FileSessionRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class), AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))));
-        registry.provide(SessionMessageRepository.class, () -> new FileSessionMessageRepository(registry.setting(InstallationSetting.DATA_DIRECTORY),
+        registry.provide(SessionMessageRepository.class, () -> new FileSessionMessageRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY),
                 registry.get(ObjectMapper.class), registry.get(ScopeSupplier.class), Clock.systemUTC()));
     }
 }

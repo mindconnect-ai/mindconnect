@@ -29,6 +29,6 @@ public final class FileMcpStorePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provide(McpStoreFactory.class,
-                () -> new FileMcpStoreFactory(registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(JsonMapperFactory.class)));
+                () -> new FileMcpStoreFactory(registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(JsonMapperFactory.class)));
     }
 }

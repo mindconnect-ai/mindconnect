@@ -1,9 +1,16 @@
 name: release
 
 # Manual, deliberate releases only — never on every merge. You pick the moment;
-# this cuts the -SNAPSHOT to a real version, publishes every module to
-# MAVEN CENTRAL (Central Publisher Portal), tags it, then opens the next
-# -SNAPSHOT on main.
+# this cuts the -SNAPSHOT to a real version, publishes every library module
+# to MAVEN CENTRAL (Central Publisher Portal), tags it, opens the next
+# -SNAPSHOT on main and creates the GitHub release, which carries the
+# runnable jars of the admin UI and the CLI (with a .sha256 each):
+#
+#   .../releases/download/v<version>/mc-agent-admin-ui-app-<version>-exec.jar
+#   .../releases/download/v<version>/mc-agent-cli-<version>-exec.jar
+#
+# Applications and demos are not published to Central (skipPublishing in
+# their POMs); the admin UI's plain jar is, its -exec.jar is not attached.
 #
 # Required secrets (org-level on mindconnect-ai, shared with mc-semantic-ui):
 #   CENTRAL_TOKEN_USERNAME / CENTRAL_TOKEN_PASSWORD — a user token from
@@ -170,6 +177,29 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: mvn -B -ntp -DskipTests -Prelease deploy
 
+      # The runnable jars of this very build, still under the release version:
+      # nothing rebuilds them later, and the next version only rewrites the
+      # POMs. Collected before anything is committed, tagged or pushed, so a
+      # missing jar stops the run while main and the tags are untouched; the
+      # upload above waits unpublished in the Portal (autoPublish=false) and
+      # is dropped there, as after a rejected push.
+      - name: Collect the runnable jars for the GitHub release
+        env:
+          RELEASE: ${{ steps.v.outputs.release }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          for m in mc-agent-admin-ui-app mc-agent-cli; do
+            jar="agents/platform/spring/$m/target/$m-$RELEASE-exec.jar"
+            if [ ! -f "$jar" ]; then
+              echo "::error::$jar is missing after the build. v$RELEASE is NOT tagged or released; drop its deployment in the Central Portal (https://central.sonatype.com/publishing/deployments) before releasing again."
+              exit 1
+            fi
+            cp "$jar" release-assets/
+            (cd release-assets && sha256sum "$m-$RELEASE-exec.jar" > "$m-$RELEASE-exec.jar.sha256")
+          done
+          ls -lh release-assets
+
       # An explicit `git add` of changelog.d/ on top of -a, which already stages
       # deleted tracked files: the fragments the freeze consumed must leave
       # in this very commit, or the next release publishes them again.
@@ -207,11 +237,14 @@ jobs:
       # The changelog entry is the release note. Two sources would drift, and
       # the hand-written one is the one aimed at a reader deciding whether to
       # upgrade; --generate-notes is appended under it for the commit detail.
+      # The runnable jars are given to the create itself, as in snapshot.yml,
+      # so the release is not written in one step and its assets in another.
       - name: Create GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           gh release create "v${{ steps.v.outputs.release }}"
+          release-assets/*
           --title "v${{ steps.v.outputs.release }}"
           --notes-file /tmp/release-notes.md
           --generate-notes

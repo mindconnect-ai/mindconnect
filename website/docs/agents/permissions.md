@@ -34,8 +34,10 @@ This is not the same as [approvals](./approvals.md), which decide which tool an 
 boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
 ```
 
-- **`AccessPrincipal`** — who asks: a user, or nobody. A principal without a user is **the system** — a
-  job, a migration, the command line in `Scope.local()` — and acts for the whole namespace. It holds
+- **`AccessPrincipal`** — who asks: a user, the system, or nobody. **The system** — a job, a migration,
+  the command line in `Scope.local()` — is what its scope says it is, `Scope.system(namespace)`, and acts
+  for the whole namespace; a principal without a user that is not the system is nobody, as an anonymous
+  request, and is let do nothing. It holds
   the namespace the call works in and the groups the user is in there. The runtime makes it from the
   call's `Scope` with the `PrincipalResolver`, which asks every `GroupProvider`.
 - **`AccessAction`** — five fixed verbs: `READ` (see it), `USE` (chat with an agent, have a tool
@@ -76,7 +78,7 @@ namespace** button and for the offer of a namespace of one's own
 
 | Who | Sessions | Agents, tools, skills, LLM configs, workflows, remote MCP servers, the namespace | Knowledge bases | MCP servers that run on the host (`PROCESS`, `DOCKER`) |
 |---|---|---|---|---|
-| The system (no user) | everything | everything | everything | everything |
+| The system | everything | everything | everything | everything |
 | The owner | everything with their own sessions | — | — | — |
 | A user of the namespace | nothing of another user's | `READ`, `USE` | `READ`, `USE`, `WRITE` | `READ`, `USE` |
 | A manager (`namespace-manager`) | as a user | everything | everything | `READ`, `USE` |
@@ -238,9 +240,10 @@ like an invitation. The agent, skill and LLM config forms have an **Access** fie
 namespace* or *Selected groups and people*; tools, MCP servers, vector stores, workflows and the LLM configs
 of the application's configuration have an **Access** button that opens the same in a dialog — an MCP
 server's grants go by its display name, which its tools are checked against, a workflow's by its id. The
-REST API has the same under `/api/access`: `GET /groups`, `PUT` and `DELETE /groups/{group}`, and `GET`,
+REST API has the same under `/api/access`: `GET /groups`, `GET`, `PUT` and `DELETE /groups/{group}`, and `GET`,
 `PUT` and `DELETE /grants/{kind}/{name}` with `kind` one of `agents`, `tools`, `mcp-servers`,
-`vector-stores`, `skills`, `llm-configs`, `workflows` — for the managers alone, 403 for anybody else. Its
+`vector-stores`, `skills`, `llm-configs`, `workflows`, and `GET /members` and `PUT /members/{email}` for the
+namespace's members and their role — for the managers alone, 403 for anybody else. Its
 errors answer with the API's JSON error body, as the rest of the REST API does. The REST API and the
 Admin UI both go through `AccessApiService` (`mc-agent-api-service`).
 
@@ -252,30 +255,33 @@ on what, and what changed; the plugin's audit log writes it at `INFO`.
 With the access plugin the registry hands out only checked services: the `AgentManagement` and
 `SessionManagement` of a `ManagementRuntime`, the agent a session resolves, the `SkillRepository`, the
 `VectorStoreService`, the `LlmConfigRepository` and `LlmPriceRepository` (and the LLM services over them)
-and the `WorkflowDataRepository` ask the policy for each object, for the user of the scope at hand —
+the `WorkflowDataRepository` and the `WorkflowInstanceRepository` (a workflow's runs) ask the policy for each object, for the user of the scope at hand —
 whoever obtains them, the SDK, the REST API, the Admin UI or a tool. Each write of a definition is
 checked and told to the audit in one step: created, changed, renamed, deleted. A test of the builder
 fails when a store that should be checked is handed out unchecked. The LLM configs and workflows a host
-hands its doors — the Spring beans `llmConfigService` and `workflowDataRepository` — answer, besides, only
-what the caller may `READ` (`ReadCheckedLlmConfigService`, `ReadCheckedWorkflowRepository`); the runtime
+hands its doors — made with `ReadCheckedLlmConfigService.of(registry)` and
+`ReadCheckedWorkflowRepository.of(registry)`, no longer Spring beans — answer, besides, only
+what the caller may `READ`; the runtime
 reads the registry's own, so a running session's model, a workflow tool and an ingestion are not filtered.
 What the principal may not `READ` does not exist for it: missing from every list, a find empty, a call
-that needs it "not found".
+that needs it "not found". The `SessionRepository` itself is the store below the management and is handed out as it is; a host
+reaches sessions through `runtime.sessionManagement()`.
 
 | Where | Asks | What a refusal looks like |
 |---|---|---|
 | The `SessionManagement`, `openExistingSession` and the handles of a `ManagementRuntime` | `READ` to see a session, `WRITE` to ask, steer, cancel, resume, fork, rename, attach, switch the agent, open a session under it, `DELETE` to delete | not found; `AccessDeniedException` |
+| The `LlmCallTraceRepository` a host gets with `runtime.get(...)`, the Admin UI's traces | `READ` on the session to see its model calls — a call by its id or turn is left out where it may not —, `DELETE` on it to delete them; writing a call passes | not found; `AccessDeniedException` |
 | The `AgentManagement` of a `ManagementRuntime` | `READ` to see an agent — to change or delete it too —, `MANAGE` to create, change, copy, delete it, a rename under both names | not found; `AccessDeniedException` |
 | Opening a session on an agent, switching a session to one, a sub-agent's session | `USE` on the agent, for the session's user — and on the stored agent the session or its definition names by id, whose memory, stores and tools it reaches; `USE` on its model unless the definition is a stored agent's on that agent's own model | a stored agent one may not `READ`: not found; `AccessDeniedException` |
-| The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NoSuchElementException` on a write); `AccessDeniedException` |
+| The skills, LLM configs and workflows as the REST API and the Admin UI see them | `READ` to list, find or resolve one — to change or delete it too —, `MANAGE` to save or delete it, a rename under both names | not there: not listed, not found (`NotFoundException` on a write); `AccessDeniedException` |
 | Testing an LLM config, running or resuming a stored workflow | `USE` on it | `AccessDeniedException` |
-| A stored workflow's runs, as the REST API and the Admin UI see them | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume. In the Admin UI a run is there only under its own workflow's address. Deleting a workflow deletes the runs that name it | not there: not listed, 404; `AccessDeniedException` |
+| A stored workflow's runs, the `WorkflowInstanceRepository` and the `WorkflowRunner` a host gets with `runtime.get(...)` — the REST API's and the Admin UI's too | seeing one: `READ` on its workflow, and the run being the caller's own or the caller overseeing the namespace (`READ` on every user's sessions); deleting one it sees: its own, or `MANAGE` on the workflow; starting a run and resuming one it sees: `USE` on the workflow. A run started for nobody the overseers and the workflow's managers see and delete; a run kept before runs named their stored workflow, known only by the workflow's name, only the overseers see, delete and resume. In the Admin UI a run is there only under its own workflow's address. Deleting a workflow deletes the runs that name it; the system's work sees them all | not there: not listed, 404; `AccessDeniedException` |
 | A workflow step that defines its agent inline | what opening a session asks: `USE` on the agent's name and on its model; nothing is stored, so no `MANAGE` | the step fails with `AccessDeniedException` |
 | The tools offered to the model (`SessionHook.TOOL_OFFER`), each call (`SessionHook.TOOL_CALL`) | `USE` on the tool, by its name and group; a tool of an MCP server also `USE` on the server, `workflow_<id>` also `USE` on the workflow | the tool is not offered; a call is answered in the tool's place |
 | The chat's model picker | `USE` on each LLM config | the config is not listed |
 | The MCP servers as the Admin UI lists and opens them | `READ` on the server, with how it runs; the gateway resolving the servers for a running agent asks nothing here — each tool is asked for `USE` | not listed, not opened |
-| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NoSuchElementException`), a delete does nothing; `AccessDeniedException` |
-| The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store; `MANAGE` on the namespace to purge it | not found (`NoSuchElementException`); `AccessDeniedException` |
+| Registering, changing, probing, deleting an MCP server | `MANAGE` on the server, with how it runs, a rename under both names; `READ` on a stored one to change, refresh — which asks the server again right away — or delete it | a stored server one may not `READ`: not found (`NotFoundException`), a delete does nothing; `AccessDeniedException` |
+| The `VectorStoreService` | `READ` to list or find a store, `USE` to search it, `WRITE` to add or remove entries, `MANAGE` to create or delete a store; `MANAGE` on the namespace to purge it | not found (`NotFoundException`); `AccessDeniedException` |
 | The skills of a session | `USE` on the skill, for the session's user; the stored skills are read as the system | the skill is not there |
 
 The tools, the stores and the skills are asked for the session's user, in the namespace the session
@@ -296,8 +302,8 @@ templates: an upload needs `WRITE` on the store and no right on the workflow, wh
 system. Its tool steps still run for the chat's user.
 
 What the runtime does for the whole namespace runs as the system: `ScopeSupplier.runAsSystem(…)` and
-`callAsSystem(…)` run a body in the current scope without its user, `runIn(Scope.of(namespace), …)` in a
-namespace of your choice — deleting a chat's store with its chat, for one. Code beside a checked service
+`callAsSystem(…)` run a body as the system of the current scope's namespace, `runIn(Scope.system(namespace), …)` in a
+namespace of your choice (`Scope.of(namespace)` is nobody, and is let do nothing) — deleting a chat's store with its chat, for one. Code beside a checked service
 that must see beyond the caller runs the same way.
 
 Deleting a namespace is its creator's alone, checked once by the `NamespaceService`; the purges that
@@ -398,7 +404,7 @@ What the runtime does for the whole namespace runs as the system and sees every 
 call set it off: the migrations and the seeding of a namespace's first use, the children of a deleted
 session, a caller's sub-agent sessions, the usage of a session with those under it, the turns under a
 session that is stopped. Code of your own that must see beyond the user runs with the `ScopeSupplier`'s
-`runAsSystem` or `callAsSystem`, binds `Scope.of(namespace)` around it with `runIn`, or lists through
+`runAsSystem` or `callAsSystem`, binds `Scope.system(namespace)` around it with `runIn`, or lists through
 `SystemSessionRepository.of(…)`.
 
 ## Replacing the policy
@@ -419,7 +425,7 @@ try (LocalManagementRuntime runtime = runtime(Plugin.of("locked", registry ->
 Every decision of the default policy is told to each contributed `AccessAuditListener`, after it
 is made; a listener that fails changes no decision. `AccessDecision.reachesForeignResource()` says
 whether a user was let at what belongs to another user — with the refusals, what an audit trail
-keeps. A change to a namespace's groups or grants comes to `changed(AccessChange)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
+keeps. A change to a namespace's groups or grants comes to `onChanged(AccessChange)`; a decision to `onDecided(AccessDecision)`. The plugin's own listener logs a change, deletion or `MANAGE` of another user's resource at
 `INFO`, and every refusal and every look at another user's resource at `DEBUG` (category
 `ai.mindconnect.namespace.access.service.AccessAuditLog`). A listener of your own:
 
@@ -444,7 +450,7 @@ not found answers 404, its `AccessDeniedException` 403 — a store granted to so
 caller's list, and its detail and entries are 404. So do the skills, LLM configs and workflows: one the
 caller may not read is not listed, and reading, changing, deleting, testing or running it answers 404, as
 does a workflow run the caller may not see and changing an MCP server the caller may not read; a
-`NoSuchElementException` that reaches the REST API is a 404 (`ApiErrorAdvice`). In the Admin UI every
+`NotFoundException` that reaches the REST API is a 404 `not_found` (`ApiErrorAdvice`). In the Admin UI every
 write of a definition asks the policy for `MANAGE` through the same checked services — the app wraps
 nothing a second time; changing or deleting an agent the caller may not read answers 404 there and in the
 REST API alike; only the routes (`NamespaceAccessInterceptor`) still ask the role.

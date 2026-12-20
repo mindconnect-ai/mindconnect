@@ -56,7 +56,7 @@ class SkillEditingAccessTest {
         Path annas = Files.createDirectories(data.resolve("skills").resolve("anna"));
         Files.writeString(annas.resolve("notes.md"), "---\ndescription: Use when taking notes\n---\nWrite them down.");
         runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer("ok"))
-                .dataDirectory(data).skillFiles(data.resolve("skills").resolve("{user}"))
+                .dataDirectory(data).skillDirectory(data.resolve("skills").resolve("{user}"))
                 .without(SessionTitleGeneratorPlugin.class)
                 .plugin(Plugin.of("secret-is-annas", registry -> registry.contribute(AccessRule.class,
                         (who, action, what) -> what instanceof AccessResource.Skill skill

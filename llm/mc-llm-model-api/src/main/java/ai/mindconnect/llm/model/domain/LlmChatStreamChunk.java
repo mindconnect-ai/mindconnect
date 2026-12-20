@@ -8,6 +8,9 @@ package ai.mindconnect.llm.model.domain;
  * Tool-call arguments arrive in fragments — multiple {@link ToolCallDelta}s
  * with the same {@code index} accumulate name and arguments incrementally,
  * matching the OpenAI streaming wire format.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface LlmChatStreamChunk
         permits LlmChatStreamChunk.TextDelta, LlmChatStreamChunk.ToolCallDelta,

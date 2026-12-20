@@ -55,6 +55,7 @@ There are 15 chairs and desks together in stock.
 |-------|---------------|
 | [`ApprovalAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ApprovalAgentLoopDemo.java) | `PermissionRule.ask`: each deletion waits for `y`/`n` on `System.in`, the same turn resumes; each question is a message of the journal, the answer is written onto it |
 | [`AskUserAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/AskUserAgentLoopDemo.java) | `AskUserTool`: the agent asks the person, the turn resumes with the answer |
+| [`ToolBindingAgentLoopDemo`](src/main/java/ai/mindconnect/demo/loop/ToolBindingAgentLoopDemo.java) | one tool under two names on a bare loop: the agent's tool bindings show `search_archive` as `search_contracts` and `search_invoices`, each with the collection fixed in advance, so the model never sees that parameter |
 
 The same agents in sessions, which the runtime keeps: [`mc-agent-session-demo`](../mc-agent-session-demo/README.md),
 where also skills and sub-agents are shown, from code and from files (`SkillDemo`, `SubAgentDemo`). The

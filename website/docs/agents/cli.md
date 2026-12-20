@@ -15,9 +15,26 @@ server.
 mvn -f agents/platform/spring/mc-agent-cli/pom.xml spring-boot:run
 ```
 
+Without a checkout, take a released version's runnable jar. It is an asset of the version's GitHub
+release (with a `.sha256` beside it), not an artifact on Maven Central:
+
+```bash
+curl -LO https://github.com/mindconnect-ai/mindconnect/releases/download/v<version>/mc-agent-cli-<version>-exec.jar
+java -jar mc-agent-cli-<version>-exec.jar
+```
+
 On start it lets you pick an agent, and resumes or starts a session. It
 remembers where you were (agent and session) and jumps straight back in on the
-next start; in the session picker, `/delete <n>` removes a stored session.
+next start.
+
+In a terminal the CLI takes the whole screen: a header with the agent, the
+session and its working directory, the conversation, and at the bottom a status
+row, the input row and a row naming the keys that work now. The screen the
+terminal showed before comes back when the CLI ends, so the conversation is read
+again with `/history`, not by scrolling the terminal. The agents and the sessions
+are lists: the arrow keys move the mark, Enter opens, Esc goes back; in the list
+of sessions `d` deletes the marked one after a `y`. With its input piped in, the
+lists are numbered from 1 and take the number, `/delete <n>` or `/back`.
 
 ## Environment variables
 
@@ -53,19 +70,51 @@ current agent. Everything starting with `/` is a command.
 
 When a tool needs an approval or the agent asks you something — in the session
 or in a sub-agent's session beneath it, one in the background too — the turn
-waits and the CLI asks at the prompt: `y` allows the call once, `a` allows the
-tool for the rest of the session, `n` denies it; a question takes a line of
-text; then Enter. A bare Enter leaves it open: an empty line at `You:`, or
+waits and the CLI asks at the prompt. For `file_write` and `file_edit` it shows
+what the call would change, as a coloured diff of the file as it is against the
+file as the call would leave it (a new file all added, at most 60 lines);
+other tools show the arguments they run with. `y` allows the call once, `a` allows the
+tool for the rest of the session, `n` denies it, and a sentence instead —
+"name the file y.txt instead" — denies it and is said to the agent that asked,
+which reads it right after the denial; a question takes a line of text; then
+Enter. A bare Enter leaves it open: an empty line at `You:`, or
 opening the session again, shows what is still open. A message typed while the
 turn waits is sent once everything is answered: the CLI asks again first, and
 does not send it when something is left open. `/cancel` ends the turn that
-waits without an answer. While an answer streams, `q` and Enter cancels the turn.
+waits without an answer.
+
+While a turn runs, an input line stays under its output, with what the turn
+does now — asking the model, the tools that run — just above it. Esc or Ctrl+C
+cancels the turn. A line entered there is said into the running turn: it is
+taken up once the step under way is done, before the model is asked again, and
+shows as `> …` where it entered; a line entered when the turn has just ended
+is sent as the session's next message. A message the turn accepted and did not take
+up — it ended or was cancelled first — becomes the session's next turn, and the
+CLI shows that turn as well: it stays with the session until it rests or asks
+something. What is typed and not entered when the turn
+stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
+the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
+reads nothing while a turn runs, and the answer comes line by line.
+
+A tool call that has ended stays in the conversation as a line with the call and,
+under it, the first line of what came back and how many lines follow; `/tool-calls`
+shows the whole result. In a terminal the agent's markdown is shown by style instead
+of by its marks: headings, bold and italic, inline code and code blocks, lists,
+quotes and links; a table stays as written. With its output piped, the text stays as
+the model wrote it.
+
+The arrow keys and PgUp / PgDn scroll the conversation; Ctrl+P and Ctrl+N bring
+back lines entered before. A `/` at the start of the line lists the commands
+above it, each with what it does, and typing on narrows the list; the arrow keys
+move the mark, Tab or Enter takes the marked command, Esc closes the list.
 
 ### Tools & inspection
 
 | Command | What it does |
 |---------|--------------|
 | `/tools` | List the tools available to this agent |
+| `/mcp` | List the MCP servers of `mcp.json` and the tools they offer ([MCP servers](#mcp-servers)) |
+| `/mcp trust` | Use the servers of the project's `.mindconnect/mcp.json` as it is now ([a project's servers](#a-projects-servers)) |
 | `/tool-calls` | Tool calls for the current turn (since your last message) |
 | `/tool-calls all` | All tool calls in this session |
 | `/tool-calls <n>` | The last `<n>` tool calls |
@@ -91,6 +140,8 @@ turn has ended.
 | Command | What it does |
 |---------|--------------|
 | `/new` | Start a new session (keep the same agent) — it works in the directory the CLI was launched in |
+| `/model` | List the LLM configs; the session's own is marked |
+| `/model <name>` | Switch this session to that LLM config, from its next turn on. The agent and the other sessions keep theirs; the model every new session starts with stays the agent's, or `model` in `settings.json` for an agent that names none |
 | `/cd <dir>` | Change the session's working directory (`~` and relative paths allowed; `/cd` alone clears it). The file tools and `bash` work there from the next message on, and the model is told |
 | `/add-dir <dir>` | Let the tools reach one more directory by absolute path, beside the working directory |
 | `/dirs` | Show the session's working and additional directories |
@@ -117,8 +168,19 @@ namespaces) and `task-queue/`.
 | `mindconnect.namespace` | `local` (`MC_NAMESPACE`) | the folder below the data directory |
 | `mindconnect.task-queue.persistence` | `file` | where the turns' tasks are kept |
 
+The files around a session are read as by `mc` ([the home](#the-home)): the
+home's `AGENTS.md`, `skills/`, `agents/` and `settings.json`, and those of the
+session's working directory, `AGENTS.md`, `.mindconnect/skills`,
+`.mindconnect/agents` and `.mindconnect/settings.json`. An `allow` rule does not
+loosen a tool the agent's binding marks as needing approval.
+
 The data directory is one process's at a time: while the CLI runs, `mc` (or
 the Admin UI on the same directory) waits or stops with a message saying so.
+
+The CLI's log is written beside the data, to `~/.mindconnect/logs` (`$MC_HOME/logs`):
+`agent-cli.log`, and `agent-cli-llm-trace.log` with every model request and tool call. The terminal
+shows the chat only; a failure that ends the CLI is printed there in one line, with its details in
+the log.
 
 :::note Data of an earlier CLI
 The CLI used to keep its data in `./data` of the directory it was started in,
@@ -127,6 +189,103 @@ deleted. When the CLI finds it, it prints one line saying where it is; to work
 with it, start the CLI with
 `--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
 :::
+
+## Hooks
+
+Shell commands in the home's `settings.json` run before and after tool calls, for
+a check that must not be skipped or a formatter after every edit
+([hooks](./coding-harness.md#hooks)):
+
+```json
+{"hooks": {"postToolUse": [{"tool": "file_*", "command": "npx prettier --write ."}]}}
+```
+
+## Images
+
+A message that names an image file sends the image with it: `What is wrong in
+shots/error.png?` attaches `shots/error.png`. The path may be absolute, start
+with `~/` or be meant from the session's working directory, and may stand in
+quotes or have its spaces escaped, as a terminal types a file dropped into it.
+png, jpg, gif and webp up to 10 MB are sent; the CLI names each image it attached
+under the message. Whether the image is understood is up to the model of the
+session.
+
+Ctrl+V puts the image in the system's clipboard into the line, as a file the
+message then sends: a screenshot goes to the agent without being saved first.
+The CLI asks the system for it with AppleScript on macOS, PowerShell on Windows,
+and `wl-paste` or `xclip` on Linux, one of which has to be installed there.
+
+## Prompt files
+
+A message you send again and again can be kept as a file and sent by its name:
+`commands/review.md` in the home (`~/.mindconnect/commands`, `$MC_HOME/commands`)
+is typed as `/review`, and so is `.mindconnect/commands/review.md` in the
+session's working directory; of two files with one name the project's is sent.
+What is typed after the name takes the place of `$ARGUMENTS` in the file, or
+follows the text of a file without it. A `description` in the file's header is
+the line the `/` list shows beside the name:
+
+```markdown
+---
+description: Review a change for bugs
+---
+Review $ARGUMENTS. List bugs first, each with file and line, then what to simplify.
+```
+
+A command of the CLI wins over a prompt file of its name.
+
+## MCP servers
+
+The CLI starts the MCP servers named in `mcp.json` in its home
+(`~/.mindconnect/mcp.json`, `$MC_HOME/mcp.json`), in the format other harnesses
+use:
+
+```json
+{
+  "mcpServers": {
+    "fs": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/home/ada/src/shop"]
+    },
+    "github": {
+      "url": "https://api.githubcopilot.com/mcp/",
+      "headers": {"Authorization": "Bearer ${GITHUB_TOKEN}"}
+    }
+  }
+}
+```
+
+A server has either a `command` (with `args` and `env`), which the CLI starts
+as a process, or a `url` (with `headers`); a `url` is `https`, or `http` on
+`localhost`. `${NAME}` in a value is replaced by the environment variable of
+that name when the CLI starts; an unset variable stops that server with a line
+saying so. The name of a server is its id and the prefix of its tools: the
+tools of `fs` are `fs_read_text_file`, `fs_list_directory` and so on. A name is
+1 to 32 letters, digits, `_` or `-`.
+
+The file is read at the start and before every turn. A server removed from the
+file is removed from the CLI's data then; a server of the same name registered
+another way (in the Admin UI on the same data) is left alone and named in a
+line. A process gets a trimmed environment (`PATH`, `HOME`, the locale and the
+proxy variables); anything else it needs goes into its `env`, for example
+`"env": {"NODE_EXTRA_CA_CERTS": "${NODE_EXTRA_CA_CERTS}"}`.
+
+The tools of every server of the file are offered to the agent, and each asks
+before it runs. `/mcp` lists the servers and the tools each offers, or the
+reason it does not answer. The CLI sets `mindconnect.mcp.allow-process=true`,
+because the servers of `mcp.json` are the user's own choice; the server
+starter leaves it off.
+
+### A project's servers
+
+A project may bring servers of its own in `.mindconnect/mcp.json`, in the same
+format. They are tools of the sessions that work in that project, beside the
+home's, and of no other session. Such a file starts programs on your machine,
+so one that came with a repository is not used until you have read it and typed
+`/mcp trust` in a session of the project; the first turn there says that the
+file waits. The trust is kept in `mcp-projects.json` in the home and holds for
+the file as it is: a file that changes — after a `git pull`, say — waits again.
+A project's server of a name the home's `mcp.json` has is not loaded.
 
 ## When to use the CLI vs. the Admin UI
 
@@ -149,7 +308,8 @@ agents/platform/mc-agent-command-app/mc help     # or link the script into a dir
 
 The script runs `java -jar` on the module's
 `target/mc-agent-command-app-<version>-jar-with-dependencies.jar`, adding any
-JVM options from `MC_JAVA_OPTS`.
+JVM options from `MC_JAVA_OPTS`. `mc` is built from a checkout: its jar is neither on
+Maven Central nor an asset of the GitHub release.
 
 ### The home
 

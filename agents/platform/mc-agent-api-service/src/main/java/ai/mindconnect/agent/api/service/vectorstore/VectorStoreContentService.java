@@ -22,10 +22,12 @@ import ai.mindconnect.vectorstore.port.in.VectorStoreService;
  */
 public class VectorStoreContentService {
 
-    public record Hit(String entityType, String source, String container, String entityId, String chunkId,
+    /** A chunk found, named by its entry as a selector names one: {@code id}, {@code type}, {@code source}, {@code container}. */
+    public record Hit(String id, String type, String source, String container, String chunkId,
                       int ordinal, String text, Map<String, String> metadata, double score) {}
 
-    public record Entry(String entityType, String source, String container, String entityId, String owner,
+    /** An entry of a store, named as a selector names one, with the {@code userId} it belongs to. */
+    public record Entry(String id, String type, String source, String container, String userId,
                         String version, long chunks) {}
 
     private final ManagementRuntime runtime;
@@ -40,7 +42,7 @@ public class VectorStoreContentService {
         Optional<Set<EntityRef>> within = entities.map(store::select);
         return store.search(query, topK, within, filters).stream()
                 .filter(h -> h.score() >= minScore)
-                .map(h -> new Hit(h.ref().type().wireName(), h.ref().source(), h.ref().container(), h.ref().id(),
+                .map(h -> new Hit(h.ref().id(), h.ref().type().wireName(), h.ref().source(), h.ref().container(),
                         h.chunk().id(), h.chunk().ordinal(), h.chunk().text(), h.chunk().metadata(), h.score()))
                 .toList();
     }
@@ -52,7 +54,7 @@ public class VectorStoreContentService {
     }
 
     public static Entry entry(IndexedEntity e) {
-        return new Entry(e.ref().type().wireName(), e.ref().source(), e.ref().container(), e.ref().id(),
+        return new Entry(e.ref().id(), e.ref().type().wireName(), e.ref().source(), e.ref().container(),
                 e.owner().map(UserId::value).orElse(null), e.version(), e.chunks());
     }
 

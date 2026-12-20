@@ -434,7 +434,8 @@ public final class AgentRuntimeBackend {
     };
 
     private static StoredFile toProtocolFile(ai.mindconnect.filestore.domain.StoredFile stored) {
-        return new StoredFile(stored.id().value(), stored.name(), stored.contentType(), stored.size());
+        return new StoredFile(stored.id().value(), stored.name(), stored.contentType(), stored.size(),
+                stored.createdAt());
     }
 
     private void requireFiles() {

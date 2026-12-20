@@ -13,10 +13,6 @@ public class DomainException extends RuntimeException {
         return code;
     }
 
-    public static DomainException notFound(String entity, String id) {
-        return new DomainException("NOT_FOUND", entity + " not found: " + id);
-    }
-
     public static DomainException invalid(String message) {
         return new DomainException("INVALID", message);
     }

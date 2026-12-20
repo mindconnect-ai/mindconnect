@@ -42,7 +42,7 @@ public final class PgWorkflowRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(WorkflowRepositoryFactory.class, () -> new PgWorkflowRepositoryFactory(sql.get(),
-                registry.get(WorkflowPartition.class)::partition, registry.setting(SharedSetting.DATA_DIRECTORY),
+                registry.get(WorkflowPartition.class)::partition, registry.getSetting(SharedSetting.DATA_DIRECTORY),
                 registry.get(JsonMapperFactory.class)));
     }
 }

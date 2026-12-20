@@ -9,7 +9,7 @@ import ai.mindconnect.agent.tool.domain.ToolConnection;
  * typed password.
  *
  * <p>Offered by the source that declared the {@link ConnectionSpec}
- * ({@link ToolFactory#connectionTester()}, {@link MultiToolProvider#connectionTester()}),
+ * ({@link ToolProvider#connectionTester()}, {@link ToolProvider#connectionTester()}),
  * not by each tool: a mailbox is proved once, not five times. Implementations
  * do the cheapest thing that proves the account works — sign in and count a
  * folder, ask the API who the user is — and answer quickly, because someone is

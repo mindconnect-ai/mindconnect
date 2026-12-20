@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiSession;
@@ -29,11 +30,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -43,7 +42,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -53,7 +51,6 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.component.TaskCardComponent;
 import ai.mindconnect.agent.chat.ui.component.ToolCallHistory;
-import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnListener;
@@ -93,9 +90,8 @@ class ChatTurnDrawingTest {
     private final CountDownLatch helperMayAnswer = new CountDownLatch(1);
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            boolean helper = request.instructions().startsWith(HELPER.instructions());
+        public LlmAnswer ask(ModelRequest request) {
+            boolean helper = request.prompt().instructions().startsWith(HELPER.instructions());
             if (helper) {
                 try {
                     helperMayAnswer.await();

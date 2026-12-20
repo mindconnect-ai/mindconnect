@@ -5,14 +5,17 @@ sidebar_position: 5
 
 # Prompt renderer
 
-An agent's `systemPrompt` is a **template**, not a fixed string. Before each
-turn the runtime renders it against a live context — the date, the agent's name,
+An agent's `instructions` (formerly `systemPrompt`) are a **template**, not a fixed string. Before each
+turn the runtime renders them against a live context — the date, the agent's name,
 its tools, the current todo list — so the same definition produces a prompt tailored to the moment.
 
 ## Templating with Pebble
 
-The default `PromptRenderer` uses [Pebble](https://pebbletemplates.io/) (a
-Jinja2-style engine). Three constructs cover almost everything:
+The `PromptRenderer` that ships uses [Pebble](https://pebbletemplates.io/) (a
+Jinja2-style engine): `PebblePromptRenderer` in `mc-agent-loop-pebble`, which
+`mc-agent-starter-bundle` and `mc` bring. A builder without that module reads the
+instructions as they are written, unless it is given `promptRenderer(new PebblePromptRenderer())`.
+Three constructs cover almost everything:
 
 ```text
 {{ current_date }}                      # insert a variable

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.session.SessionFileFixture;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionFileBinding;
@@ -43,7 +44,7 @@ class SessionFileUiEndpointTest {
     void setUp() throws Exception {
         root = SessionFileFixture.directory(tmp);
         SessionFileUiService service = SessionFileFixture.service(root, () -> Optional.ofNullable(caller.get()));
-        var router = AdminUiEndpointConfig.refusals(new UiRouter().add(SessionFileBinding.bind(service)));
+        var router = AdminUi.answerRefusals(new UiRouter().add(SessionFileBinding.bind(service)));
         mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();
     }
 

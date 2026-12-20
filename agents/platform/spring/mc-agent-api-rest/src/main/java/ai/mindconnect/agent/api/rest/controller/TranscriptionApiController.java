@@ -6,6 +6,7 @@ import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,11 +21,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import io.swagger.v3.oas.annotations.Operation;
 
+import ai.mindconnect.agent.api.service.stream.StreamFrame;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionApiService;
+import ai.mindconnect.agent.api.service.transcription.TranscriptionFrame;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionEvent;
 import ai.mindconnect.agent.plugin.llm.transcription.TranscriptionSubmission;
 import ai.mindconnect.agent.api.service.transcription.TranscriptionJob;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.channel.Subscription;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Turning a recording into text, as a job.
@@ -44,15 +50,16 @@ public class TranscriptionApiController {
     private final TranscriptionApiService transcriptionApiService;
     private final ObjectMapper objectMapper;
 
-    public TranscriptionApiController(TranscriptionApiService transcriptionApiService, ObjectMapper objectMapper) {
-        this.transcriptionApiService = transcriptionApiService;
-        this.objectMapper = objectMapper;
+    public TranscriptionApiController(ManagementRuntime runtime,
+                                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
+        this.transcriptionApiService = new TranscriptionApiService(runtime);
+        this.objectMapper = SessionSse.frames(objectMapper);
     }
 
     @Operation(tags = "Transcriptions", summary = "Queue a recording for transcription",
             description = "Multipart upload of an audio file (WebM, WAV, MP3, M4A, OGG, FLAC). "
                     + "Answers 202 with the job id plus the URL to poll and the URL to stream. "
-                    + "'model' names an LLM config of type SPEECH_TO_TEXT — an alias of that name "
+                    + "'model' names an LLM config of type speech_to_text — an alias of that name "
                     + "is followed; omitted, the config named 'speech-to-text' serves.")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<TranscriptionJob> submit(
@@ -61,7 +68,7 @@ public class TranscriptionApiController {
             @RequestParam(value = "language", required = false) String language,
             @RequestParam(value = "prompt", required = false) String prompt) throws IOException {
         if (file.isEmpty()) {
-            return ResponseEntity.badRequest().build();
+            throw new IllegalArgumentException("The recording is empty");
         }
         TranscriptionJob job = transcriptionApiService.submit(
                 TranscriptionSubmission.of(file.getBytes(), file.getOriginalFilename())
@@ -78,31 +85,31 @@ public class TranscriptionApiController {
             description = "The job's status, and its transcript once it is done. 'wait' holds the "
                     + "request for up to that many seconds (max 60) until the job ends — a caller "
                     + "who wants the synchronous feel without polling.")
-    @GetMapping("/{taskId}")
+    @GetMapping("/{id}")
     public ResponseEntity<TranscriptionJob> result(
-            @PathVariable String taskId,
+            @PathVariable String id,
             @RequestParam(value = "wait", required = false) Integer wait) {
-        return ResponseEntity.of(transcriptionApiService.result(taskId,
-                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))));
+        return ResponseEntity.ok(transcriptionApiService.result(id,
+                Duration.ofSeconds(wait == null ? 0 : Math.max(wait, 0))).orElseThrow(() -> notFound(id)));
     }
 
     @Operation(tags = "Transcriptions", summary = "Stream a transcription job's events (SSE)",
-            description = "Server-Sent Events from the job's channel: queued, running, and the "
-                    + "transcript on completion. The stream starts with the job's state as it is "
+            description = "Server-Sent Events of the job, each frame {sequence, event: {type, …}}: "
+                    + "queued, running, delta, and the transcript on completion. The stream starts with the job's state as it is "
                     + "now, so a client that attaches late is not left waiting, and closes when "
-                    + "the job ends. 'lastSeq' resumes a dropped connection without a gap.")
-    @GetMapping(value = "/{taskId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public ResponseEntity<SseEmitter> events(
-            @PathVariable String taskId,
-            @RequestParam(value = "lastSeq", required = false) Long lastSeq) {
+                    + "the job ends. 'lastSequence' resumes a dropped connection without a gap.")
+    @GetMapping(value = "/{id}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public ResponseEntity<SseEmitter> stream(
+            @PathVariable String id,
+            @RequestParam(value = "lastSequence", required = false) Long lastSequence) {
         SseEmitter emitter = new SseEmitter(STREAM_TIMEOUT_MS);
-        Optional<Subscription> watching = transcriptionApiService.events(taskId, lastSeq == null ? 0 : lastSeq,
-                event -> {
-                    send(emitter, event);
+        Optional<Subscription> watching = transcriptionApiService.events(id, lastSequence == null ? 0 : lastSequence,
+                (event, sequence) -> {
+                    send(emitter, event, sequence);
                     if (event.ended()) emitter.complete();
                 });
         if (watching.isEmpty()) {
-            return ResponseEntity.notFound().build();
+            throw notFound(id);
         }
         emitter.onCompletion(() -> close(watching.get()));
         emitter.onTimeout(() -> close(watching.get()));
@@ -110,16 +117,20 @@ public class TranscriptionApiController {
         return ResponseEntity.ok(emitter);
     }
 
-    private void send(SseEmitter emitter, TranscriptionEvent event) {
+    /** The event in the frame every stream sends, with its {@code sequence}: the cursor a dropped connection resumes from. */
+    private void send(SseEmitter emitter, TranscriptionEvent event, long sequence) {
         try {
-            emitter.send(SseEmitter.event()
-                    .name(event.status())
-                    .data(objectMapper.writeValueAsString(event), MediaType.APPLICATION_JSON));
+            emitter.send(SseEmitter.event().data(objectMapper.writeValueAsString(
+                    new StreamFrame(sequence, null, TranscriptionFrame.of(event))), MediaType.APPLICATION_JSON));
         } catch (Exception e) {
             // The client went away, or the connection broke. Nothing to
             // salvage here: the job carries on and its result stays fetchable.
             emitter.completeWithError(e);
         }
+    }
+
+    private static NotFoundException notFound(String id) {
+        return NotFoundException.of("Transcription job", id);
     }
 
     private static void close(Subscription subscription) {

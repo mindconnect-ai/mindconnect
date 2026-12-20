@@ -123,8 +123,33 @@ mcpRegistryAdmin.save(McpServer.process("orders", orderServer).registration());
 System.out.println("1. Registered " + mcpRegistryAdmin.all().stream().map(server -> server.id().value()).toList()
         + " under " + dataDirectory);
 
-UserTool ordersForAda = userToolService.add(ada, NewUserTool.of("group:mcp/orders"));
+UserTool ordersForAda = userToolService.create(ada, NewUserTool.of("group:mcp/orders"));
 ```
+
+## In Spring
+
+In a Spring Boot application the gateway comes with `mc-agent-starter-mcp`, which
+[`mc-agent-starter-bundle`](./dependencies.md#the-spring-boot-starters) brings together with the MCP
+client `mc-agent-tools-mcp`. The starter makes the in-process `McpGateway` and its `McpRegistryAdmin`
+beans and lists both as services of the runtime (`McpGatewayRuntimeServiceAutoConfiguration`): a bean
+injects them, and the runtime's tools and plugins ask the registry, `registry.get(McpRegistryAdmin.class)`.
+
+| Property | Default | What it decides |
+|----------|---------|-----------------|
+| `mindconnect.mcp.enabled` | `true` | Whether the starter sets up the gateway |
+| `mindconnect.mcp.allow-process`, `mindconnect.mcp.allow-docker` | `false`, with sign-in or without | Whether `process` and `docker` targets start |
+| `mindconnect.mcp.container-runtime` | `auto` | The container runtime `docker` targets start with |
+| `mindconnect.mcp.catalog.enabled` | `false` | Suggestions from Docker's MCP catalog; with it `catalog.url` (empty: Docker's catalog), `catalog.ttl` (`PT6H`) and `catalog.timeout` (`PT10S`) |
+
+- **The store** is files under `mindconnect.data.base-dir`. A `McpStoreFactory` bean of the application
+  takes its place: it makes the `McpServerRepository` and the `McpDiscoveryStore`. With
+  `mc-agent-starter-postgres` and `mindconnect.persistence.kind=postgres` that starter has one.
+- **The gateway** is replaced with a `McpGateway` bean of the application; the starter's backs off.
+- **Encryption.** With `mindconnect.encryption.secret-key` set, the values of `env` and `headers` are
+  stored encrypted, the names in plain. The starter takes the runtime's key; the application declares
+  no bean for it. Values stored in plain before the key was set are encrypted at the next start.
+
+Every setting: [Environment variables](./environment-variables.md#runtime-configuration-spring-properties).
 
 ## Registered in the Admin UI
 
@@ -154,8 +179,9 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
 - **Starting a server here is the installation's decision.** `process` and `docker`
   targets run with the rights of the admin UI, and registering asks for a login, not an
   admin role. They start only where `mindconnect.mcp.allow-process` /
-  `mindconnect.mcp.allow-docker` allow it; unset, both follow sign-in — on while
-  `mindconnect.auth.enabled` is false, off once it is true. `http` needs neither. A
+  `mindconnect.mcp.allow-docker` allow it (`MINDCONNECT_MCP_ALLOW_PROCESS`,
+  `MINDCONNECT_MCP_ALLOW_DOCKER`); unset, both are off, with sign-in or without —
+  the same settings and default as `McpGatewayPlugin`'s. `http` needs neither. A
   started server inherits only `PATH`, `HOME`, locale, proxy and container-daemon
   variables; anything else it needs goes into its registration's `env`.
 - **How long a connection lives.** In a chat a server's connection belongs to the
@@ -167,7 +193,7 @@ with prefix `gmail` turns its `search_emails` into `gmail_search_emails`.
   produces. Register a new server to use a different one.
 - **Storage:** one JSON file per server under
   `<data.base-dir>/<namespace>/system/mcp-servers/`, the discovered tools cached beside it.
-  With `mindconnect.persistence=postgres` the same documents are rows of `mc_mcp_server`
+  With `mindconnect.persistence.kind=postgres` the same documents are rows of `mc_mcp_server`
   and `mc_mcp_schema_cache`, per namespace; a namespace's files are imported once, the
   first time it is used, and left where they are.
 

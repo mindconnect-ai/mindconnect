@@ -35,7 +35,7 @@ public final class FileAgentRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(AgentRepository.class, () -> new FileAgentRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+        registry.provide(AgentRepository.class, () -> new FileAgentRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class), AccessFilterSupplier.installed(() -> registry.find(AccessFilterSupplier.class))));
     }
 }

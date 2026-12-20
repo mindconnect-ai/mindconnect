@@ -54,10 +54,6 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management-initialdata</artifactId>
         </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-initial-data-spring</artifactId>
-        </dependency>
         <!-- The admin UI itself, without Spring: what this module serves. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -198,6 +194,11 @@
             <scope>test</scope>
         </dependency>
         <dependency>
+            <groupId>org.mockito</groupId>
+            <artifactId>mockito-core</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
             <scope>test</scope>
@@ -234,6 +235,11 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-initial-data-spring</artifactId>
+            <scope>test</scope>
         </dependency>
     </dependencies>
     <build>

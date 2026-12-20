@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.api.rest.auth.CurrentUserWebConfig;
+import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -34,11 +34,11 @@ class TestCallers {
     }
 
     HandlerMethodArgumentResolver resolver() {
-        return new CurrentUserWebConfig.Resolver(callerScope());
+        return new RequestCaller.Resolver(callerScope());
     }
 
     HandlerInterceptor signedIn() {
-        return new CurrentUserWebConfig.SignedIn(callerScope());
+        return new RequestCaller.SignedIn(callerScope());
     }
 
     OncePerRequestFilter binding(ScopeSupplier scope, Namespace namespace) {

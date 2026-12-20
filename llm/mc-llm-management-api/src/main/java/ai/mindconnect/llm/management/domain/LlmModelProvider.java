@@ -1,10 +1,10 @@
 package ai.mindconnect.llm.management.domain;
 
-import ai.mindconnect.llm.model.domain.LlmModelProviderId;
-
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 
 /**
  * Who serves a model, as the admin form and a config see it: what a config names as its
@@ -16,16 +16,11 @@ import java.util.Set;
  */
 public interface LlmModelProvider {
 
-    /** What a stored config holds as its provider, and what its chat model is found by. */
-    String id();
-
     /**
-     * The provider's identity as the model API carries it: what a model bundle keys its chat
-     * models by. The description here stays with the management API; only the identity goes down.
+     * What a stored config holds as its provider, and what its models are found by: a model bundle keys them
+     * by {@code new LlmModelProviderId(id())}.
      */
-    default LlmModelProviderId providerId() {
-        return new LlmModelProviderId(id());
-    }
+    String id();
 
     /** The provider as a person picks it from a list. */
     String label();

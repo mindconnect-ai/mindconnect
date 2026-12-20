@@ -23,12 +23,19 @@ src/main/resources/initial-data/
 │   └── …
 ├── skills/
 │   └── pull-request-review.md
+├── mcp-servers/
+│   └── gmail.json
+├── registries/
+│   └── mindconnect-ai-mc-registry.json
 └── workflows/
     └── hello.json
 ```
 
+`mcp-servers/` holds [MCP server](./mcp.md) registrations (the seeds ship `gmail`, disabled),
+`registries/` the [registry](./registry.md) sources of the Admin UI.
+
 One file per record. The filename is just a label — the **`name`** field inside
-the JSON is the identity (a workflow's is its file name).
+the JSON is the identity (an agent's is `definition.name`, a workflow's its file name).
 
 ## When and how it's loaded
 
@@ -59,7 +66,7 @@ upgrade records what each namespace has; a bundled record a namespace lacks
 at that moment — including one an admin deleted before this was remembered —
 is installed once.
 
-A record's identity is its `name` (for a skill, the name in its front matter;
+A record's identity is its `name` (for an agent, `definition.name`; for a skill, the name in its front matter;
 for a workflow, its file name without `.json`). The start-up log has one line
 per namespace saying what was installed, and one naming the bundled records
 that differ from the stored ones.
@@ -89,7 +96,7 @@ shows up as a missing agent, not as a startup error.
 ## Adding your own
 
 Drop a new `*.json` into the matching folder, give it a unique `name`, and
-restart: every namespace gets it on its next use. Reference a new LLM config from an agent's `llmConfigName`, and a new
+restart: every namespace gets it on its next use. Reference a new LLM config from an agent's `modelSettings.model`, and a new
 agent from an orchestrator via `run_agent("<name>", "…")`.
 
 ## Format references

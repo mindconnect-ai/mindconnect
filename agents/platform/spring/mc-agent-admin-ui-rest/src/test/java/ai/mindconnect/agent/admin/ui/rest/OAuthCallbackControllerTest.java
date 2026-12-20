@@ -1,16 +1,16 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
 import ai.mindconnect.agent.admin.RegistryRuntime;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.agent.admin.ui.rest.PendingAuthorization;
-import ai.mindconnect.agent.api.service.connection.ToolConnectionService;
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.Acquisition;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.credentials.adapter.memory.InMemoryConnectionRepository;
 import ai.mindconnect.credentials.adapter.memory.InMemoryOAuthProviderRepository;
@@ -25,7 +25,6 @@ import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.schema.Schema;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 
@@ -52,10 +51,9 @@ class OAuthCallbackControllerTest {
             Clock.systemUTC(), new ConnectionTools(() -> Optional.of(registry()), connection -> connection,
             Optional::empty));
     private final OAuthProviderRepository providers = new InMemoryOAuthProviderRepository();
-    private final LocalManagementRuntime runtime = RegistryRuntime.offering(ConnectionService.class, service);
-    private final OAuthCallbackController controller = new OAuthCallbackController(
-            new ToolConnectionService(runtime), runtime,
-            provider(new OAuthConnections(service, providers, new OAuthFlow(new ObjectMapper()))));
+    private final LocalManagementRuntime runtime = RegistryRuntime.over(pluginRegistry(service,
+            new OAuthConnections(service, providers, new OAuthFlow(new ObjectMapper()))));
+    private final OAuthCallbackController controller = new OAuthCallbackController(runtime);
 
     {
         providers.save(new OAuthProvider(UUID.randomUUID(), "google", "generic", "the-client-id", null,
@@ -130,16 +128,18 @@ class OAuthCallbackControllerTest {
 
     private static ToolRegistry registry() {
         return new ToolRegistry() {
-            @Override public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+            @Override public Optional<Tool> resolve(ToolRequest request) {
                 return Optional.empty();
             }
             @Override public List<ConnectionSpec> connectionSpecs() { return List.of(GOOGLE); }
         };
     }
 
-    private static <T> ObjectProvider<T> provider(T value) {
-        return new ObjectProvider<>() {
-            @Override public T getIfAvailable() { return value; }
-        };
+    private static PluginRegistry pluginRegistry(ConnectionService service, OAuthConnections oauth) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(ConnectionService.class, () -> service);
+        registry.provide(OAuthConnections.class, () -> oauth);
+        registry.start();
+        return registry;
     }
 }

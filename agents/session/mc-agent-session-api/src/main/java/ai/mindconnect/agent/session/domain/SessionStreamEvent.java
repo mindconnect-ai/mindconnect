@@ -21,6 +21,9 @@ import ai.mindconnect.agent.loop.domain.TurnOutcome.IncompleteReason;
  * kind the runtime does not know — a plugin's — is an {@link Other}, read in
  * its typed form with {@link TurnEvent#as} and the plugin's
  * {@link EventType}.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface SessionStreamEvent extends StreamEvent {
 
@@ -201,17 +204,20 @@ public sealed interface SessionStreamEvent extends StreamEvent {
     }
 
     /**
-     * A turn another turn started is over.
+     * A turn another turn started is over, however it ended: a client closes the sub-agent it shows with it.
      *
-     * @param text the sub-agent's answer, as {@link Done#text()} is a turn's; sent under {@code text}
+     * @param status how it ended, as {@link Done#status()} says it of a turn — {@code FAILED} for one that broke off
+     * @param text   the sub-agent's answer, as {@link Done#text()} is a turn's; sent under {@code text}
+     * @param error  why a failed one broke off, as {@link Failed#message()} says it; {@code null} otherwise
      */
-    record SubAgentDone(String agentName, String text) implements SessionStreamEvent {
+    record SubAgentDone(String agentName, TurnStatus status, String text, String error) implements SessionStreamEvent {
         @Override public String kind() {
             return "sub_agent_done";
         }
 
         @Override public Map<String, Object> toDetails() {
-            return StreamEvent.detailsOf("agentName", agentName, "text", text);
+            return StreamEvent.detailsOf("agentName", agentName, "status", status.name(), "text", text,
+                    "error", error);
         }
     }
 

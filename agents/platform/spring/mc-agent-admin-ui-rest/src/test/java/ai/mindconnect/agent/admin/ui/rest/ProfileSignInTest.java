@@ -15,7 +15,7 @@ import ai.mindconnect.agent.admin.ui.profile.UserToolUiService;
 import ai.mindconnect.agent.admin.ui.route.ProfileRoutes;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.agent.starter.namespace.HostNamespaceResolver;
+import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
 import ai.mindconnect.agent.tool.port.out.UserTimeZone;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -69,7 +69,7 @@ class ProfileSignInTest {
         MockHttpServletRequest http = new MockHttpServletRequest();
         http.setUserPrincipal(new TestingAuthenticationToken(principal("alice"), null));
         UiRequest.Builder request = UiRequest.of(ProfileRoutes.PAGE);
-        new AdminUiServiceConfig().signInOfTheRequest().customize(http, request);
+        new AdminUiConfig().formTokenAndSignInOfTheRequest().customize(http, request);
         UiRequest signedIn = request.build();
 
         String page = json(profile().page(UserId.of("alice"), signedIn.value(ProfileUiService.SIGN_IN_NAME, String.class),

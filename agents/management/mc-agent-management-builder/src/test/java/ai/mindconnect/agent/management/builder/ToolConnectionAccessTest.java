@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.management.builder;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
@@ -24,10 +24,9 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ConnectionTest;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.out.ConnectionTester;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.service.UserToolCatalogue;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
@@ -35,7 +34,6 @@ import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
 import ai.mindconnect.agent.tool.domain.ToolConnection;
 import ai.mindconnect.credentials.domain.Connection;
 import ai.mindconnect.credentials.domain.ConnectionState;
-import ai.mindconnect.credentials.plugin.CredentialsPlugin;
 import ai.mindconnect.credentials.port.in.ConnectionService;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
@@ -75,8 +73,8 @@ class ToolConnectionAccessTest {
     void setUp() {
         runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer("ok"))
                 .dataDirectory(data).without(SessionTitleGeneratorPlugin.class)
-                .plugin(new CredentialsPlugin(), Plugin.of("mailbox",
-                        registry -> registry.contribute(ToolFactory.class, mailRead())))
+                .plugin(Plugin.of("mailbox",
+                        registry -> registry.contribute(ToolProvider.class, mailRead())))
                 .build();
         NamespaceService namespaces = runtime.namespaceService();
         namespaces.create(ACME.value(), "Acme", CAROL);
@@ -173,15 +171,15 @@ class ToolConnectionAccessTest {
                 .anyMatch(names -> names.contains("mail_read")))).isFalse();
     }
 
-    private static ToolFactory mailRead() {
-        return new ToolFactory() {
-            @Override public String name() { return "mail_read"; }
+    private static ToolProvider mailRead() {
+        return new ToolProvider() {
+            @Override public Set<String> toolNames() { return Set.of("mail_read"); }
             @Override public Optional<ConnectionSpec> connectionSpec() { return Optional.of(EMAIL); }
             @Override public Optional<ConnectionTester> connectionTester() {
                 return Optional.of(connection -> ConnectionTest.ok("Signed in."));
             }
-            @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-                return Tool.of("mail_read", "Reads mail.", Schema.object(), arguments -> "no mail");
+            @Override public Optional<Tool> create(ToolRequest request) {
+                return Optional.of(Tool.of("mail_read", "Reads mail.", Schema.object(), arguments -> "no mail"));
             }
         };
     }

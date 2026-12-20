@@ -31,7 +31,7 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
+import ai.mindconnect.common.NotFoundException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -93,7 +93,7 @@ class AccessCheckedVectorStoreServiceTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         if (guard != null) {
             registry.provide(AccessGuard.class, () -> guard);
             AccessCheck.install(registry);
@@ -141,23 +141,23 @@ class AccessCheckedVectorStoreServiceTest {
 
     @Test
     void a_store_one_may_not_read_is_missing_from_the_list_and_not_found_by_name() {
-        assertThat(as(BOB, () -> stores.findDefinitions()).stream().map(VectorStoreDefinition::name))
+        assertThat(as(BOB, () -> stores.getDefinitions()).stream().map(VectorStoreDefinition::name))
                 .containsExactly("handbook");
         assertThat(as(BOB, () -> stores.findDefinition("secret"))).isEmpty();
-        as(BOB, () -> assertThatThrownBy(() -> stores.get("secret")).isInstanceOf(NoSuchElementException.class));
+        as(BOB, () -> assertThatThrownBy(() -> stores.get("secret")).isInstanceOf(NotFoundException.class));
         as(BOB, () -> assertThatThrownBy(() -> stores.deleteDefinition("secret"))
-                .isInstanceOf(NoSuchElementException.class));
+                .isInstanceOf(NotFoundException.class));
 
-        assertThat(as(ALICE, () -> stores.findDefinitions())).hasSize(3);
+        assertThat(as(ALICE, () -> stores.getDefinitions())).hasSize(3);
     }
 
     @Test
     void a_chats_store_without_an_owner_is_its_chats_users() {
         assertThat(as(ALICE, () -> stores.findDefinition("session-alices-chat"))).isPresent();
         as(BOB, () -> assertThatThrownBy(() -> stores.get("session-alices-chat"))
-                .isInstanceOf(NoSuchElementException.class));
+                .isInstanceOf(NotFoundException.class));
         as(BOB, () -> assertThatThrownBy(() -> stores.get("session-no-such-chat"))
-                .isInstanceOf(NoSuchElementException.class));
+                .isInstanceOf(NotFoundException.class));
     }
 
     @Test
@@ -180,7 +180,7 @@ class AccessCheckedVectorStoreServiceTest {
 
         as(MANAGER, () -> stores.getOrCreate("new-kb", VectorStoreSpec.of()));
         as(MANAGER, () -> stores.deleteDefinition("handbook"));
-        assertThat(as(MANAGER, () -> stores.findDefinitions()).stream().map(VectorStoreDefinition::name))
+        assertThat(as(MANAGER, () -> stores.getDefinitions()).stream().map(VectorStoreDefinition::name))
                 .containsExactly("new-kb");
     }
 
@@ -189,11 +189,11 @@ class AccessCheckedVectorStoreServiceTest {
         List<String> told = new ArrayList<>();
         AccessGrantFollower follower = new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 // The store it is told is the one the guard was asked about, with its owner.
                 told.add(what + " " + guard.allows(AccessAction.MANAGE, what));
             }
@@ -233,7 +233,7 @@ class AccessCheckedVectorStoreServiceTest {
                 .as("not for the chat itself").isInstanceOf(IllegalArgumentException.class)
                 .hasMessage(ChatStorePolicy.RESERVED_NAME));
         as(MANAGER, () -> assertThatThrownBy(() -> stores.getOrCreate("session-bobs-chat-2", VectorStoreSpec.of()))
-                .as("another chat's name, as one that does not exist").isInstanceOf(NoSuchElementException.class));
+                .as("another chat's name, as one that does not exist").isInstanceOf(NotFoundException.class));
     }
 
     @Test
@@ -243,13 +243,13 @@ class AccessCheckedVectorStoreServiceTest {
         as(BOB, () -> assertThatThrownBy(() -> stores.saveTemplate(template)).isInstanceOf(AccessDeniedException.class));
         as(MANAGER, () -> stores.saveTemplate(template));
         assertThat(as(BOB, () -> stores.findTemplate("bobs-template"))).isPresent();
-        assertThat(as(BOB, () -> stores.findTemplates())).isNotEmpty();
+        assertThat(as(BOB, () -> stores.getTemplates())).isNotEmpty();
         as(BOB, () -> assertThatThrownBy(() -> stores.deleteTemplate("bobs-template"))
                 .isInstanceOf(AccessDeniedException.class));
         as(MANAGER, () -> stores.deleteTemplate("bobs-template"));
         assertThat(as(BOB, () -> stores.findTemplate("bobs-template"))).isEmpty();
 
-        assertThat(as(BOB, () -> stores.findIndexes())).isNotNull();
+        assertThat(as(BOB, () -> stores.getIndexes())).isNotNull();
         as(BOB, () -> assertThatThrownBy(() -> stores.saveIndex(null)).isInstanceOf(AccessDeniedException.class));
         as(BOB, () -> assertThatThrownBy(() -> stores.deleteIndex("any")).isInstanceOf(AccessDeniedException.class));
         assertThat(as(MANAGER, () -> stores.deleteIndex("no-such-index"))).isFalse();
@@ -282,9 +282,9 @@ class AccessCheckedVectorStoreServiceTest {
     void the_system_reaches_every_store() {
         stores.saveDefinition(definition("bobs-notes", StoreScope.GLOBAL, BOB));
 
-        assertThat(scope.callAsSystem(() -> stores.findDefinitions())).hasSize(4);
+        assertThat(scope.callAsSystem(() -> stores.getDefinitions())).hasSize(4);
         scope.runAsSystem(() -> stores.deleteDefinition("bobs-notes"));
-        assertThat(stores.findDefinitions().stream().map(VectorStoreDefinition::name))
+        assertThat(stores.getDefinitions().stream().map(VectorStoreDefinition::name))
                 .doesNotContain("bobs-notes").contains("secret");
         assertThat(stores.get("session-alices-chat").name()).isEqualTo("session-alices-chat");
     }

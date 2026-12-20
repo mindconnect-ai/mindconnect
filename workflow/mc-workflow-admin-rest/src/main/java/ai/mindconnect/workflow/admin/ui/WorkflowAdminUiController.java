@@ -21,9 +21,9 @@ import ai.mindconnect.ui.model.UiTree;
 import ai.mindconnect.ui.model.UiTreeNode;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.workflow.admin.run.RunStore;
-import ai.mindconnect.workflow.admin.run.WorkflowRunService;
 import ai.mindconnect.workflow.admin.ui.ParamCoercion;
-import ai.mindconnect.workflow.admin.ui.ParamFormFields;
+import ai.mindconnect.workflow.run.WorkflowRunner;
+import ai.mindconnect.workflow.step.form.ParamFormFields;
 import ai.mindconnect.workflow.admin.ui.StepFormBuilder;
 import ai.mindconnect.workflow.admin.ui.StepJsonMapper;
 import ai.mindconnect.workflow.admin.ui.StepMapper;
@@ -634,9 +634,9 @@ public class WorkflowAdminUiController {
         Map<String, String> fromRecord = new LinkedHashMap<>();
         List<WorkflowInstanceSnapshot> records = service.instancesOf(wf);
         if (!records.isEmpty()) {
-            WorkflowRunService.RunReport report = service.traceReport(records.get(0));
+            WorkflowRunner.RunReport report = service.traceReport(records.get(0));
             if (report.scope() != null && report.scope().variables() != null) {
-                for (WorkflowRunService.VarSnapshot var : report.scope().variables()) {
+                for (WorkflowRunner.VarSnapshot var : report.scope().variables()) {
                     if (params.getProperties().containsKey(var.name()) && var.value() != null) {
                         fromRecord.put(var.name(), var.value());
                     }
@@ -795,7 +795,7 @@ public class WorkflowAdminUiController {
         } else if (run.started.compareAndSet(false, true)) {
             runStreamExecutor.submit(runContext.carry(() -> {
                 try {
-                    WorkflowRunService.RunReport report;
+                    WorkflowRunner.RunReport report;
                     if (run.snapshot != null) {
                         report = service.resume(run.wf, run.data, run.snapshot, run.typed, run.view);
                     } else {
@@ -829,7 +829,7 @@ public class WorkflowAdminUiController {
         final WorkflowInstanceSnapshot snapshot;
         final AtomicBoolean started =
                 new AtomicBoolean();
-        volatile WorkflowRunService.RunReport report;
+        volatile WorkflowRunner.RunReport report;
         volatile Exception failure;
 
         LiveRun(String wf, WorkflowData data, Map<String, Object> typed, boolean persist) {
@@ -925,7 +925,7 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void beforeStepExecute(StepInstance<?> step) {
+        public synchronized void onStepStarting(StepInstance<?> step) {
             if (step instanceof StepContainerInstance) return;
             var cfg = step.getConfig();
             rows.add(new Row(step,
@@ -934,12 +934,12 @@ public class WorkflowAdminUiController {
         }
 
         @Override
-        public synchronized void afterStepExecute(StepInstance<?> step) {
+        public synchronized void onStepFinished(StepInstance<?> step) {
             closeRow(step, "done", null);
         }
 
         @Override
-        public synchronized void onStepExecuteError(StepInstance<?> step, Exception e) {
+        public synchronized void onStepFailed(StepInstance<?> step, Exception e) {
             closeRow(step, "error", e.getMessage());
         }
 
@@ -1044,7 +1044,7 @@ public class WorkflowAdminUiController {
         Map<String, Object> typed = paramCoercion.coerce(data.getParams(), params);
 
         // Runs in the host's context, so its steps act for the signed-in user.
-        WorkflowRunService.RunReport report = runContext.call(() -> service.run(wf, data, typed, null, persist));
+        WorkflowRunner.RunReport report = runContext.call(() -> service.run(wf, data, typed, null, persist));
         return renderRun(wf, report);
     }
 
@@ -1143,7 +1143,7 @@ public class WorkflowAdminUiController {
 
     private UiPage resumeAndRender(String wf, WorkflowData data,
                                    WorkflowInstanceSnapshot snapshot, Map<String, Object> params) {
-        WorkflowRunService.RunReport report = runContext.call(() -> service.resume(wf, data, snapshot, params));
+        WorkflowRunner.RunReport report = runContext.call(() -> service.resume(wf, data, snapshot, params));
         return renderRun(wf, report);
     }
 
@@ -1155,7 +1155,7 @@ public class WorkflowAdminUiController {
         return service.requireHalted(wf, instanceId);
     }
 
-    private UiPage renderRun(String wf, WorkflowRunService.RunReport report) {
+    private UiPage renderRun(String wf, WorkflowRunner.RunReport report) {
         // Parked so the per-step dialogs have something to fetch after the run is over.
         String runId = runStore.put(report);
 
@@ -1173,7 +1173,7 @@ public class WorkflowAdminUiController {
 
         // The root's Input shows only the declared params, not the scope's end state.
         Set<String> declaredParams = declaredParams(wf);
-        for (WorkflowRunService.RunEntry e : report.roots()) {
+        for (WorkflowRunner.RunEntry e : report.roots()) {
             page.child(runStepNode(wf, runId, base, e, declaredParams));
         }
 
@@ -1182,7 +1182,7 @@ public class WorkflowAdminUiController {
         UiStack actionStack = UiStack.of(base + ":actions")
                 .direction(UiStack.Direction.HORIZONTAL).gap(8);
         // Finished kept runs carry an instanceId too, so the outcome decides.
-        if (report.outcome() == WorkflowRunService.Outcome.HALTED && report.instanceId() != null) {
+        if (report.outcome() == WorkflowRunner.Outcome.HALTED && report.instanceId() != null) {
             // Suspended: Resume/Log tabs; a Continue button if the snapshot is unreadable.
             try {
                 WorkflowData data = require(wf);
@@ -1215,7 +1215,7 @@ public class WorkflowAdminUiController {
      * reads as the workflow it came from rather than as a flat log.
      */
     private UiNode runStepNode(String wf, String runId, String base,
-                               WorkflowRunService.RunEntry e,
+                               WorkflowRunner.RunEntry e,
                                Set<String> declaredParams) {
         String rid = base + ":" + e.index();
         UiNode card = runStepCard(wf, runId, rid, e.index(), e, declaredParams);
@@ -1225,7 +1225,7 @@ public class WorkflowAdminUiController {
         }
         UiStack inner = UiStack.of(rid + ":children");
         inner.withCssClass("wf-nested");
-        for (WorkflowRunService.RunEntry child : e.children()) {
+        for (WorkflowRunner.RunEntry child : e.children()) {
             inner.child(runStepNode(wf, runId, base, child, declaredParams));
         }
         UiStack group = UiStack.of(rid + ":group").child(card).child(inner);
@@ -1238,7 +1238,7 @@ public class WorkflowAdminUiController {
      * success, because a log where every row says FINISHED says nothing.
      */
     private UiNode runStepCard(String wf, String runId, String rid, int index,
-                               WorkflowRunService.RunEntry e,
+                               WorkflowRunner.RunEntry e,
                                Set<String> declaredParams) {
         UiStack row = UiStack.of(rid)
                 .direction(UiStack.Direction.HORIZONTAL).gap(10)
@@ -1272,7 +1272,7 @@ public class WorkflowAdminUiController {
     @GetMapping("/{wf}/run/{runId}/step/{index}/details")
     public UiPatch runStepDetails(@PathVariable String wf, @PathVariable String runId,
                                   @PathVariable int index) {
-        WorkflowRunService.RunEntry e = runEntry(runId, index);
+        WorkflowRunner.RunEntry e = runEntry(runId, index);
         String id = "run-details";
 
         UiStack general = UiStack.of(id + ":general").gap(6);
@@ -1324,14 +1324,14 @@ public class WorkflowAdminUiController {
         }
     }
 
-    private UiNode logBody(WorkflowRunService.RunEntry entry) {
+    private UiNode logBody(WorkflowRunner.RunEntry entry) {
         UiStack body = UiStack.of("run-log").gap(2);
         if (entry.logs().isEmpty()) {
             body.child(UiText.of("run-log:empty", "This step logged nothing.")
                     .withCssClass("wf-run-result"));
         } else {
             int i = 0;
-            for (WorkflowRunService.LogLine line : entry.logs()) {
+            for (WorkflowRunner.LogLine line : entry.logs()) {
                 body.child(UiText.of("run-log:" + (i++), line.level() + "  " + line.message())
                         .withCssClass("wf-run-log-line"));
             }
@@ -1343,7 +1343,7 @@ public class WorkflowAdminUiController {
     @GetMapping("/{wf}/run/{runId}/step/{index}/log")
     public UiPatch runStepLog(@PathVariable String wf, @PathVariable String runId,
                               @PathVariable int index) {
-        WorkflowRunService.RunEntry entry = runEntry(runId, index);
+        WorkflowRunner.RunEntry entry = runEntry(runId, index);
         return openDialog("Log — " + entry.name(), logBody(entry));
     }
 
@@ -1351,7 +1351,7 @@ public class WorkflowAdminUiController {
     @GetMapping("/{wf}/run/{runId}/step/{index}/instance")
     public UiPatch runStepInstance(@PathVariable String wf, @PathVariable String runId,
                                    @PathVariable int index) {
-        WorkflowRunService.RunEntry entry = runEntry(runId, index);
+        WorkflowRunner.RunEntry entry = runEntry(runId, index);
         UiNode body = UiText.of("run-instance", entry.instanceJson())
                 .withCssClass("wf-run-json");
         return openDialog("StepInstance — " + entry.name(), body);
@@ -1360,7 +1360,7 @@ public class WorkflowAdminUiController {
     /** The run's own variable scope as the run left it, not any step's. */
     @GetMapping("/{wf}/run/{runId}/scope")
     public UiPatch runScope(@PathVariable String wf, @PathVariable String runId) {
-        WorkflowRunService.RunReport report = runStore.find(runId)
+        WorkflowRunner.RunReport report = runStore.find(runId)
                 .orElseThrow(() -> new IllegalArgumentException("This run is no longer available."));
         return openDialog("Variable scope — " + wf,
                 scopeTree("run-scope", "Workflow instance", report.scope()));
@@ -1370,7 +1370,7 @@ public class WorkflowAdminUiController {
     @GetMapping("/{wf}/run/{runId}/step/{index}/scope")
     public UiPatch runStepScope(@PathVariable String wf, @PathVariable String runId,
                                 @PathVariable int index) {
-        WorkflowRunService.RunEntry entry = runEntry(runId, index);
+        WorkflowRunner.RunEntry entry = runEntry(runId, index);
         return openDialog("Variable scope — " + entry.name(),
                 scopeTree("step-scope", entry.name() + "  (" + entry.type() + ")", entry.scope()));
     }
@@ -1379,7 +1379,7 @@ public class WorkflowAdminUiController {
      * A scope as a tree, shaped the way a lookup walks it; the inner scope is open
      * and the parents collapsed, since what the step declared is usually the answer.
      */
-    private UiTree scopeTree(String id, String title, WorkflowRunService.ScopeSnapshot scope) {
+    private UiTree scopeTree(String id, String title, WorkflowRunner.ScopeSnapshot scope) {
         UiTree tree = UiTree.of(id, title);
         if (scope == null) {
             tree.node(UiTreeNode.of(id + ":empty", "(no scope recorded)"));
@@ -1389,14 +1389,14 @@ public class WorkflowAdminUiController {
         return tree;
     }
 
-    private UiTreeNode scopeNode(String id, WorkflowRunService.ScopeSnapshot scope, boolean open) {
+    private UiTreeNode scopeNode(String id, WorkflowRunner.ScopeSnapshot scope, boolean open) {
         UiTreeNode node = UiTreeNode.of(id, scope.name()).icon("◻").open(open);
 
         if (scope.variables().isEmpty()) {
             node.child(UiTreeNode.of(id + ":empty", "(no variables)"));
         } else {
             int v = 0;
-            for (WorkflowRunService.VarSnapshot var : scope.variables()) {
+            for (WorkflowRunner.VarSnapshot var : scope.variables()) {
                 node.child(variableNode(id + ":" + (v++), var));
             }
         }
@@ -1413,23 +1413,23 @@ public class WorkflowAdminUiController {
      * Maps and collections become collapsed branches: {@code env} printed inline
      * would drown out every variable the workflow set.
      */
-    private UiTreeNode variableNode(String id, WorkflowRunService.VarSnapshot var) {
+    private UiTreeNode variableNode(String id, WorkflowRunner.VarSnapshot var) {
         if (!var.hasEntries()) {
             return UiTreeNode.of(id, var.name() + " = " + var.value() + "   [" + var.type() + "]");
         }
         UiTreeNode node = UiTreeNode.of(id, var.name() + "   [" + var.type()
                 + ", " + var.value() + "]").open(false);
         int i = 0;
-        for (WorkflowRunService.VarSnapshot entry : var.entries()) {
+        for (WorkflowRunner.VarSnapshot entry : var.entries()) {
             node.child(variableNode(id + ":" + (i++), entry));
         }
         return node;
     }
 
-    private WorkflowRunService.RunEntry runEntry(String runId, int index) {
-        WorkflowRunService.RunReport report = runStore.find(runId)
+    private WorkflowRunner.RunEntry runEntry(String runId, int index) {
+        WorkflowRunner.RunReport report = runStore.find(runId)
                 .orElseThrow(() -> new IllegalArgumentException("This run is no longer available."));
-        List<WorkflowRunService.RunEntry> steps = report.steps();
+        List<WorkflowRunner.RunEntry> steps = report.steps();
         if (index < 0 || index >= steps.size()) {
             throw new IllegalArgumentException("No step " + index + " in this run.");
         }
@@ -1483,13 +1483,13 @@ public class WorkflowAdminUiController {
     }
 
     /** Only the given variable names (the declared params), one per line; null when none present. */
-    private static String ownVarsFiltered(WorkflowRunService.ScopeSnapshot scope,
+    private static String ownVarsFiltered(WorkflowRunner.ScopeSnapshot scope,
                                           Set<String> names) {
         if (scope == null || scope.variables().isEmpty() || names.isEmpty()) {
             return null;
         }
         StringBuilder sb = new StringBuilder();
-        for (WorkflowRunService.VarSnapshot var : scope.variables()) {
+        for (WorkflowRunner.VarSnapshot var : scope.variables()) {
             if (var.name() == null || !names.contains(var.name())) continue;
             String value = var.hasEntries() ? "[" + var.value() + "]" : var.value();
             if (sb.length() > 0) sb.append('\n');
@@ -1499,12 +1499,12 @@ public class WorkflowAdminUiController {
     }
 
     /** Like {@link #ownVars} but uncut, one variable per line — for collapsibles. */
-    private static String ownVarsFull(WorkflowRunService.ScopeSnapshot scope) {
+    private static String ownVarsFull(WorkflowRunner.ScopeSnapshot scope) {
         if (scope == null || scope.variables().isEmpty()) {
             return null;
         }
         StringBuilder sb = new StringBuilder();
-        for (WorkflowRunService.VarSnapshot var : scope.variables()) {
+        for (WorkflowRunner.VarSnapshot var : scope.variables()) {
             if (var.name() == null || var.name().isBlank() || "env".equals(var.name())) continue;
             String value = var.hasEntries() ? "[" + var.value() + "]" : var.value();
             if (sb.length() > 0) sb.append('\n');
@@ -1517,12 +1517,12 @@ public class WorkflowAdminUiController {
      * The variables of a step's own scope as one compact {@code name=value} line;
      * {@code env} is skipped because it is the whole process environment.
      */
-    private static String ownVars(WorkflowRunService.ScopeSnapshot scope) {
+    private static String ownVars(WorkflowRunner.ScopeSnapshot scope) {
         if (scope == null || scope.variables().isEmpty()) {
             return null;
         }
         StringBuilder sb = new StringBuilder();
-        for (WorkflowRunService.VarSnapshot var : scope.variables()) {
+        for (WorkflowRunner.VarSnapshot var : scope.variables()) {
             if (var.name() == null || var.name().isBlank() || "env".equals(var.name())) continue;
             String value = var.hasEntries() ? "[" + var.value() + "]" : var.value();
             if (value != null && value.length() > 80) {
@@ -1535,7 +1535,7 @@ public class WorkflowAdminUiController {
     }
 
     /** The closing banner: what the run produced, colour-coded by outcome. */
-    private UiNode outcomeBanner(String base, WorkflowRunService.RunReport report) {
+    private UiNode outcomeBanner(String base, WorkflowRunner.RunReport report) {
         String headline;
         String detail;
         String modifier;
@@ -1576,7 +1576,7 @@ public class WorkflowAdminUiController {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS").withZone(ZoneId.systemDefault());
 
     /** "started → ended · duration" for one step. */
-    private static String timing(WorkflowRunService.RunEntry e) {
+    private static String timing(WorkflowRunner.RunEntry e) {
         return stamp(e.startTime()) + "  →  " + stamp(e.endTime())
                 + "   ·   " + e.durationInMs() + " ms";
     }

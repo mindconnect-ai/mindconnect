@@ -226,11 +226,11 @@ class SessionHandleTurnTest {
         List<Turn> ended = new CopyOnWriteArrayList<>();
         turn.listen(new TurnListener() {
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ended.add(turn);
             }
         });

@@ -55,7 +55,7 @@ final class SseStream implements AutoCloseable {
         return stream;
     }
 
-    /** The turn's frame: the frame itself on a turn's stream, its {@code event} on the session's. */
+    /** What a frame of a stream carries, its {@code event}. */
     static JsonNode eventOf(JsonNode frame) {
         return frame.has("event") && frame.get("event").isObject() ? frame.get("event") : frame;
     }
@@ -119,8 +119,8 @@ final class SseStream implements AutoCloseable {
             if (!type.equals("done")) {
                 return type;
             }
-            String verdict = event.path("verdict").isTextual() ? event.path("verdict").asText() : "";
-            String reason = event.path("reason").isTextual() ? event.path("reason").asText() : "";
+            String verdict = event.path("status").isTextual() ? event.path("status").asText() : "";
+            String reason = event.path("incompleteReason").isTextual() ? event.path("incompleteReason").asText() : "";
             return "done(" + verdict + (!verdict.isEmpty() && !reason.isEmpty() ? "/" : "") + reason + ")";
         }).toList();
     }

@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -17,7 +16,6 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -98,7 +96,7 @@ class VectorStoreApiControllerOwnershipTest {
             alicesStore = stores.getOrCreateChatStore(alicesChat.id(), Optional.of(ALICE)).name();
         });
 
-        mvc = mvc(new VectorStoreApiController(service()));
+        mvc = mvc(new VectorStoreApiController(runtime, ai.mindconnect.agent.api.rest.config.HostJson.MAPPER));
     }
 
     @AfterEach
@@ -106,14 +104,9 @@ class VectorStoreApiControllerOwnershipTest {
         runtime.close();
     }
 
-    /** The service over the runtime's vector stores and file store, without an ingestion workflow. */
-    private VectorStoreApiService service() {
-        return new VectorStoreApiService(runtime, new VectorStoreContentService(runtime));
-    }
-
     private MockMvc mvc(VectorStoreApiController controller) {
         return MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
-                .setControllerAdvice(new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
+                .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice()).addFilters(scopeOfTheCaller()).build();
     }
 
     private void asSystem(Runnable body) {
@@ -147,7 +140,7 @@ class VectorStoreApiControllerOwnershipTest {
         actAs(BOB);
 
         mvc.perform(get("/api/vector-stores/stores")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.contains("handbook")));
+                .andExpect(jsonPath("$.data[*].name", Matchers.contains("handbook")));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isNotFound());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isNotFound());
         mvc.perform(json(post("/api/vector-stores/stores/{name}/search", "payroll"), "{\"query\":\"salary\"}"))
@@ -155,7 +148,7 @@ class VectorStoreApiControllerOwnershipTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/vector-stores/stores")).andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", Matchers.containsInAnyOrder("handbook", "payroll", alicesStore)));
+                .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("handbook", "payroll", alicesStore)));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isOk());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isOk());
     }
@@ -178,7 +171,7 @@ class VectorStoreApiControllerOwnershipTest {
 
         actAs(ALICE);
         mvc.perform(get("/api/vector-stores/stores/{name}", alicesStore)).andExpect(status().isOk())
-                .andExpect(jsonPath("$.owner").value(ALICE.value()));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
     }
 
     @Test
@@ -215,6 +208,20 @@ class VectorStoreApiControllerOwnershipTest {
         actAs(BOB);
         mvc.perform(json(post("/api/vector-stores/stores/{name}/ingest", "handbook"),
                 "{\"fileId\":\"" + alices.id().value() + "\"}")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void a_template_is_put_under_its_name_and_a_body_naming_another_is_refused() throws Exception {
+        actAs(CAROL);
+
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"), "{\"embeddingConfig\":\"embeddings\"}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("legal"));
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"),
+                        "{\"name\":\"other\",\"embeddingConfig\":\"embeddings\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value(Matchers.containsString("names 'other'")));
+        mvc.perform(json(put("/api/vector-stores/templates/{name}", "legal"), "{\"embedding\":\"embeddings\"}"))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.error").value(Matchers.containsString("embedding")));
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {

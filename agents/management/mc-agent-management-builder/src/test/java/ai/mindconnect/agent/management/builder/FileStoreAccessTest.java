@@ -51,7 +51,7 @@ class FileStoreAccessTest {
     void setUp() {
         runtime = new ManagementRuntimeBuilder().modelGateway(new ScriptedModel().alwaysAnswer("ok"))
                 .dataDirectory(data).without(SessionTitleGeneratorPlugin.class)
-                .plugin(Plugin.of("files", registry -> registry.provide(FileStore.class, MapFileStore::new)))
+                .plugin(Plugin.of("map-files", registry -> registry.provide(FileStore.class, MapFileStore::new)))
                 .build();
         files = runtime.get(FileStore.class);
     }

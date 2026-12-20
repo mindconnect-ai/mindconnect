@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.ByteArrayInputStream;
@@ -15,6 +16,7 @@ import java.util.Collections;
 import java.util.Enumeration;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -24,8 +26,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 
 /**
  * A tool on the class path that lacks a setting is skipped without a word at start; an agent that
@@ -56,12 +57,12 @@ class SpiToolRegistryUnavailableTest {
     @Test
     void an_unavailable_tool_is_skipped_quietly_and_said_once_where_an_agent_names_it() {
         try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
-                ToolFactory.class.getName(), KeylessSearch.class.getName()))) {
+                ToolProvider.class.getName(), KeylessSearch.class.getName()))) {
             assertThat(lines("WARN")).isEmpty();
             assertThat(lines("ERROR")).isEmpty();
 
-            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
-            assertThat(registry.resolve(ToolBinding.of("keyless_search"), Optional.empty())).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")))).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")))).isEmpty();
 
             assertThat(lines("WARN")).singleElement().asString()
                     .contains("keyless_search").contains("'searchKey' is not set");
@@ -77,34 +78,33 @@ class SpiToolRegistryUnavailableTest {
         MapToolEnvironment environment = MapToolEnvironment.builder()
                 .service(UnavailableToolWarning.class, runtimes).build();
         try (SpiToolRegistry builtIn = keyless(environment); SpiToolRegistry toolRegistry = keyless(environment)) {
-            builtIn.resolve(ToolBinding.of("keyless_search"), Optional.empty());
-            toolRegistry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+            builtIn.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
+            toolRegistry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
 
             assertThat(lines("WARN")).as("one runtime").hasSize(1);
         }
         MapToolEnvironment another = MapToolEnvironment.builder()
                 .service(UnavailableToolWarning.class, new UnavailableToolWarning()).build();
         try (SpiToolRegistry registry = keyless(another)) {
-            registry.resolve(ToolBinding.of("keyless_search"), Optional.empty());
+            registry.resolve(ToolRequest.of(ToolBinding.of("keyless_search")));
 
             assertThat(lines("WARN")).as("another runtime").hasSize(2);
         }
     }
 
     private static SpiToolRegistry keyless(MapToolEnvironment environment) {
-        return new SpiToolRegistry(environment, new ServicesClassLoader(ToolFactory.class.getName(),
+        return new SpiToolRegistry(environment, new ServicesClassLoader(ToolProvider.class.getName(),
                 KeylessSearch.class.getName()));
     }
 
     @Test
     void a_tool_that_needs_a_user_is_made_for_none_without_an_error_and_a_provider_that_fails_one_is_an_error() {
         try (SpiToolRegistry registry = new SpiToolRegistry(MapToolEnvironment.builder().build(), new ServicesClassLoader(
-                MultiToolProvider.class.getName(), UsersMail.class.getName()))) {
-            assertThat(registry.resolve(ToolBinding.of("users_mail"), Optional.of(ToolCallScope.NONE))).isEmpty();
+                ToolProvider.class.getName(), UsersMail.class.getName()))) {
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("users_mail")).withCaller(ToolCallScope.NONE))).isEmpty();
             assertThat(lines("ERROR")).isEmpty();
 
-            assertThat(registry.resolve(ToolBinding.of("users_mail"),
-                    Optional.of(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
+            assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("users_mail")).withCaller(ToolCallScope.detached(UserId.of("alice"))))).isEmpty();
             assertThat(lines("ERROR")).singleElement().asString().contains("users_mail");
         }
     }
@@ -115,12 +115,10 @@ class SpiToolRegistryUnavailableTest {
     }
 
     /** A search that needs a key nobody set. */
-    public static final class KeylessSearch implements ToolFactory {
+    public static final class KeylessSearch implements ToolProvider {
 
         @Override
-        public String name() {
-            return "keyless_search";
-        }
+        public Set<String> toolNames() { return Set.of("keyless_search"); }
 
         @Override
         public boolean isAvailable() {
@@ -133,13 +131,13 @@ class SpiToolRegistryUnavailableTest {
         }
 
         @Override
-        public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        public Optional<Tool> create(ToolRequest request) {
             throw new AssertionError("an unavailable tool is never made");
         }
     }
 
     /** A mail tool that is made for a user only, and here for none at all. */
-    public static final class UsersMail implements MultiToolProvider {
+    public static final class UsersMail implements ToolProvider {
 
         @Override
         public java.util.Set<String> toolNames() {
@@ -147,7 +145,7 @@ class SpiToolRegistryUnavailableTest {
         }
 
         @Override
-        public Optional<Tool> create(String toolName, ToolBinding binding, Optional<ToolCallScope> caller) {
+        public Optional<Tool> create(ToolRequest request) {
             return Optional.empty();
         }
     }
@@ -167,7 +165,7 @@ class SpiToolRegistryUnavailableTest {
         @Override
         public Enumeration<URL> getResources(String name) throws IOException {
             String content = name.equals(service) ? provider
-                    : name.equals("META-INF/services/" + MultiToolProvider.class.getName()) ? "" : null;
+                    : name.equals("META-INF/services/" + ToolProvider.class.getName()) ? "" : null;
             if (content == null) {
                 return super.getResources(name);
             }

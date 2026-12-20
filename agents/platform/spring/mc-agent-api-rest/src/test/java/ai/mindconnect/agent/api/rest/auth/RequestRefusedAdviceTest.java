@@ -46,7 +46,7 @@ class RequestRefusedAdviceTest {
     void theCallerOfASpringEndpointIsStillRequiredWithA401() {
         ScopeSupplier nobody = () -> Scope.of(Namespace.DEFAULT);
 
-        assertThatThrownBy(() -> CurrentUserWebConfig.requireCaller(nobody))
+        assertThatThrownBy(() -> RequestCaller.requireCaller(nobody))
                 .isInstanceOfSatisfying(ResponseStatusException.class, e -> {
                     assertThat(e.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
                     assertThat(e.getReason()).isNull();
@@ -79,7 +79,7 @@ class RequestRefusedAdviceTest {
         @GetMapping("/now/{kind}")
         String now(@PathVariable String kind) {
             throw switch (kind) {
-                case "unauthenticated" -> refusalOf(() -> CurrentUserWebConfig.requireCaller(() -> Scope.of(Namespace.DEFAULT)));
+                case "unauthenticated" -> refusalOf(() -> RequestCaller.requireCaller(() -> Scope.of(Namespace.DEFAULT)));
                 case "not-found" -> RequestRefusedException.noSuchSession();
                 default -> new RequestRefusedException(RequestRefusedException.Reason.FORBIDDEN,
                         "You may not write this session");

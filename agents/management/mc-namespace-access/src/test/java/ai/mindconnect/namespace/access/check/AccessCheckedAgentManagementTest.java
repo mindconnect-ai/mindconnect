@@ -145,13 +145,13 @@ class AccessCheckedAgentManagementTest {
         List<String> told = new ArrayList<>();
         AccessGrantFollower follower = new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
                 told.add("renamed " + from + " " + guard.allows(AccessAction.MANAGE, from) + " to " + to + " "
                         + guard.allows(AccessAction.MANAGE, to));
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 told.add("deleted " + what + " " + guard.allows(AccessAction.MANAGE, what));
             }
         };
@@ -186,10 +186,10 @@ class AccessCheckedAgentManagementTest {
         assertCode(() -> as(BEN, () -> checked.update(secret.id(), secret.version(), stored -> stored)), "NOT_FOUND");
         assertCode(() -> as(BEN, () -> checked.update(secret.id(), stored -> stored)), "NOT_FOUND");
         assertCode(() -> as(BEN, () -> checked.copy(secret.id())), "NOT_FOUND");
-        as(BEN, () -> {
+        assertCode(() -> as(BEN, () -> {
             checked.delete(secret.id());
             return null;
-        });
+        }), "NOT_FOUND");
         assertThat(raw.findAgentById(secret.id())).as("not deleted, and nothing told").isPresent();
     }
 

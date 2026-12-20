@@ -28,8 +28,10 @@ public final class InstallationSetting {
 
     /**
      * Where the turns' task queue keeps its tasks: {@code memory}, {@code file} under the data directory or
-     * {@code postgres}. Unlike the other stores it does not follow {@link PersistenceSetting}: a queue that keeps
-     * its tasks is chosen on purpose, since a waiting turn that outlives the process is what it is for.
+     * {@code postgres}. Memory unless set, whatever {@link PersistenceSetting} says, on every way the runtime is
+     * built; {@code file} or {@code postgres} make a waiting turn outlive the process, and a queue that keeps its
+     * tasks is chosen on purpose. Read it through {@link #taskQueuePersistence}, which refuses {@code postgres}
+     * without Postgres persistence.
      */
     public static final Setting<String> TASK_QUEUE_PERSISTENCE = Setting.of("task-queue.persistence",
             "where the turns' task queue keeps its tasks: memory, file or postgres; memory unless set, "
@@ -76,6 +78,21 @@ public final class InstallationSetting {
     }
 
     /**
+     * Where the turns' task queue keeps its tasks: {@link #TASK_QUEUE_PERSISTENCE}, memory unless set.
+     *
+     * @throws IllegalStateException for {@code postgres} without Postgres persistence: the queue in the database
+     *         works on the runtime's data source, which only Postgres persistence has
+     */
+    public static String taskQueuePersistence(PluginRegistry registry) {
+        String taskQueue = registry.getSetting(TASK_QUEUE_PERSISTENCE);
+        if (POSTGRES.equals(taskQueue)
+                && registry.get(SettingService.class).get(PersistenceSetting.class).kind() != Persistence.POSTGRES) {
+            throw new IllegalStateException(TASK_QUEUE_PERSISTENCE.key() + "=postgres needs persistence.kind=postgres");
+        }
+        return taskQueue;
+    }
+
+    /**
      * Where the uploads go as set, else as the installation's {@link PersistenceSetting} says: an installation
      * in Postgres keeps its uploads in the database too, one on files and one in memory on files — no file
      * store keeps files in memory.
@@ -83,7 +100,7 @@ public final class InstallationSetting {
     public static String fileStorePersistence(PluginRegistry registry) {
         Persistence persistence = registry.get(SettingService.class).get(PersistenceSetting.class).kind();
         String withPersistence = persistence == Persistence.POSTGRES ? POSTGRES : FILE;
-        return registry.setting(FILE_STORE_PERSISTENCE.defaultsTo(withPersistence));
+        return registry.getSetting(FILE_STORE_PERSISTENCE.defaultsTo(withPersistence));
     }
 
     /** {@code text} in lower case when it is one of {@code values}; else refused, naming those that exist. */

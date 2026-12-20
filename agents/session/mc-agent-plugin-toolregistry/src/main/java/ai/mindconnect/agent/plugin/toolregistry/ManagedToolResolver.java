@@ -12,6 +12,7 @@ import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 
 /**
@@ -33,7 +34,7 @@ final class ManagedToolResolver implements SessionToolResolver {
             public List<ToolDefinition> toolDefinitions() {
                 Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
                 return agent.tools().stream()
-                        .map(tool -> registered.get().resolve(tool, caller))
+                        .map(tool -> registered.get().resolve(new ToolRequest(tool, caller)))
                         .flatMap(Optional::stream)
                         .map(Tool::definition)
                         .toList();
@@ -49,7 +50,7 @@ final class ManagedToolResolver implements SessionToolResolver {
     private Optional<Tool> resolve(String toolName, AgentDefinition agent, Session session) {
         Optional<ToolCallScope> caller = Optional.of(scope(agent, session));
         return agent.binding(toolName)
-                .flatMap(bound -> registered.get().resolve(bound, caller));
+                .flatMap(bound -> registered.get().resolve(new ToolRequest(bound, caller)));
     }
 
     private static ToolCallScope scope(AgentDefinition agent, Session session) {

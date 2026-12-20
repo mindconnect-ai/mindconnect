@@ -20,8 +20,8 @@ final class BoundToolAvailability implements Function<ToolBinding, String> {
     private BoundToolAvailability(ToolRegistry registry, Set<String> toolsThePluginsBring) {
         this.registry = registry;
         this.toolsThePluginsBring = toolsThePluginsBring;
-        this.offered = registry.knownToolNames();
-        this.known = registry.root().knownToolNames();
+        this.offered = registry.toolNames();
+        this.known = registry.root().toolNames();
     }
 
     static BoundToolAvailability of(ToolRegistry registry, Set<String> toolsThePluginsBring) {

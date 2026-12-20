@@ -87,10 +87,10 @@ class PluginsWithoutTaskQueueTest {
                 SkillDefinition.of("citations", "How to cite sources.", "Cite like this."))));
         registry.contribute(SessionToolResolver.class,
                 SessionToolResolver.of(ToolResolver.of(List.of(tool("web_search"), tool("bash"), tool("read_pdf")))));
-        registry.install(new SkillPlugin());
+        registry.add(new SkillPlugin());
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")));
         // What the plugins keep of a session they keep with it: the session's store, and the session in it.
-        registry.install(new SessionPlugin());
+        registry.add(new SessionPlugin());
         // Sessions are opened as the turn service would open them: sub-agent sessions need it.
         registry.provide(SessionService.class, () -> new DefaultSessionService(registry.get(SessionStore.class),
                 registry.get(SessionRepository.class),
@@ -99,9 +99,9 @@ class PluginsWithoutTaskQueueTest {
                         turnId -> Optional.empty()),
                 new SessionEventHub(registry.get(SessionStore.class), registry.get(ScopeSupplier.class),
                         new SessionEventHub.Contributed(List::of, List::of), List::of)));
-        registry.install(new ToolSearchPlugin());
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new ToolSearchPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.contribute(PermissionRuleSource.class, session -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();

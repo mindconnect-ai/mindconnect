@@ -6,7 +6,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.tool.port.out.WorkspaceFiles;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
-import ai.mindconnect.agent.tool.service.FileRootedToolFactory;
+import ai.mindconnect.agent.tool.service.FileRootedToolProvider;
 import ai.mindconnect.agent.tool.service.LocalWorkspaceFiles;
 
 import java.util.Optional;
@@ -35,8 +35,8 @@ public final class Workspace {
 
     /** The host's provider and default directory, as the file tools take them. */
     public static Workspace of(ToolEnvironment env) {
-        return new Workspace(env.get(WorkspaceProvider.class),
-                env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null));
+        return new Workspace(env.find(WorkspaceProvider.class),
+                env.findString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(null));
     }
 
     /** No provider, no default: only a session's own directory. */
@@ -56,7 +56,7 @@ public final class Workspace {
 
     /** The binding's own base directory, else the runtime's default. */
     private Optional<String> configured(ToolBinding binding) {
-        Object own = binding == null ? null : binding.overrides().get(FileRootedToolFactory.BASE_DIR);
+        Object own = binding == null ? null : binding.overrides().get(FileRootedToolProvider.BASE_DIR);
         if (own instanceof String s && !s.isBlank()) return Optional.of(s);
         return defaultBaseDir == null || defaultBaseDir.isBlank() ? Optional.empty() : Optional.of(defaultBaseDir);
     }

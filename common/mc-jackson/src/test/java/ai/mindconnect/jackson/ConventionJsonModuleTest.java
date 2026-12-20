@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.common.JsonByWireName;
 import com.fasterxml.jackson.annotation.JsonValue;
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -46,6 +47,7 @@ class ConventionJsonModuleTest {
         }
     }
 
+    @JsonByWireName
     public enum Colour {
         LIGHT_BLUE("light-blue"), RED("red");
 
@@ -67,6 +69,28 @@ class ConventionJsonModuleTest {
         }
     }
 
+    /** The same two methods, but not marked: stored by its name. */
+    public enum Size {
+        EXTRA_LARGE("extra-large");
+
+        private final String wireName;
+
+        Size(String wireName) {
+            this.wireName = wireName;
+        }
+
+        public String wireName() {
+            return wireName;
+        }
+
+        public static Size fromWire(String text) {
+            for (Size size : values()) {
+                if (size.wireName.equals(text)) return size;
+            }
+            throw new IllegalArgumentException("Unknown size '" + text + "'");
+        }
+    }
+
     record Item(ItemId id, Colour colour, Note note, Map<ItemId, Colour> related) { }
 
     private final ObjectMapper json = new JsonMapperFactory(List.of()).create();
@@ -80,6 +104,13 @@ class ConventionJsonModuleTest {
         assertThat(written).isEqualTo(
                 "{\"id\":\"i-1\",\"colour\":\"light-blue\",\"note\":{\"text\":\"hi\"},\"related\":{\"i-2\":\"red\"}}");
         assertThat(json.readValue(written, Item.class)).isEqualTo(item);
+    }
+
+    @Test
+    void an_enum_with_wire_name_methods_but_without_the_mark_is_its_name() throws Exception {
+        assertThat(json.writeValueAsString(Size.EXTRA_LARGE)).isEqualTo("\"EXTRA_LARGE\"");
+        assertThat(json.writeValueAsString(Map.of(Size.EXTRA_LARGE, 1))).isEqualTo("{\"EXTRA_LARGE\":1}");
+        assertThat(json.readValue("\"EXTRA_LARGE\"", Size.class)).isEqualTo(Size.EXTRA_LARGE);
     }
 
     /** A record whose component may be empty: once nullable, now an {@code Optional}. */

@@ -1,9 +1,9 @@
 package ai.mindconnect.agent.api.service.session;
 
-import java.util.Locale;
 
 import ai.mindconnect.agent.api.service.file.FileApiService;
 import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
 
@@ -24,13 +24,12 @@ final class MessagePartService {
         if (fileId == null || fileId.isBlank()) {
             throw new IllegalArgumentException("A part needs a fileId — upload via POST /api/files first");
         }
-        StoredFile stored = FileApiService.fileIdOf(fileId).flatMap(fileStore::find).orElseThrow(() -> new IllegalArgumentException(
-                "Unknown fileId '" + fileId + "' — upload via POST /api/files first"));
+        StoredFile stored = FileApiService.fileIdOf(fileId).flatMap(fileStore::find).orElseThrow(() -> NotFoundException.of("File", fileId));
         ContentPart.MediaSource source = new ContentPart.MediaSource.FileId(stored.id().value());
         String kind = part.kind();
-        return switch (kind == null ? "" : kind.toLowerCase(Locale.ROOT)) {
+        return switch (kind == null ? "" : kind) {
             case "image" -> new ContentPart.Image(source, ContentPart.Image.Detail.AUTO, stored.name());
-            case "file", "document" -> new ContentPart.Document(source, stored.name());
+            case "file" -> new ContentPart.Document(source, stored.name());
             default -> throw new IllegalArgumentException("Unknown part kind '" + kind + "' — use image or file");
         };
     }

@@ -91,14 +91,18 @@ In the admin UI, open the agent's edit form. **Skills** is one of three:
 - **None**: the agent has neither the `skill` tool nor a word about skills in
   its prompt.
 
-Through the REST API, the same setting is one field on the agent — `mode` is
+Through the REST API, the same setting is `definition.metadata.skills` on the
+agent, a list of names: no key is all skills, `[]` is none
+(see [Agent definition JSON](./agent-json.md#definitionmetadata)).
+
+In an agent file of the flat form it is one field — `mode` is
 `ALL`, `SPECIFIC` or `NONE`, and `names` counts for `SPECIFIC` only:
 
 ```json
 { "skills": { "mode": "SPECIFIC", "names": ["weekly-report", "release"] } }
 ```
 
-An agent without the field has all skills. The earlier shape,
+A file without the field has all skills. The earlier shape,
 `{ "enabled": true, "names": [] }`, is still read: on with names is
 `SPECIFIC`, on without names is `ALL`, off is `NONE`.
 
@@ -126,7 +130,7 @@ the code.
 
 `/api/skills` does what the screen does, with the same rules: it lists the
 stored skills the caller may read, then the caller's own files (`source`
-`USER`, the name as id), which it reads and never changes (`409 READ_ONLY`).
+`user`, the name as id), which it reads and never changes (`409`, code `read_only`).
 A skill is read, created and changed in one shape, the runtime's `Skill`:
 `{id, name, description, group, instructions, tools, enabled, source,
 directory, createdAt, updatedAt, version}`. `POST` takes it whole — `group` is
@@ -135,7 +139,7 @@ takes a [merge patch](./rest-api.md#changing-by-merge-patch) of it — `null`
 clears the description, puts the skill back into the `general` group or empties
 the tools, and `version` is the one the change was made from. `id`, `source`,
 `directory` and the times are the server's and ignored. A skill without a name
-or instructions, and a field a skill does not have, are refused (`400 INVALID`).
+or instructions, and a field a skill does not have, are refused (`400`, code `invalid`).
 Creating, changing and deleting a skill is for those who may manage it — by
 the default rules the namespace's managers.
 

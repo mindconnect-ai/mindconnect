@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.management.workflow;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
@@ -10,6 +10,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tools.workflow.WorkflowAgentCalls;
 import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
@@ -20,10 +21,11 @@ import ai.mindconnect.agent.tools.workflow.step.ToolInvoker;
  */
 public final class RuntimeToolInvoker implements ToolInvoker {
 
-    private final ToolRegistry toolRegistry;
+    private final Supplier<ToolRegistry> toolRegistry;
     private final WorkflowCaller workflowCaller;
 
-    public RuntimeToolInvoker(ToolRegistry toolRegistry, WorkflowCaller workflowCaller) {
+    /** @param toolRegistry asked per call: the registry is made once the host is up, after this invoker */
+    public RuntimeToolInvoker(Supplier<ToolRegistry> toolRegistry, WorkflowCaller workflowCaller) {
         this.toolRegistry = toolRegistry;
         this.workflowCaller = workflowCaller;
     }
@@ -35,17 +37,18 @@ public final class RuntimeToolInvoker implements ToolInvoker {
         // else the workflow user, who owns no chat.
         ToolCallScope caller = workflowCaller.of(scope)
                 .orElseGet(() -> ToolCallScope.detached(UserId.of(WorkflowAgentCalls.WORKFLOW_USER)));
-        Tool tool = toolRegistry
-                .resolve(binding, Optional.of(caller))
+        ToolRegistry registry = toolRegistry.get();
+        Tool tool = registry
+                .resolve(ToolRequest.of(binding).withCaller(caller))
                 .orElseThrow(() -> new IllegalArgumentException(
                         "No tool named '" + toolName + "' is resolvable"
-                        + " (known: " + toolRegistry.knownToolNames() + ")"));
+                        + " (known: " + registry.toolNames() + ")"));
         return text(toolName, tool.execute(ToolCall.of("workflow", toolName, arguments)));
     }
 
     @Override
-    public Set<String> knownToolNames() {
-        return toolRegistry.knownToolNames();
+    public Set<String> toolNames() {
+        return toolRegistry.get().toolNames();
     }
 
     /**

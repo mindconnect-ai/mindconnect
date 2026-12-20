@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.concurrent.Callable;
 
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +20,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.tool.port.in.ToolSettingsService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -109,10 +109,10 @@ class ToolSettingsAccessTest {
 
         as(AS_CAROL, () -> update("order_status", USERS_MAY_ADD));
         assertThat(as(AS_ANNA, () -> catalogue.contains("order_status"))).isTrue();
-        assertThat(as(AS_ANNA, () -> tools.resolve(ToolBinding.of("order_status"), Optional.empty()))).isPresent();
+        assertThat(as(AS_ANNA, () -> tools.resolve(ToolRequest.of(ToolBinding.of("order_status"))))).isPresent();
 
         as(AS_CAROL, () -> update("order_status", new ToolSettings(false, null, null, true)));
-        assertThat(as(AS_ANNA, () -> tools.resolve(ToolBinding.of("order_status"), Optional.empty()))).isEmpty();
+        assertThat(as(AS_ANNA, () -> tools.resolve(ToolRequest.of(ToolBinding.of("order_status"))))).isEmpty();
     }
 
     private Void update(String toolName, ToolSettings settings) {

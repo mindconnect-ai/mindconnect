@@ -73,10 +73,15 @@ class ChatUiEndpointsOverHttpTest {
     }
 
     @Autowired TestRestTemplate rest;
-    @Autowired SessionManagement sessions;
+    SessionManagement sessions;
     @Autowired LocalManagementRuntime runtime;
     @Autowired ChatUi chatUi;
     @Autowired ThreadBoundScopeSupplier scope;
+
+    @Autowired
+    void askTheRuntime(LocalManagementRuntime runtime) {
+        sessions = runtime.sessionManagement();
+    }
     @LocalServerPort int port;
 
     @Test
@@ -154,7 +159,8 @@ class ChatUiEndpointsOverHttpTest {
         ManagedSession foreign = chatOf(SOMEONE_ELSE);
         byte[] pixel = {(byte) 0x89, 'P', 'N', 'G'};
         String fileId = runtime.in(Scope.of(Namespace.DEFAULT, DEV_USER)).get(SessionAttachmentService.class)
-                .upload(own.id(), "dot.png", "image/png", new ByteArrayInputStream(pixel)).file().id().value();
+                .upload(own.id(), "dot.png", "image/png", new ByteArrayInputStream(pixel),
+                        SessionAttachmentService.Indexing.NONE).file().id().value();
 
         ResponseEntity<byte[]> content = rest.getForEntity(
                 "/chat/sessions/" + own.id().value() + "/chat-files/" + fileId + "/content", byte[].class);

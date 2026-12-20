@@ -2,6 +2,7 @@ package ai.mindconnect.namespace.service;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.Actor;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
@@ -120,7 +121,7 @@ final class NamespaceRecords {
     /** Under the lock: the groups and grants {@code change} gives the namespace, saved where they changed. */
     NamespaceDefinition changeAccess(Namespace id, UnaryOperator<NamespaceDefinition> change) {
         synchronized (lockFor(id)) {
-            NamespaceDefinition ns = find(id).orElseThrow(() -> new IllegalArgumentException("No namespace '" + id + "'"));
+            NamespaceDefinition ns = find(id).orElseThrow(() -> NotFoundException.of("Namespace", id));
             NamespaceDefinition changed = change.apply(ns);
             NamespaceDefinition updated = ns.withGroups(changed.groups()).withGrants(changed.grants());
             if (!updated.equals(ns)) repository.save(updated);
@@ -143,7 +144,7 @@ final class NamespaceRecords {
             throw new IllegalArgumentException("The default namespace '" + id + "' is open to everyone; there is nothing to " + verb);
         }
         NamespaceDefinition ns = find(id)
-                .orElseThrow(() -> new IllegalArgumentException("No namespace '" + id + "'"));
+                .orElseThrow(() -> NotFoundException.of("Namespace", id));
         if (!ns.isMember(actor(actor))) {
             throw new IllegalArgumentException("'" + actor.value() + "' is not a member of '" + id + "'");
         }

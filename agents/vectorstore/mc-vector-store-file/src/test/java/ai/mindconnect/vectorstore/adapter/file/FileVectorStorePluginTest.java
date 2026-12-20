@@ -41,8 +41,8 @@ class FileVectorStorePluginTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class, () -> FakeEmbeddings.configs(() -> { }));
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         return registry.get(VectorStoreService.class);
     }
 
@@ -59,7 +59,7 @@ class FileVectorStorePluginTest {
 
         assertThat(dir.resolve("acme/vector-stores/instances/docs.json")).exists();
         assertThat(dir.resolve("acme/embeddings/entries")).isDirectory();
-        assertThat(stores.findIndexes()).extracting(IndexView::location)
+        assertThat(stores.getIndexes()).extracting(IndexView::location)
                 .allSatisfy(location -> assertThat(location).startsWith("Files in ").endsWith(" — file persistence"));
         assertThat(install(Persistence.FILE).findDefinition("docs")).as("kept across a restart").isPresent();
     }
@@ -90,7 +90,7 @@ class FileVectorStorePluginTest {
         try (var files = Files.list(dir)) {
             assertThat(files).isEmpty();
         }
-        assertThat(stores.findIndexes()).extracting(IndexView::location)
+        assertThat(stores.getIndexes()).extracting(IndexView::location)
                 .allSatisfy(location -> assertThat(location).startsWith("In memory"));
         assertThat(install(Persistence.MEMORY).findDefinition("docs")).as("gone with the process").isEmpty();
     }
@@ -102,11 +102,11 @@ class FileVectorStorePluginTest {
         registry.get(SettingService.class).set(VectorStorePlugin.STORE, PersistenceSetting.of(Persistence.POSTGRES));
         registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of()));
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
 
         assertThat(registry.get(VectorStorePersistence.class)).isNotInstanceOf(FileVectorStorePersistence.class);
-        assertThat(registry.get(VectorStoreService.class).findIndexes()).extracting(IndexView::location)
+        assertThat(registry.get(VectorStoreService.class).getIndexes()).extracting(IndexView::location)
                 .allSatisfy(location -> assertThat(location).startsWith("Files in ")
                         .contains("the pgvector module (mc-vector-store-pgvector) is not installed"));
     }

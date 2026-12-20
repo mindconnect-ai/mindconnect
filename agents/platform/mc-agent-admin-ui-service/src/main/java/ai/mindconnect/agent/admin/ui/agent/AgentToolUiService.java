@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.agent;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiValue;
 import ai.mindconnect.ui.endpoint.UiDelete;
@@ -160,6 +161,6 @@ public class AgentToolUiService {
     static ToolBinding tool(ManagedAgent agent, ToolBindingId toolId) {
         return AgentSetting.tools(agent).stream()
                 .filter(t -> ToolBindingId.ofOrRandom(t).equals(toolId)).findFirst()
-                .orElseThrow(() -> DomainException.notFound("Tool", toolId.value()));
+                .orElseThrow(() -> NotFoundException.of("Tool", toolId.value()));
     }
 }

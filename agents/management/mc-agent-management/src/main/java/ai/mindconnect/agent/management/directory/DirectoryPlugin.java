@@ -6,6 +6,7 @@ import java.util.List;
 import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.directory.DirectoryPromptPlugin;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -31,6 +32,10 @@ public final class DirectoryPlugin implements Plugin {
     public static final Setting<Boolean> CHOICE = Setting.flag("working-dirs.choice",
             "whether a user may point a session at another directory").defaultsTo(true);
 
+    /** Whether deleting a session deletes its own directory under the user's home; off: files stay. */
+    public static final Setting<Boolean> DELETE_SESSION_DIRECTORY = Setting.flag("sessions.delete-directory",
+            "whether deleting a session also deletes its own directory under the user's home").defaultsTo(false);
+
     @Override
     public String name() {
         return "directories";
@@ -39,31 +44,34 @@ public final class DirectoryPlugin implements Plugin {
     @Override
     public List<Setting<?>> settings() {
         return List.of(InstallationSetting.DATA_DIRECTORY, USERS_HOME, WORKING_DIR_ROOT, CHOICE,
-                DirectoryPromptPlugin.USER_INSTRUCTIONS);
+                DELETE_SESSION_DIRECTORY, DirectoryPromptPlugin.USER_INSTRUCTIONS);
     }
 
     @Override
     public void install(PluginRegistry registry) {
         // Under the namespace the current call works in, so every namespace has its own homes.
         registry.provide(UserHome.class, () -> {
-            String usersHome = registry.setting(USERS_HOME);
-            Path dataDir = registry.setting(InstallationSetting.DATA_DIRECTORY);
+            String usersHome = registry.getSetting(USERS_HOME);
+            Path dataDir = registry.getSetting(InstallationSetting.DATA_DIRECTORY);
             return !usersHome.isBlank() ? UserHome.of(usersHome)
                     : UserHome.underCurrent(() -> dataDir.resolve(registry.get(ScopeSupplier.class).namespace().value())
                             .toAbsolutePath());
         });
         registry.provide(WorkingDirPolicy.class, () -> {
-            String workingDirRoot = registry.setting(WORKING_DIR_ROOT);
+            String workingDirRoot = registry.getSetting(WORKING_DIR_ROOT);
             // The home template is asked per call, not now: there is no namespace yet.
             WorkingDirPolicy policy = workingDirRoot.isBlank()
                     ? WorkingDirPolicy.withinCurrent(registry.get(UserHome.class)::template)
                     : WorkingDirPolicy.within(workingDirRoot);
-            return policy.withChoice(registry.setting(CHOICE));
+            return policy.withChoice(registry.getSetting(CHOICE));
         });
         registry.provide(WorkingDirBrowser.class, () -> new WorkingDirBrowser(registry.get(WorkingDirPolicy.class)));
         registry.provide(SessionDirectoryPolicy.class, () -> new RootedSessionDirectoryPolicy(
                 registry.get(WorkingDirPolicy.class), registry.get(UserHome.class)));
-        // A deleted session leaves its directory: files are not this plugin's to remove.
+        // A deleted session leaves its directory unless the installation says so: deleting a chat must not take files with it.
+        if (registry.getSetting(DELETE_SESSION_DIRECTORY)) {
+            registry.contribute(SessionCleanup.class, session -> new SessionDirectoryCleanup(registry.get(UserHome.class)).onDeleted(session));
+        }
         new DirectoryPromptPlugin().install(registry);
     }
 }

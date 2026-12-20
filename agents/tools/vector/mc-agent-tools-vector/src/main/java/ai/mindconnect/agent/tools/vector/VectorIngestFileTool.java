@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -10,6 +10,7 @@ import ai.mindconnect.agent.tool.domain.FileRoots;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.DocumentTextReader;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.port.in.VectorStore;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
@@ -19,8 +20,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * {@code vector_ingest_file}: path in, searchable store content out — the
@@ -106,7 +107,7 @@ public final class VectorIngestFileTool implements Tool {
             // A file on disk is no stored file: it is a document of this store, named by its
             // path, and embedded again only when its text or the chunker changed.
             return store.ingest(store.documentRef(relative), relative, text);
-        } catch (NoSuchElementException | AccessDeniedException e) {
+        } catch (NotFoundException | AccessDeniedException e) {
             return VectorTools.refused(storeName, e);
         } catch (Exception e) {
             return "Error: vector_ingest_file failed for '" + relative + "': " + e.getMessage();
@@ -120,19 +121,19 @@ public final class VectorIngestFileTool implements Tool {
         /** Plain text only until {@link #bind}. */
         private volatile FileTextReader reader = FileTextReader.plainText();
 
-        @Override public String name() { return NAME; }
+        @Override public Set<String> toolNames() { return Set.of(NAME); }
 
         /** Files are read through {@link FileTextReader#chained}, the host's reader from the environment first. */
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
-            this.baseDir = env.getString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
-            this.reader = FileTextReader.chained(env.get(DocumentTextReader.class));
+            this.baseDir = env.findString(ToolEnvironment.DEFAULT_BASE_DIR).orElse(System.getProperty("user.home"));
+            this.reader = FileTextReader.chained(env.find(DocumentTextReader.class));
         }
 
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
+        @Override public Optional<Tool> create(ToolRequest request) {
             // The session's directories are where the files are; without a session, the configured default.
-            ToolCallScope scope = caller.orElse(ToolCallScope.NONE);
-            return new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader);
+            ToolCallScope scope = request.caller().orElse(ToolCallScope.NONE);
+            return Optional.of(new VectorIngestFileTool(service(), scope.fileRoots(baseDir), scope, reader));
         }
     }
 }

@@ -10,6 +10,10 @@ import java.util.function.BooleanSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 
 /**
@@ -21,8 +25,8 @@ class SpiToolRegistryWarmUpTest {
 
     /** Nothing in these tests asks the environment for anything. */
     private static final ToolEnvironment EMPTY = new ToolEnvironment() {
-        @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-        @Override public Optional<String> getString(String key) { return Optional.empty(); }
+        @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+        @Override public Optional<String> findString(String key) { return Optional.empty(); }
     };
 
     private SpiToolRegistry registry;
@@ -38,6 +42,39 @@ class SpiToolRegistryWarmUpTest {
     }
 
     @Test
+    void theProvidersBindInTheScopeTheWarmUpWasStartedIn() {
+        ThreadBoundScopeSupplier strict = ScopeSupplier.strict();
+        Scope startUp = Scope.system(new Namespace("acme"));
+
+        strict.runIn(startUp, () -> {
+            registry = new SpiToolRegistry(offering(strict), getClass().getClassLoader(), new long[0]);
+        });
+
+        assertThat(WarmUpProviders.fastBindScope).as("the warm-up thread was handed the start-up scope")
+                .contains(startUp);
+    }
+
+    @Test
+    void onAStrictHostAWarmUpStartedOutsideAnyScopePicksNoNamespace() {
+        registry = new SpiToolRegistry(offering(ScopeSupplier.strict()), getClass().getClassLoader(), new long[0]);
+
+        assertThat(registry.toolNames()).contains("fast_tool");
+        assertThat(WarmUpProviders.fastBindScope).isEmpty();
+    }
+
+    /** An environment holding the host's scope supplier and nothing else. */
+    private static ToolEnvironment offering(ScopeSupplier scope) {
+        return new ToolEnvironment() {
+            @Override
+            public <T> Optional<T> find(Class<T> type) {
+                return type == ScopeSupplier.class ? Optional.of(type.cast(scope)) : Optional.empty();
+            }
+
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
+        };
+    }
+
+    @Test
     void theRegistryIsBuiltWithoutWaitingForItsProviders() {
         WarmUpProviders.slowBindMillis = 2_000;
 
@@ -47,7 +84,7 @@ class SpiToolRegistryWarmUpTest {
 
         // The slow provider is still binding — the constructor did not wait.
         assertThat(took).as("construction is not the place to wait").isLessThan(500L);
-        assertThat(registry.knownToolNames()).doesNotContain("slow_tool");
+        assertThat(registry.toolNames()).doesNotContain("slow_tool");
     }
 
     @Test
@@ -59,7 +96,7 @@ class SpiToolRegistryWarmUpTest {
 
         registry = new SpiToolRegistry(EMPTY, getClass().getClassLoader(), new long[0]);
 
-        assertThat(registry.knownToolNames()).contains("fast_tool");
+        assertThat(registry.toolNames()).contains("fast_tool");
     }
 
     @Test
@@ -68,7 +105,7 @@ class SpiToolRegistryWarmUpTest {
 
         registry = new SpiToolRegistry(EMPTY, getClass().getClassLoader(), new long[0]);
 
-        assertThat(within(5_000, () -> registry.knownToolNames().contains("slow_tool")))
+        assertThat(within(5_000, () -> registry.toolNames().contains("slow_tool")))
                 .as("the provider joined once it was ready").isTrue();
         // And it arrives in its group, so a catalog shows it where it belongs.
         assertThat(registry.toolNamesByGroup()).containsKey("warmup-slow");
@@ -81,7 +118,7 @@ class SpiToolRegistryWarmUpTest {
         // Two short delays: the third attempt is the one that works.
         registry = new SpiToolRegistry(EMPTY, getClass().getClassLoader(), new long[]{ 50, 50 });
 
-        assertThat(within(5_000, () -> registry.knownToolNames().contains("flaky_tool")))
+        assertThat(within(5_000, () -> registry.toolNames().contains("flaky_tool")))
                 .as("the third attempt carried it").isTrue();
         assertThat(WarmUpProviders.flakyBinds.get()).isEqualTo(3);
     }
@@ -95,7 +132,7 @@ class SpiToolRegistryWarmUpTest {
         // Three attempts, then it is left alone — and nothing it would have
         // contributed shows up in the catalog.
         assertThat(within(5_000, () -> WarmUpProviders.flakyBinds.get() >= 3)).isTrue();
-        assertThat(registry.knownToolNames()).doesNotContain("flaky_tool");
+        assertThat(registry.toolNames()).doesNotContain("flaky_tool");
     }
 
     @Test
@@ -107,8 +144,8 @@ class SpiToolRegistryWarmUpTest {
         // The throwing provider is skipped and everyone else is still served —
         // this runs on every lookup, so one broken bundle must not take the
         // catalogue with it.
-        assertThat(within(5_000, () -> registry.knownToolNames().contains("slow_tool"))).isTrue();
-        assertThat(registry.knownToolNames()).contains("fast_tool").doesNotContain("throwing_tool");
+        assertThat(within(5_000, () -> registry.toolNames().contains("slow_tool"))).isTrue();
+        assertThat(registry.toolNames()).contains("fast_tool").doesNotContain("throwing_tool");
         assertThat(registry.toolNamesByGroup()).doesNotContainKey("warmup-throwing");
     }
 
@@ -119,12 +156,12 @@ class SpiToolRegistryWarmUpTest {
         registry = SpiToolRegistry.deferred(EMPTY, List.of());
         Thread.sleep(200);
 
-        assertThat(registry.knownToolNames())
+        assertThat(registry.toolNames())
                 .as("nothing bound before the host says so").isEmpty();
 
         registry.warmUp();
 
-        assertThat(registry.knownToolNames()).contains("fast_tool");
+        assertThat(registry.toolNames()).contains("fast_tool");
         registry.warmUp();   // twice is a no-op, not a second round
         assertThat(WarmUpProviders.slowBinds.get()).isEqualTo(1);
     }
@@ -154,6 +191,6 @@ class SpiToolRegistryWarmUpTest {
 
         // The slow bind was interrupted, so the bundle never became available
         // — and no thread is left sleeping on a retry.
-        assertThat(registry.knownToolNames()).doesNotContain("slow_tool");
+        assertThat(registry.toolNames()).doesNotContain("slow_tool");
     }
 }

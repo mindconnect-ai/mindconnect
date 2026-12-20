@@ -152,16 +152,16 @@ class LlmConfigPropertyReaderTest {
 
     @Test
     void the_default_config_is_the_one_named_else_the_only_one() {
-        List<LlmConfig> one = LlmConfigPropertyReader.read(environment(Map.of(
+        List<String> one = LlmConfigPropertyReader.names(environment(Map.of(
                 "mindconnect.llm.configs.luna.provider", "openai",
                 "mindconnect.llm.configs.luna.model", "gpt-6-luna")));
 
+        assertThat(one).containsExactly("luna");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), one)).contains("luna");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of(
                 "mindconnect.llm.default-config", "agent-default")), one)).contains("agent-default");
         assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), List.of())).isEmpty();
-        assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()),
-                List.of(one.get(0), LlmConfig.alias("agent-default", "luna")))).isEmpty();
+        assertThat(LlmConfigPropertyReader.defaultConfig(environment(Map.of()), List.of("luna", "agent-default"))).isEmpty();
     }
 
     @Test

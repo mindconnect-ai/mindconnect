@@ -63,41 +63,41 @@ final class ApiClient {
 
     List<JsonNode> sessions(String agentId) {
         List<JsonNode> sessions = new ArrayList<>();
-        send("GET", "/api/sessions?agentId=" + agentId, null).forEach(sessions::add);
+        send("GET", "/api/sessions?agentId=" + agentId, null).path("data").forEach(sessions::add);
         return sessions;
     }
 
     /** The stored messages, oldest first, each the {@code message} of the history entry. */
     List<JsonNode> history(String sessionId) {
         List<JsonNode> messages = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/history", null).forEach(entry -> messages.add(entry));
+        send("GET", "/api/sessions/" + sessionId + "/messages", null).path("data").forEach(entry -> messages.add(entry));
         return messages;
     }
 
     /** What the session tree waits for, of every kind. */
     List<JsonNode> interruptions(String sessionId) {
         List<JsonNode> open = new ArrayList<>();
-        send("GET", "/api/sessions/" + sessionId + "/interruptions", null).forEach(open::add);
+        send("GET", "/api/sessions/" + sessionId + "/interruptions", null).path("data").forEach(open::add);
         return open;
     }
 
     /** Submits the message and follows the turn's own stream. */
     SseStream chat(String sessionId, String message) {
         return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/chat"))
-                .header("Content-Type", "text/plain").header("Accept", "text/event-stream")
-                .POST(HttpRequest.BodyPublishers.ofString(message)).build());
+                .header("Content-Type", "application/json").header("Accept", "text/event-stream")
+                .POST(HttpRequest.BodyPublishers.ofString(json(Map.<String, Object>of("message", message)))).build());
     }
 
     /** Attaches to the session's stream after {@code lastSeq}. */
     SseStream attach(String sessionId, long lastSeq) {
-        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?lastSeq="
+        return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId + "/stream?lastSequence="
                 + lastSeq)).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the session's stream from its beginning, without the pieces of a message while it is written. */
     SseStream attachWithoutDeltas(String sessionId) {
         return SseStream.open(client, HttpRequest.newBuilder(uri("/api/sessions/" + sessionId
-                + "/stream?lastSeq=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
+                + "/stream?lastSequence=0&deltas=false")).header("Accept", "text/event-stream").GET().build());
     }
 
     /** Attaches to the caller's own stream: what changes about their sessions. */
@@ -126,11 +126,11 @@ final class ApiClient {
 
     /** @return the status: 204 a turn was told to stop, 404 none ran */
     int stop(String sessionId) {
-        return status("DELETE", "/api/sessions/" + sessionId + "/chat");
+        return status("POST", "/api/sessions/" + sessionId + "/cancel");
     }
 
     int deleteMessages(String sessionId, long fromSeq, long toSeq) {
-        return status("DELETE", "/api/sessions/" + sessionId + "/messages?fromSeq=" + fromSeq + "&toSeq=" + toSeq);
+        return status("DELETE", "/api/sessions/" + sessionId + "/messages?fromSequence=" + fromSeq + "&toSequence=" + toSeq);
     }
 
     /** The chat page of the session as a browser loads it, as JSON text. */

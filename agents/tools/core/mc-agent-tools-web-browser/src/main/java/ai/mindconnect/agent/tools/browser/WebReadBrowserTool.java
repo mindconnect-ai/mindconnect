@@ -72,7 +72,7 @@ public class WebReadBrowserTool implements Tool {
                                         + "words. Only the matching passages are returned. Omit "
                                         + "only when you genuinely need the whole page."
                         ),
-                        "createLinkList", Map.of(
+                        "create_link_list", Map.of(
                                 "type", "boolean",
                                 "default", false,
                                 "description", "Leave unset (false) for normal reading — "
@@ -95,7 +95,9 @@ public class WebReadBrowserTool implements Tool {
     public String execute(Map<String, Object> arguments) {
         String url = (String) arguments.get("url");
         if (url == null || url.isBlank()) return "Error: url is required";
-        boolean createLinkList = Boolean.TRUE.equals(arguments.get("createLinkList"));
+        // createLinkList is the name of before 0.9.0, still in agent files and workflow steps.
+        boolean createLinkList = Boolean.TRUE.equals(
+                arguments.getOrDefault("create_link_list", arguments.get("createLinkList")));
         String query = arguments.get("query") instanceof String q && !q.isBlank() ? q : null;
 
         log.info("web_read_browser url={} query={} createLinkList={}", url, query, createLinkList);
@@ -328,7 +330,7 @@ public class WebReadBrowserTool implements Tool {
     /**
      * Inline-link Markdown ({@code [text](url)}) in the body is the default
      * link surface — a trailing footer block of raw URLs is only appended
-     * when the caller opted in via {@code createLinkList=true} (passed
+     * when the caller opted in via {@code create_link_list=true} (passed
      * down as a non-empty {@code linkList} string here).
      */
     private static String format(String url, String title, String bodyMarkdown, String linkList) {

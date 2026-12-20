@@ -86,7 +86,7 @@ public final class BackgroundSubAgentDemo {
             CompletableFuture<SessionStatus> idle = new CompletableFuture<>();
             session.listen(new SessionListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                     boolean fromLead = event.sessionId().equals(session.sessionId());
                     if (fromLead) {
                         event.turnId().filter(turnId -> !leadTurns.containsKey(turnId)).ifPresent(turnId -> {
@@ -111,7 +111,7 @@ public final class BackgroundSubAgentDemo {
                 }
 
                 @Override
-                public void delta(TurnDelta delta) {
+                public void onDelta(TurnDelta delta) {
                     if (delta.kind() == TurnDelta.Kind.TEXT && delta.sessionId().equals(session.sessionId())) {
                         System.out.print(delta.text());
                     }
@@ -119,7 +119,7 @@ public final class BackgroundSubAgentDemo {
 
                 // Told for every turn of the tree: the researcher's in the background as well as the lead's.
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     if (turn.sessionId().equals(session.sessionId())) {
                         System.out.printf("%n%s [lead's turn %d %s]%n", at(), leadTurns.get(turn.id()), turn.status());
                     } else {
@@ -130,7 +130,7 @@ public final class BackgroundSubAgentDemo {
 
                 // The status is of the whole tree: idle is once nothing works in it any more.
                 @Override
-                public void session(SessionLifecycleEvent event) {
+                public void onEvent(SessionLifecycleEvent event) {
                     if (event instanceof SessionLifecycleEvent.StatusChanged changed
                         && changed.status() == SessionStatus.IDLE) {
                         idle.complete(changed.status());

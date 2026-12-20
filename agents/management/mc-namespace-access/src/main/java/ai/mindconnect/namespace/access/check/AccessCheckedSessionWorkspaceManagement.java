@@ -35,8 +35,8 @@ final class AccessCheckedSessionWorkspaceManagement implements SessionWorkspaceM
     }
 
     @Override
-    public Optional<String> getOwnDirectory(SessionId sessionId) {
+    public Optional<String> findOwnDirectory(SessionId sessionId) {
         sessionGuard.require(sessionId, AccessAction.READ);
-        return workspace.getOwnDirectory(sessionId);
+        return workspace.findOwnDirectory(sessionId);
     }
 }

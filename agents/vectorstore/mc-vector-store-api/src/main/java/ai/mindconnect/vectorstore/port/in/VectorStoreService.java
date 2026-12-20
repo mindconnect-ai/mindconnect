@@ -11,7 +11,6 @@ import ai.mindconnect.vectorstore.domain.VectorStoreSpec;
 import ai.mindconnect.vectorstore.domain.VectorStoreTemplate;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 
 /**
@@ -24,7 +23,7 @@ import java.util.Optional;
  * <p>The service the registry hands out asks the installation's access guard for whoever the current work
  * runs for, store by store ({@link ai.mindconnect.agent.access.domain.AccessResource.VectorStore}): a store
  * the caller may not {@code READ} does not exist to it — it is missing from the lists, and naming it throws
- * {@link NoSuchElementException}; searching needs {@code USE}, changing the entries {@code WRITE}, registering,
+ * {@link ai.mindconnect.common.NotFoundException}; searching needs {@code USE}, changing the entries {@code WRITE}, registering,
  * changing and deleting a store {@code MANAGE}, refused with
  * {@link ai.mindconnect.agent.access.domain.AccessDeniedException}. A chat's upload store belongs to the
  * chat's user. Templates and indexes are not checked here. Work that must reach every store runs as the
@@ -33,9 +32,12 @@ import java.util.Optional;
 public interface VectorStoreService {
 
     /**
-     * The store by its definition as it is — registered or the default template's — registering nothing.
+     * The store by its definition as it is, registering nothing. A name nobody registered is a store of the
+     * default template that holds nothing yet — on purpose: a chat's own store is searched before its first
+     * upload, and reading never creates a store. So an unknown name is no error here; a host that must tell a
+     * typo from an empty store asks {@link #findDefinition} first, and {@link #getOrCreate} registers one.
      *
-     * @throws NoSuchElementException for a store the caller may not read
+     * @throws ai.mindconnect.common.NotFoundException for a store the caller may not read
      */
     VectorStore get(String name);
 
@@ -61,7 +63,7 @@ public interface VectorStoreService {
      */
     Optional<SessionId> chatOf(String name);
 
-    List<VectorStoreDefinition> findDefinitions();
+    List<VectorStoreDefinition> getDefinitions();
 
     Optional<VectorStoreDefinition> findDefinition(String name);
 
@@ -72,10 +74,10 @@ public interface VectorStoreService {
     void deleteDefinition(String name);
 
     /** The names of the stores that list {@code member}. */
-    List<String> findStoresListing(EntityRef member);
+    List<String> getStoresListing(EntityRef member);
 
     /** The built-in default plus every template persisted in the namespace. */
-    List<VectorStoreTemplate> findTemplates();
+    List<VectorStoreTemplate> getTemplates();
 
     Optional<VectorStoreTemplate> findTemplate(String name);
 
@@ -90,7 +92,7 @@ public interface VectorStoreService {
     void deleteTemplate(String name);
 
     /** The indexes the namespace can use: the built-in ones, as the namespace may have redefined them, then its own. */
-    List<IndexView> findIndexes();
+    List<IndexView> getIndexes();
 
     Optional<IndexView> findIndex(String name);
 

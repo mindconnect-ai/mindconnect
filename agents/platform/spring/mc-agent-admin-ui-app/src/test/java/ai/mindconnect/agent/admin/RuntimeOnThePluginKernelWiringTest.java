@@ -48,10 +48,12 @@ class RuntimeOnThePluginKernelWiringTest {
     ApplicationContext context;
 
     @Test
-    void its_services_are_beans_and_the_applications_stores_are_behind_its_ports() {
-        assertThat(context.getBeansOfType(SessionService.class)).hasSize(1);
-        assertThat(context.getBeansOfType(TurnService.class)).hasSize(1);
+    void its_services_are_asked_of_it_and_the_applications_stores_are_behind_its_ports() {
         PluginRegistry registry = context.getBean(PluginRegistry.class);
+        assertThat(registry.find(SessionService.class)).isPresent();
+        assertThat(registry.find(TurnService.class)).isPresent();
+        assertThat(context.getBeansOfType(SessionService.class)).isEmpty();
+        assertThat(context.getBeansOfType(TurnService.class)).isEmpty();
         // The application's agents and tools, next to what the capabilities contribute.
         assertThat(registry.all(SessionAgentResolver.class)).isNotEmpty();
         assertThat(registry.all(SessionToolResolver.class)).hasSizeGreaterThan(1);

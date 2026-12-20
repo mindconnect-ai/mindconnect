@@ -1,10 +1,10 @@
 package ai.mindconnect.agent.tools.mcp;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
@@ -40,7 +40,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * tool made for nobody in particular runs on this provider's own connection
  * key, living until {@link #close}. A caller outside any session is refused.
  */
-public final class McpMultiToolProvider implements MultiToolProvider, AutoCloseable {
+public final class McpMultiToolProvider implements ToolProvider, AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(McpMultiToolProvider.class);
 
@@ -79,9 +79,8 @@ public final class McpMultiToolProvider implements MultiToolProvider, AutoClosea
      * servers, the difference between a readable list and forty names in a row.
      */
     @Override
-    public String subgroup(String toolName) {
-        Binding binding = bindings().get(toolName);
-        return binding == null ? null : binding.serverName();
+    public Optional<String> subgroup(String toolName) {
+        return Optional.ofNullable(bindings().get(toolName)).map(Binding::serverName);
     }
 
     @Override
@@ -91,25 +90,25 @@ public final class McpMultiToolProvider implements MultiToolProvider, AutoClosea
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.gateway = env.get(McpGateway.class).orElse(null);
-        this.scope = env.get(ScopeSupplier.class).orElse(ScopeSupplier.local());
+        this.gateway = env.find(McpGateway.class).orElse(null);
+        this.scope = env.find(ScopeSupplier.class).orElse(ScopeSupplier.local());
         if (gateway == null) {
             log.debug("no McpGateway available — MCP tools stay out of the catalog");
         }
     }
 
     @Override
-    public Optional<Tool> create(String toolName, ToolBinding requested, Optional<ToolCallScope> caller) {
-        Binding binding = bindings().get(toolName);
+    public Optional<Tool> create(ToolRequest request) {
+        Binding binding = bindings().get(request.toolName());
         McpGateway current = gateway;
         if (binding == null || current == null) {
             return Optional.empty();
         }
         return Optional.of(new McpToolAdapter(
                 current,
-                mcpCaller(caller),
+                mcpCaller(request.caller()),
                 binding.serverId(),
-                toolName,
+                request.toolName(),
                 binding.tool().name(),
                 binding.tool().description(),
                 binding.tool().inputSchema()));

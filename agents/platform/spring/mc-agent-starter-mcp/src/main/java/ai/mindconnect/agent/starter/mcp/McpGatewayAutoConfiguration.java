@@ -16,7 +16,6 @@ import ai.mindconnect.mcp.gateway.adapter.catalog.DockerMcpCatalog;
 import ai.mindconnect.mcp.gateway.adapter.encryption.EncryptingMcpServerRepository;
 import ai.mindconnect.mcp.gateway.adapter.file.FileMcpStoreFactory;
 import ai.mindconnect.mcp.gateway.config.BundledMcpRegistrations;
-import ai.mindconnect.mcp.gateway.service.McpStartPolicy;
 import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
@@ -57,8 +56,6 @@ public class McpGatewayAutoConfiguration {
 
     private static final Logger log = LoggerFactory.getLogger(McpGatewayAutoConfiguration.class);
 
-    static final String AUTH_ENABLED = "mindconnect.auth.enabled";
-
     static Path storageRoot(String dataBaseDir) {
         return Path.of(dataBaseDir);
     }
@@ -67,8 +64,8 @@ public class McpGatewayAutoConfiguration {
      * The registrations, in the namespace of the call. The default namespace is
      * seeded here, before anything is served, because the first tool lookup happens
      * while the tool registry is being built; existing files are never overwritten.
-     * With an encryption key the values of {@code env} and {@code headers} are
-     * stored encrypted.
+     * With the runtime's encryption key ({@code mindconnect.encryption.secret-key}) the values of
+     * {@code env} and {@code headers} are stored encrypted.
      */
     @Bean
     @ConditionalOnMissingBean({McpServerRepository.class, McpGateway.class})
@@ -80,12 +77,14 @@ public class McpGatewayAutoConfiguration {
             @Value("${mindconnect.namespace:local}") String defaultNamespace,
             @Value("${mindconnect.data.base-dir:./data}") String dataBaseDir,
             JsonMapperFactory json,
-            ObjectProvider<SecretCipher> encryption) {
+            ObjectProvider<PluginRegistry> registry) {
         ScopeSupplier current = scope.getIfAvailable(ScopeSupplier::local);
         McpServerRepository stored = stores.getIfAvailable(() -> fileStores(environment, dataBaseDir, json))
                 .serverRepository(current);
-        SecretCipher key = encryption.getIfAvailable();
-        McpServerRepository repository = key == null ? stored : new EncryptingMcpServerRepository(stored, key);
+        McpServerRepository repository = Optional.ofNullable(registry.getIfAvailable())
+                .flatMap(found -> found.find(SecretCipher.class))
+                .<McpServerRepository>map(key -> new EncryptingMcpServerRepository(stored, key))
+                .orElse(stored);
         StartupScope.run(current, new Namespace(defaultNamespace),
                 () -> BundledMcpRegistrations.seed(repository,
                         InitialDataPatternResolver.resolve("classpath:initial-data/mcp-servers/*.json"), json));
@@ -162,17 +161,9 @@ public class McpGatewayAutoConfiguration {
         McpDiscoveryStore mcpDiscoveryStore = stores.getIfAvailable(() -> new FileMcpStoreFactory(storageRoot(dataBaseDir), json))
                 .discoveryStore(current);
         // Whether process and docker targets start is the installation's call:
-        // mindconnect.mcp.allow-process / allow-docker, unset following sign-in.
+        // mindconnect.mcp.allow-process / allow-docker, off unless set.
         return new LocalMcpGateway(repository, mcpProxy, mcpSessionRegistry, mcpDiscoveryStore, current,
-                containerRuntime, startPolicy(environment));
-    }
-
-    /** The two flags, each defaulting to "on exactly while nobody has to sign in". */
-    static McpStartPolicy startPolicy(Environment environment) {
-        boolean signInOff = !environment.getProperty(AUTH_ENABLED, Boolean.class, false);
-        return new McpStartPolicy(
-                environment.getProperty(McpStartPolicy.ALLOW_PROCESS, Boolean.class, signInOff),
-                environment.getProperty(McpStartPolicy.ALLOW_DOCKER, Boolean.class, signInOff));
+                containerRuntime, McpStartPolicyReader.read(environment));
     }
 
     /**

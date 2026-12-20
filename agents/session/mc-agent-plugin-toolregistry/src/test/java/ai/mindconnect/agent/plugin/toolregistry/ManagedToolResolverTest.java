@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.toolregistry;
 
+import ai.mindconnect.agent.session.domain.TurnAgentContext;
 import ai.mindconnect.agent.tool.domain.ToolBindingId;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -40,7 +41,9 @@ class ManagedToolResolverTest {
             HELPER, Map.of(), Instant.EPOCH);
 
     /** Every tool there is resolves; a tool is what its entry names. */
-    private final ToolRegistry everything = (entry, scope) -> Optional.of(new Tool() {
+    private final ToolRegistry everything = request -> Optional.of(new Tool() {
+
+        private final ToolBinding entry = request.binding();
 
         @Override public ToolDefinition definition() {
             return new ToolDefinition(entry.name(), "Does " + entry.name() + ".", Map.of());
@@ -72,7 +75,7 @@ class ManagedToolResolverTest {
 
     @Test
     void a_chat_has_what_its_user_added_and_lacks_what_they_switched_off() {
-        AgentDefinition adasHelper = ToolRegistryPlugin.withUserTools(HELPER, CHAT, adas);
+        AgentDefinition adasHelper = ToolRegistryPlugin.withUserTools(HELPER, TurnAgentContext.of(CHAT), adas);
 
         assertThat(resolver.forSession(adasHelper, CHAT).toolDefinitions()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "mail_search");
@@ -82,15 +85,15 @@ class ManagedToolResolverTest {
 
     @Test
     void a_tool_the_user_wants_to_be_asked_about_asks() {
-        assertThat(ToolRegistryPlugin.withUserTools(HELPER, CHAT, adas).binding("bash"))
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, TurnAgentContext.of(CHAT), adas).binding("bash"))
                 .hasValueSatisfying(bash -> assertThat(bash.needsApproval()).isTrue());
-        assertThat(ToolRegistryPlugin.withUserTools(HELPER, UNDER_A_CHAT, adas).binding("bash"))
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, TurnAgentContext.of(UNDER_A_CHAT), adas).binding("bash"))
                 .hasValueSatisfying(bash -> assertThat(bash.needsApproval()).isFalse());
     }
 
     @Test
     void a_sub_agent_keeps_the_tools_its_definition_gives_it() {
-        AgentDefinition underAChat = ToolRegistryPlugin.withUserTools(HELPER, UNDER_A_CHAT, adas);
+        AgentDefinition underAChat = ToolRegistryPlugin.withUserTools(HELPER, TurnAgentContext.of(UNDER_A_CHAT), adas);
 
         assertThat(resolver.forSession(underAChat, UNDER_A_CHAT).toolDefinitions()).extracting(ToolDefinition::name)
                 .containsExactly("bash", "web_search");
@@ -99,6 +102,6 @@ class ManagedToolResolverTest {
 
     @Test
     void where_nobody_keeps_tools_of_their_own_the_agents_are_all_there_is() {
-        assertThat(ToolRegistryPlugin.withUserTools(HELPER, CHAT, UserToolSource.none())).isEqualTo(HELPER);
+        assertThat(ToolRegistryPlugin.withUserTools(HELPER, TurnAgentContext.of(CHAT), UserToolSource.none())).isEqualTo(HELPER);
     }
 }

@@ -56,11 +56,11 @@ class RuntimeSessionHandleTest {
 
     private static final SessionListener NOBODY = new SessionListener() {
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
         }
     };
 

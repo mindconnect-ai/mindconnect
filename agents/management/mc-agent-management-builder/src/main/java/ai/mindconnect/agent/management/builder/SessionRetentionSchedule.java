@@ -19,6 +19,7 @@ import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.taskqueue.TaskContext;
 import ai.mindconnect.taskqueue.TaskOutcome;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -54,6 +55,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        registry.after(RegistryHook.START, RegistryHook.working(this::takeUpWork));
     }
 
     /**
@@ -61,8 +63,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
      * first used later when it is; a runtime that runs no workers queues them for one that does.
      * Nothing where no sweep is installed or no retention is set.
      */
-    @Override
-    public void startWork() {
+    private void takeUpWork() {
         if (!registry.provides(SessionRetentionSweep.class) || !SessionRetentionPlugin.retention(registry).isPositive()) {
             return;
         }
@@ -70,7 +71,7 @@ final class SessionRetentionSchedule implements Plugin, TaskWorker {
         known.add(startup);
         StartupScope.run(scope, startup, () -> registry.find(NamespaceService.class).ifPresent(namespaces ->
                 namespaces.getNamespaces().stream().map(NamespaceDefinition::id).forEach(known::add)));
-        if (registry.setting(TaskQueuePlugin.RUN_WORKERS)) {
+        if (registry.getSetting(TaskQueuePlugin.RUN_WORKERS)) {
             registry.get(TaskQueue.class).register(TYPE, this);
         }
         scope.onBind(new NamespaceFirstUse("Scheduling the session retention", this::sweepNow));

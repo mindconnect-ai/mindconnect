@@ -15,7 +15,7 @@ import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * A {@link SessionRuntime} on a started plugin registry: the session and turn services are
+ * A {@link SessionRuntime} on a plugin registry, started by {@link #start}: the session and turn services are
  * what the registry's plugins provide, the handles it hands out are {@link RuntimeSessionHandle}s, and
  * closing closes the session handles that listen, stops the workers and closes the registry. A handle
  * is held from its first listener on ({@link RuntimeSessionHandle.Owner}); one that never listened
@@ -52,7 +52,7 @@ public final class PluginSessionRuntime implements SessionRuntime {
     };
 
     /**
-     * @param registry    the started registry the runtime's plugins were installed in
+     * @param registry    the registry the runtime's plugins were installed in
      * @param stopWorkers stops the workers that run the turns, where they are this runtime's own,
      *                    and closes what the builder made for the runtime
      */
@@ -105,8 +105,20 @@ public final class PluginSessionRuntime implements SessionRuntime {
     }
 
     @Override
+    public void start() {
+        try {
+            registry.start();
+        } catch (RuntimeException e) {
+            close();        // what was opened before the start failed, with the locks it holds
+            throw e;
+        }
+    }
+
+    @Override
     public void close() {
-        closed.set(true);
+        if (closed.getAndSet(true)) {
+            return;
+        }
         List.copyOf(handles).forEach(SessionHandle::close);
         stopWorkers.run();
         registry.close();

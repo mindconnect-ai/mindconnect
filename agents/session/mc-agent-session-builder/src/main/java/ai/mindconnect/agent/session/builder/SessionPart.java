@@ -3,6 +3,7 @@ package ai.mindconnect.agent.session.builder;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.Map;
@@ -32,6 +33,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.UnavailableToolWarning;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
 
@@ -66,9 +68,12 @@ final class SessionPart {
     /** Null: a plugin may provide one, else instructions are read as written. */
     PromptRenderer promptRenderer;
     ApprovalMemory approvalMemory;
-    PluginRegistry registry;
-    /** The host starts the work itself, at the registry. */
-    boolean workLater;
+    /** The registry the runtime is installed in: the host's, or one of the runtime's own. */
+    PluginRegistry registry = new DefaultPluginRegistry();
+    /** Where the settings not given in code come from; none: every such setting has its default. */
+    SettingSource settingSource;
+    /** The registry with every setting given, once it is made: the one the runtime is installed in. */
+    PluginRegistry settled;
     /** Values of plugins' settings given in code; set on the registry before anything is installed. */
     final Map<Setting<?>, Object> settingValues = new LinkedHashMap<>();
     /** Typed settings given in code, in the order given; set on the registry before anything is installed. */
@@ -84,7 +89,7 @@ final class SessionPart {
         builtInTools.add(registry -> {
             // One warning per runtime for a tool an agent names and neither these nor the tool registry can make.
             registry.provideDefault(UnavailableToolWarning.class, UnavailableToolWarning::new);
-            ToolRegistryResolver resolver = tools.resolver(registry::setting, registry.get(UnavailableToolWarning.class));
+            ToolRegistryResolver resolver = tools.resolver(registry::getSetting, registry.get(UnavailableToolWarning.class));
             own(resolver);
             return new BoundSessionToolResolver((agent, session) -> resolver.forCaller(ToolCallScope.ofSession(
                     session.userId(), session.id(), session.directories())));

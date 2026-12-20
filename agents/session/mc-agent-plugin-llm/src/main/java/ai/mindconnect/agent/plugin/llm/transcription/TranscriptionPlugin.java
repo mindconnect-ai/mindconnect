@@ -6,6 +6,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.taskqueue.TaskQueue;
 
 /**
@@ -25,11 +26,11 @@ public final class TranscriptionPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        registry.after(RegistryHook.START, RegistryHook.working(this::takeUpWork));
         registry.provide(TranscriptionService.class, this::service);
     }
 
-    @Override
-    public void startWork() {
+    private void takeUpWork() {
         if (registry.provides(TaskQueue.class) && registry.provides(FileStore.class)) {
             service().registerWorker();
         }

@@ -37,7 +37,7 @@ class TodoPluginTest {
     private static final Session SESSION = new Session(SessionId.of("11111111-1111-1111-1111-111111111111"), null,
             Optional.empty(), null, Map.of(), Instant.EPOCH);
 
-    private final PluginRegistry registry = stored(new DefaultPluginRegistry()).install(new TodoPlugin());
+    private final PluginRegistry registry = stored(new DefaultPluginRegistry()).add(new TodoPlugin());
     private final TodoListService service = registry.get(TodoListService.class);
 
     private static PluginRegistry stored(PluginRegistry registry) {

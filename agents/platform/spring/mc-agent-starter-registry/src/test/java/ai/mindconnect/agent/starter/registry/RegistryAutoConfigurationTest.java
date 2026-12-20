@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.starter.registry;
 
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -16,6 +15,8 @@ import ai.mindconnect.plugin.PluginRegistry;
 import javax.sql.DataSource;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.junit.jupiter.api.io.TempDir;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -62,8 +63,28 @@ class RegistryAutoConfigurationTest {
     void by_default_the_registries_are_files() {
         runner().run(context -> {
             assertThat(context).hasNotFailed();
-            assertThat(context.getBean(RegistrySourceRepository.class))
+            assertThat(context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class))
                     .isInstanceOf(FileRegistrySourceRepository.class);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"false", "FALSE", "no", "off", ""})
+    void anything_but_true_switches_the_registries_off_in_the_runtime_and_in_the_context(String enabled) {
+        runner().withPropertyValues("mindconnect.registry.enabled=" + enabled).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isEmpty();
+            assertThat(context).doesNotHaveBean(RegistryService.class);
+        });
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "TRUE"})
+    void true_in_any_case_keeps_the_registries(String enabled) {
+        runner().withPropertyValues("mindconnect.registry.enabled=" + enabled).run(context -> {
+            assertThat(context).hasNotFailed();
+            assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isPresent();
+            assertThat(context).as("asked of the runtime").doesNotHaveBean(RegistryService.class);
         });
     }
 
@@ -78,16 +99,15 @@ class RegistryAutoConfigurationTest {
         runner().withPropertyValues(
                         "mindconnect.persistence=postgres",
                         "mindconnect.registry.default-source=mindconnect-ai/mc-registry")
-                .withBean(DataSource.class, () -> database)
-                // The runtime's stores in the database, which mc-agent-starter-postgres brings.
-                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
-                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
+                // The runtime works on it; its stores in the database are on the class path through mc-agent-starter-postgres.
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, () -> database)))
                 .withBean(ScopeSupplier.class, () -> scope)
                 .run(context -> {
                     // The service counted its sources at start: in the start-up namespace, not unbound.
                     assertThat(context).hasNotFailed();
-                    assertThat(context).hasSingleBean(RegistryService.class);
-                    RegistrySourceRepository sources = context.getBean(RegistrySourceRepository.class);
+                    assertThat(context.getBean(PluginRegistry.class).find(RegistryService.class)).isPresent();
+                    RegistrySourceRepository sources = context.getBean(PluginRegistry.class).get(RegistrySourceRepository.class);
                     assertThat(sources).isNotInstanceOf(FileRegistrySourceRepository.class);
 
                     assertThat(owners(scope, sources, "local")).containsExactly("acme");

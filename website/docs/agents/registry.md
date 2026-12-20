@@ -259,9 +259,9 @@ it.
 
 Registries are stored per namespace under
 `<data-base-dir>/<namespace>/system/registries/<id>.json`. With
-`mindconnect.persistence=postgres` they are rows of `mc_registry_source`, keyed
+`mindconnect.persistence.kind=postgres` they are rows of `mc_registry_source`, keyed
 by `(namespace, id)` (`mc-agent-registry-pg`, brought in by
-`mc-agent-starter-postgres`). A namespace that has no row yet imports its
+`mc-agent-starter-registry`). A namespace that has no row yet imports its
 `system/registries/*.json` once, on first use; the files are left in place.
 
 ### Shipping a registry with an application

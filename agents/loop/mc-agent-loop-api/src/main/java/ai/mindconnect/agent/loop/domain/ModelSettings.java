@@ -31,7 +31,7 @@ public record ModelSettings(
     public static final ModelSettings NONE = new ModelSettings(null, null, null, null, Map.of());
 
     public ModelSettings {
-        extra = Map.copyOf(extra);
+        extra = extra == null ? Map.of() : Map.copyOf(extra);
     }
 
     /** The layer that sets only the model; the rest is set with the {@code with…} methods. */

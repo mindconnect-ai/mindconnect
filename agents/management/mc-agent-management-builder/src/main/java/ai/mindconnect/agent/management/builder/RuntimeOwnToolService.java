@@ -52,22 +52,25 @@ final class RuntimeOwnToolService implements OwnToolService {
     }
 
     @Override
-    public Optional<UserTool> update(UserToolId id, UserToolChange change) {
+    public UserTool update(UserToolId id, UserToolChange change) {
         return call((tools, user) -> tools.update(user, id, change));
     }
 
     @Override
-    public Optional<UserTool> updateMembers(UserToolId id, Map<String, UserTool.Member> members) {
+    public UserTool updateMembers(UserToolId id, Map<String, UserTool.Member> members) {
         return call((tools, user) -> tools.updateMembers(user, id, members));
     }
 
     @Override
-    public boolean delete(UserToolId id) {
-        return call((tools, user) -> tools.delete(user, id));
+    public void delete(UserToolId id) {
+        call((tools, user) -> {
+            tools.delete(user, id);
+            return null;
+        });
     }
 
     @Override
-    public Optional<UserTool> setEnabled(UserToolId id, boolean enabled) {
+    public UserTool setEnabled(UserToolId id, boolean enabled) {
         return call((tools, user) -> tools.setEnabled(user, id, enabled));
     }
 

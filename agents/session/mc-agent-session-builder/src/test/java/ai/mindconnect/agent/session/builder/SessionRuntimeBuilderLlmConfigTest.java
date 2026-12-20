@@ -37,13 +37,13 @@ class SessionRuntimeBuilderLlmConfigTest {
     /** Our models as the test speaks them: each answers with the model it was asked as. */
     private final LlmModelBundle models = new LlmModelBundle() {
         @Override
-        public Map<LlmModelProviderId, LlmChatModel> chatModel() {
+        public Map<LlmModelProviderId, LlmChatModel> chatModels() {
             LlmChatModel answering = (endpoint, request, handler, cancellation, listener) -> {
                 handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
                 handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
             };
-            return Map.of(StandardLlmModelProvider.OPENAI.providerId(), answering,
-                    StandardLlmModelProvider.ANTHROPIC.providerId(), answering);
+            return Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), answering,
+                    new LlmModelProviderId(StandardLlmModelProvider.ANTHROPIC.id()), answering);
         }
 
         @Override

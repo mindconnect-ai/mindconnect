@@ -16,7 +16,8 @@ import ai.mindconnect.agent.responses.wire.CreateResponseRequest;
  *
  * <p>A conversation in the Responses API is a session here: {@code conversation}
  * names it directly, {@code previous_response_id} by something that happened
- * in it, and neither starts a new one.
+ * in it, and neither starts a new one: one that is not found, or not the
+ * caller's, is refused with {@link UnknownConversationException}.
  */
 public final class SessionBinder {
 
@@ -31,8 +32,9 @@ public final class SessionBinder {
     }
 
     public Session bind(CreateResponseRequest request, ModelResolver.Resolution resolution) {
-        Session session = existing(request).orElseGet(
-                () -> backend.sessions().open(resolution.agentName()));
+        Session session = request.conversationId() == null && request.previousResponseId() == null
+                ? backend.sessions().open(resolution.agentName())
+                : existing(request);
 
         if (resolution.overridesModel()) {
             applyModelOverride(session, resolution);
@@ -40,21 +42,35 @@ public final class SessionBinder {
         return session;
     }
 
-    private java.util.Optional<Session> existing(CreateResponseRequest request) {
+    private Session existing(CreateResponseRequest request) {
         String conversationId = request.conversationId();
         if (conversationId != null) {
-            return backend.sessions().findSession(conversationId);
+            return backend.sessions().findSession(conversationId).orElseThrow(() -> new UnknownConversationException(
+                    "conversation", "No conversation with id '" + conversationId + "'."));
         }
-        if (request.previousResponseId() != null) {
-            // The response knows the session it ran in, which is what makes
-            // previous_response_id enough on its own — the client never has
-            // to have seen a conversation id.
-            return backend.responses().get(request.previousResponseId())
-                    .map(r -> backend.sessions().findSession(r.sessionId()).orElse(null))
-                    .map(java.util.Optional::ofNullable)
-                    .orElse(java.util.Optional.empty());
+        // The response knows the session it ran in, which is what makes
+        // previous_response_id enough on its own — the client never has
+        // to have seen a conversation id.
+        String previous = request.previousResponseId();
+        return backend.responses().get(previous).flatMap(r -> backend.sessions().findSession(r.sessionId()))
+                .orElseThrow(() -> new UnknownConversationException("previous_response_id",
+                        "No response with id '" + previous + "'."));
+    }
+
+    /** A conversation or previous response the request names that is not there for the caller. */
+    public static final class UnknownConversationException extends RuntimeException {
+
+        private final String param;
+
+        UnknownConversationException(String param, String message) {
+            super(message);
+            this.param = param;
         }
-        return java.util.Optional.empty();
+
+        /** The request parameter that named it: {@code conversation} or {@code previous_response_id}. */
+        public String param() {
+            return param;
+        }
     }
 
     /**

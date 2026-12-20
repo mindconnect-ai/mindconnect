@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.tool.service;
 
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -56,7 +56,7 @@ public final class ToolBundles {
         Objects.requireNonNull(registry, "registry");
         Map<String, Set<String>> byGroup = new TreeMap<>();
         registry.toolNamesByGroup().forEach((group, names) -> names.stream().filter(offered).forEach(name ->
-                byGroup.computeIfAbsent(group == null ? ToolFactory.DEFAULT_GROUP : group, g -> new LinkedHashSet<>()).add(name)));
+                byGroup.computeIfAbsent(group == null ? ToolProvider.DEFAULT_GROUP : group, g -> new LinkedHashSet<>()).add(name)));
 
         List<Bundle> sets = new ArrayList<>();
         List<Bundle> subgroupSets = new ArrayList<>();
@@ -72,9 +72,8 @@ public final class ToolBundles {
             // server's set would repeat its group — and found by its key always.
             Map<String, List<String>> bySubgroup = new LinkedHashMap<>();
             for (String name : all) {
-                String sub = registry.subgroupOf(name);
-                if (sub != null) bySubgroup.computeIfAbsent(sub, s -> new ArrayList<>()).add(name);
-                registry.connectionSpecOf(name).ifPresent(spec -> {
+                registry.subgroup(name).ifPresent(sub -> bySubgroup.computeIfAbsent(sub, s -> new ArrayList<>()).add(name));
+                registry.connectionSpec(name).ifPresent(spec -> {
                     specs.putIfAbsent(spec.provider(), spec);
                     byProvider.computeIfAbsent(spec.provider(), p -> new ArrayList<>()).add(name);
                     groupsOfProvider.computeIfAbsent(spec.provider(), p -> new LinkedHashSet<>()).add(group);

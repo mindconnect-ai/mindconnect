@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.model.standard.openai;
 
+import ai.mindconnect.llm.model.domain.LlmEmbeddingModelRequest;
 import ai.mindconnect.llm.model.standard.TestJson;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -68,7 +69,7 @@ class OpenAiEmbeddingModelTest {
                   {"index": 0, "embedding": [1.0, 0.0]}
                 ]}""";
 
-        List<float[]> vectors = embeddingModel().embed(endpoint(), "nomic-embed-text", List.of("first", "second"));
+        List<float[]> vectors = embeddingModel().embed(endpoint(), new LlmEmbeddingModelRequest("nomic-embed-text", List.of("first", "second")));
 
         assertThat(lastRequest.get().path("model").asText()).isEqualTo("nomic-embed-text");
         assertThat(lastRequest.get().path("input")).hasSize(2);
@@ -81,7 +82,7 @@ class OpenAiEmbeddingModelTest {
         responseCode = 500;
         responseBody = "{\"error\": \"model not loaded\"}";
 
-        assertThatThrownBy(() -> embeddingModel().embed(endpoint(), "nomic-embed-text", List.of("text")))
+        assertThatThrownBy(() -> embeddingModel().embed(endpoint(), new LlmEmbeddingModelRequest("nomic-embed-text", List.of("text"))))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("500")
                 .hasMessageContaining("model not loaded");
@@ -90,7 +91,7 @@ class OpenAiEmbeddingModelTest {
     @Test
     void emptyInputShortCircuitsWithoutHttpCall() {
         responseBody = "{}";
-        assertThat(embeddingModel().embed(endpoint(), "nomic-embed-text", List.of())).isEmpty();
+        assertThat(embeddingModel().embed(endpoint(), new LlmEmbeddingModelRequest("nomic-embed-text", List.of()))).isEmpty();
         assertThat(lastRequest.get()).isNull();
     }
 }

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.ui.rest.web.AdminWebConfig;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceAccessInterceptor;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -17,11 +19,11 @@ import ai.mindconnect.mcp.gateway.service.LocalMcpRegistryAdmin;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.user.port.in.NotificationService;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.security.SecurityProperties;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
@@ -74,9 +76,10 @@ class ScannedGuardsWiringTest {
     TestRestTemplate http;
 
     @Test
-    void the_beans_the_scanned_pieces_depend_on_exist() {
-        assertThat(context.getBeansOfType(NamespaceService.class)).isNotEmpty();
-        assertThat(context.getBeansOfType(NotificationService.class)).isNotEmpty();
+    void the_services_the_scanned_pieces_depend_on_exist() {
+        LocalManagementRuntime runtime = context.getBean(LocalManagementRuntime.class);
+        assertThat(runtime.find(NamespaceService.class)).isPresent();
+        assertThat(runtime.find(NotificationService.class)).isPresent();
     }
 
     @Test
@@ -94,21 +97,21 @@ class ScannedGuardsWiringTest {
     }
 
     /**
-     * Every store whose writes a namespace's managers own is, as the app injects it, the one the access plugin
-     * checks: nothing in the app wraps them again, so nothing else may hand out an unchecked one.
+     * Every store whose writes a namespace's managers own is, as the app asks the runtime for it, the one the
+     * access plugin checks: nothing in the app wraps them again, so nothing else may hand out an unchecked one.
      */
     @Test
     void every_store_the_screens_write_is_the_access_checked_one() {
+        LocalManagementRuntime runtime = context.getBean(LocalManagementRuntime.class);
         for (Class<?> type : List.of(AgentManagement.class, SessionManagement.class, SkillRepository.class,
                 LlmConfigRepository.class, LlmPriceRepository.class, WorkflowDataRepository.class,
                 VectorStoreService.class)) {
-            assertThat(context.getBeansOfType(type).values()).as(type.getSimpleName()).isNotEmpty()
-                    .allSatisfy(bean -> assertThat(bean.getClass().getPackageName()).as(type.getSimpleName())
-                            .isEqualTo("ai.mindconnect.namespace.access.check"));
+            assertThat(runtime.get(type).getClass().getPackageName()).as(type.getSimpleName())
+                    .isEqualTo("ai.mindconnect.namespace.access.check");
         }
         // The LLM services write through the checked repositories the registry hands them.
         PluginRegistry registry = context.getBean(PluginRegistry.class);
-        assertThat(registry.get(LlmConfigRepository.class)).isSameAs(context.getBean(LlmConfigRepository.class));
+        assertThat(registry.get(LlmConfigRepository.class)).isSameAs(runtime.get(LlmConfigRepository.class));
         assertThat(context.getBeansOfType(McpRegistryAdmin.class).values())
                 .allSatisfy(bean -> assertThat(bean).isInstanceOf(LocalMcpRegistryAdmin.class));
     }
@@ -127,13 +130,15 @@ class ScannedGuardsWiringTest {
     }
 
     @Test
-    void the_seeding_binds_to_the_scope_only_once_every_bean_is_built() {
-        assertThat(context.getBean("namespaceSeedingOnFirstUse")).isInstanceOf(SmartInitializingSingleton.class);
+    void the_seeding_binds_to_the_scope_as_the_runtime_starts_after_the_migrations() {
+        assertThat(context.getBean("namespaceSeedingOnFirstUse")).isInstanceOf(Plugin.class);
+        assertThat(context.getBean(PluginRegistry.class).settings()).isNotEmpty();
     }
 
     @Test
     void the_bell_opens_its_panel() {
-        assertThat(context.getBeansOfType(NotificationUiService.class)).hasSize(1);
+        assertThat(context.getBean(AdminUi.class).endpoints()).filteredOn(NotificationUiService.class::isInstance)
+                .hasSize(1);
         var response = http.getForEntity("/admin/notifications", String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).contains("Notifications");

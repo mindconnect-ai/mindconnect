@@ -65,11 +65,11 @@ class InitialDataUpdateServiceSkillAccessTest {
     private final SkillRepository skills = new AccessCheckedSkillRepository(new InMemorySkillRepository(scope),
             managersManage, new AccessGrantFollower() {
                 @Override
-                public void renamed(AccessResource from, AccessResource to) {
+                public void onRenamed(AccessResource from, AccessResource to) {
                 }
 
                 @Override
-                public void deleted(AccessResource what) {
+                public void onDeleted(AccessResource what) {
                 }
             });
     private final ObjectMapper mapper = new ObjectMapper().registerModule(new LlmJsonModule()).disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);

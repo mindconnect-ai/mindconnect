@@ -20,8 +20,8 @@ import java.util.Set;
  * and what a search runs over without asking the provider.
  *
  * <p>Not the folder: a window on it. Below the oldest head the folder goes
- * on, and {@link #total} says how far; a page past the window is read live
- * and slides the window down. The heads are {@link MailMessage}s as the
+ * on, and {@link #total} says how far; a page right below the window is
+ * read live and the window grows to it. The heads are {@link MailMessage}s as the
  * provider listed them (subject, sender, date, flags, a preview), never the
  * bodies.
  *
@@ -29,7 +29,7 @@ import java.util.Set;
  * @param heads     newest first, no two with the same id
  * @param total     how many the folder holds, as the provider last said; -1 when it would not say
  * @param syncedAt  when the top of the window was last compared with the provider
- * @param filledTo  how many heads the first fill aimed at — the window's nominal size
+ * @param filledTo  how many heads a search grows the window to — the window's nominal size
  */
 public record FolderWindow(Location location, List<MailMessage> heads, long total, Instant syncedAt, int filledTo) {
 
@@ -123,28 +123,10 @@ public record FolderWindow(Location location, List<MailMessage> heads, long tota
         return new FolderWindow(location, kept, total, at, filledTo);
     }
 
-    /**
-     * True when the provider's newest {@code fetched} and this window cover
-     * the same stretch of time and share not one id — the provider has
-     * renamed the messages, as an IMAP server does when it changes a
-     * folder's UIDVALIDITY. Every id in the window is then a name for
-     * nothing, and {@link #merged} would only replace the newest page of
-     * them.
-     */
-    public boolean renamedBy(List<MailMessage> fetched) {
-        if (fetched.isEmpty() || heads.isEmpty()) return false;
-        Instant oldestFetched = fetched.get(fetched.size() - 1).receivedAt();
-        if (oldestFetched == null) return false;
-        Set<String> ids = new HashSet<>();
-        for (MailMessage m : fetched) ids.add(m.id());
-        int inside = 0;
-        for (MailMessage head : heads) {
-            if (ids.contains(head.id())) return false;
-            if (head.receivedAt() != null && !head.receivedAt().isBefore(oldestFetched)) inside++;
-        }
-        // One head in the stretch could be a message deleted elsewhere while
-        // new ones arrived; the whole page renamed is not that.
-        return inside >= Math.min(fetched.size(), 2);
+    /** True when at least one of the provider's {@code fetched} is in the window — they can be merged. */
+    public boolean joins(List<MailMessage> fetched) {
+        for (MailMessage m : fetched) if (has(m.id())) return true;
+        return false;
     }
 
     /**

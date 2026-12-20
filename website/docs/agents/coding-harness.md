@@ -37,8 +37,9 @@ builder installs:
 - **A tool** comes beside the built-in tools and wins a name it shares with one of them.
 - **A skill** given in code comes beside the skills of the home and the project and wins a name it
   shares with one of theirs.
-- **A plugin** is installed after the plugins of the home: a service it provides, such as a
-  `SessionRepository`, replaces theirs (sessions are then not on files); agents or skills it
+- **A plugin** is installed after the plugins of the home. To keep sessions elsewhere than on files it
+  carries the files' name, `session-repository-file`, with an `implementation()` of its own, and the
+  builder prefers it: `.preferPlugin("session-repository-file", "in-memory")`; agents or skills it
   contributes come below those of the files; what its `after` hook on `SessionHook.INSTRUCTIONS`
   adds stands ahead of the user's and the project's `AGENTS.md`. Such a hook is how house
   instructions reach every agent, the user's own included.
@@ -49,7 +50,7 @@ builder installs:
   `deny` or an `ask` given here holds against a file's `allow`.
 
 There is no `mcpServer(…)`: the MCP client is a foreign library `mc-agent-session-directory-builder` does not bring. Nor
-is there `tools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for this session" is kept with the session), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
+is there `builtInTools(…)` (every built-in tool is on), `approvalMemory(…)` ("allow for this session" is kept with the session), `skillResolver(…)`, `agentResolver(…)` or `registry(…)`. A program that needs
 one of those puts its runtime together with `SessionRuntimeBuilder`.
 
 MCP servers come in through `toolResolver(…)`: [MCP servers](./mcp.md#with-the-directory-builder).
@@ -120,6 +121,8 @@ field. Read on every tool call, so an edit holds from the next one.
 - **The project's file may only narrow.** Its `permissions.ask` and `permissions.deny` apply (a
   `permissions.askEveryTime` list of a file from before @mc.version@ is read as `ask`); its `permissions.allow` and its model fields are ignored: a cloned
   repository must not be able to allow a tool or choose a model.
+- A `*` in a name stands for any run of characters: `"allow": ["fs_*"]` lets every tool of the MCP
+  server `fs` run unasked.
 - The files' rules are weighed with every other rule, those given in code (`permissionRule(…)`)
   included: the strongest that covers a tool holds ([which calls ask](./approvals.md#which-calls-ask)). A file's
   `allow` therefore does not loosen a `deny` or an `ask` given in code.
@@ -129,6 +132,31 @@ field. Read on every tool call, so an edit holds from the next one.
 - **The model fields** of the user's file are the user's default, below the session's and the
   agent's. `DirectorySessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
   `model(LlmConfig...)` is called, naming the file.
+
+### Hooks
+
+The user's file may name shell commands to run around tool calls:
+
+```json
+{
+  "hooks": {
+    "preToolUse":  [{"tool": "bash", "command": "~/bin/check-command"}],
+    "postToolUse": [{"tool": "file_*", "command": "npx prettier --write ."}]
+  }
+}
+```
+
+- `tool` is a tool's name, with `*` as in a permission rule; a hook without it is for every tool.
+- The command runs through the shell (`sh -c`, `cmd /c` on Windows) in the session's working
+  directory and reads the call as JSON on its input: `event`, `tool`, `arguments`, `sessionId`,
+  `workingDirectory`, and for `postToolUse` the `result`. It has 60 seconds.
+- A `preToolUse` command that ends with another exit code than 0 keeps the call from running; the
+  model gets what the command printed as the call's error. It runs once the call may run — after an
+  approval, not before the question.
+- A `postToolUse` command that fails does not undo the call: what it printed is added to the result
+  the model reads, so a linter's complaint reaches the agent.
+- **Only the user's file counts.** The `hooks` of a project's `settings.json` are not read: a cloned
+  repository must not be able to run a command by being opened.
 
 The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mindconnect/agents`) are
 offered to every agent as sub-agents, their tools cut from the caller's; `mc session open --agent NAME`

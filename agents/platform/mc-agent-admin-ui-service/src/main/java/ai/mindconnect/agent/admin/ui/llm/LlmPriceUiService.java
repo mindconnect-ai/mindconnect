@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.llm;
 
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.model.UiTrigger;
 import ai.mindconnect.agent.admin.ui.route.LlmPriceRoutes;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
@@ -14,7 +15,6 @@ import ai.mindconnect.llm.management.domain.LlmPrice;
 import ai.mindconnect.llm.management.domain.LlmPriceId;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.in.LlmPriceService;
-import ai.mindconnect.common.DomainException;
 import ai.mindconnect.ui.endpoint.UiDelete;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
@@ -143,7 +143,7 @@ public class LlmPriceUiService {
 
     private LlmConfig config(String configId) {
         return llmConfigService.findConfig(LlmConfigId.of(configId))
-                .orElseThrow(() -> DomainException.notFound("LLM config", configId));
+                .orElseThrow(() -> NotFoundException.of("LLM config", configId));
     }
 
     private Optional<LlmPrice> ownPrice(LlmConfig config, String priceId) {

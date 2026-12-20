@@ -21,7 +21,7 @@ class InterruptionAnswerTest {
     void each_factory_writes_the_shape_that_is_stored() {
         assertThat(InterruptionAnswer.approve("c1").answer()).isEqualTo(Map.of("approved", true));
         assertThat(InterruptionAnswer.approveForSession("c1").answer())
-                .isEqualTo(Map.of("approved", true, "remember", true));
+                .isEqualTo(Map.of("approved", true, "remember", "session"));
         assertThat(InterruptionAnswer.reject("c1", "Not now.").answer())
                 .isEqualTo(Map.of("approved", false, "text", "Not now."));
         assertThat(InterruptionAnswer.text("c1", "Bremen").answer()).isEqualTo(Map.of("text", "Bremen"));
@@ -30,10 +30,8 @@ class InterruptionAnswerTest {
     @Test
     void a_clients_answer_is_a_decision_or_a_reply_in_words() {
         assertThat(InterruptionAnswer.of("c1", Map.of("approved", true))).isEqualTo(InterruptionAnswer.approve("c1"));
-        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true, "remember", true)))
+        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true, "remember", "session")))
                 .isEqualTo(InterruptionAnswer.approveForSession("c1"));
-        assertThat(InterruptionAnswer.of("c1", Map.of("approved", true, "remember", false)))
-                .isEqualTo(InterruptionAnswer.approve("c1"));
         assertThat(InterruptionAnswer.of("c1", Map.of("approved", false, "text", "Not now.")))
                 .isEqualTo(InterruptionAnswer.reject("c1", "Not now."));
         assertThat(InterruptionAnswer.of("c1", Map.of("approved", false))).isEqualTo(InterruptionAnswer.reject("c1", null));
@@ -46,8 +44,9 @@ class InterruptionAnswerTest {
     @Test
     void an_answer_that_is_neither_or_mixes_both_is_refused() {
         for (Map<String, Object> wrong : java.util.List.<Map<String, Object>>of(Map.of(),
-                Map.of("remember", true), Map.of("text", "Bremen", "remember", true),
-                Map.of("approved", true, "text", "Fine."), Map.of("approved", false, "remember", true),
+                Map.of("remember", "session"), Map.of("text", "Bremen", "remember", "session"),
+                Map.of("approved", true, "text", "Fine."), Map.of("approved", false, "remember", "session"),
+                Map.of("approved", true, "remember", true), Map.of("approved", true, "remember", "forever"),
                 Map.of("approved", false, "note", "Not now."), Map.of("approved", "yes"), Map.of("text", 7))) {
             org.assertj.core.api.Assertions.assertThatIllegalArgumentException()
                     .as("%s", wrong).isThrownBy(() -> InterruptionAnswer.of("c1", wrong));
@@ -62,10 +61,10 @@ class InterruptionAnswerTest {
         InterruptionAnswer reply = InterruptionAnswer.text("c1", "Bremen");
 
         assertThat(approve.approved()).isTrue();
-        assertThat(approve.remember()).isFalse();
+        assertThat(approve.remember()).isEmpty();
         assertThat(approve.text()).isEmpty();
         assertThat(always.approved()).isTrue();
-        assertThat(always.remember()).isTrue();
+        assertThat(always.remember()).contains(Remember.SESSION);
         assertThat(reject.approved()).isFalse();
         assertThat(reject.text()).contains("Not now.");
         assertThat(reply.approved()).isFalse();
@@ -74,21 +73,22 @@ class InterruptionAnswerTest {
 
     @Test
     void an_approval_as_a_client_takes_it_is_one_of_the_three_approval_answers() {
-        assertThat(InterruptionAnswer.approval("c1", true, false)).isEqualTo(InterruptionAnswer.approve("c1"));
-        assertThat(InterruptionAnswer.approval("c1", true, true)).isEqualTo(InterruptionAnswer.approveForSession("c1"));
-        assertThat(InterruptionAnswer.approval("c1", false, false)).isEqualTo(InterruptionAnswer.reject("c1", ""));
-        assertThat(InterruptionAnswer.approval("c1", false, true)).as("remember counts only with approved")
+        Optional<Remember> session = Optional.of(Remember.SESSION);
+        assertThat(InterruptionAnswer.approval("c1", true, Optional.empty())).isEqualTo(InterruptionAnswer.approve("c1"));
+        assertThat(InterruptionAnswer.approval("c1", true, session)).isEqualTo(InterruptionAnswer.approveForSession("c1"));
+        assertThat(InterruptionAnswer.approval("c1", false, Optional.empty())).isEqualTo(InterruptionAnswer.reject("c1", ""));
+        assertThat(InterruptionAnswer.approval("c1", false, session)).as("remember counts only with approved")
                 .isEqualTo(InterruptionAnswer.reject("c1", ""));
     }
 
     @Test
     void an_answer_stored_before_the_readers_existed_reads_as_it_was_meant() {
         // The map a parked turn kept for an "approve always", as JSON reads it back.
-        InterruptionAnswer stored = new InterruptionAnswer("c1", Map.of("approved", true, "remember", true));
+        InterruptionAnswer stored = new InterruptionAnswer("c1", Map.of("approved", true, "remember", "session"));
 
         assertThat(stored).isEqualTo(InterruptionAnswer.approveForSession("c1"));
         assertThat(stored.approved()).isTrue();
-        assertThat(stored.remember()).isTrue();
+        assertThat(stored.remember()).contains(Remember.SESSION);
     }
 
     @Test
@@ -117,7 +117,7 @@ class InterruptionAnswerTest {
     @Test
     void an_answer_is_written_onto_its_question_in_the_stores_step_and_the_first_one_is_kept() {
         AtomicReference<TurnMessage> stored = new AtomicReference<>(
-                TurnMessage.interruption("c1", "delete_file", Interruption.TOOL_APPROVAL, Map.of()).stored("q1"));
+                TurnMessage.interruption(ToolCall.of("c1", "delete_file", Map.of()), Interruption.TOOL_APPROVAL, Map.of()).stored("q1"));
         BiFunction<String, UnaryOperator<Map<String, Object>>, TurnMessage> update = (id, change) ->
                 stored.updateAndGet(message -> message.withMetadata(change.apply(message.metadata())));
         TurnMessage question = stored.get();

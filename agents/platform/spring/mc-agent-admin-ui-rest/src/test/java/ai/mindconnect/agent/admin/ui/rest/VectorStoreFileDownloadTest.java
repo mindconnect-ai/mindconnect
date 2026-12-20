@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.vectorstore.StoredFileUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.StoredFileBinding;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -39,7 +40,7 @@ class VectorStoreFileDownloadTest {
     void theFileComesAsAnAttachmentUnderItsName() throws Exception {
         FilesystemFileStore store = new FilesystemFileStore(dir, ScopeSupplier.withHome(new Namespace("test")),
                 new JsonMapperFactory(List.of(new IdJsonModule())));
-        var router = AdminUiEndpointConfig.refusals(new UiRouter()
+        var router = AdminUi.answerRefusals(new UiRouter()
                 .add(StoredFileBinding.bind(new StoredFileUiService(store, null, null))));
         UiRequestCustomizer alice = (http, request) -> request.value(UserId.class, () -> UserId.of("alice"));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router, List.of(alice))).build();

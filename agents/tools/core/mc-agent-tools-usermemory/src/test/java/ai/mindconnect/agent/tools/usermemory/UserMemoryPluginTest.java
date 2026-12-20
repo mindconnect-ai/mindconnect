@@ -27,7 +27,7 @@ class UserMemoryPluginTest {
     private static final UserId ADA = UserId.of("ada");
     private static final String SECRETARY = "11111111-1111-1111-1111-111111111111";
 
-    private final PluginRegistry registry = stored(new DefaultPluginRegistry()).install(new UserMemoryPlugin());
+    private final PluginRegistry registry = stored(new DefaultPluginRegistry()).add(new UserMemoryPlugin());
     private final UserMemoryService service = registry.get(UserMemoryService.class);
 
     private static PluginRegistry stored(PluginRegistry registry) {

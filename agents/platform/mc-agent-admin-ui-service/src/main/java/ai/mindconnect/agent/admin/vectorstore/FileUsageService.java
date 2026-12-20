@@ -65,7 +65,7 @@ public class FileUsageService {
         Map<String, List<VectorStoreDefinition>> inStores = new HashMap<>();
         try {
             VectorStoreService vectorStoreService = vectorStoreService();
-            for (VectorStoreDefinition definition : vectorStoreService.findDefinitions()) {
+            for (VectorStoreDefinition definition : vectorStoreService.getDefinitions()) {
                 ManagedSession chat = definition.scope().session().map(SessionId::value).map(ownChats::get)
                         .orElse(null);
                 vectorStoreService.get(definition.name()).members().stream()

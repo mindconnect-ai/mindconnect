@@ -44,7 +44,7 @@ public final class AttachmentPlugin implements Plugin {
     /**
      * The key in a session's metadata that holds its attached files: a list
      * of entries with {@code id}, {@code name}, {@code mediaType},
-     * {@code sizeBytes} and {@code path}, see {@link Attachment}.
+     * {@code sizeBytes}, {@code path} and {@code indexed}, see {@link Attachment}.
      */
     public static final String ATTACHMENTS = "attachments";
 
@@ -121,7 +121,7 @@ public final class AttachmentPlugin implements Plugin {
     }
 
     /** What the model has been told is attached, after reading the history in order. */
-    private static Set<String> told(List<TurnMessage> history) {
+    public static Set<String> told(List<TurnMessage> history) {
         Set<String> told = new LinkedHashSet<>();
         for (TurnMessage message : history) {
             if (message.type() == TurnMessage.Type.USER) {
@@ -161,18 +161,26 @@ public final class AttachmentPlugin implements Plugin {
         searched.forEach(file -> text.append("- ").append(file.listing()).append('\n'));
         if (searched.stream().anyMatch(file -> file.path() != null)) {
             text.append("A file with a path is a file on disk: open it by that path — `file_read` for "
-                    + "text and code, `document_outline`, `document_sections`, `read_document` and "
-                    + "`grep_document` for PDF and Word — whenever the exact content, the structure or "
+                    + "text and code, `document_outline`, `document_sections`, `document_read` and "
+                    + "`document_grep` for PDF and Word — whenever the exact content, the structure or "
                     + "a passage in context is what the question needs. What the file says as a whole, "
                     + "which sections it has and in which order: open it, never search, because search "
                     + "ranks fragments by similarity and drops the rest. ");
         }
-        text.append("Their content is also indexed for semantic search: `vector_search` with your "
-                + "question (no `store` argument needed) finds passages across all of them, which is "
-                + "the way into a long document and the only way to a file without a path.");
+        List<Attachment> indexed = searched.stream().filter(Attachment::indexed).toList();
+        if (indexed.size() == searched.size()) {
+            text.append("Their content is also indexed for semantic search: `vector_search` with your "
+                    + "question (no `store` argument needed) finds passages across all of them, which is "
+                    + "the way into a long document and the only way to a file without a path.");
+        } else if (!indexed.isEmpty()) {
+            text.append("The content of ").append(String.join(", ", indexed.stream().map(Attachment::name).toList()))
+                    .append(" is also indexed for semantic search: `vector_search` with your question (no `store` "
+                            + "argument needed) finds passages across those, which is the way into a long document. "
+                            + "The others are not indexed — `vector_search` does not find them.");
+        }
         if (searched.stream().anyMatch(file -> file.path() == null)) {
             text.append(" A file without a path is NOT on the filesystem: `file_read`, `document_outline`, "
-                    + "`read_document`, `grep_document` and `bash` cannot open it, and its name is not a path.");
+                    + "`document_read`, `document_grep` and `bash` cannot open it, and its name is not a path.");
         }
         return text.append(imagesOnDisk(images)).toString();
     }
@@ -192,11 +200,14 @@ public final class AttachmentPlugin implements Plugin {
     private static String howToRead(List<Attachment> files) {
         boolean onDisk = files.stream().anyMatch(file -> file.path() != null);
         boolean searchedOnly = files.stream().anyMatch(file -> file.path() == null);
+        boolean anyIndexed = files.stream().anyMatch(Attachment::indexed);
         if (!onDisk) {
-            return "They are indexed for search. Read their content with vector_search; they are not on the "
-                    + "filesystem, so file and document tools cannot open them.";
+            return anyIndexed
+                    ? "They are indexed for search. Read their content with vector_search; they are not on the "
+                            + "filesystem, so file and document tools cannot open them."
+                    : "They are not on the filesystem and not indexed for search, so no tool can open them.";
         }
-        return searchedOnly
+        return searchedOnly && anyIndexed
                 ? "Open a file on disk by its path with the file and document tools; a file without a path is "
                         + "not on the filesystem — read its content with vector_search."
                 : "Open a file on disk by its path with the file and document tools.";

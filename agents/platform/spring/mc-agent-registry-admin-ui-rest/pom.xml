@@ -15,68 +15,31 @@
     <name>mc-agent-registry-admin-ui-rest</name>
     <packaging>jar</packaging>
     <description>
-        The registry's own screen, under /registry: the registries this
-        installation knows, what each of them offers, and the import. Embeds
-        itself into a host application through Spring Boot autoconfiguration,
-        the way the MCP gateway screen and the workflow admin do. Talks to the
-        service only, so it works with any client and any set of installers.
+        Adds the registry's screen (mc-agent-registry-admin-ui-service) to the admin UI of a host
+        application through Spring Boot autoconfiguration, where the runtime has a registry service.
     </description>
 
     <dependencies>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-registry-admin-ui-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-registry-api</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-common</artifactId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-core</artifactId>
-        </dependency>
-        <!-- The screen's endpoints: the service carries @UiEndpoint, the host's adapter mounts it. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-endpoint</artifactId>
+            <artifactId>mc-agent-management-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
         </dependency>
-        <dependency>
-            <groupId>org.slf4j</groupId>
-            <artifactId>slf4j-api</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.assertj</groupId>
-            <artifactId>assertj-core</artifactId>
-            <scope>test</scope>
-        </dependency>
     </dependencies>
-    <build>
-        <plugins>
-            <!-- Writes the routes and the router binding of the @UiEndpoint service at compile time.
-                 Appended to the parent's processors; the version comes from mc-bom. -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <annotationProcessorPathsUseDepMgmt>true</annotationProcessorPathsUseDepMgmt>
-                    <annotationProcessorPaths combine.children="append">
-                        <path>
-                            <groupId>ai.mindconnect</groupId>
-                            <artifactId>mc-semantic-ui-endpoint-processor</artifactId>
-                        </path>
-                    </annotationProcessorPaths>
-                </configuration>
-            </plugin>
-        </plugins>
-    </build>
 
 </project>

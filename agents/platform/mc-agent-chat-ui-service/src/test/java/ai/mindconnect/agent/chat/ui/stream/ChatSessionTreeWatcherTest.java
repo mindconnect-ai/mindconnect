@@ -85,22 +85,22 @@ class ChatSessionTreeWatcherTest {
     private record Drawing(TurnId turn, boolean late, List<Object> heard) implements TurnListener {
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             heard.add(event);
         }
 
         @Override
-        public void delta(TurnDelta delta) {
+        public void onDelta(TurnDelta delta) {
             heard.add(delta);
         }
 
         @Override
-        public void waiting(Turn turn) {
+        public void onWaiting(Turn turn) {
             heard.add(turn);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             heard.add(turn);
         }
     }
@@ -386,7 +386,7 @@ class ChatSessionTreeWatcherTest {
         tellAsked(question("c1", SUB, SUB_TURN));
         open = List.of();
 
-        tell(event(SUB, SUB_TURN, new TurnStreamEvent.MessageWritten(TurnMessage.interruption("c1", "deploy",
+        tell(event(SUB, SUB_TURN, new TurnStreamEvent.MessageWritten(TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()),
                 Interruption.TOOL_APPROVAL, Map.of()).inTurn(SUB_TURN).withInterruptionAnswer("a1",
                 InterruptionAnswer.reject("c1", null), java.time.Instant.now(), true))));
 
@@ -510,11 +510,11 @@ class ChatSessionTreeWatcherTest {
     }
 
     private void tell(TurnEvent event) {
-        listeners.forEach(listener -> listener.event(event));
+        listeners.forEach(listener -> listener.onEvent(event));
     }
 
     private void tell(TurnDelta delta) {
-        listeners.forEach(listener -> listener.delta(delta));
+        listeners.forEach(listener -> listener.onDelta(delta));
     }
 
     private void tellAsked(Interruption question) {
@@ -525,7 +525,7 @@ class ChatSessionTreeWatcherTest {
     private TurnEvent asked(Interruption question) {
         List<TurnMessage> messages = new ArrayList<>(written.getOrDefault(question.turnId(), List.of()));
         messages.add(TurnMessage.toolCalls(List.of(question.call())).inTurn(question.turnId()));
-        messages.add(TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(),
+        messages.add(TurnMessage.interruption(ToolCall.of(question.id(), question.call().toolName(), Map.of()), question.kind(),
                 question.details()).inTurn(question.turnId()).stored("m-" + question.id()));
         written.put(question.turnId(), messages);
         return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(messages.getLast()));
@@ -533,14 +533,14 @@ class ChatSessionTreeWatcherTest {
 
     private static TurnEvent answered(Interruption question, InterruptionAnswer answer) {
         return event(question.sessionId(), question.turnId(), new TurnStreamEvent.MessageWritten(
-                TurnMessage.interruption(question.id(), question.call().toolName(), question.kind(), question.details())
+                TurnMessage.interruption(ToolCall.of(question.id(), question.call().toolName(), Map.of()), question.kind(), question.details())
                         .inTurn(question.turnId()).stored("m-" + question.id())
                         .withInterruptionAnswer("a1", answer, java.time.Instant.now(), false)));
     }
 
     private void tellWaiting(Turn turn) {
         tell(event(turn.sessionId(), turn.id(), new SessionStreamEvent.Waiting()));
-        listeners.forEach(listener -> listener.waiting(turn));
+        listeners.forEach(listener -> listener.onWaiting(turn));
     }
 
     private void tellEnded(Turn turn) {
@@ -548,7 +548,7 @@ class ChatSessionTreeWatcherTest {
                 turn.status() == TurnStatus.CANCELLED ? new SessionStreamEvent.Cancelled("stopped")
                         : new SessionStreamEvent.Done(turn.status(), "done", Optional.empty(), Optional.empty())));
         told.put(turn.id(), turn);
-        listeners.forEach(listener -> listener.ended(turn));
+        listeners.forEach(listener -> listener.onEnded(turn));
     }
 
     private static Turn turn(TurnId turnId) {

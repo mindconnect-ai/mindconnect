@@ -98,14 +98,14 @@ class TurnEventViewMapperTest {
     void a_sub_agent_starts_and_ends_under_its_task_with_its_own_session() {
         assertThat(view(sub(new SessionStreamEvent.SubAgentStarted("explorer", Optional.of("this project")))))
                 .contains(new TurnEventView.SubAgentStarted(SUB_TASK, "explorer", CHILD));
-        assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", "found"))))
-                .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, "found"));
+        assertThat(view(sub(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "found", null))))
+                .contains(new TurnEventView.SubAgentDone(SUB_TASK, "explorer", CHILD, TurnStatus.COMPLETED, "found", null));
     }
 
     @Test
     void the_own_turn_is_no_sub_agent_of_itself() {
         assertThat(view(own(new SessionStreamEvent.SubAgentStarted("explorer", Optional.empty())))).isEmpty();
-        assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", "found")))).isEmpty();
+        assertThat(view(own(new SessionStreamEvent.SubAgentDone("explorer", TurnStatus.COMPLETED, "found", null)))).isEmpty();
     }
 
     @Test
@@ -117,22 +117,34 @@ class TurnEventViewMapperTest {
 
     @Test
     void a_question_of_any_kind_is_shown_from_its_message_with_what_it_asks() {
-        TurnMessage approval = TurnMessage.interruption("b1", "bash", Interruption.TOOL_APPROVAL,
+        TurnMessage approval = TurnMessage.interruption(ToolCall.of("b1", "bash", Map.of("command", "ls")),
+                Interruption.TOOL_APPROVAL,
                 Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true)).inTurn(TURN);
-        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT,
+        TurnMessage question = TurnMessage.interruption(ToolCall.of("q1", "ask_user", Map.of()), Interruption.USER_INPUT,
                 Map.of(Interruption.QUESTION, "Which city?")).inTurn(TURN);
 
         assertThat(view(own(new TurnStreamEvent.MessageWritten(approval))))
-                .contains(asked(TURN, SESSION, Interruption.TOOL_APPROVAL, "b1", "bash",
-                        Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true)));
+                .contains(new TurnEventView.InterruptionRequested(new Interruption(TURN, SESSION,
+                        Interruption.TOOL_APPROVAL, ToolCall.of("b1", "bash", Map.of("command", "ls")),
+                        Map.of(Interruption.ARGUMENTS, Map.of("command", "ls"), Interruption.FOR_SESSION, true), null, null)));
         assertThat(view(own(new TurnStreamEvent.MessageWritten(question))))
                 .contains(asked(TURN, SESSION, Interruption.USER_INPUT, "q1", "ask_user",
                         Map.of(Interruption.QUESTION, "Which city?")));
     }
 
     @Test
+    void a_question_carries_its_call_with_the_arguments_as_the_open_interruptions_list_it() {
+        TurnMessage approval = TurnMessage.interruption(ToolCall.of("b1", "bash", Map.of("command", "ls")),
+                Interruption.TOOL_APPROVAL, Map.of()).inTurn(TURN);
+
+        assertThat(view(own(new TurnStreamEvent.MessageWritten(approval)))).get()
+                .isInstanceOfSatisfying(TurnEventView.InterruptionRequested.class, asked ->
+                        assertThat(asked.interruption().call()).isEqualTo(ToolCall.of("b1", "bash", Map.of("command", "ls"))));
+    }
+
+    @Test
     void a_question_a_sub_agent_asks_stands_with_the_turn_and_names_the_session_and_turn_that_wait() {
-        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT,
+        TurnMessage question = TurnMessage.interruption(ToolCall.of("q1", "ask_user", Map.of()), Interruption.USER_INPUT,
                 Map.of(Interruption.QUESTION, "Which city?")).inTurn(SUB_TURN);
 
         assertThat(view(sub(new TurnStreamEvent.MessageWritten(question))))
@@ -142,8 +154,8 @@ class TurnEventViewMapperTest {
 
     @Test
     void a_question_told_again_with_its_answer_is_shown_as_resolved_and_says_how() {
-        TurnMessage approval = TurnMessage.interruption("b1", "bash", Interruption.TOOL_APPROVAL, Map.of()).inTurn(TURN);
-        TurnMessage question = TurnMessage.interruption("q1", "ask_user", Interruption.USER_INPUT, Map.of()).inTurn(SUB_TURN);
+        TurnMessage approval = TurnMessage.interruption(ToolCall.of("b1", "bash", Map.of()), Interruption.TOOL_APPROVAL, Map.of()).inTurn(TURN);
+        TurnMessage question = TurnMessage.interruption(ToolCall.of("q1", "ask_user", Map.of()), Interruption.USER_INPUT, Map.of()).inTurn(SUB_TURN);
 
         assertThat(view(own(written(approval, InterruptionAnswer.approve("b1"), false))))
                 .contains(new TurnEventView.InterruptionResolved("b1", Interruption.TOOL_APPROVAL, Resolution.APPROVED));

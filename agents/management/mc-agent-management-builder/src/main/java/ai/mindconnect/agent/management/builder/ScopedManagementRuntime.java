@@ -2,6 +2,7 @@ package ai.mindconnect.agent.management.builder;
 
 import java.util.Optional;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
@@ -125,8 +126,8 @@ final class ScopedManagementRuntime implements ManagementRuntime {
     }
 
     @Override
-    public ManagedSessionHandle openSession(String agentName) {
-        return local.openSession(this, agentName);
+    public ManagedSessionHandle openSession(AgentId agentId) {
+        return local.openSession(this, agentId);
     }
 
     @Override

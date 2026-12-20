@@ -83,12 +83,12 @@ class TranscriptionAccessTest {
                 .orElseThrow();
         assertThat(done.status()).isEqualTo("completed");
         assertThat(done.text()).isEqualTo("what was said");
-        assertThat(as(AS_ANNA, () -> transcriptions.listen(id, 0, event -> { }))).isPresent();
+        assertThat(as(AS_ANNA, () -> transcriptions.listen(id, 0, (event, sequence) -> { }))).isPresent();
 
         for (UserId stranger : new UserId[] {BEN, null}) {
             Scope scope = stranger == null ? AS_NOBODY : AS_BEN;
             assertThat(as(scope, () -> transcriptions.findTranscription(id, Duration.ZERO))).isEmpty();
-            assertThat(as(scope, () -> transcriptions.listen(id, 0, event -> { }))).isEmpty();
+            assertThat(as(scope, () -> transcriptions.listen(id, 0, (event, sequence) -> { }))).isEmpty();
         }
         assertThat(as(AS_SYSTEM, () -> transcriptions.findTranscription(id, Duration.ZERO))).isPresent();
     }

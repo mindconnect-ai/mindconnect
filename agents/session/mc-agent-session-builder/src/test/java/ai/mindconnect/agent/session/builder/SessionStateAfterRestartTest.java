@@ -8,13 +8,11 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
-import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
@@ -26,8 +24,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.adapter.file.FileSessionRepositoryPlugin;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
@@ -64,13 +62,12 @@ class SessionStateAfterRestartTest {
     private volatile String summary = SUMMARY;
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            if (prompt.instructions().startsWith("Summarise the conversation")) {
-                summarised.add(prompt.history().stream().map(TurnMessage::text).toList().toString());
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            if (request.prompt().instructions().startsWith("Summarise the conversation")) {
+                summarised.add(request.prompt().history().stream().map(TurnMessage::text).toList().toString());
                 return LlmAnswer.of(List.of(TurnMessage.assistant(summary)), Usage.of(1, 1));
             }
-            asked.add(prompt);
+            asked.add(request.prompt());
             return LlmAnswer.of(List.of(answers.pop()), Usage.of(10, 1));
         }
 

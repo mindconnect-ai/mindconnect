@@ -19,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.NestedExceptionUtils;
 
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
@@ -41,6 +42,7 @@ import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmChatModel;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -90,7 +92,7 @@ class PropertyLlmConfigTest {
                     public void install(PluginRegistry registry) {
                         registry.provide(LlmChatGateway.class, () -> new DefaultLlmChatGateway(
                                 registry.get(LlmConfigRepository.class),
-                                Map.of(StandardLlmModelProvider.OPENAI.providerId(), openAi),
+                                Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), openAi),
                                 registry.get(SecretResolver.class)));
                     }
                 });
@@ -99,10 +101,10 @@ class PropertyLlmConfigTest {
     @Test
     void an_agent_naming_a_config_of_the_properties_answers_on_it_and_nothing_is_stored() {
         application().run(context -> {
-            SessionService sessions = context.getBean(SessionService.class);
+            SessionService sessions = context.getBean(PluginRegistry.class).get(SessionService.class);
             Session session = sessions.createSession(SessionSpec.of(ASSISTANT));
 
-            assertThat(context.getBean(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
+            assertThat(context.getBean(PluginRegistry.class).get(TurnService.class).ask(session.id(), "What is the capital of Australia?")).isEqualTo("Canberra.");
             // The first turn starts the title in the background; until it is stored, the model may still be
             // asked and the session's file may still be written.
             assertThat(titleOf(sessions, session.id())).isEqualTo("Canberra.");
@@ -110,7 +112,7 @@ class PropertyLlmConfigTest {
                     "gpt-6-luna not-a-real-key https://api.openai.com",
                     "gpt-6-luna not-a-real-key https://api.openai.com");
 
-            LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
+            LlmConfigRepository configs = context.getBean(PluginRegistry.class).get(LlmConfigRepository.class);
             assertThat(configs.findAll()).extracting(LlmConfig::name).containsExactly("luna");
             assertThat(configs.findByName("luna")).get().extracting(LlmConfig::apiKey)
                     .isEqualTo("${LUNA_TEST_KEY:not-a-real-key}");
@@ -123,7 +125,7 @@ class PropertyLlmConfigTest {
     @Test
     void a_config_of_the_properties_is_neither_changed_nor_deleted() {
         application().run(context -> {
-            LlmConfigRepository configs = context.getBean(LlmConfigRepository.class);
+            LlmConfigRepository configs = context.getBean(PluginRegistry.class).get(LlmConfigRepository.class);
             LlmConfig luna = configs.findByName("luna").orElseThrow();
 
             assertThatThrownBy(() -> configs.save(luna.withApiKey("${OTHER_KEY}")))
@@ -137,7 +139,7 @@ class PropertyLlmConfigTest {
     @Test
     void a_wrong_config_stops_the_start_and_names_its_property() {
         application().withPropertyValues("mindconnect.llm.configs.luna.provider=openia")
-                .run(context -> assertThat(context).getFailure().rootCause()
+                .run(context -> assertThat(NestedExceptionUtils.getMostSpecificCause(context.getStartupFailure()))
                         .hasMessageStartingWith("mindconnect.llm.configs.luna.provider 'openia' is no provider"));
     }
 

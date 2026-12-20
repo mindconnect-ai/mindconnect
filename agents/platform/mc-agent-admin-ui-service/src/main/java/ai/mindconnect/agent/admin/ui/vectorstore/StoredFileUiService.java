@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.vectorstore;
 
 import ai.mindconnect.agent.ui.shared.DialogPatch;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiUploaded;
 import ai.mindconnect.ui.endpoint.UiUploadedFile;
@@ -11,7 +12,6 @@ import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
-import ai.mindconnect.common.DomainException;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -60,7 +60,7 @@ public class StoredFileUiService {
 
     @UiGet("/{id}/content")
     public UiResponse download(String id, @UiValue UserId caller) {
-        StoredFile file = readable(id, caller).orElseThrow(() -> DomainException.notFound("File", id));
+        StoredFile file = readable(id, caller).orElseThrow(() -> NotFoundException.of("File", id));
         return UiResponse.file(file.name(), file.contentType(), -1, () -> fileStore.content(file.id()));
     }
 

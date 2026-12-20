@@ -1,1 +1,0 @@
-- **agents:** **no more "Vector tools disabled" at start while the knowledge tools work.** The built-in tools beside the tool registry lack the embedding services by design; a knowledge tool an agent names but the runtime cannot serve is now said once per runtime, with what is missing.

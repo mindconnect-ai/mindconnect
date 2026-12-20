@@ -1,11 +1,15 @@
 package ai.mindconnect.agent.starter.virtualenv;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.session.port.out.SessionCleanup;
+import ai.mindconnect.agent.starter.session.SpringServiceBeanPlugin;
+import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.tools.virtualenv.OnBehalfTokens;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvPlugin;
 import ai.mindconnect.agent.tools.virtualenv.VirtualEnvWorkspaceProvider;
 import ai.mindconnect.jackson.JsonMapperFactory;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.setting.Setting;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -13,6 +17,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
@@ -49,16 +54,25 @@ public class VirtualEnvToolsAutoConfiguration {
                 scopes.getIfAvailable(), json);
     }
 
+    /** The workspace provider as a service of the runtime, the application's own where it has one. */
+    @Bean
+    Plugin virtualEnvWorkspace(ApplicationContext context) {
+        return new SpringServiceBeanPlugin("virtual-env-workspace", context, WorkspaceProvider.class);
+    }
+
     /**
-     * The plugin's settings read from the environment under their keys, converted as Spring converts
-     * properties ({@code 5m}, {@code PT5M}); each has a default, whose type is the value's.
+     * A deleted chat's workspace forgotten at once, where the workspaces are the virtual environment's; the
+     * provider is looked up on deletion, as it is made from the runtime's own services.
      */
-    @SuppressWarnings("unchecked")
+    @Bean
+    Plugin virtualEnvSessionCleanup(ObjectProvider<VirtualEnvWorkspaceProvider> provider) {
+        return Plugin.of("virtual-env-session-cleanup", registry -> registry.contribute(SessionCleanup.class,
+                session -> provider.ifAvailable(workspaces -> workspaces.onDeleted(session))));
+    }
+
+    /** The plugin's settings as the runtime reads them: the property {@code mindconnect.<key>}, else the default. */
     private static Function<Setting<?>, Object> settings(Environment env) {
-        return setting -> {
-            Object fallback = setting.defaultValue();
-            return env.getProperty(setting.key(), (Class<Object>) fallback.getClass(), fallback);
-        };
+        return setting -> PropertySetting.read(env, setting);
     }
 
     /** The public key of the on-behalf tokens, where the server fetches it. */

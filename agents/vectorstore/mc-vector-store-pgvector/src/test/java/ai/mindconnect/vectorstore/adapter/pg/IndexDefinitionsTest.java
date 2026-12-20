@@ -101,7 +101,7 @@ class IndexDefinitionsTest {
         assertThat(store.definition().index()).contains("big-kb");
         assertThat(Sql.of(db).scalar("SELECT count(*) FROM " + OWN_TABLE + " WHERE namespace = ?", Long.class, NS.value()))
                 .isEqualTo(1L);
-        assertThat(stores.findIndexes()).extracting(IndexView::name).containsExactly("default", "chat-uploads", "big-kb");
+        assertThat(stores.getIndexes()).extracting(IndexView::name).containsExactly("default", "chat-uploads", "big-kb");
         assertThat(stores.findIndex("default")).hasValueSatisfying(i -> assertThat(i.builtIn()).isTrue());
         assertThat(stores.findIndex("big-kb")).hasValueSatisfying(i -> assertThat(i.builtIn()).isFalse());
         assertThat(stores.findIndex("nowhere")).isEmpty();

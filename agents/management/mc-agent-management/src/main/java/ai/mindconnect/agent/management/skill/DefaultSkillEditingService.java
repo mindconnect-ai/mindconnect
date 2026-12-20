@@ -14,6 +14,7 @@ import ai.mindconnect.agent.management.skill.port.out.SkillRepository;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.directory.UserSkillDirectory;
 import ai.mindconnect.common.DomainException;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -40,7 +41,7 @@ public final class DefaultSkillEditingService implements SkillEditingService {
     @Override
     public Skill getSkill(SkillId id) {
         return skillRepository().findById(id).or(() -> file(id))
-                .orElseThrow(() -> DomainException.notFound("Skill", id.value()));
+                .orElseThrow(() -> NotFoundException.of("Skill", id.value()));
     }
 
     @Override
@@ -82,7 +83,7 @@ public final class DefaultSkillEditingService implements SkillEditingService {
             throw new DomainException(READ_ONLY, "Skill '" + id.value()
                     + "' is a SKILL.md file of the user's own and is changed in that file");
         }
-        throw DomainException.notFound("Skill", id.value());
+        throw NotFoundException.of("Skill", id.value());
     }
 
     /** A skill's instructions are what it is: empty ones would hand the agent nothing. */

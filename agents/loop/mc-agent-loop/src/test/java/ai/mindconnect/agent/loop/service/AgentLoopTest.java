@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 
@@ -19,7 +18,6 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
 import ai.mindconnect.agent.loop.domain.LlmAnswer;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.RoundOutcome;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -38,9 +36,9 @@ import ai.mindconnect.agent.loop.port.in.TurnContext;
 import ai.mindconnect.agent.loop.port.out.AgentRoundAdvisor;
 import ai.mindconnect.agent.loop.port.out.AgentRoundToolExecutor;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.ToolCallListener;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.loop.port.out.TurnJournal;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,20 +128,19 @@ class AgentLoopTest {
             return this;
         }
 
-        @Override public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt,
-                                       TurnEventListener events, BooleanSupplier cancelRequested) {
-            List<TurnMessage> history = prompt.history();
+        @Override public LlmAnswer ask(ModelRequest request) {
+            List<TurnMessage> history = request.prompt().history();
             calls++;
             askedWith.add(List.copyOf(history));
-            choices.add(prompt.toolChoice());
-            instructions.add(prompt.instructions());
+            choices.add(request.prompt().toolChoice());
+            instructions.add(request.prompt().instructions());
             if (script.isEmpty()) throw new AssertionError("Model asked more often than scripted");
             whileAnswering.run();
             LlmAnswer answer = script.pop();
             // a streaming model: the answer text goes out word by word first
             for (TurnMessage message : answer.messages()) {
                 for (String word : message.text().split(" ")) {
-                    if (!word.isEmpty()) events.onEvent(new TurnStreamEvent.TextDelta(word));
+                    if (!word.isEmpty()) request.listener().onEvent(new TurnStreamEvent.TextDelta(word));
                 }
             }
             return answer;
@@ -183,7 +180,7 @@ class AgentLoopTest {
         @Override public void execute(TurnId requestId, SessionId sessionId, ToolCall call, ToolCallState.GoesOn state,
                                       ToolCallListener listener) {
             executed.add(call.callId());
-            underway.put(call.callId(), output -> listener.ended(requestId, sessionId, call,
+            underway.put(call.callId(), output -> listener.onEnded(requestId, sessionId, call,
                     new ToolOutput.Completed(output, false), Optional.empty()));
             whileStarting.run();
             if (finishing.containsKey(call.callId())) {
@@ -538,11 +535,10 @@ class AgentLoopTest {
         List<Boolean> read = new ArrayList<>();
         AtomicReference<AgentLoop> loop = new AtomicReference<>();
         ModelGateway model = new ModelGateway() {
-            @Override public LlmAnswer ask(TurnId turnId, SessionId sessionId, LlmPrompt prompt,
-                                           TurnEventListener events, BooleanSupplier cancelRequested) {
-                read.add(cancelRequested.getAsBoolean());
-                loop.get().cancel(turnId);
-                read.add(cancelRequested.getAsBoolean());
+            @Override public LlmAnswer ask(ModelRequest request) {
+                read.add(request.cancelRequested().getAsBoolean());
+                loop.get().cancel(request.turnId());
+                read.add(request.cancelRequested().getAsBoolean());
                 return new LlmAnswer(List.of(), Usage.ZERO, true);
             }
 
@@ -1080,7 +1076,7 @@ class AgentLoopTest {
         Fixture f = Fixture.create();
         f.log.seed(userMessage("do it"));
         f.log.seed(modelToolCall("c1", "deploy"));
-        f.log.seed(TurnMessage.interruption("c1", "deploy", Interruption.TOOL_APPROVAL, Map.of()));
+        f.log.seed(TurnMessage.interruption(ToolCall.of("c1", "deploy", Map.of()), Interruption.TOOL_APPROVAL, Map.of()));
 
         assertThatThrownBy(() -> f.loop(10).resume(f.turn(),
                 List.of(InterruptionAnswer.approve("c1"), InterruptionAnswer.reject("c1", "no"))))

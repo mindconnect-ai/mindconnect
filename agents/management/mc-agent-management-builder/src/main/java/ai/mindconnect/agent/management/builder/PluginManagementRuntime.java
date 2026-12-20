@@ -7,6 +7,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessAction;
@@ -27,6 +28,7 @@ import ai.mindconnect.agent.management.port.in.WorkingDirectoryBrowser;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.port.in.SessionListener;
@@ -34,13 +36,14 @@ import ai.mindconnect.agent.session.port.in.SessionRuntime;
 import ai.mindconnect.agent.session.port.in.SessionService;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.user.port.in.UserService;
 import ai.mindconnect.user.port.in.UserToolService;
 
 /**
- * The {@link LocalManagementRuntime} on the started registry of a session runtime: its services are what
+ * The {@link LocalManagementRuntime} on the registry of a session runtime: its services are what
  * the registry's plugins provide, unwrapped, and act for whoever the scope supplier has bound on the calling
  * thread; {@link #in} hands out a {@link ScopedManagementRuntime} for one fixed scope. A handle opened here
  * acts over such a view for whoever acted at that moment, so it works afterwards on any thread.
@@ -56,15 +59,24 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     private final ThreadBoundScopeSupplier scopeSupplier;
     /** The one namespace a runtime fixed to it works in; {@code null} for any. */
     private final Namespace only;
+    /** The installation's own namespace, which the start works in where nobody acts. */
+    private final Namespace startup;
     private final Set<UserSessionListening> listenings = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
 
     PluginManagementRuntime(SessionRuntime sessionRuntime, PluginRegistry registry, ThreadBoundScopeSupplier scopeSupplier,
-                            Namespace only) {
+                            Namespace only, Namespace startup) {
         this.sessionRuntime = sessionRuntime;
         this.registry = registry;
         this.scopeSupplier = scopeSupplier;
         this.only = only;
+        this.startup = startup;
+    }
+
+    /** In the installation's own namespace, where a strict scope would otherwise refuse the unbound thread. */
+    @Override
+    public void start() {
+        StartupScope.run(scopeSupplier, startup, sessionRuntime::start);
     }
 
     @Override
@@ -179,8 +191,8 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     }
 
     @Override
-    public ManagedSessionHandle openSession(String agentName) {
-        return openSession(actingNow(), agentName);
+    public ManagedSessionHandle openSession(AgentId agentId) {
+        return openSession(actingNow(), agentId);
     }
 
     @Override
@@ -207,11 +219,11 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     }
 
     /** One the scope may not read does not exist for it; one it may read but not use opens no session. */
-    ManagedSessionHandle openSession(ScopedManagementRuntime over, String agentName) {
+    ManagedSessionHandle openSession(ScopedManagementRuntime over, AgentId agentId) {
         UserId user = user(over.scope());
         return callIn(over.scope(), () -> {
-            ManagedAgent agent = agentManagement().findAgentByName(agentName)
-                    .orElseThrow(() -> new IllegalArgumentException("There is no agent " + agentName));
+            ManagedAgent agent = agentManagement().findAgentById(agentId)
+                    .orElseThrow(() -> NotFoundException.of("Agent", agentId.value()));
             return handOut(over, sessionManagement().createSession(agent.sessionSpec(user)).id());
         });
     }
@@ -224,7 +236,7 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
     /** A handle on a session just created, read once through the session management as the scope may read it. */
     private ManagedSessionHandle handOut(ScopedManagementRuntime over, SessionId sessionId) {
         return handOut(over, sessionManagement().findSession(sessionId)
-                .orElseThrow(() -> new IllegalArgumentException("There is no session " + sessionId.value())));
+                .orElseThrow(() -> new NotFoundException("There is no session " + sessionId.value())));
     }
 
     /** A handle on {@code session} over {@code over}; the listeners of its user hear it from its first turn on. */
@@ -289,7 +301,9 @@ final class PluginManagementRuntime implements LocalManagementRuntime {
 
     @Override
     public void close() {
-        closed.set(true);
+        if (closed.getAndSet(true)) {
+            return;
+        }
         List.copyOf(listenings).forEach(UserSessionListening::close);
         sessionRuntime.close();
     }

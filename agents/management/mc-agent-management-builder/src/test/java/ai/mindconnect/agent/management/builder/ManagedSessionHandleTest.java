@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
 
+import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.adapter.scripted.ScriptedModel;
@@ -41,6 +42,7 @@ import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The session handle of a management runtime keeps the namespace and the user it was opened in:
@@ -95,7 +97,7 @@ class ManagedSessionHandleTest {
     @Test
     void a_handle_asks_steers_and_waits_in_its_scope() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
 
             assertThat(handle.ask("Hello?")).isEqualTo("Answered.");
             assertThat(handle.steer("Anyone there?")).isEmpty();
@@ -107,30 +109,30 @@ class ManagedSessionHandleTest {
     @Test
     void a_session_on_a_stored_agent_is_opened_by_its_name_for_the_user_in_the_namespace_of_the_view() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
 
             assertThat(handle.getSession().userId()).isEqualTo(ANNA);
             assertThat(handle.getSession().agent().name()).isEqualTo("assistant");
             assertThat(handle.ask("Hello?", APPROVE)).isEqualTo("Answered.");
-            assertThatThrownBy(() -> runtime.in(Scope.of(ACME, ANNA)).openSession("nobody"))
-                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "nobody")))
+                    .isInstanceOf(NotFoundException.class);
             // In local there is no stored agent of that name.
-            assertThatThrownBy(() -> runtime.in(Scope.local().withUser(ANNA)).openSession("assistant"))
-                    .isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> runtime.in(Scope.local().withUser(ANNA)).openSession(StoredAgents.named(runtime.in(Scope.local().withUser(ANNA)), "assistant")))
+                    .isInstanceOf(NotFoundException.class);
         }
     }
 
     @Test
     void a_handle_forks_renames_switches_agent_attaches_and_deletes_in_its_scope() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
             handle.ask("Hello?", APPROVE);
 
             ManagedSessionHandle copy = handle.fork();
             ManagedSession renamed = copy.rename("The copy");
-            ManagedSession switched = copy.useAgent("reviewer");
+            ManagedSession switched = copy.useAgent(reviewerOf(runtime));
             ManagedSession attached = copy.attachFile(new SessionAttachment(Optional.empty(), "notes.txt",
-                    Optional.of("text/plain"), 5, Optional.empty()));
+                    Optional.of("text/plain"), 5, Optional.empty(), false));
 
             assertThat(copy.getSession().userId()).isEqualTo(handle.getSession().userId());
             assertThat(copy.sessionId()).isNotEqualTo(handle.sessionId());
@@ -138,7 +140,7 @@ class ManagedSessionHandleTest {
             assertThat(renamed.title()).contains("The copy");
             assertThat(switched.agent().orElseThrow().definition().name()).isEqualTo("reviewer");
             assertThat(attached.attachments()).extracting(SessionAttachment::name).containsExactly("notes.txt");
-            assertThatThrownBy(() -> copy.useAgent("nobody")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> copy.useAgent(AgentId.of("nobody"))).isInstanceOf(NotFoundException.class);
 
             copy.listen(new Heard());
             SessionId gone = copy.sessionId();
@@ -155,7 +157,7 @@ class ManagedSessionHandleTest {
     void a_session_found_in_a_scope_comes_as_a_handle_that_works_in_it() {
         try (LocalManagementRuntime runtime = runtime()) {
             ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
-            SessionId id = acme.openSession("assistant").sessionId();
+            SessionId id = acme.openSession(StoredAgents.named(acme, "assistant")).sessionId();
 
             ManagedSessionHandle found = acme.openExistingSession(id).orElseThrow();
 
@@ -170,7 +172,7 @@ class ManagedSessionHandleTest {
     void closing_the_runtime_closes_the_handles_it_opened() {
         LocalManagementRuntime runtime = runtime();
         ManagedSessionHandle opened = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
-        ManagedSessionHandle onStored = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+        ManagedSessionHandle onStored = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
         ManagedSessionHandle forked = onStored.fork();
         opened.listen(new Heard());
 
@@ -185,7 +187,7 @@ class ManagedSessionHandleTest {
     @Test
     void a_handle_finds_a_turn_it_submitted_and_listens_to_it() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
             TurnHandle turn = handle.submit(SessionTurnRequest.text("Hello?"), TurnListener.NOBODY);
             turn.awaitStandstill();
 
@@ -201,8 +203,8 @@ class ManagedSessionHandleTest {
         try (LocalManagementRuntime runtime = runtime()) {
             Heard heard = new Heard();
             Subscription subscription = runtime.in(Scope.of(ACME, ANNA)).listen(heard);
-            ManagedSessionHandle annas = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
-            ManagedSessionHandle bobs = runtime.in(Scope.of(ACME, BOB)).openSession("assistant");
+            ManagedSessionHandle annas = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
+            ManagedSessionHandle bobs = runtime.in(Scope.of(ACME, BOB)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, BOB)), "assistant"));
             ManagedSessionHandle annasInLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
 
             annas.ask("Hello?", APPROVE);
@@ -228,14 +230,14 @@ class ManagedSessionHandleTest {
     @Test
     void a_closed_handle_does_nothing_more_to_its_session() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
             handle.close();
 
             assertThatThrownBy(() -> handle.ask("Hello?")).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> handle.listen(new Heard())).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> handle.rename("Too late")).isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(() -> handle.useAgent("reviewer")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> handle.useAgent(reviewerOf(runtime))).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(handle::delete).isInstanceOf(IllegalStateException.class);
             handle.close();
             assertThat(handle.getSession().metadata()).as("not renamed").doesNotContainKey(ManagedSession.TITLE);
@@ -246,17 +248,17 @@ class ManagedSessionHandleTest {
     @Test
     void a_handle_reads_its_session_as_it_stands_now() {
         try (LocalManagementRuntime runtime = runtime()) {
-            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession("assistant");
+            ManagedSessionHandle handle = runtime.in(Scope.of(ACME, ANNA)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ANNA)), "assistant"));
 
             handle.rename("Renamed");
-            handle.useAgent("reviewer");
+            handle.useAgent(reviewerOf(runtime));
 
             assertThat(handle.getSession().metadata()).containsEntry(ManagedSession.TITLE, "Renamed");
             assertThat(handle.getSession().agent().name()).isEqualTo("reviewer");
             SessionId id = handle.sessionId();
             handle.delete();
             assertThat(handle.sessionId()).isEqualTo(id);
-            assertThatThrownBy(handle::getSession).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(handle::getSession).isInstanceOf(NotFoundException.class);
         }
     }
 
@@ -264,11 +266,11 @@ class ManagedSessionHandleTest {
     void a_closed_runtime_hands_out_no_handle_and_no_listener() {
         LocalManagementRuntime runtime = runtime();
         ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
-        ManagedSessionHandle handle = acme.openSession("assistant");
+        ManagedSessionHandle handle = acme.openSession(StoredAgents.named(acme, "assistant"));
 
         runtime.close();
 
-        assertThatThrownBy(() -> acme.openSession("assistant")).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> acme.openSession(StoredAgents.named(acme, "assistant"))).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> acme.openExistingSession(handle.sessionId())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> acme.listen(new Heard())).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(handle::fork).isInstanceOf(IllegalStateException.class);
@@ -279,7 +281,7 @@ class ManagedSessionHandleTest {
             throws InterruptedException {
         try (LocalManagementRuntime runtime = runtime()) {
             ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
-            ManagedSessionHandle parent = acme.openSession("assistant");
+            ManagedSessionHandle parent = acme.openSession(StoredAgents.named(acme, "assistant"));
             parent.ask("Hello?", APPROVE);
             Heard heard = new Heard();
             Subscription subscription = acme.listen(heard);
@@ -304,17 +306,17 @@ class ManagedSessionHandleTest {
         final List<SessionLifecycleEvent> lifecycle = new CopyOnWriteArrayList<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             events.add(event);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             ended.add(turn);
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
             lifecycle.add(event);
         }
     }
@@ -325,5 +327,9 @@ class ManagedSessionHandleTest {
             assertThat(System.currentTimeMillis()).as("waited too long").isLessThan(deadline);
             Thread.sleep(10);
         }
+    }
+
+    private static AgentId reviewerOf(LocalManagementRuntime runtime) {
+        return runtime.in(Scope.system(ACME)).agentManagement().findAgentByName("reviewer").orElseThrow().id();
     }
 }

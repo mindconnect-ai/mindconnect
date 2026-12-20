@@ -30,7 +30,7 @@ class SubAgentSmokeTest extends RunningApplication {
             turn.awaitClosed();
 
             assertThat(turn.types()).containsSubsequence("sub_agent_started", "sub_agent_event", "sub_agent_done",
-                    "done(COMPLETED)");
+                    "done(completed)");
             assertThat(eventOf(turn.await(type("sub_agent_done"))).path("text").asText()).contains("Sub says hi.");
             assertThat(tokens(turn.frames())).startsWith("Lead got: ").contains("Sub says hi.");
         }
@@ -46,7 +46,7 @@ class SubAgentSmokeTest extends RunningApplication {
                     "call smoke_change {\"text\":\"x\"}", "answer Sub changed {results}"), false),
                     "answer Lead got: {results}"))) {
                 JsonNode card = turn.await(type("interruption_requested"));
-                turn.await(frame -> frame.path("type").asText().equals("incomplete"));
+                turn.await(type("incomplete"));
                 turn.awaitClosed();
                 callId = eventOf(card).path("interruption").path("call").path("callId").asText();
                 assertThat(eventOf(card).path("interruption").path("sessionId").asText()).as("asked in the sub-agent's session")
@@ -59,7 +59,7 @@ class SubAgentSmokeTest extends RunningApplication {
 
             sessionStream.await(type("done"));
             assertThat(sessionStream.types()).containsSubsequence("interruption_requested", "interruption_resolved",
-                    "sub_agent_done", "done(COMPLETED)");
+                    "sub_agent_done", "done(completed)");
             assertThat(tokens(sessionStream.frames())).contains("Lead got: ").contains("changed:x");
         }
     }
@@ -72,7 +72,7 @@ class SubAgentSmokeTest extends RunningApplication {
             try (SseStream turn = api.chat(session, script(runAgent(sub, script("hold 500",
                     "answer Background report ready."), true), "answer Started in the background."))) {
                 turn.awaitClosed();
-                assertThat(turn.types()).endsWith("done(COMPLETED)");
+                assertThat(turn.types()).endsWith("done(completed)");
             }
 
             // The lead's turn, the sub-agent's own in the background, then the lead's turn its report starts.
@@ -93,7 +93,7 @@ class SubAgentSmokeTest extends RunningApplication {
                     "call smoke_change {\"text\":\"bg\"}", "answer Background changed {results}"), true),
                     "answer Started in the background."))) {
                 turn.awaitClosed();
-                assertThat(turn.types()).endsWith("done(COMPLETED)");
+                assertThat(turn.types()).endsWith("done(completed)");
             }
 
             JsonNode card = eventOf(sessionStream.await(type("interruption_requested")));
@@ -129,7 +129,7 @@ class SubAgentSmokeTest extends RunningApplication {
             assertThat(eventOf(turn.await(type("done"))).path("text").asText()).startsWith("Lead got: ");
             assertThat(coarse.frames()).noneMatch(type("token")).noneMatch(type("thinking"))
                     .noneMatch(SubAgentSmokeTest::wrapsPiece);
-            assertThat(coarse.types()).containsSubsequence("sub_agent_started", "sub_agent_done", "done(COMPLETED)");
+            assertThat(coarse.types()).containsSubsequence("sub_agent_started", "sub_agent_done", "done(completed)");
             assertThat(eventOf(coarse.await(type("sub_agent_done"))).path("text").asText()).contains("Sub says hi.");
             assertThat(done.path("text").asText()).startsWith("Lead got: ").contains("Sub says hi.");
         }
@@ -141,40 +141,42 @@ class SubAgentSmokeTest extends RunningApplication {
         String sub = api.createAgent("background-asker-status", SmokeTools.CHANGE);
         String session = api.openSession(lead(sub));
         try (SseStream user = api.attachUser(); SseStream sessionStream = api.attach(session, 0)) {
-            user.await(frame -> frame.path("type").asText().equals("attached"));
+            user.await(type("attached"));
             try (SseStream turn = api.chat(session, script(runAgent(sub, script("hold 400",
                     "call smoke_change {\"text\":\"bg\"}", "answer Background changed {results}"), true),
                     "answer Started in the background."))) {
                 turn.awaitClosed();
-                assertThat(turn.types()).endsWith("done(COMPLETED)");
+                assertThat(turn.types()).endsWith("done(completed)");
             }
 
-            user.await(status(session, "NEEDS_APPROVAL"));
+            user.await(status(session, "needs_approval"));
             JsonNode card = sessionStream.await(type("interruption_requested"));
-            assertThat(card.path("seq").asLong()).as("asked once the lead's turn had ended")
-                    .isGreaterThan(sessionStream.await(type("done")).path("seq").asLong());
+            assertThat(card.path("sequence").asLong()).as("asked once the lead's turn had ended")
+                    .isGreaterThan(sessionStream.await(type("done")).path("sequence").asLong());
 
             assertThat(api.answer(session, eventOf(card).path("interruption").path("call").path("callId").asText(), Map.of("approved", true))).isEqualTo(200);
 
             sessionStream.awaitCount(type("done"), 3);
-            user.await(status(session, "IDLE"));
-            assertThat(user.frames().stream().filter(frame -> frame.path("type").asText().equals("session_status")
-                    && frame.path("sessionId").asText().equals(session)).map(frame -> frame.path("status").asText()))
+            user.await(status(session, "idle"));
+            assertThat(user.frames().stream().map(SseStream::eventOf)
+                    .filter(event -> event.path("type").asText().equals("session_status")
+                    && event.path("sessionId").asText().equals(session)).map(event -> event.path("status").asText()))
                     .as("busy while the sub-agent works, also once the lead's turn has ended")
-                    .containsExactly("BUSY", "NEEDS_APPROVAL", "BUSY", "IDLE");
+                    .containsExactly("busy", "needs_approval", "busy", "idle");
         }
     }
 
     /** A frame that wraps a piece of what a sub-agent writes. */
     private static boolean wrapsPiece(JsonNode frame) {
         JsonNode event = eventOf(frame);
-        String inner = event.path("inner").path("type").asText();
+        String inner = event.path("event").path("type").asText();
         return event.path("type").asText().equals("sub_agent_event") && (inner.equals("token") || inner.equals("thinking"));
     }
 
     private static Predicate<JsonNode> status(String session, String status) {
-        return frame -> frame.path("type").asText().equals("session_status")
-                && frame.path("sessionId").asText().equals(session) && frame.path("status").asText().equals(status);
+        return frame -> eventOf(frame).path("type").asText().equals("session_status")
+                && eventOf(frame).path("sessionId").asText().equals(session)
+                && eventOf(frame).path("status").asText().equals(status);
     }
 
     /** A lead that may call {@code sub}. */

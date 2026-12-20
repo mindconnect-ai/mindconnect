@@ -12,6 +12,7 @@ import ai.mindconnect.llm.management.domain.LlmConfigType;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.domain.LlmSpeechModelRequest;
 import ai.mindconnect.llm.model.domain.LlmSpeechResult;
 import ai.mindconnect.llm.model.port.out.LlmSpeechModel;
@@ -51,7 +52,7 @@ class DefaultLlmSpeechGatewayTest {
             used.set(request);
             return new LlmSpeechResult(request.text().getBytes(StandardCharsets.UTF_8), "audio/mpeg");
         };
-        gateway = new DefaultLlmSpeechGateway(repository, speechModel, Map.of(),
+        gateway = new DefaultLlmSpeechGateway(repository, forEveryProvider(speechModel),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
     }
 
@@ -89,8 +90,8 @@ class DefaultLlmSpeechGatewayTest {
             used.set(request);
             return new LlmSpeechResult(new byte[]{2}, "audio/mpeg");
         };
-        DefaultLlmSpeechGateway routing = new DefaultLlmSpeechGateway(repository, openAi,
-                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), assemblyAi),
+        DefaultLlmSpeechGateway routing = new DefaultLlmSpeechGateway(repository, forEveryProvider(openAi,
+                Map.entry(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()), assemblyAi)),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
         repository.save(LlmConfig.of("assemblyai-tts", StandardLlmModelProvider.ASSEMBLYAI, "assemblyai-tts-1-1")
                 .withType(LlmConfigType.TEXT_TO_SPEECH)
@@ -110,8 +111,8 @@ class DefaultLlmSpeechGatewayTest {
 
     @Test
     void without_a_model_for_every_provider_another_provider_is_refused() {
-        DefaultLlmSpeechGateway onlyAssemblyAi = new DefaultLlmSpeechGateway(repository, null,
-                Map.of(StandardLlmModelProvider.ASSEMBLYAI.providerId(), (at, request) -> null),
+        DefaultLlmSpeechGateway onlyAssemblyAi = new DefaultLlmSpeechGateway(repository,
+                Map.of(new LlmModelProviderId(StandardLlmModelProvider.ASSEMBLYAI.id()), (at, request) -> null),
                 new LlmConfigResolver(EnvVarResolver.of(Map.of()), SecretCipher.noEncryption()));
 
         assertThatThrownBy(() -> onlyAssemblyAi.synthesize(LlmSpeechGatewayRequest.of("openai-tts", "Hallo")))
@@ -134,5 +135,18 @@ class DefaultLlmSpeechGatewayTest {
         assertThatThrownBy(() -> gateway.synthesize(LlmSpeechGatewayRequest.of("nothing", "Hallo")))
                 .isInstanceOf(UnknownLlmConfigException.class)
                 .hasMessageContaining("nothing");
+    }
+
+    /** {@code model} for every provider of ours, {@code own} for those it names. */
+    @SafeVarargs
+    static <M> Map<LlmModelProviderId, M> forEveryProvider(M model, Map.Entry<LlmModelProviderId, M>... own) {
+        Map<LlmModelProviderId, M> models = new java.util.LinkedHashMap<>();
+        for (StandardLlmModelProvider provider : StandardLlmModelProvider.values()) {
+            models.put(new LlmModelProviderId(provider.id()), model);
+        }
+        for (Map.Entry<LlmModelProviderId, M> entry : own) {
+            models.put(entry.getKey(), entry.getValue());
+        }
+        return models;
     }
 }

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.RegistryRuntime;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
@@ -32,7 +33,7 @@ class SessionUiEndpointTest {
         registry.provide(ObjectMapper.class, ObjectMapper::new);
         registry.start();
         LocalManagementRuntime runtime = RegistryRuntime.over(registry);
-        var router = AdminUiEndpointConfig.refusals(new UiRouter()
+        var router = AdminUi.answerRefusals(new UiRouter()
                 .add(SessionBinding.bind(new SessionUiService(runtime, null)))
                 .add(SessionTraceBinding.bind(new SessionTraceUiService(runtime, null, null))));
         MockMvc mvc = MockMvcBuilders.routerFunctions(UiEndpointRouterFunction.of(router)).build();

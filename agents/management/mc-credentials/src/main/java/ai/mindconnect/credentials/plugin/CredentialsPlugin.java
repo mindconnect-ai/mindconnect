@@ -27,6 +27,7 @@ import ai.mindconnect.credentials.service.ConnectionTools;
 import ai.mindconnect.credentials.service.DefaultConnectionService;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.user.domain.User;
 import ai.mindconnect.user.port.in.NotificationService;
 import ai.mindconnect.user.port.out.UserRepository;
@@ -54,6 +55,7 @@ public final class CredentialsPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
         registry.provideDefault(CredentialsRepositoryFactory.class, () -> new CredentialsRepositoryFactory() {
             @Override public ConnectionRepository connections() { return new InMemoryConnectionRepository(); }
             @Override public OAuthProviderRepository oAuthProviders() { return new InMemoryOAuthProviderRepository(); }
@@ -106,8 +108,7 @@ public final class CredentialsPlugin implements Plugin {
     }
 
     /** What an earlier encryption scheme wrote is rewritten, and the class path's OAuth apps are stored. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (installedIn.get(OAuthProviderRepository.class) instanceof EncryptingOAuthProviderRepository encryptingOAuthProviderRepository) {
             logRewritten(encryptingOAuthProviderRepository.rewriteEarlierScheme(), "OAuth provider(s)");
         }

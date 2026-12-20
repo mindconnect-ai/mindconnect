@@ -41,6 +41,7 @@ import ai.mindconnect.agent.session.port.in.SessionListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.user.domain.NewUserTool;
 import ai.mindconnect.user.domain.UserTool;
 
@@ -87,7 +88,7 @@ class ScopedManagementRuntimeTest {
 
             assertThat(acme.agentManagement().findAgentByName("assistant")).isPresent();
             assertThat(runtime.in(Scope.local()).agentManagement().findAgentByName("assistant")).as("not in local").isEmpty();
-            SessionId id = acme.openSession("assistant").sessionId();
+            SessionId id = acme.openSession(StoredAgents.named(acme, "assistant")).sessionId();
             assertThat(acme.sessionManagement().findSession(id)).isPresent();
             assertThat(runtime.in(Scope.local()).sessionManagement().findSession(id)).as("not in local").isEmpty();
             UserTool added = acme.ownToolService().create(NewUserTool.of("deploy"));
@@ -120,7 +121,7 @@ class ScopedManagementRuntimeTest {
             ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
             acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
 
-            ManagedSessionHandle byName = acme.openSession("assistant");
+            ManagedSessionHandle byName = acme.openSession(StoredAgents.named(acme, "assistant"));
             ManagedSessionHandle bySpec = acme.openSession(SessionSpec.of(ANNA, ASSISTANT));
 
             assertThat(byName.getSession().userId()).isEqualTo(ANNA);
@@ -131,7 +132,7 @@ class ScopedManagementRuntimeTest {
             assertThat(acme.openExistingSession(byName.sessionId())).get()
                     .extracting(ManagedSessionHandle::sessionId).isEqualTo(byName.sessionId());
             assertThat(runtime.in(Scope.local()).openExistingSession(byName.sessionId())).as("not in local").isEmpty();
-            assertThatThrownBy(() -> acme.openSession("nobody")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> acme.openSession(StoredAgents.named(acme, "nobody"))).isInstanceOf(NotFoundException.class);
         }
     }
 
@@ -141,7 +142,7 @@ class ScopedManagementRuntimeTest {
             ManagementRuntime system = runtime.in(Scope.system(ACME));
             system.agentManagement().create(ManagedAgent.of(ASSISTANT));
 
-            assertThatThrownBy(() -> system.openSession("assistant")).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> system.openSession(StoredAgents.named(system, "assistant"))).isInstanceOf(IllegalStateException.class);
             assertThatThrownBy(() -> system.listen(new Ended())).isInstanceOf(IllegalStateException.class);
             assertThat(system.openSession(SessionSpec.of(ANNA, ASSISTANT)).getSession().userId()).isEqualTo(ANNA);
         }
@@ -157,8 +158,8 @@ class ScopedManagementRuntimeTest {
             ManagementRuntime bens = runtime.in(Scope.of(ACME, ben));
             ManagementRuntime namespace = runtime.in(Scope.system(ACME));
             namespace.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            SessionId annasSession = annas.openSession("assistant").sessionId();
-            SessionId bensSession = bens.openSession("assistant").sessionId();
+            SessionId annasSession = annas.openSession(StoredAgents.named(annas, "assistant")).sessionId();
+            SessionId bensSession = bens.openSession(StoredAgents.named(bens, "assistant")).sessionId();
 
             assertThat(annas.openExistingSession(annasSession)).as("her own").isPresent();
             assertThat(annas.openExistingSession(bensSession)).as("ben's, as if there were none").isEmpty();
@@ -176,7 +177,7 @@ class ScopedManagementRuntimeTest {
             Ended ended = new Ended();
             Subscription subscription = acme.listen(ended);
 
-            ManagedSessionHandle annas = acme.openSession("assistant");
+            ManagedSessionHandle annas = acme.openSession(StoredAgents.named(acme, "assistant"));
             ManagedSessionHandle inLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
             annas.ask("Hello?", APPROVE);
             inLocal.ask("Hello?", APPROVE);
@@ -193,7 +194,7 @@ class ScopedManagementRuntimeTest {
         LocalManagementRuntime runtime = runtime();
         ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
         acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
-        ManagedSessionHandle opened = acme.openSession("assistant");
+        ManagedSessionHandle opened = acme.openSession(StoredAgents.named(acme, "assistant"));
         ManagedSessionHandle found = acme.openExistingSession(opened.sessionId()).orElseThrow();
         found.listen(new Ended());
 
@@ -214,7 +215,7 @@ class ScopedManagementRuntimeTest {
             runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> {
                 assertThat(runtime.get(ScopeSupplier.class).get()).isEqualTo(Scope.of(ACME, ANNA));
                 assertThat(runtime.agentManagement().findAgentByName("assistant")).isPresent();
-                SessionId id = runtime.openSession("assistant").sessionId();
+                SessionId id = runtime.openSession(StoredAgents.named(runtime, "assistant")).sessionId();
                 assertThat(runtime.sessionManagement().findSession(id)).isPresent();
                 assertThat(runtime.openExistingSession(id)).isPresent();
             });
@@ -229,7 +230,7 @@ class ScopedManagementRuntimeTest {
             runtime.in(Scope.of(ACME, ANNA)).agentManagement().create(ManagedAgent.of(ASSISTANT));
 
             ManagedSessionHandle opened = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA),
-                    () -> runtime.openSession("assistant"));
+                    () -> runtime.openSession(StoredAgents.named(runtime, "assistant")));
 
             assertThat(CompletableFuture.supplyAsync(() -> opened.ask("Hello?", APPROVE)).get()).isEqualTo("Answered.");
             assertThat(runtime.scopeSupplier().runIn(Scope.of(ACME, UserId.of("ben")), () -> opened.getMessages()))
@@ -249,7 +250,7 @@ class ScopedManagementRuntimeTest {
             Ended ended = new Ended();
             Subscription subscription = runtime.scopeSupplier().runIn(Scope.of(ACME, ANNA), () -> runtime.listen(ended));
 
-            ManagedSessionHandle annas = acme.openSession("assistant");
+            ManagedSessionHandle annas = acme.openSession(StoredAgents.named(acme, "assistant"));
             ManagedSessionHandle inLocal = runtime.in(Scope.local()).openSession(SessionSpec.of(ANNA, ASSISTANT));
             annas.ask("Hello?", APPROVE);
             inLocal.ask("Hello?", APPROVE);
@@ -271,7 +272,7 @@ class ScopedManagementRuntimeTest {
             runtime.agentManagement().create(ManagedAgent.of(ASSISTANT));
 
             assertThat(runtime.scopeSupplier().get()).isEqualTo(Scope.of(ACME, ANNA));
-            assertThat(runtime.openSession("assistant").getSession().userId()).isEqualTo(ANNA);
+            assertThat(runtime.openSession(StoredAgents.named(runtime, "assistant")).getSession().userId()).isEqualTo(ANNA);
             assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().findAgentByName("assistant")).isPresent();
         }
     }
@@ -287,7 +288,7 @@ class ScopedManagementRuntimeTest {
             Ended ended = new Ended();
             Subscription subscription = anna.listen(ended);
 
-            ManagedSessionHandle opened = anna.openSession("assistant");
+            ManagedSessionHandle opened = anna.openSession(StoredAgents.named(anna, "assistant"));
             opened.ask("Hello?", APPROVE);
 
             assertThat(opened.getSession().userId()).isEqualTo(ANNA);
@@ -359,7 +360,7 @@ class ScopedManagementRuntimeTest {
             UserId ben = UserId.of("ben");
             ManagementRuntime annas = runtime.in(Scope.of(ACME, ANNA));
             annas.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            SessionId hers = annas.openSession("assistant").sessionId();
+            SessionId hers = annas.openSession(StoredAgents.named(annas, "assistant")).sessionId();
 
             List<ManagedSession> whileBenIsBound = runtime.scopeSupplier().runIn(Scope.of(ACME, ben),
                     () -> annas.sessionManagement().getSessions(ANNA));
@@ -394,7 +395,7 @@ class ScopedManagementRuntimeTest {
         try (LocalManagementRuntime runtime = runtime()) {
             UserId ben = UserId.of("ben");
             runtime.in(Scope.of(ACME, ANNA)).agentManagement().create(ManagedAgent.of(ASSISTANT));
-            SessionId bens = runtime.in(Scope.of(ACME, ben)).openSession("assistant").sessionId();
+            SessionId bens = runtime.in(Scope.of(ACME, ben)).openSession(StoredAgents.named(runtime.in(Scope.of(ACME, ben)), "assistant")).sessionId();
             // anna manages acme: she reads ben's session, but may not change it.
             ManagedSessionHandle annas = runtime.in(Scope.of(ACME, ANNA)).openExistingSession(bens).orElseThrow();
 
@@ -413,7 +414,7 @@ class ScopedManagementRuntimeTest {
         try (LocalManagementRuntime runtime = runtime()) {
             ManagementRuntime acme = runtime.in(Scope.of(ACME, ANNA));
             acme.agentManagement().create(ManagedAgent.of(ASSISTANT));
-            ManagedSessionHandle handle = acme.openSession("assistant");
+            ManagedSessionHandle handle = acme.openSession(StoredAgents.named(acme, "assistant"));
             Ended onSession = new Ended();
             List<Turn> onTurn = new CopyOnWriteArrayList<>();
             handle.listen(onSession);
@@ -422,11 +423,11 @@ class ScopedManagementRuntimeTest {
             TurnHandle running = handle.submit(SessionTurnRequest.text("Again?"), TurnListener.NOBODY);
             running.listen(new TurnListener() {
                 @Override
-                public void event(TurnEvent event) {
+                public void onEvent(TurnEvent event) {
                 }
 
                 @Override
-                public void ended(Turn turn) {
+                public void onEnded(Turn turn) {
                     onTurn.add(turn);
                 }
             });
@@ -449,15 +450,15 @@ class ScopedManagementRuntimeTest {
         final List<Turn> turns = new CopyOnWriteArrayList<>();
 
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             turns.add(turn);
         }
     }

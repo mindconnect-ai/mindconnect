@@ -32,12 +32,12 @@ import ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSpec;
-import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.port.in.SessionLifecycleListener;
 import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.service.SystemSessionRepository;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * Session management on the session repository and the runtime's session
@@ -161,7 +161,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     public Optional<ManagedSession> findSession(SessionId sessionId) {
         // One session is read as it is now, and what is kept of it put right: after a crash it may say otherwise.
         return sessionRepository.findById(sessionId).map(pin::kept)
-                .map(session -> managed(session, lifecycle.refresh(session), agentRepository::findById));
+                .map(session -> pin.managed(session, lifecycle.refresh(session), agentRepository::findById));
     }
 
     @Override
@@ -225,6 +225,7 @@ public final class RepositorySessionManagement implements SessionManagement {
             entry.put("mediaType", file.mediaType().orElse(null));
             entry.put("sizeBytes", file.sizeBytes());
             entry.put("path", file.path().orElse(null));
+            entry.put("indexed", file.indexed());
             // An entry cannot hold nothing: a file without an id, a media type or a path has no such field.
             entry.values().removeIf(java.util.Objects::isNull);
             attached.add(entry);
@@ -261,7 +262,7 @@ public final class RepositorySessionManagement implements SessionManagement {
     @Override
     public ManagedSession useAgent(SessionId sessionId, AgentId agent) {
         ManagedAgent stored = agentRepository.findById(agent).orElseThrow(() ->
-                new IllegalArgumentException("There is no agent " + agent.value()));
+                NotFoundException.of("Agent", agent.value()));
         return changed(sessionId, session -> pin.pinned(session, stored));
     }
 
@@ -309,8 +310,8 @@ public final class RepositorySessionManagement implements SessionManagement {
         return sessionRepository.findById(sessionId).orElseThrow(() -> missing(sessionId));
     }
 
-    private static IllegalArgumentException missing(SessionId sessionId) {
-        return new IllegalArgumentException("There is no session " + sessionId.value());
+    private static NotFoundException missing(SessionId sessionId) {
+        return new NotFoundException("There is no session " + sessionId.value());
     }
 
     /** The sessions of a list, each stored agent they came from read once. */
@@ -326,24 +327,8 @@ public final class RepositorySessionManagement implements SessionManagement {
      * without asking every session's turns. One beneath another keeps none and is found anew.
      */
     private ManagedSession managed(Session session, Function<AgentId, Optional<ManagedAgent>> agents) {
-        return managed(session, session.parentId().isEmpty()
+        return pin.managed(session, session.parentId().isEmpty()
                 ? SessionLifecycle.storedStatus(session) : lifecycle.status(session.id()), agents);
-    }
-
-    private ManagedSession managed(Session session, SessionStatus status,
-                                   Function<AgentId, Optional<ManagedAgent>> agents) {
-        return new ManagedSession(
-                session.id(),
-                session.userId(),
-                session.parentId(),
-                pin.agentOf(session, agents),
-                session.metadata().get(ManagedSession.TITLE) instanceof String title ? Optional.of(title)
-                        : Optional.empty(),
-                session.metadata().get(ManagedSession.TYPE) instanceof String type ? type : ManagedSession.CHAT,
-                status,
-                session.directories(),
-                session.createdAt(),
-                session.metadata());
     }
 
     @Override

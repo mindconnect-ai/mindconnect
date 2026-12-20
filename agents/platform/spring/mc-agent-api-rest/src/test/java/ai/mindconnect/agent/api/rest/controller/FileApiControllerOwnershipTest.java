@@ -60,19 +60,19 @@ class FileApiControllerOwnershipTest {
         mvc.perform(multipart("/api/files").file(
                         new MockMultipartFile("file", "a.txt", "text/plain", bytes("a"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.creator").value(ALICE.value()));
+                .andExpect(jsonPath("$.userId").value(ALICE.value()));
         StoredFile bobs = asSystem(store -> store.save("b.txt", "text/plain", in("b"), BOB.value()));
         asSystem(store -> store.save("old.txt", "text/plain", in("old")));
 
         mvc.perform(get("/api/files"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].name").value("a.txt"));
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].name").value("a.txt"));
 
         api.actAs(BOB);
         mvc.perform(get("/api/files"))
-                .andExpect(jsonPath("$.length()").value(1))
-                .andExpect(jsonPath("$[0].id").value(bobs.id().value()));
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].id").value(bobs.id().value()));
     }
 
     @Test
@@ -106,7 +106,7 @@ class FileApiControllerOwnershipTest {
         mvc.perform(get("/api/files/{id}/content", id))
                 .andExpect(status().isOk())
                 .andExpect(content().string("old"));
-        mvc.perform(get("/api/files")).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/files")).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(delete("/api/files/{id}", id)).andExpect(status().isNotFound());
         assertThat(found(old)).isPresent();
     }

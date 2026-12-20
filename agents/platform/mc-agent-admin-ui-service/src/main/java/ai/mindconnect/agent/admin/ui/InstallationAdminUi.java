@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.initialdata.InitialData;
 import ai.mindconnect.agent.admin.ui.extension.ExtensionListPage;
 import ai.mindconnect.agent.admin.ui.extension.ExtensionUiService;
 import ai.mindconnect.agent.admin.ui.initialdata.InitialDataUpdateUiService;
@@ -30,6 +31,9 @@ import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 @Facade
 public final class InstallationAdminUi {
 
+    static final List<Class<?>> REQUIRED_SERVICES = List.of(ObjectMapper.class, LlmConfigRepository.class,
+            SkillRepository.class, ExtensionService.class, JsonMapperFactory.class, InstalledSeedRepository.class);
+
     private final NamespaceSeeding namespaceSeeding;
     private final InitialDataUpdateService initialDataUpdateService;
     private final InitialDataUpdateUiService initialDataUpdateUiService;
@@ -44,7 +48,7 @@ public final class InstallationAdminUi {
         WorkflowDataRepository workflowDataRepository = input.workflowDataRepository();
         ExtensionService extensionService = runtime.get(ExtensionService.class);
         BundledSeedReader bundledSeedReader = new BundledSeedReader(objectMapper, BundledSeedReader.CLASSPATH,
-                input.host().initialDataResolver(), runtime.get(JsonMapperFactory.class));
+                InitialData::onClasspath, runtime.get(JsonMapperFactory.class));
 
         this.initialDataUpdateService = new InitialDataUpdateService(llmConfigRepository, agentManagement,
                 skillRepository, workflowDataRepository, objectMapper, runtime.find(SecretCipher.class),
@@ -59,6 +63,10 @@ public final class InstallationAdminUi {
                         input.extensionInput().contributionChecker()
                                 .map(checker -> checker.checkAll(manifests)).orElse(Map.of())),
                 () -> namespaceSeeding.extensionsChanged().map(NamespaceSeeder.Report::installed).orElse(List.of()));
+    }
+
+    public List<Object> endpoints() {
+        return List.of(initialDataUpdateUiService, extensionUiService);
     }
 
     public NamespaceSeeding namespaceSeeding() {

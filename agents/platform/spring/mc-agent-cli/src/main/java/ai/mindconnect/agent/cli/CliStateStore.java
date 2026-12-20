@@ -1,10 +1,12 @@
 package ai.mindconnect.agent.cli;
 
 import ai.mindconnect.agent.session.directory.SettingsFilePlugin;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.common.file.AtomicFiles;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +34,7 @@ public class CliStateStore {
     private final Path legacyStateFile;
 
     /** {@code home} is {@code MC_HOME}; blank means {@code ~/.mindconnect}. */
-    public CliStateStore(ObjectMapper objectMapper, @Value("${MC_HOME:}") String home) {
+    public CliStateStore(@Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper, @Value("${MC_HOME:}") String home) {
         this.objectMapper = objectMapper;
         this.stateFile = (home == null || home.isBlank() ? SettingsFilePlugin.DEFAULT_HOME : Path.of(home))
                 .resolve(FILE_NAME);

@@ -34,28 +34,28 @@ final class SessionRecording implements SessionListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         events.add(event);
         onEvent.accept(event);
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         deltas.add(delta);
     }
 
     @Override
-    public void waiting(Turn turn) {
+    public void onWaiting(Turn turn) {
         waits.add(turn);
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         ends.add(turn);
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         lifecycle.add(event);
     }
 }

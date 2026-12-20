@@ -97,8 +97,9 @@ public final class ChatStreamPublisher {
                 .map(TurnPatchPublisher::taskOf).orElse(null);
     }
 
-    ChatConversationComponent storedConversation(ManagedSessionHandle chat) {
-        return conversationLoader.load(chat);
+    /** The conversation as it stood when {@code ended} ended, without what a turn begun since wrote. */
+    ChatConversationComponent storedConversation(ManagedSessionHandle chat, TurnId ended) {
+        return conversationLoader.loadAsEnded(chat, ended);
     }
 
     void release(RunningTurnStreamRegistry.Handle handle) {
@@ -169,7 +170,7 @@ public final class ChatStreamPublisher {
             drawing.join(turn.getMessages());
             Turn standing = turn.getTurn();
             if (standing.waitsForAnswer()) {
-                drawing.waiting(standing);
+                drawing.onWaiting(standing);
             }
         } else {
             drawing.begin();

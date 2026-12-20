@@ -20,6 +20,7 @@ import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionStore;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.taskqueue.TaskListener;
 import ai.mindconnect.taskqueue.TaskQueue;
 import ai.mindconnect.taskqueue.TaskRecord;
@@ -102,6 +103,11 @@ final class StopWaiters implements TaskListener {
                 new CompletableFuture<>()), timeout, "session").orElse(SessionStatus.BUSY);
     }
 
+    /** The turn a call needs: one that is not there, or not in this namespace, is not found. */
+    Turn existingTurn(TurnId turnId) {
+        return turnService.findTurn(turnId).orElseThrow(() -> new NotFoundException("There is no turn " + turnId.value()));
+    }
+
     /**
      * Waits until the turn stands still. Its own end is taken from the record the queue hands over
      * with it: the queue may forget an ended task before anyone reads it again.
@@ -109,10 +115,10 @@ final class StopWaiters implements TaskListener {
      * @param timeout how long at most; empty for as long as it takes
      * @return the turn at its standstill, as a listener is told it, or as it stands when the time limit
      *         passed first
-     * @throws IllegalArgumentException if there is no such turn
+     * @throws NotFoundException if there is no such turn
      */
     Turn awaitStandstill(TurnId turnId, Optional<Duration> timeout) {
-        turnService.findTurn(turnId).orElseThrow(() -> new IllegalArgumentException("There is no turn " + turnId.value()));
+        existingTurn(turnId);
         Supplier<Turn> stands = () -> turnService.findTurn(turnId).orElseThrow(() -> new IllegalStateException(
                 "Turn " + turnId.value() + " has ended and the queue has forgotten it"));
         return await(new Waiter<>(scope.get(),

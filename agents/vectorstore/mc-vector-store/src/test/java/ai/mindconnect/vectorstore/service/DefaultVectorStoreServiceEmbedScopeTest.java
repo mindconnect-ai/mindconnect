@@ -33,7 +33,7 @@ class DefaultVectorStoreServiceEmbedScopeTest {
         registry.provide(LlmEmbeddingGateway.class, FakeEmbeddings::gateway);
         registry.provide(LlmConfigRepository.class,
                 () -> FakeEmbeddings.configs(() -> lookedUpIn.set(bound.get().namespace())));
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
 
         long chunks = bound.runIn(Scope.of(new Namespace("acme")), () -> {

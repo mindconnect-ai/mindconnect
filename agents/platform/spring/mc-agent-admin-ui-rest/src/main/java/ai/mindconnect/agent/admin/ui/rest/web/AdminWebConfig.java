@@ -11,6 +11,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import lombok.extern.slf4j.Slf4j;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.extension.port.in.ExtensionService;
@@ -34,7 +35,9 @@ public class AdminWebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new ExtensionRouteInterceptor(extensionService()));
+        // The version is answered with no scope bound, so no namespace to find an extension's route in.
+        registry.addInterceptor(new ExtensionRouteInterceptor(extensionService()))
+                .excludePathPatterns(ApiVersionController.PATH);
         registry.addInterceptor(new NamespaceAccessInterceptor(runtime.namespaceService(),
                 runtime.get(ScopeSupplier.class), this::opensToUsers));
         registry.addInterceptor(new UserSetupInterceptor(runtime));

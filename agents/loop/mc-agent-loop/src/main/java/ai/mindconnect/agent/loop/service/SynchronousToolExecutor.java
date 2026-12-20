@@ -87,11 +87,11 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
     private record Execution(TurnId turnId, SessionId sessionId, ToolCall call, ToolCallListener listener) {
 
         void asked(ToolOutput.Interrupted question) {
-            listener.asked(turnId, sessionId, call, question);
+            listener.onAsked(turnId, sessionId, call, question);
         }
 
         void ended(ToolOutput.Completed output, Optional<Duration> ran) {
-            listener.ended(turnId, sessionId, call, output, ran);
+            listener.onEnded(turnId, sessionId, call, output, ran);
         }
     }
 
@@ -112,7 +112,7 @@ public final class SynchronousToolExecutor implements AgentRoundToolExecutor {
         }
         // "Allow always" counts for a tool that confirms, never for one that asks every time.
         if (approval.isPresent()) {
-            if (decision == ToolPermission.Decision.CONFIRM && approval.get().remember()) {
+            if (decision == ToolPermission.Decision.CONFIRM && approval.get().remember().isPresent()) {
                 alwaysApproved.add(call.tool());
             }
         } else if (decision == ToolPermission.Decision.ASK

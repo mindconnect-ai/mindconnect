@@ -16,6 +16,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.ToolCall;
+import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnInterruptionEvent;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
@@ -28,8 +29,10 @@ import ai.mindconnect.agent.session.adapter.memory.InMemorySessionRepository;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
 import ai.mindconnect.agent.session.domain.SessionStreamEvent;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnDelta;
 import ai.mindconnect.agent.session.domain.TurnEvent;
+import ai.mindconnect.agent.session.domain.TurnStatus;
 import ai.mindconnect.agent.session.port.in.SessionListener;
 
 /**
@@ -48,17 +51,17 @@ class SessionEventTranslatorTest {
     private final List<TurnDelta> pieces = new CopyOnWriteArrayList<>();
     private final SessionListener contributed = new SessionListener() {
         @Override
-        public void event(TurnEvent event) {
+        public void onEvent(TurnEvent event) {
             told.add(event);
         }
 
         @Override
-        public void delta(TurnDelta delta) {
+        public void onDelta(TurnDelta delta) {
             pieces.add(delta);
         }
 
         @Override
-        public void session(SessionLifecycleEvent event) {
+        public void onEvent(SessionLifecycleEvent event) {
         }
     };
     private final SessionEventHub hub = new SessionEventHub(store, SCOPE,
@@ -83,6 +86,23 @@ class SessionEventTranslatorTest {
         assertThat(started(verifier.withMetadata(SubAgentToolResolver.ORIGIN, "this project")))
                 .isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.of("this project")));
         assertThat(started(verifier)).isEqualTo(new SessionStreamEvent.SubAgentStarted("verifier", Optional.empty()));
+    }
+
+    @Test
+    void a_called_agent_that_broke_off_is_told_as_done_with_its_status_and_why() {
+        store.insert(CHILD);
+        AgentDefinition verifier = AgentDefinition.of("verifier", "any").withDescription("Verifies.");
+        SessionEventTranslator translator = new SessionEventTranslator(hub, CHILD, TurnId.of("t2"),
+                Optional.of(TurnId.of("t1")), verifier, List.of(TurnId.of("t2"), TurnId.of("t1")),
+                Optional.of(TurnId.of("t1")));
+        told.clear();
+
+        translator.ended(new Turn(TurnId.of("t2"), Optional.of(TurnId.of("t1")), CHILD.id(), verifier,
+                TurnStatus.FAILED, List.of(), Optional.empty(),
+                Optional.of(new TurnFailure(TurnFailure.Kind.RATE_LIMITED, "rate limited"))));
+
+        assertThat(told).extracting(TurnEvent::event).containsExactly(
+                new SessionStreamEvent.SubAgentDone("verifier", TurnStatus.FAILED, null, "rate limited"));
     }
 
     @Test

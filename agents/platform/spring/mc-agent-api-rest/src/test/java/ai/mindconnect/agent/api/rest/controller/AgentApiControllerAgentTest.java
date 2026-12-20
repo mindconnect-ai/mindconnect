@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.api.rest.controller;
 
-import ai.mindconnect.agent.api.service.agent.AgentApiService;
 import ai.mindconnect.agent.api.service.RegistryRuntime;
 import java.util.List;
 import java.util.Map;
@@ -67,9 +66,9 @@ class AgentApiControllerAgentTest {
         // The access policy as far as these tests need it: nobody may manage the agent named "locked".
         registry.provide(AgentManagement.class, () -> new GuardedByName(stored));
         registry.provide(AgentEditingService.class, () -> new DefaultAgentEditingService(registry));
-        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(new AgentApiService(
-                RegistryRuntime.over(registry), JSON)))
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(JSON))
+        mvc = MockMvcBuilders.standaloneSetup(new AgentApiController(
+                RegistryRuntime.over(registry), JSON))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(JSON)))
                 .setControllerAdvice(new ApiErrorAdvice()).build();
         scout = stored.create(ManagedAgent.of(AgentDefinition.of("scout", "small")
                 .withModelSettings(ModelSettings.of("small").withTemperature(0.2).withMaxOutputTokens(900)
@@ -98,7 +97,7 @@ class AgentApiControllerAgentTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(scout.id().value()))
                 .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.status").value("active"))
                 .andExpect(jsonPath("$.createdAt").isString())
                 .andExpect(jsonPath("$.definition.name").value("scout"))
                 .andExpect(jsonPath("$.definition.modelSettings.model").value("small"))
@@ -109,14 +108,23 @@ class AgentApiControllerAgentTest {
                 .andExpect(jsonPath("$.definition.metadata.id").doesNotExist())
                 .andExpect(jsonPath("$.name").doesNotExist())
                 .andExpect(jsonPath("$.llmConfigName").doesNotExist());
-        mvc.perform(get("/api/agents")).andExpect(jsonPath("$[0].definition.name").value("scout"));
+        mvc.perform(get("/api/agents")).andExpect(jsonPath("$.data[0].definition.name").value("scout"));
+    }
+
+    @Test
+    void anEnumValueIsReadAsTheApiWritesIt_inLowerCaseAlone() throws Exception {
+        patch(scout, "{\"status\": \"deprecated\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("deprecated"));
+        patch(scout, "{\"status\": \"ACTIVE\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"))
+                .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.containsString("[draft, active, deprecated]")));
     }
 
     @Test
     void anAgentAsReadReadsBack() throws Exception {
         String read = mvc.perform(get(path(scout))).andReturn().getResponse().getContentAsString();
 
-        assertThat(JSON.readValue(read, ManagedAgent.class).definition().modelSettings())
+        assertThat(WireJson.of(JSON).readValue(read, ManagedAgent.class).definition().modelSettings())
                 .isEqualTo(scout.definition().modelSettings());
     }
 
@@ -172,7 +180,7 @@ class AgentApiControllerAgentTest {
     void aFieldTheAgentDoesNotHaveIs400_atAnyDepth() throws Exception {
         patch(scout, "{\"definition\": {\"systemPrompt\": \"x\"}}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"))
+                .andExpect(jsonPath("$.code").value("invalid"))
                 .andExpect(jsonPath("$.error").value("ManagedAgent has no field 'definition.systemPrompt'"));
         patch(scout, "{\"llmConfigName\": \"large\"}").andExpect(status().isBadRequest());
         patch(scout, "{\"definition\": {\"maxRounds\": \"many\"}}").andExpect(status().isBadRequest());
@@ -183,7 +191,7 @@ class AgentApiControllerAgentTest {
     void aValueNoAgentCouldRunWithIs400() throws Exception {
         patch(scout, "{\"definition\": {\"name\": \"\"}}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"))
+                .andExpect(jsonPath("$.code").value("invalid"))
                 .andExpect(jsonPath("$.error").isNotEmpty());
         patch(scout, "{\"definition\": {\"maxRounds\": 0}}").andExpect(status().isBadRequest());
         patch(scout, "{\"definition\": {\"tools\": [{\"name\": \"grep\"}, {\"name\": \"grep\"}]}}")
@@ -199,19 +207,19 @@ class AgentApiControllerAgentTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(org.hamcrest.Matchers.not("mine")))
                 .andExpect(jsonPath("$.version").value(1))
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.status").value("active"))
                 .andExpect(jsonPath("$.definition.tools").isEmpty())
                 .andExpect(jsonPath("$.definition.metadata.callable").value(false));
         mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"definition\": {\"name\": \"poet2\", \"maxRounds\": 5}}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"))
+                .andExpect(jsonPath("$.code").value("invalid"))
                 .andExpect(jsonPath("$.error").value(org.hamcrest.Matchers.startsWith(
                         "definition.modelSettings.model is needed")));
         mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"definition\": {\"modelSettings\": {\"model\": \"small\"}}}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID"));
+                .andExpect(jsonPath("$.code").value("invalid"));
     }
 
     @Test
@@ -221,7 +229,7 @@ class AgentApiControllerAgentTest {
         mvc.perform(post("/api/agents").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"definition\": {\"name\": \"poet\"}}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.status").value("active"))
                 .andExpect(jsonPath("$.definition.modelSettings.model").value("house"))
                 .andExpect(jsonPath("$.definition.maxRounds").value(AgentDefinition.DEFAULT_MAX_ROUNDS))
                 .andExpect(jsonPath("$.definition.tools").isEmpty());
@@ -240,14 +248,14 @@ class AgentApiControllerAgentTest {
 
         patch(locked, "{\"definition\": {\"description\": \"x\"}}")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+                .andExpect(jsonPath("$.code").value("forbidden"));
     }
 
     @Test
     void aMissingAgentIs404_withAVersionOrWithout() throws Exception {
         String missing = "/api/agents/" + EntityId.randomValue();
 
-        mvc.perform(get(missing)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_FOUND"));
+        mvc.perform(get(missing)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("not_found"));
         mvc.perform(MockMvcRequestBuilders.patch(missing).contentType(MediaType.APPLICATION_JSON).content("{\"version\":1}"))
                 .andExpect(status().isNotFound());
         mvc.perform(MockMvcRequestBuilders.patch(missing).contentType(MediaType.APPLICATION_JSON).content("{}"))
@@ -262,7 +270,7 @@ class AgentApiControllerAgentTest {
                         .content("{\"definition\": {\"name\": \"scout\", \"modelSettings\": {\"model\": \"small\"},"
                                 + " \"maxRounds\": 5}}"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("NAME_TAKEN"));
+                .andExpect(jsonPath("$.code").value("name_taken"));
     }
 
     @Test
@@ -271,7 +279,7 @@ class AgentApiControllerAgentTest {
 
         patch(scout, "{\"version\":1,\"icon\":\"map\"}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value("STALE_VERSION"))
+                .andExpect(jsonPath("$.code").value("stale_version"))
                 .andExpect(jsonPath("$.expectedVersion").value(1))
                 .andExpect(jsonPath("$.storedVersion").value(2));
         patch(scout, "{\"version\":2,\"icon\":\"map\"}").andExpect(status().isOk())

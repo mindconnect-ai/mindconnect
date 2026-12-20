@@ -16,6 +16,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.SessionId;
 
@@ -27,9 +28,9 @@ class ConfinedToolRegistryTest {
 
     private final List<ToolBinding> bindings = new ArrayList<>();
     private final List<Optional<ToolCallScope>> scopes = new ArrayList<>();
-    private final ToolRegistry recording = (binding, caller) -> {
-        bindings.add(binding);
-        scopes.add(caller);
+    private final ToolRegistry recording = request -> {
+        bindings.add(request.binding());
+        scopes.add(request.caller());
         return Optional.empty();
     };
 
@@ -53,7 +54,7 @@ class ConfinedToolRegistryTest {
     void a_stored_override_outside_the_area_is_left_out_at_run_time() {
         ToolRegistry confined = new ConfinedToolRegistry(recording, acme());
 
-        confined.resolve(ToolBinding.of("file_read").withOverrides(Map.of("baseDir", "/etc", "maxBytes", 10)), Optional.empty());
+        confined.resolve(ToolRequest.of(ToolBinding.of("file_read").withOverrides(Map.of("baseDir", "/etc", "maxBytes", 10))));
 
         assertThat(bindings).singleElement().satisfies(binding ->
                 assertThat(binding.overrides()).doesNotContainKey("baseDir").containsEntry("maxBytes", 10));
@@ -64,9 +65,8 @@ class ConfinedToolRegistryTest {
         ToolRegistry confined = new ConfinedToolRegistry(recording, acme());
         Path chat = data.resolve("acme/chat");
 
-        confined.resolve(ToolBinding.of("file_read"), Optional.of(ToolCallScope.detached(UserId.of("alice"))));
-        confined.resolve(ToolBinding.of("file_read"),
-                Optional.of(ToolCallScope.ofSession(UserId.of("alice"), SessionId.random(), SessionDirectories.of(chat))));
+        confined.resolve(ToolRequest.of(ToolBinding.of("file_read")).withCaller(ToolCallScope.detached(UserId.of("alice"))));
+        confined.resolve(ToolRequest.of(ToolBinding.of("file_read")).withCaller(ToolCallScope.ofSession(UserId.of("alice"), SessionId.random(), SessionDirectories.of(chat))));
 
         Path tools = data.resolve("acme").toAbsolutePath().normalize().resolve(ConfinedToolRegistry.TOOLS_DIRECTORY);
         assertThat(scopes.get(0)).get().extracting(scope -> scope.directories().workingDirectory()).isEqualTo(Optional.of(tools));

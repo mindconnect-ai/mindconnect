@@ -30,7 +30,7 @@ final class ResponseTurnListener implements TurnListener {
     }
 
     @Override
-    public void listening(TurnId turnId, Subscription place) {
+    public void onListening(TurnId turnId, Subscription place) {
         this.turnId = turnId;
         this.place = place;
     }
@@ -42,7 +42,7 @@ final class ResponseTurnListener implements TurnListener {
 
     /** What the turn, or a turn of an agent it called, reports. */
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         if (settled.isDone()) {
             return;
         }
@@ -55,31 +55,32 @@ final class ResponseTurnListener implements TurnListener {
             case SessionStreamEvent.SubAgentStarted started -> assembler.subAgentStarted(event.turnId().orElseThrow().value(),
                     started.agentName(), event.sessionId().value());
             case SessionStreamEvent.SubAgentDone ended ->
-                    assembler.subAgentEnded(event.turnId().orElseThrow().value(), ended.text());
+                    assembler.subAgentEnded(event.turnId().orElseThrow().value(),
+                            ended.error() != null ? "Error: " + ended.error() : ended.text());
             default -> { }
         }
     }
 
     /** Of a called agent's turn nothing is shown as it is written. */
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (!settled.isDone() && delta.turnId().equals(turnId)) {
             assembler.accept(delta);
         }
     }
 
     @Override
-    public void waiting(Turn turn) {
+    public void onWaiting(Turn turn) {
         if (!settled.isDone()) {
             // Read from the turn its stop carried, not from the requests heard on the way.
             assembler.waitingForAnswer(turn.interruptions().stream()
                     .map(ResponseTurnListener::toInterruptionRequest).toList());
-            ended(turn);
+            onEnded(turn);
         }
     }
 
     @Override
-    public void ended(Turn turn) {
+    public void onEnded(Turn turn) {
         place.close();
         settled.complete(null);
     }

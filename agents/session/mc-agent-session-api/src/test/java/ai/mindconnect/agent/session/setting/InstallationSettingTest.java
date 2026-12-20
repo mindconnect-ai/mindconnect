@@ -59,30 +59,45 @@ class InstallationSettingTest {
 
     @Test
     void the_task_queue_stays_in_memory_whatever_the_persistence_says() {
-        assertThat(registry(Map.of("persistence", "postgres")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThat(registry(Map.of("persistence", "postgres")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .isEqualTo("memory");
-        assertThat(registry(Map.of("persistence", "file")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThat(registry(Map.of("persistence", "file")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .isEqualTo("memory");
     }
 
     @Test
-    void the_task_queue_is_read_under_its_new_key_its_former_key_and_its_former_value() {
-        assertThat(registry(Map.of("task-queue.persistence", "file")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+    void the_task_queue_of_a_program_that_sets_none_is_in_memory_whatever_the_persistence() {
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of()))).isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "file"))))
+                .isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("task-queue.persistence", "file"))))
                 .isEqualTo("file");
-        assertThat(registry(Map.of("task-queue.store", "file")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "memory"))))
+                .isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(registry(Map.of("persistence", "postgres"))))
+                .isEqualTo("memory");
+        assertThat(InstallationSetting.taskQueuePersistence(
+                registry(Map.of("persistence", "postgres", "task-queue.store", "jdbc")))).isEqualTo("postgres");
+    }
+
+    @Test
+    void the_task_queue_is_read_under_its_new_key_its_former_key_and_its_former_value() {
+        assertThat(registry(Map.of("task-queue.persistence", "file")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+                .isEqualTo("file");
+        assertThat(registry(Map.of("task-queue.store", "file")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .as("the former key").isEqualTo("file");
-        assertThat(registry(Map.of("task-queue.store", "jdbc")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThat(registry(Map.of("task-queue.store", "jdbc")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .as("the former key and value").isEqualTo("postgres");
-        assertThat(registry(Map.of("task-queue.persistence", "JDBC")).setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThat(registry(Map.of("task-queue.persistence", "JDBC")).getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .as("the former value under the new key").isEqualTo("postgres");
         assertThat(registry(Map.of("task-queue.store", "jdbc", "task-queue.persistence", "memory"))
-                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE)).as("the new key wins").isEqualTo("memory");
+                .getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE)).as("the new key wins").isEqualTo("memory");
     }
 
     @Test
     void a_task_queue_of_no_kind_there_is_is_refused() {
         PluginRegistry registry = registry(Map.of("task-queue.persistence", "redis"));
-        assertThatThrownBy(() -> registry.setting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
+        assertThatThrownBy(() -> registry.getSetting(InstallationSetting.TASK_QUEUE_PERSISTENCE))
                 .hasMessageContaining("only for file, memory, postgres");
     }
 

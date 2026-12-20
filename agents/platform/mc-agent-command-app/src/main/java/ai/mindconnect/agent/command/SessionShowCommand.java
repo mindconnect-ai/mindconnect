@@ -106,8 +106,8 @@ record SessionShowCommand(String sessionId, boolean messages) implements Command
     private SessionUsageSummary usage(CommandContext context) {
         SessionService sessionService = context.sessionService();
         Session session = context.session(sessionId);
-        SessionUsage usageWithChildren = sessionService.getUsage(session.id(), true);
-        return SessionUsageSummary.of(sessionService.getUsage(session.id(), false), usageWithChildren,
+        SessionUsage usageWithChildren = sessionService.getUsageWithChildSessions(session.id());
+        return SessionUsageSummary.of(sessionService.getUsage(session.id()), usageWithChildren,
                 ConfiguredPrice.cost(context.home(), usageWithChildren));
     }
 

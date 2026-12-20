@@ -272,6 +272,11 @@
             </dependency>
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-llm-model-scripted</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-llm-model-catalog</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -339,11 +344,6 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-workflow-step-form</artifactId>
-                <version>${project.version}</version>
-            </dependency>
-            <dependency>
-                <groupId>ai.mindconnect</groupId>
-                <artifactId>mc-workflow-test</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -560,6 +560,11 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-registry-admin-ui-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-agent-registry-admin-ui-service</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>
@@ -900,6 +905,11 @@
             <dependency>
                 <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-mcp-gateway-admin-ui-rest</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-mcp-gateway-admin-ui-service</artifactId>
                 <version>${project.version}</version>
             </dependency>
             <dependency>

@@ -22,7 +22,7 @@ done on ([containers and services](./architecture.md#containers-and-services)).
 |----------|------|---------------------------------|-----------|
 | a chat in a terminal, with the agents of the installation | the interactive CLI `mc-agent-cli` ([CLI](./cli.md)) | a Spring Boot application around the starter: agent and session pickers, slash commands; no code of mine | nothing: run it |
 | agents from shell scripts, one command per call | `mc`, `mc-agent-command-app` ([`mc`](./cli.md#mc-the-runtime-as-a-shell-command)) | a command per process on `ManagementRuntimeBuilder` with its file stores and a home like `DirectorySessionRuntimeBuilder`'s; a turn that waits for an answer survives the process | nothing: run it |
-| agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `ManagementRuntime`, acting in the calling thread's scope, `SessionService` and `TurnService`, the management API and the repositories, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) |
+| agents in my Spring Boot application | the Spring starter | beans instead of a builder: the `ManagementRuntime`, acting in the calling thread's scope, and its `PluginRegistry` — the management API, `SessionService`, `TurnService` and the repositories are asked of them —, configured by `mindconnect.*` properties; stores on files, in Postgres or in memory | [`mc-agent-starter-bundle`](./dependencies.md#the-bundles) |
 | one installation for several users and namespaces, without Spring | `ManagementRuntimeBuilder` | users, namespaces, stored agents and skills, the tools each user keeps in their account, the tool registry, the management API, migrations of the stored data; on files under a data directory | [`mc-agent-management-bundle`](./dependencies.md#the-bundles) (MCP servers: add [`mc-agent-mcp-bundle`](./dependencies.md#the-bundles)) |
 | a coding harness on a home directory, for one person on one machine | `DirectorySessionRuntimeBuilder` (`mc-agent-session-directory-builder`) | the home (`~/.mindconnect`): the user's `AGENTS.md`, skills, agents and `settings.json`, and the same files of the project a session works in; every built-in tool on; the sessions on files | [`mc-agent-bundle`](./dependencies.md#the-bundles) and [`mc-agent-session-directory-builder`](./dependencies.md#add-ons-without-a-bundle) |
 | conversations the runtime keeps, with a queue, hooks and sub-agents | `SessionRuntimeBuilder` | stored sessions (in memory, or on files with `dataDirectory(...)`), a queue of turns (follow-ups, steering, turns that wait days for an approval), plugins with hooks, guards, sub-agents in sessions of their own, listeners to a turn's or a session's events | [`mc-agent-bundle`](./dependencies.md#the-bundles) |
@@ -53,7 +53,7 @@ applications on the starter: see [REST API](./rest-api.md) and
 ## When to move up a level
 
 - You store the messages yourself and now want restarts to keep them, or want to list and fork conversations → **session**.
-- A turn waits for an approval and must outlive the process → **session** with `dataDirectory(...)` and `FileTaskQueuePlugin`, or **management**.
+- A turn waits for an approval and must outlive the process → **session** with `dataDirectory(...)`, `FileTaskQueuePlugin` and the setting `task-queue.persistence=file`, or **management** with the same setting.
 - You want a person to steer a running turn, queue a follow-up, or have sub-agents work in the background → **session**.
 - The set-up should come from `AGENTS.md`, skills, agents and `settings.json` in a home and a project, as for a coding agent → **directory**.
 - Several users or tenants, agents edited while sessions run on them, or tools switched on per user → **management**.
@@ -110,8 +110,8 @@ keep across a restart with `dataDirectory(...)`.
 [`mc-agent-management-demo`](https://github.com/mindconnect-ai/mindconnect/tree/main/agents/demo/mc-agent-management-demo),
 with the lines that print what the model is offered removed. The agent is
 stored in the installation, the session belongs to a user and runs on the
-stored agent as it was when the session began, and everything is on files under the data directory, a waiting
-turn included. The agent uses the one tool twice, each time under a name of
+stored agent as it was when the session began, and everything is on files under the data directory (a waiting
+turn too once `task-queue.persistence=file` is set; the queue is in memory otherwise). The agent uses the one tool twice, each time under a name of
 its own and with a parameter fixed in advance — what only a level with the
 tool registry applies:
 
@@ -157,8 +157,8 @@ public final class ToolBindingDemo {
 
     static String run(LocalManagementRuntime runtime) {
         ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, ADA));
-        ada.agentManagement().create(ManagedAgent.of(CLERK));
-        try (ManagedSessionHandle session = ada.openSession(CLERK.name())) {
+        ManagedAgent clerk = ada.agentManagement().create(ManagedAgent.of(CLERK));
+        try (ManagedSessionHandle session = ada.openSession(clerk.id())) {
             System.out.println("> " + QUESTION);
             return session.ask(QUESTION);
         }
@@ -181,6 +181,7 @@ line. The full list is the
 - `ToolAgentLoopDemo` — the shortest loop program: one annotated tool.
 - `ApprovalAgentLoopDemo` — an approval on the loop, the turn resumed with the program's journal.
 - `AskUserAgentLoopDemo` — a question to the user on the loop.
+- `ToolBindingAgentLoopDemo` — one tool under two names, each with a parameter fixed in advance, on the loop.
 - `BuiltInToolsAgentLoopDemo` — the shipped tools on a loop without an agent, picked with `only(...)`.
 
 **Session** — `mc-agent-session-demo`
@@ -202,6 +203,9 @@ line. The full list is the
 - `ToolBindingDemo` — one tool used twice under names of its own, with parameters fixed in advance.
 - `NamespaceDemo` — several namespaces with agents of the same name.
 - `UserToolDemo` — a tool switched on for one user alone.
+- `AccessDemo` — who may read, ask in and delete a user's session: users, the namespace's admin and a group of the program's plugin.
+- `GrantsDemo` — an agent restricted to one group by stored groups and grants.
+- `ToolAccessDemo` — tools offered to one group alone; a call outside it is answered in the tool's place.
 - `SessionStatusDemo` — a user's sessions with what each waits for, answered by session.
 - `UserMcpDemo` — an MCP server registered once and switched on per user.
 - `KnowledgeDemo` — an agent that answers from a document indexed in a vector store.

@@ -1,6 +1,6 @@
 package ai.mindconnect.namespace.access.check;
 
-import java.util.NoSuchElementException;
+import ai.mindconnect.common.NotFoundException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -80,7 +80,7 @@ class ReadCheckedLlmConfigServiceTest {
         LlmConfigService configs = checked(Set.of("secret"), Set.of("secret"));
 
         assertThatThrownBy(() -> configs.save(secret.withApiKey("other")))
-                .isInstanceOf(NoSuchElementException.class).hasMessage("There is no LLM config " + secret.id().value());
+                .isInstanceOf(NotFoundException.class).hasMessage("LLM config not found: " + secret.id().value());
         assertThat(configs.delete(secret.id())).isFalse();
         assertThat(stored.findConfig(secret.id())).isPresent();
         assertThat(follower.told).isEmpty();

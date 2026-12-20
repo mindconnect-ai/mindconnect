@@ -77,10 +77,10 @@ public final class NamespacePlugin implements Plugin {
             registry.get(NamespaceRepositoryFactory.class).purge(namespace);
         };
         registry.provide(NamespaceService.class, () -> {
-            String emailDomain = registry.setting(EMAIL_DOMAIN);
+            String emailDomain = registry.getSetting(EMAIL_DOMAIN);
             return new DefaultNamespaceService(registry.get(NamespaceRepository.class),
-                    new Namespace(registry.setting(SharedSetting.NAMESPACE)), Clock.systemUTC(), List.of(every),
-                    registry.get(UserEmailResolver.class), emailDomain, admins(registry.setting(DEFAULT_ADMINS), emailDomain));
+                    new Namespace(registry.getSetting(SharedSetting.NAMESPACE)), Clock.systemUTC(), List.of(every),
+                    registry.get(UserEmailResolver.class), emailDomain, admins(registry.getSetting(DEFAULT_ADMINS), emailDomain));
         });
         registry.contribute(EnvVarSource.class, new EnvVarSource(() -> new NamespaceEnvVarResolver(
                 registry.get(NamespaceRepository.class), registry.get(ScopeSupplier.class))));

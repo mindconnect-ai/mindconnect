@@ -75,6 +75,7 @@ class BackgroundSubAgentAfterRestartTest {
                 .permissionRule(PermissionRule.ask("bash"))
                 .plugin(new FileSessionRepositoryPlugin())
                 .plugin(new FileTaskQueuePlugin())
+                .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
                 .setting(InstallationSetting.DATA_DIRECTORY, directory)
                 .without(SessionTitleGeneratorPlugin.class)
                 .build();

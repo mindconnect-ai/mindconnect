@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.responses.controller;
 
 import ai.mindconnect.agent.api.rest.controller.StoredFileResponse;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.protocol.StoredFile;
 import ai.mindconnect.agent.protocol.runtime.AgentRuntimeBackend;
 import ai.mindconnect.filestore.domain.FileId;
 import ai.mindconnect.filestore.port.out.FileStore;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -38,11 +38,11 @@ import java.util.Map;
 public class FilesController {
 
     private final AgentRuntimeBackend backend;
-    private final ObjectProvider<FileStore> fileStore;
+    private final ManagementRuntime runtime;
 
-    public FilesController(AgentRuntimeBackend backend, ObjectProvider<FileStore> fileStore) {
+    public FilesController(AgentRuntimeBackend backend, ManagementRuntime runtime) {
         this.backend = backend;
-        this.fileStore = fileStore;
+        this.runtime = runtime;
     }
 
     /** {@code POST /v1/files} — multipart, {@code file} and {@code purpose}, as the SDKs send it. */
@@ -65,12 +65,12 @@ public class FilesController {
         return readable(id)
                 .map(f -> ResponseEntity.ok(toDto(f, null)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(ResponsesController.error("not_found", "No file with id '" + id + "'.")));
+                        .body(ResponsesController.error("invalid_request_error", "No file with id '" + id + "'.")));
     }
 
     @GetMapping("/files/{id}/content")
     public ResponseEntity<?> content(@PathVariable String id) throws IOException {
-        FileStore store = fileStore.getIfAvailable();
+        FileStore store = runtime.find(FileStore.class).orElse(null);
         if (store == null) {
             throw new IllegalStateException("File support is not wired on this server");
         }
@@ -78,9 +78,10 @@ public class FilesController {
         StoredFile stored = readable(id).orElse(null);
         if (stored == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ResponsesController.error("not_found", "No file with id '" + id + "'."));
+                    .body(ResponsesController.error("invalid_request_error", "No file with id '" + id + "'."));
         }
         return StoredFileResponse.ok(stored.filename(), stored.mediaType(), true)
+                .header("X-Content-Type-Options", "nosniff")
                 .body(new InputStreamResource(store.content(FileId.of(stored.id()))));
     }
 
@@ -100,7 +101,7 @@ public class FilesController {
         dto.put("id", file.id());
         dto.put("object", "file");
         dto.put("bytes", file.sizeBytes());
-        dto.put("created_at", System.currentTimeMillis() / 1000);
+        dto.put("created_at", file.createdAt().getEpochSecond());
         dto.put("filename", file.filename());
         dto.put("purpose", purpose == null || purpose.isBlank() ? "user_data" : purpose);
         return dto;

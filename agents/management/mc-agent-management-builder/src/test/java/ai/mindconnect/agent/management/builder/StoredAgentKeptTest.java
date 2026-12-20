@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.function.BooleanSupplier;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -27,8 +26,8 @@ import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.domain.SessionAgent;
@@ -38,8 +37,9 @@ import ai.mindconnect.agent.session.domain.TurnRequest;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolRepository;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
@@ -114,7 +114,7 @@ class StoredAgentKeptTest {
     @Test
     void a_tool_the_installation_switches_off_after_the_session_began_is_not_offered_in_the_next_turn() {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.contribute(ToolFactory.class, ToolFactory.of(
+        registry.contribute(ToolProvider.class, ToolProvider.of(
                 Tool.of("lookup", "Looks up.", Schema.object(), arguments -> "found")));
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
                 .dataDirectory(data).build()) {
@@ -183,7 +183,7 @@ class StoredAgentKeptTest {
             assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(agentless, "One."),
                     TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("has no agent");
             assertThatThrownBy(() -> SessionRuntimeUnderneath.of(runtime).turnService().submit(TurnRequest.text(SessionId.of("gone"), "One."),
-                    TurnListener.NOBODY)).isInstanceOf(IllegalArgumentException.class).hasMessageContaining("gone");
+                    TurnListener.NOBODY)).isInstanceOf(NotFoundException.class).hasMessageContaining("gone");
             assertThat(model.instructions()).as("no turn was set going").isEmpty();
         }
     }
@@ -211,10 +211,9 @@ class StoredAgentKeptTest {
         private final List<LlmPrompt> prompts = new CopyOnWriteArrayList<>();
 
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt prompt, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
-            if (!requestId.value().startsWith("session-title")) {
-                prompts.add(prompt);
+        public LlmAnswer ask(ModelRequest request) {
+            if (!request.turnId().value().startsWith("session-title")) {
+                prompts.add(request.prompt());
             }
             return LlmAnswer.of(List.of(TurnMessage.assistant("Done.")), Usage.of(1, 1));
         }

@@ -23,33 +23,57 @@ import ai.mindconnect.plugin.setting.SettingSource;
  * store — and providing it again replaces it. A <b>contribution</b> is one
  * of many — a tool source, a layer of settings — and every plugin's is
  * kept, in {@linkplain Ordered order}; services have none.
+ *
+ * <p>A host goes through three phases. It <b>adds</b>: plugins with {@link #add}, {@link #preferPlugin},
+ * settings with {@link #set} or a {@link SettingSource} service. The registry <b>installs</b> what was added, one
+ * plugin per name, at the first look-up or at {@link #start()}. {@link #start()} checks and <b>starts</b> it;
+ * {@link #close()} ends it.
  */
 public interface PluginRegistry extends AutoCloseable {
 
-    PluginRegistry install(Plugin plugin);
+    /**
+     * Adds a plugin, to be installed later. Of the plugins of one {@linkplain Plugin#name() name} one is installed:
+     * the only one added, or the one {@link #preferPlugin} names; where that does not decide, the start fails. A
+     * plugin added again — the same object, or one {@linkplain Object#equals equal} to it — is installed once. What is
+     * added is installed inside {@link RegistryHook#INSTALL} at the first look-up or at the start: what it registers
+     * counts from then on; it may read settings, and looks up no service while it installs. One a plugin adds inside
+     * its own install is installed at once.
+     *
+     * @throws IllegalStateException once the registry starts
+     */
+    PluginRegistry add(Plugin plugin);
 
     /** The installed plugin of the given class. */
     <P extends Plugin> P plugin(Class<P> type);
 
-    /** Declares a plugin the host must not run without; {@link #start()} fails if it is missing. */
-    void require(Class<? extends Plugin> type);
-
     /**
-     * Offers a service as a lazy singleton; providing a type again replaces it. A service has no
-     * {@linkplain Ordered order}: the later provide wins, whatever the factory or service states.
+     * Offers a service as a lazy singleton. A service has no {@linkplain Ordered order} and one provider: two
+     * plugins of different names that provide it fail the start, all such doubles named at once — give them one
+     * name, as alternatives, or leave one out; where the service is meant to be replaced, the plugin that brings it
+     * offers it as a {@linkplain #provideDefault default}. A plugin that provides a type again changes its own
+     * answer.
      *
      * @param factory makes the service, once, on the thread that first asks for it; any other thread
-     *                that asks for a service not made yet waits meanwhile. It may ask for other
-     *                services, and only builds: what works by itself begins in {@link Plugin#startWork}
+     *                that asks for a service not made yet waits meanwhile; {@code null} says the service
+     *                is not there after all, so {@link #find} is empty. It may ask for other
+     *                services, and only builds: what works by itself begins in a hook of {@link RegistryHook#START}
      */
     <T> void provide(Class<T> type, Supplier<? extends T> factory);
 
     /**
      * Offers a service unless somebody provides the type otherwise, whether before or after:
      * what an area brings when nobody chose — sessions in memory until a plugin keeps them
-     * elsewhere. Of two defaults for one type the first stays.
+     * elsewhere. Two defaults for one type that nobody provides fail the start.
      */
     <T> void provideDefault(Class<T> type, Supplier<? extends T> factory);
+
+    /**
+     * Which of the plugins added under one name is installed: the one of this implementation. Without it, the one
+     * added alone; where that does not decide, the start fails. Given while plugins
+     * are added, refused once the registry starts; the start fails where no plugin of that name and implementation
+     * was added.
+     */
+    void preferPlugin(String name, String implementation);
 
     /**
      * Wraps the service of {@code type} the registry hands out, whoever provides it — {@link #provide} or
@@ -63,7 +87,12 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <T> void decorate(Class<T> type, UnaryOperator<T> decorator);
 
-    /** The service of the given type; missing is an error, and so is one whose factory needs it itself. */
+    /**
+     * The service of the given type.
+     *
+     * @throws IllegalStateException if nobody provides it, or its factory needs it itself: a wiring error of
+     *         the program, not a {@code NotFoundException} of something a caller names
+     */
     <T> T get(Class<T> type);
 
     <T> Optional<T> find(Class<T> type);
@@ -86,10 +115,10 @@ public interface PluginRegistry extends AutoCloseable {
      * @throws IllegalStateException when nothing is set and it has no
      *                               default, or what is set cannot be read
      */
-    <T> T setting(Setting<T> setting);
+    <T> T getSetting(Setting<T> setting);
 
     /**
-     * The value of a setting as {@link #setting} finds it, empty where nothing is set and it has no
+     * The value of a setting as {@link #getSetting} finds it, empty where nothing is set and it has no
      * default: for a {@link Setting#whenNeeded() whenNeeded} setting whose absence has a meaning of
      * its own.
      *
@@ -173,16 +202,16 @@ public interface PluginRegistry extends AutoCloseable {
      */
     <C, R> R run(HookPoint<C, R> point, C context, Function<C, R> work);
 
-    /** Checks that every required plugin, service and setting is there, then starts the plugins; their work waits for {@link #startWork}. */
+    /**
+     * Checks that every required service and setting is there, then runs {@link RegistryHook#START}: the
+     * plugins prepare, then take up their work. Once: again does nothing. A start that fails closes the
+     * registry.
+     *
+     * @throws IllegalStateException when something is missing or a hook fails, or once the registry is closed
+     */
     void start();
 
-    /**
-     * Lets every plugin take up its work, once the host is ready for it; again does nothing.
-     *
-     * @throws IllegalStateException before {@link #start}
-     */
-    void startWork();
-
+    /** Runs {@link RegistryHook#CLOSE}, once, whether the registry started or not; again does nothing. */
     @Override
     void close();
 

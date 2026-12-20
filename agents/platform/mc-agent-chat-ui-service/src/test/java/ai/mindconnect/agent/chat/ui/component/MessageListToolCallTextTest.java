@@ -14,7 +14,6 @@ import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalInt;
 import java.util.OptionalLong;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -48,6 +47,6 @@ class MessageListToolCallTextTest {
 
     private static ManagedMessage stored(int sequence, TurnMessage message) {
         return new ManagedMessage(UUID.randomUUID().toString(), sequence, Instant.now(), message,
-                OptionalLong.empty(), OptionalInt.empty());
+                OptionalLong.empty());
     }
 }

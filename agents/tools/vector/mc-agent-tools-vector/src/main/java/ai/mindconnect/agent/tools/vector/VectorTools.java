@@ -1,16 +1,17 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.gateway.port.in.LlmEmbeddingGateway;
 import ai.mindconnect.vectorstore.domain.EmbeddingHit;
 import ai.mindconnect.vectorstore.domain.EntityRef;
@@ -30,7 +31,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.Set;
 
@@ -67,7 +67,7 @@ public final class VectorTools {
      * Shared group and availability of the knowledge tools: offered where the runtime has vector stores
      * and an embedding model for them — without one every upsert and search would fail.
      */
-    abstract static class BaseFactory extends ServiceToolFactory<VectorStoreService> {
+    abstract static class BaseFactory extends ServiceToolProvider<VectorStoreService> {
 
         // Set by bind() — on the thread that warms the tools up — and read on any other: volatile.
         private volatile boolean embeds;
@@ -80,7 +80,7 @@ public final class VectorTools {
 
         @Override public void bind(ToolEnvironment env) {
             super.bind(env);
-            embeds = env.get(LlmEmbeddingGateway.class).isPresent();
+            embeds = env.find(LlmEmbeddingGateway.class).isPresent();
         }
 
         @Override public boolean isAvailable() { return super.isAvailable() && embeds; }
@@ -93,23 +93,23 @@ public final class VectorTools {
     }
 
     public static final class UpsertFactory extends BaseFactory {
-        @Override public String name() { return UpsertTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new UpsertTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(UpsertTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new UpsertTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 
     public static final class SearchFactory extends BaseFactory {
-        @Override public String name() { return SearchTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new SearchTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(SearchTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new SearchTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 
     public static final class DeleteFileFactory extends BaseFactory {
-        @Override public String name() { return DeleteFileTool.NAME; }
-        @Override public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-            return new DeleteFileTool(service(), caller.orElse(ToolCallScope.NONE));
+        @Override public Set<String> toolNames() { return Set.of(DeleteFileTool.NAME); }
+        @Override public Optional<Tool> create(ToolRequest request) {
+            return Optional.of(new DeleteFileTool(service(), request.caller().orElse(ToolCallScope.NONE)));
         }
     }
 
@@ -209,7 +209,7 @@ public final class VectorTools {
                 }
                 long stored = store.index(ref, TextChunk.versionOf(chunks), chunks);
                 return "Stored " + stored + " chunk(s) for file '" + fileId + "' in store '" + storeName + "'.";
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_upsert failed: " + e.getMessage();
@@ -234,7 +234,7 @@ public final class VectorTools {
                             "Vector store name. Omit to search this chat session's upload store "
                                     + "(files the user attached to the conversation)."),
                     "query", Map.of("type", "string", "description", "What to look for."),
-                    "top_k", Map.of("type", "integer", "description", "Max results (default 5)."),
+                    "limit", Map.of("type", "integer", "description", "Max results (default 5)."),
                     "entities", Map.of("type", "array", "items", Map.of("type", "object",
                                     "properties", Map.of(
                                             "id", Map.of("type", "string"),
@@ -271,7 +271,8 @@ public final class VectorTools {
                 }
                 storeName = service.chatStoreName(chat.get());
             }
-            int topK = clamp(arguments.get("top_k"), 5, 20);
+            // top_k is the name of before 0.9.0, still in agent files and workflow steps.
+            int topK = clamp(arguments.getOrDefault("limit", arguments.get("top_k")), 5, 20);
             try {
                 VectorStore store = service.get(storeName);
                 Optional<Set<EntityRef>> within = Optional.empty();
@@ -302,7 +303,7 @@ public final class VectorTools {
                     out.append('\n').append(truncate(hit.chunk().text())).append("\n\n");
                 }
                 return out.toString().stripTrailing();
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_search failed: " + e.getMessage();
@@ -350,7 +351,7 @@ public final class VectorTools {
                 }
                 return removed == 0 ? "Store '" + storeName + "' does not list '" + fileId + "'."
                         : "Removed file '" + fileId + "' from store '" + storeName + "'.";
-            } catch (NoSuchElementException | AccessDeniedException e) {
+            } catch (NotFoundException | AccessDeniedException e) {
                 return refused(storeName, e);
             } catch (RuntimeException e) {
                 return "Error: vector_delete_file failed: " + e.getMessage();

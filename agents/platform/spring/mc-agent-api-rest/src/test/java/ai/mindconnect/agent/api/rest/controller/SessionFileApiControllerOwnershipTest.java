@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.nio.charset.StandardCharsets;
@@ -52,13 +53,13 @@ class SessionFileApiControllerOwnershipTest {
         StoredFile alicesFile = saved("a.txt", ALICE);
         api.actAs(ALICE);
 
-        mvc.perform(get("/api/sessions/{id}/files", bobs)).andExpect(status().isNotFound());
-        mvc.perform(delete("/api/sessions/{id}/files", bobs).param("name", "a.txt"))
+        mvc.perform(get("/api/sessions/{id}/attachments", bobs)).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/sessions/{id}/attachments/{name}", bobs, "a.txt"))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/sessions/{id}/files", bobs).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/sessions/{id}/attachments", bobs).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + alicesFile.id().value() + "\"}"))
                 .andExpect(status().isNotFound());
-        mvc.perform(multipart("/api/sessions/{id}/files", bobs).file(new MockMultipartFile(
+        mvc.perform(multipart("/api/sessions/{id}/attachments", bobs).file(new MockMultipartFile(
                         "file", "planted.txt", "text/plain", "x".getBytes(StandardCharsets.UTF_8))))
                 .andExpect(status().isNotFound());
 
@@ -71,13 +72,14 @@ class SessionFileApiControllerOwnershipTest {
         StoredFile bobsFile = saved("b.txt", BOB);
         api.actAs(ALICE);
 
-        mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/api/sessions/{id}/attachments", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"" + bobsFile.id().value() + "\"}"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/sessions/{id}/files", alices).contentType(MediaType.APPLICATION_JSON)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("not_found"));
+        mvc.perform(post("/api/sessions/{id}/attachments", alices).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"fileId\":\"file-0123456789abcdef0123\"}"))
-                .andExpect(status().isBadRequest());
-        mvc.perform(get("/api/sessions/{id}/files", alices)).andExpect(status().isOk());
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/api/sessions/{id}/attachments", alices)).andExpect(status().isOk());
     }
 
     private StoredFile saved(String name, UserId owner) throws Exception {

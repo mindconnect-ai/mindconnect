@@ -1,11 +1,11 @@
 package ai.mindconnect.agent.starter.voice;
 
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.voice.VoiceConfig;
 import ai.mindconnect.agent.voice.VoiceContext;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeHandler;
 import ai.mindconnect.agent.voice.websocket.VoiceHandshakeInterceptor;
 import ai.mindconnect.agent.voice.websocket.VoiceWebSocketHandler;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.rest.controller.TurnFrameStream;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
@@ -68,6 +68,18 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
     @Value("${mindconnect.voice.max-utterance-bytes:10485760}")
     private int maxUtteranceBytes;
 
+    @Value("${mindconnect.voice.speech-to-text:speech-to-text}")
+    private String speechToText;
+
+    @Value("${mindconnect.voice.text-to-speech:text-to-speech}")
+    private String textToSpeech;
+
+    @Value("${mindconnect.voice.language:de}")
+    private String language;
+
+    @Value("${mindconnect.voice.min-confidence:" + VoiceConfig.MIN_CONFIDENCE + "}")
+    private double minConfidence;
+
     private final ObjectProvider<VoiceWebSocketHandler> handler;
     private final ObjectProvider<VoiceHandshakeInterceptor> interceptor;
 
@@ -77,27 +89,16 @@ public class VoiceWebSocketAutoConfiguration implements WebSocketConfigurer {
         this.interceptor = interceptor;
     }
 
+    /** The handler, on the runtime's transcription, speech and LLM configs, acting for whoever is bound. */
     @Bean
-    public VoiceConfig voiceConfig(@Value("${mindconnect.voice.speech-to-text:speech-to-text}") String stt,
-                                       @Value("${mindconnect.voice.text-to-speech:text-to-speech}") String tts,
-                                       @Value("${mindconnect.voice.language:de}") String language,
-                                       @Value("${mindconnect.voice.min-confidence:" + VoiceConfig.MIN_CONFIDENCE
-                                               + "}") double minConfidence) {
-        return new VoiceConfig(stt, tts, language, maxUtteranceBytes, minConfidence);
-    }
-
-    @Bean
-    public VoiceContext voiceContext(PluginRegistry registry, ManagementRuntime runtime,
-                                     TurnFrameStream frameStream,
-                                     LlmTranscriptionGateway transcription, LlmSpeechGateway speech,
-                                     LlmConfigRepository llmConfigRepository, ScopeSupplier scope, VoiceConfig config) {
-        return new VoiceContext(registry, runtime, frameStream,
-                transcription, speech, llmConfigRepository, scope, config);
-    }
-
-    @Bean
-    public VoiceWebSocketHandler voiceWebSocketHandler(VoiceContext context, ObjectMapper json) {
-        return new VoiceWebSocketHandler(context, json);
+    public VoiceWebSocketHandler voiceWebSocketHandler(PluginRegistry registry, LocalManagementRuntime runtime,
+                                                       TurnFrameStream frameStream) {
+        VoiceConfig config = new VoiceConfig(speechToText, textToSpeech, language, maxUtteranceBytes, minConfidence);
+        VoiceContext context = new VoiceContext(registry, runtime, frameStream,
+                runtime.get(LlmTranscriptionGateway.class), runtime.get(LlmSpeechGateway.class),
+                runtime.get(LlmConfigRepository.class), runtime.scopeSupplier(), config);
+        // The runtime's mapper, not the application's: the socket's frames are the same whatever it sets.
+        return new VoiceWebSocketHandler(context, registry.get(ObjectMapper.class));
     }
 
     @Bean

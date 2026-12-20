@@ -14,6 +14,13 @@ import ai.mindconnect.common.Facade;
 public interface LocalManagementRuntime extends ManagementRuntime {
 
     /**
+     * Starts an installation that was installed and not started, in its own namespace: as
+     * {@code SessionRuntime.start()}, each namespace's data migrated before it is used. Once; again does
+     * nothing.
+     */
+    void start();
+
+    /**
      * Who acts on the calling thread, and how a body is run as someone else
      * ({@link ScopeSupplier#runIn}, {@link ScopeSupplier#callIn}): the one supplier
      * the runtime and its plugins read. For whoever binds; a client that only asks who acts asks {@link #scope()}.

@@ -33,6 +33,6 @@ public final class FileUserMemoryRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(UserMemoryRepository.class, () -> new FileUserMemoryRepository(registry.setting(InstallationSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class)));
+        registry.provide(UserMemoryRepository.class, () -> new FileUserMemoryRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY), registry.get(ScopeSupplier.class)));
     }
 }

@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -61,7 +63,7 @@ class MailLinkToolsTest {
     }
 
     private static String description(MailToolProvider provider) {
-        return provider.create(MailTools.LIST, null, Optional.empty()).orElseThrow().definition().description();
+        return provider.create(new ToolRequest(ToolBinding.of(MailTools.LIST), Optional.empty())).orElseThrow().definition().description();
     }
 
     private static String answer(MailTools tools, String name, Map<String, Object> arguments) {

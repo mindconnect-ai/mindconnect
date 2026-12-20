@@ -59,7 +59,7 @@ final class SessionTurnCleanup implements SessionCleanup {
      *                               would wait for its own end
      */
     @Override
-    public void deleting(Session session) {
+    public void onDeleting(Session session) {
         Instant deadline = Instant.now().plus(stopWithin);
         Work work = workOf(session.id());
         if (CallerBoundWorker.runningTask().filter(work.tasks()::contains).isPresent()) {
@@ -79,7 +79,7 @@ final class SessionTurnCleanup implements SessionCleanup {
     }
 
     @Override
-    public void deleted(Session session) {
+    public void onDeleted(Session session) {
         queueing.order().clear(session.id());
     }
 

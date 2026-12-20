@@ -13,7 +13,10 @@ Needs: [`mc-agent-management-bundle`](./dependencies.md#the-bundles).
 ## Namespaces and scopes
 
 `NamespaceDemo` stores an agent of the same name in two namespaces, with different instructions, and
-asks each on anna's behalf. A session opened in a scope stays in its namespace, for its user:
+asks each on anna's behalf. The agents are stored by each namespace's system (`Scope.system(namespace)`):
+in a namespace that is not the open default one, a user creates agents only as its manager. A session
+opened in a scope stays in its namespace, for its user (`acme` and `globex` are `Namespace`s, `anna` a
+`UserId`):
 
 ```java
 try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
@@ -21,24 +24,25 @@ try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder()
                 .withApiKey(System.getenv("OPENAI_API_KEY")))
         .dataDirectory(Files.createTempDirectory("namespace-demo"))
         .build()) {
-    // The same name in both namespaces, with different instructions.
-    runtime.in(acme).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+    // The same name in both namespaces, with different instructions; stored by each namespace's system,
+    // as an installation sets up its namespaces: anna uses the agents, she does not manage them.
+    runtime.in(Scope.system(acme)).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
             .withDescription("Answers for Acme.")
             .withInstructions("You work for Acme, which makes rocket skates. One sentence.")));
-    runtime.in(globex).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
+    runtime.in(Scope.system(globex)).agentManagement().create(ManagedAgent.of(AgentDefinition.of("assistant", "gpt-6-luna")
             .withDescription("Answers for Globex.")
             .withInstructions("You work for Globex, which makes doomsday devices. One sentence.")));
 
-    for (Scope scope : List.of(acme, globex)) {
-        // Opened in the scope's namespace for its user, the handle stays there.
-        try (ManagedSessionHandle session = runtime.in(scope).openSession("assistant")) {
-            System.out.println(scope.namespace().value() + ": "
-                    + session.ask("Who do you work for, and what do you make?"));
+    for (Namespace namespace : List.of(acme, globex)) {
+        // Opened in the namespace for anna, the handle stays there.
+        AgentId assistant = runtime.in(Scope.system(namespace)).agentManagement().findAgentByName("assistant").orElseThrow().id();
+        try (ManagedSessionHandle session = runtime.in(Scope.of(namespace, anna)).openSession(assistant)) {
+            System.out.println(namespace.value() + ": " + session.ask("Who do you work for, and what do you make?"));
         }
     }
-    for (Scope scope : List.of(acme, globex, Scope.of(Namespace.DEFAULT, anna))) {
-        int numberOfSessions = runtime.in(scope).sessionManagement().getSessions(anna).size();
-        System.out.println("anna's sessions in " + scope.namespace().value() + ": " + numberOfSessions);
+    for (Namespace namespace : List.of(acme, globex, Namespace.DEFAULT)) {
+        int numberOfSessions = runtime.in(Scope.of(namespace, anna)).sessionManagement().getSessions(anna).size();
+        System.out.println("anna's sessions in " + namespace.value() + ": " + numberOfSessions);
     }
 }
 ```
@@ -58,9 +62,10 @@ data directory, `ManagementPlugin` over them, the tool registry with the tools o
 the built-in tools working in each session's working directory. It builds a
 `LocalManagementRuntime`, a `ManagementRuntime` (`mc-agent-management-api`) that stands on its own.
 `ManagementRuntime` is the one interface for every client: `agentManagement()`, `sessionManagement()`,
-`turnService()`, `accessManagement()`, `ownToolService()` (the caller's own tools), the
+`turnService()`, `accessManagement()`, `sessionWorkspaceManagement()` (a session's working memory and own
+directory by session id, as the handle's methods of the same name), `ownToolService()` (the caller's own tools), the
 installation-wide `userService()`, `userToolService()` (any user's own tools, by user id) and
-`namespaceService()`, `openSession(spec)`, `openSession(agentName)`,
+`namespaceService()`, `openSession(spec)`, `openSession(agentId)`,
 `openExistingSession(sessionId)`, `listen(sessionListener)`, `get(type)`, `scope()` (who it acts for) and `close()`. Every service
 acts for the caller the runtime knows — in the process the scope bound to the calling thread — and
 checks itself what that caller may do. The local runtime adds `scopeSupplier()`, which binds a scope
@@ -84,12 +89,14 @@ does — the directory policy, the default working directory and type, and the m
 apply — and hands out a `ManagedSessionHandle`: a `SessionHandle` that acts for the caller it was
 opened by, on any thread — `ask`, `run`, `submit`, `getMessages`, `listen`,
 and what the management does to a session: `fork()` (a handle on the copy), `rename(title)`,
-`useAgent(agentName)`, `attachFile(attachment)`, `detachFile(fileName)`, `delete()`. Each is one call on a service of the
+`useAgent(agentId)`, `attachFile(attachment)`, `detachFile(fileName)`, `changeDirectories(directories)`,
+`findOwnDirectory()` (the directory the session always keeps), `getWorkingMemory()`, `compress()`, `delete()`. Each is one call on a service of the
 runtime, which refuses what the caller may not do (`AccessDeniedException`); whoever holds the handle
 binds no scope.
-`openSession(agentName)` opens the scope user's session on the stored agent of that name.
+`openSession(agentId)` opens the scope user's session on the stored agent, as `useAgent` switches a session to it; a name is looked up with `findAgentByName`.
 `openExistingSession(sessionId)` is the handle on a session of the namespace that exists; a scope with a user
-sees only that user's sessions — another user's is not found, as one that does not exist — and a
+sees only that user's sessions — another user's is not found, as one that does not exist (a `find…` answers empty; a `get…`, an update
+or a delete throws `ai.mindconnect.common.NotFoundException`, in the REST API `404 not_found`) — and a
 scope without a user, as an admin or a job acts, every session of the namespace. Closing a
 handle ends the listeners put through it; closing the runtime ends all listeners.
 
@@ -98,7 +105,7 @@ session runtime takes, made from the stored agent (`ManagedAgent`):
 `sessionManagement().createSession(agent.sessionSpec(user).inDirectory(project))`; one on a
 definition of its own is `sessionManagement().createSession(SessionSpec.of(user, definition))`. There is no
 spec without an agent. The spec
-also says `childOf(parent)`, `withAdditionalDirectories(…)` and `withMetadata(ManagedSession.TYPE,
+also says `childOf(parent)`, `withDirectories(…)` and `withMetadata(ManagedSession.TYPE,
 …)`; each directory passes the installation's `SessionDirectoryPolicy`. A turn in such a session is
 started like any other, with the `TurnService`, and
 runs on the definition the session keeps.
@@ -113,7 +120,7 @@ ManagementRuntime ada = runtime.in(Scope.of(Namespace.DEFAULT, UserId.of("ada"))
 ManagedAgent agent = ada.agentManagement().create(ManagedAgent.of(AgentDefinition.of("explainer", "gpt-6-luna")
         .withDescription("Explains household things.")
         .withInstructions("Answer in one short sentence, in English.")));
-ManagedSessionHandle session = ada.openSession("explainer");
+ManagedSessionHandle session = ada.openSession(agent.id());
 
 System.out.println("1. " + session.ask(question));
 
@@ -125,7 +132,7 @@ System.out.println("2. same session: " + session.ask(question));
 System.out.println("   its agent: " + ada.sessionManagement().getSession(session.sessionId())
         .agent().orElseThrow().outdated().map(Enum::name).orElse("current"));
 ManagedSessionHandle fork = session.fork();
-fork.useAgent("explainer");
+fork.useAgent(agent.id());
 System.out.println("3. new session with the history: " + fork.ask(question));
 ```
 
@@ -169,12 +176,12 @@ user; how sub-agents work is on [Sub-agents](./sub-agents.md).
 ## What the builder takes
 
 A host with more to install says so: `registry(registry)` hands in a registry of its own, and what it
-installed into it first comes before the installation's plugins (the server: its services, the LLM
-gateway, the workflows, the uploads); `scope(scopeSupplier)` replaces the calling thread's scope
-(a strict one, or one fixed namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
-instead of on files ([Persistence](./persistence/index.md)) (memory: the task queue too); `without(type)` leaves one of the
-installation's plugins out for a host that installs it itself — the server leaves out
-`FileTaskQueuePlugin` and keeps its own queue (`mindconnect.task-queue.*`); `userHomes()` is a server's directories — a home per
+installed into it first comes before the installation's plugins; `scope(scopeSupplier)` replaces the calling thread's scope
+(`ScopeSupplier.strict()`, or `ScopeSupplier.withHome(…)` for one namespace); `setting(PersistenceSetting.of(...))` keeps the stores in memory or in Postgres
+instead of on files ([Persistence](./persistence/index.md)); the task queue is in memory unless
+`setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, …)` says `file` or `postgres`; `without(type)` leaves one of the
+installation's plugins out for a host that installs it itself; `preferPlugin(name, implementation)` chooses
+among plugins of one name ([alternatives](./plugins.md#alternatives-one-name-several-implementations)); `userHomes()` is a server's directories — a home per
 user below the data directory, sessions within it, the instruction files, skill files and a
 project's agents read where the settings say — with the registry's tools alone.
 
@@ -183,19 +190,18 @@ Beside these it takes the session builder's `model(…)`, `chatGateway(…)`, `d
 `approvalMemory(…)`, `inputGuard(…)`, `outputGuard(…)`, `promptRenderer(…)`, `promptVariable(…)` and
 `setting(…)`, with the same meaning. It leaves out what an installation does another way: the tools are
 the registry's (`tool(…)`, below), so there is no `toolResolver(…)`, `tools(…)` or
-`mcpServer(…)`; directories of skills and agents are `skillFiles(…)` and `userAgents(…)`, so there is
-no `skillDirectory(…)` or `agentDirectory(…)`; and skills or agents from elsewhere come from a
+`mcpServer(…)`; and skills or agents from elsewhere than `skillDirectory(…)` and `agentDirectory(…)` come from a
 `plugin(…)` that contributes a `SessionSkillResolver` or `SessionAgentResolver`, not from
 `skillResolver(…)` or `agentResolver(…)`.
 
 `tool(Tool…)` puts a tool of the program's own into the tool registry, without `META-INF/services`: as with the session builder's `tool(…)`, an agent that names it is offered it, and beyond that a user can switch it on in `ownToolService()` (or `userToolService()` on the runtime) and the operator's tool settings and permission rules apply; a name a tool of the class path has already fails `build()`. An agent naming a registry tool is what offers it; whether a call runs, asks or is refused is decided as for any other tool ([which calls ask](./approvals.md#which-calls-ask)) — the registry states no permission rule of its own, so `permissionRule(…)`, the settings files and `permissionMode(…)` (in the Spring starter `mindconnect.agent.tools.permission-mode`) hold for a registry tool as for any other.
 
-A tool a user switches on must be in the tool registry: a `ToolFactory` or `MultiToolProvider` on
+A tool a user switches on must be in the tool registry: a `ToolProvider` on
 the class path (`META-INF/services`), or an MCP server's. `UserToolDemo` and `NamespaceDemo` in
 `agents/demo/mc-agent-management-demo` show both halves. The files around a
 session are read only where the program says so: `instructionFiles(userDirectory)` (`AGENTS.md`),
-`skillFiles(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
-(`.mindconnect/agents`), `userAgents(directory)` (the user's agents, same format; a project's agent
+`skillDirectory(userDirectory)` (the user's and the project's `.mindconnect/skills`), `projectAgents()`
+(`.mindconnect/agents`), `agentDirectory(directory)` (the user's agents, same format; a project's agent
 of the same name wins), `settingsFiles(userDirectory)` (permission rules and model settings, below).
 `home(Path)` does all five and `dataDirectory(home/data)` at once, laid out as
 `DirectorySessionRuntimeBuilder` lays out its home (`SettingsFilePlugin.DEFAULT_HOME`, `~/.mindconnect`).

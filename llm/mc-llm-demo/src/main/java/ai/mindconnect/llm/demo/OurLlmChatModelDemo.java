@@ -35,7 +35,7 @@ public final class OurLlmChatModelDemo {
                 LlmMessage.user(DemoConsole.question(args))));
         // Our models with an HTTP client of their own, closed at the end of the block.
         try (StandardLlmModelBundle bundle = StandardLlmModelBundle.create()) {
-            LlmChatModel chatModel = bundle.chatModel().get(StandardLlmModelProviderId.OPENAI.id());
+            LlmChatModel chatModel = bundle.chatModels().get(StandardLlmModelProviderId.OPENAI.id());
             chatModel.chatStreaming(LlmModelRequestMapper.endpoint(config),
                     LlmModelRequestMapper.chatRequest(config, request), DemoConsole::print, Cancellation.none(),
                     LlmCallListener.NONE);

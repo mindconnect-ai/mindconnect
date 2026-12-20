@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.management.port.in;
 
+import ai.mindconnect.agent.AgentId;
+
 import java.util.List;
 import java.util.Optional;
 
@@ -41,7 +43,7 @@ public interface ManagedSessionHandle extends SessionHandle {
      * files — read as {@link SessionManagement#findSession} reads it; works on a
      * closed handle too, as {@link #getSession()} does.
      *
-     * @throws IllegalStateException if the session no longer exists, such as after it was deleted
+     * @throws ai.mindconnect.common.NotFoundException if the session no longer exists, such as after it was deleted
      */
     ManagedSession getManagedSession();
 
@@ -98,18 +100,16 @@ public interface ManagedSessionHandle extends SessionHandle {
      * The directory the session was given and always keeps — its uploads live there — as the installation's
      * directory policy names it; empty where sessions get none of their own.
      */
-    Optional<String> getOwnDirectory();
+    Optional<String> findOwnDirectory();
 
     /** As {@link SessionManagement#rename}. */
     ManagedSession rename(String title);
 
     /**
-     * As {@link SessionManagement#useAgent}, for the stored agent of that name: the session runs on it
-     * from now on, as it stands now.
-     *
-     * @throws IllegalArgumentException if there is no stored agent of that name
+     * As {@link SessionManagement#useAgent}: the session runs on the stored agent from now on, as it stands now.
+     * Find an agent by its name with {@link AgentManagement#findAgentByName}.
      */
-    ManagedSession useAgent(String agentName);
+    ManagedSession useAgent(AgentId agent);
 
     /** As {@link SessionManagement#attachFile}. */
     ManagedSession attachFile(SessionAttachment file);

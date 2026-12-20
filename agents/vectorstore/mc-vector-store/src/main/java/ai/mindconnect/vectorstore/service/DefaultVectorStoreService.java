@@ -103,7 +103,7 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     }
 
     @Override
-    public List<VectorStoreDefinition> findDefinitions() {
+    public List<VectorStoreDefinition> getDefinitions() {
         namespacePreparation.ensure();
         return vectorStoreDefinitionRepository.findAll();
     }
@@ -130,13 +130,13 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     }
 
     @Override
-    public List<String> findStoresListing(EntityRef member) {
+    public List<String> getStoresListing(EntityRef member) {
         namespacePreparation.ensure();
         return vectorStoreMemberRepository.findStores(member);
     }
 
     @Override
-    public List<VectorStoreTemplate> findTemplates() {
+    public List<VectorStoreTemplate> getTemplates() {
         namespacePreparation.ensure();
         return templateCatalog.findAll();
     }
@@ -160,7 +160,7 @@ public final class DefaultVectorStoreService implements VectorStoreService {
     }
 
     @Override
-    public List<IndexView> findIndexes() {
+    public List<IndexView> getIndexes() {
         namespacePreparation.ensure();
         return namespaceIndexes.findAll();
     }

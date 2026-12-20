@@ -2,7 +2,6 @@ package ai.mindconnect.mcp.gateway.service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
@@ -11,6 +10,7 @@ import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGrantFollower;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpGatewayException;
 import ai.mindconnect.mcp.gateway.domain.McpProbeResult;
@@ -74,12 +74,12 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         return repository.findById(id).filter(this::reads);
     }
 
-    /** @throws NoSuchElementException for a stored server one may not read, as there were none */
+    /** @throws NotFoundException for a stored server one may not read, as there were none */
     @Override
     public void save(McpServerRegistration registration) {
         Optional<McpServerRegistration> before = repository.findById(registration.id());
         if (before.isPresent() && !reads(before.get())) {
-            throw new NoSuchElementException("There is no MCP server " + registration.id().value());
+            throw NotFoundException.of("MCP server", registration.id().value());
         }
         before.ifPresent(this::requireManage);
         requireManage(registration);
@@ -93,7 +93,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
                 Instant.now());
         repository.save(stamped);
         gateway.forget(stamped.id());
-        before.ifPresent(stored -> follower.get().ifPresent(found -> found.renamed(resource(stored), resource(stamped))));
+        before.ifPresent(stored -> follower.get().ifPresent(found -> found.onRenamed(resource(stored), resource(stamped))));
     }
 
     /** A server one may not read is not deleted, as one that does not exist. */
@@ -106,7 +106,7 @@ public final class LocalMcpRegistryAdmin implements McpRegistryAdmin {
         before.ifPresent(this::requireManage);
         repository.deleteById(id);
         gateway.forget(id);
-        before.ifPresent(gone -> follower.get().ifPresent(found -> found.deleted(resource(gone))));
+        before.ifPresent(gone -> follower.get().ifPresent(found -> found.onDeleted(resource(gone))));
     }
 
     @Override

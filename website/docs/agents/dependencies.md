@@ -20,7 +20,7 @@ version:
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>@mc.version@</version>
+            <version>0.9.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>
@@ -85,7 +85,29 @@ a version and without `<type>pom</type>`:
 | Postgres in Spring Boot ([guide](./persistence/index.md#what-the-class-path-must-contain)) | `mc-agent-starter-postgres` (brings `mc-agent-postgres-bundle`) | `mc-agent-starter-bundle` |
 | Voice conversations over a WebSocket ([guide](./voice.md)) | `mc-agent-starter-voice` (brings `mc-agent-voice-websocket`) | `mc-agent-starter-bundle` with the REST API |
 | Only some stores in Postgres, without Spring | one `-pg` module per store, see [below](#postgres-for-single-stores) | `mc-agent-bundle` or `mc-agent-management-bundle` |
-| More for a Spring Boot server | `mc-agent-starter-namespace`, `mc-agent-starter-registry`, `mc-agent-starter-extension`, `mc-agent-starter-virtual-env` | `mc-agent-starter-bundle` |
+| More for a Spring Boot server | `mc-agent-starter-namespace`, `mc-agent-starter-registry`, `mc-agent-starter-extension`, `mc-agent-starter-virtual-env` — see [the Spring Boot starters](#the-spring-boot-starters) | `mc-agent-starter-bundle` |
+
+## The Spring Boot starters
+
+Each starter is one dependency without a version; its auto-configuration does the rest. The bundle
+brings the three after it. How a host uses them is on [Spring Boot](./spring-starter.md); every
+property is on [Environment variables](./environment-variables.md#runtime-configuration-spring-properties).
+
+| Module | What it brings | Needs | Main properties |
+|--------|----------------|-------|-----------------|
+| `mc-agent-starter-bundle` | A bundle (`<type>pom</type>`): the next three rows, Pebble, JTokkit, the built-in file, bash and web tools | `spring-boot-starter` or `spring-boot-starter-web` | — |
+| `mc-agent-starter-session` | The runtime as beans: `LocalManagementRuntime`, `PluginRegistry`, the scope supplier, and the runtime's `ObjectMapper` under the qualifier `mindconnectObjectMapper` (the application's own mapper stays its own). Reads the application's `Plugin` beans and its tools, rules, skills and agents | a model, and stores: `mc-agent-starter-file` or `mc-agent-starter-postgres`, or `mindconnect.persistence.kind=memory` | `mindconnect.namespace` (`local`), `mindconnect.data.base-dir` (`data`), `mindconnect.persistence.kind` (`file`), `mindconnect.llm.configs.*`, `mindconnect.encryption.secret-key` |
+| `mc-agent-starter-file` | The stores on files, and the users and API tokens on files | — | `mindconnect.persistence.kind=file`, `mindconnect.data.base-dir` |
+| `mc-agent-starter-mcp` | The in-process MCP gateway: `McpGateway` and `McpRegistryAdmin`, as beans and as services of the runtime ([MCP servers](./mcp.md#in-spring)) | `mc-agent-tools-mcp` for the tools | `mindconnect.mcp.enabled` (`true`), `mindconnect.mcp.allow-process`, `.allow-docker`, `.container-runtime` (`auto`), `.catalog.enabled` (`false`) |
+| `mc-agent-starter-postgres` | The stores in Postgres (`mc-agent-postgres-bundle`), the pooled data source, the users, API tokens and MCP registrations as tables | a Postgres database | `mindconnect.persistence.kind=postgres`, `mindconnect.datasource.url`, `.username`, `.password` |
+| `mc-agent-starter-namespace` | Several namespaces: a strict scope, and two servlet filters that bind the namespace and the caller to each request — from `/ns/{namespace}/` in the path or the header `X-Mindconnect-Namespace`. Brings `mc-agent-security` and `mc-agent-api-rest` | a servlet web application; the file or Postgres starter for the users | `mindconnect.namespace` (the default namespace) |
+| `mc-agent-security` | The parts for sign-in: `ApiAuthentication` for bearer tokens (a JWT of the identity provider or a personal API token), a `JwtDecoder`, the user record of who signed in. Brings Spring Security; the filter chains are the application's | the file or Postgres starter (not `memory`) | `mindconnect.auth.jwt.issuer-uri`, `mindconnect.auth.jwt.audiences`, `mindconnect.access.token-groups-claim` |
+| `mc-agent-starter-registry` | [Registries](./registry.md): the store of the sources, the GitHub client, the installers for LLM configs, agents and skills | — | `mindconnect.registry.enabled` (`true`), `mindconnect.registry.default-source` |
+| `mc-agent-starter-extension` | The extensions on the class path and their activation per namespace | — | `mindconnect.extensions.strict` (`false`), `mindconnect.extensions.disabled` |
+| `mc-agent-starter-workflow` | Stored workflows as tools (`mc-agent-tools-workflow`), the steps that call agents and tools, runs in the scope of the request that started them | — | `mindconnect.workflow.agent-call-timeout` (`10m`) |
+| `mc-agent-starter-voice` | The [voice](./voice.md) WebSocket endpoint (`mc-agent-voice-websocket`, which brings `mc-agent-api-rest`) | a servlet web application | `mindconnect.voice.enabled` (`true`), `mindconnect.voice.path` (`/api/voice`), `mindconnect.voice.browser-path` (`/chat/voice`), `mindconnect.voice.language` (`de`) |
+| `mc-agent-starter-virtual-env` | The file tools, `bash` and `code_execute` work on a virtual environment server instead of this machine | that server | `mindconnect.virtual-env.client.url`, `mindconnect.virtual-env.client.issuer` |
+| `mc-agent-starter-scripted-model` | The LLM provider `scripted`, a model without cost for a server under test | — | `mindconnect.llm.scripted.enabled` (`false`) |
 
 ## Postgres for single stores
 

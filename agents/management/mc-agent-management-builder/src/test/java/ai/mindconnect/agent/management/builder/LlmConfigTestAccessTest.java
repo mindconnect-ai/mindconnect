@@ -30,6 +30,7 @@ import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
 import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.model.domain.FinishReason;
 import ai.mindconnect.llm.model.domain.LlmChatStreamChunk;
+import ai.mindconnect.llm.model.domain.LlmModelProviderId;
 import ai.mindconnect.llm.model.port.out.LlmModelBundle;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -61,7 +62,7 @@ class LlmConfigTestAccessTest {
 
     @BeforeEach
     void setUp() throws Exception {
-        LlmModelBundle models = () -> Map.of(StandardLlmModelProvider.ANTHROPIC.providerId(),
+        LlmModelBundle models = () -> Map.of(new LlmModelProviderId(StandardLlmModelProvider.ANTHROPIC.id()),
                 (endpoint, request, handler, cancellation, listener) -> {
                     handler.accept(new LlmChatStreamChunk.TextDelta("answered"));
                     handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));

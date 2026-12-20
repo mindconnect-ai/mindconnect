@@ -178,7 +178,7 @@ class TurnHistoryTest {
     }
 
     private static TurnMessage askedIn(TurnId turnId, String id, String callId, String kind) {
-        return TurnMessage.interruption(callId, "search", kind, Map.of("why", kind)).inTurn(turnId).stored(id);
+        return TurnMessage.interruption(ToolCall.of(callId, "search", Map.of()), kind, Map.of("why", kind)).inTurn(turnId).stored(id);
     }
 
     private static TurnMessage answered(TurnMessage question, InterruptionAnswer answer) {

@@ -6,7 +6,9 @@ import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.gateway.service.LocalMcpGateway;
 import ai.mindconnect.mcp.gateway.adapter.file.FileMcpServerRepository;
 
-import ai.mindconnect.common.crypto.SecretCipher;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
+import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
+import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.mcp.gateway.adapter.encryption.EncryptingMcpServerRepository;
 import ai.mindconnect.mcp.gateway.domain.McpCaller;
@@ -75,9 +77,22 @@ class McpGatewayAutoConfigurationTest {
         });
     }
 
+    /** With the runtime and its encryption key: the key is the runtime's, not a bean of the host. */
+    private ApplicationContextRunner withEncryptionKey() {
+        return new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class, McpGatewayAutoConfiguration.class))
+                .withInitializer(context -> context.getBeanFactory()
+                        .setConversionService(ApplicationConversionService.getSharedInstance()))
+                .withPropertyValues("mindconnect.data.base-dir=" + dataDir, "mindconnect.persistence=memory",
+                        "mindconnect.migrations.enabled=false", "mindconnect.mcp.container-runtime=nothing-here",
+                        "mindconnect.encryption.secret-key=0123456789abcdef")
+                .withBean("testModel", Plugin.class, () -> Plugin.of("test-model", registry ->
+                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { })));
+    }
+
     @Test
     void with_an_encryption_key_the_values_of_a_registration_are_stored_encrypted() {
-        runner().withBean(SecretCipher.class, () -> new SecretCipher("0123456789abcdef")).run(context -> {
+        withEncryptionKey().run(context -> {
             McpServerRepository repository = context.getBean(McpServerRepository.class);
             assertThat(repository).isInstanceOf(EncryptingMcpServerRepository.class);
             repository.save(new McpServerRegistration(McpServerId.of("vault"), "vault", null, true, "vault",
@@ -94,7 +109,7 @@ class McpGatewayAutoConfigurationTest {
         runner().run(context -> context.getBean(McpServerRepository.class).save(vault));
         assertThat(vaultFile()).contains("s3cr3t");
 
-        runner().withBean(SecretCipher.class, () -> new SecretCipher("0123456789abcdef")).run(context -> {
+        withEncryptionKey().run(context -> {
             assertThat(vaultFile()).contains("VAULT_TOKEN").doesNotContain("s3cr3t");
             McpTarget.Process read = (McpTarget.Process) context.getBean(McpServerRepository.class)
                     .findById(McpServerId.of("vault")).orElseThrow().target();

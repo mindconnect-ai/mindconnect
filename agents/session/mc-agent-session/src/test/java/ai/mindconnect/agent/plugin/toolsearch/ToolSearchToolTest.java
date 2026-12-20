@@ -34,8 +34,8 @@ class ToolSearchToolTest {
     void a_tool_named_for_the_query_ranks_before_earlier_bound_tools_that_only_share_short_words() {
         List<Tool> tools = List.of(
                 tool("document_outline", "Shows the outline of a document, to find where to look."),
-                tool("read_document", "Reads a document or a part of it."),
-                tool("grep_document", "Finds lines in a document that match a pattern."),
+                tool("document_read", "Reads a document or a part of it."),
+                tool("document_grep", "Finds lines in a document that match a pattern."),
                 tool("calendar_list_events", "List events in the calendar, to plan the day."),
                 tool("calendar_create_event", "Creates an event in the calendar for a date to remember."),
                 tool("calendar_delete_event", "Deletes an event or a series."),

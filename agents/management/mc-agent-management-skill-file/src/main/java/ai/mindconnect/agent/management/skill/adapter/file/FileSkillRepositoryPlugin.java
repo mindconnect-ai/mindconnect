@@ -36,7 +36,7 @@ public final class FileSkillRepositoryPlugin implements Plugin {
             return;
         }
         registry.provide(SkillRepository.class, () -> new FileSkillRepository(
-                registry.setting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
+                registry.getSetting(SharedSetting.DATA_DIRECTORY), registry.get(ObjectMapper.class),
                 registry.get(ScopeSupplier.class)));
     }
 }

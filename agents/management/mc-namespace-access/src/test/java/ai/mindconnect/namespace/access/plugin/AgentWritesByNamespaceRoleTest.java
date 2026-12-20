@@ -49,7 +49,7 @@ class AgentWritesByNamespaceRoleTest {
         registry.provide(ScopeSupplier.class, () -> scope);
         registry.provide(NamespaceService.class, () -> namespaces);
         registry.provide(AgentManagement.class, () -> stored);
-        registry.install(new AccessPlugin());
+        registry.add(new AccessPlugin());
         registry.start();
         agents = registry.get(AgentManagement.class);
     }

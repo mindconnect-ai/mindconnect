@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -97,17 +99,17 @@ class VectorToolsPgVectorTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> FAKE_EMBEDDINGS);
         registry.provide(LlmConfigRepository.class, () -> FAKE_CONFIGS);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
-        registry.install(new PgVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
+        registry.add(new PgVectorStorePlugin());
         VectorStoreService stores = registry.get(VectorStoreService.class);
         env = new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) stores);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return Optional.empty();
             }
         };
@@ -142,7 +144,7 @@ class VectorToolsPgVectorTest {
     private Tool tool(VectorTools.BaseFactory factory) {
         factory.bind(env);
         assertThat(factory.isAvailable()).as("the vector stores are bound").isTrue();
-        return factory.create(null, Optional.empty());
+        return factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.empty())).orElseThrow();
     }
 
     private static boolean reachable() {

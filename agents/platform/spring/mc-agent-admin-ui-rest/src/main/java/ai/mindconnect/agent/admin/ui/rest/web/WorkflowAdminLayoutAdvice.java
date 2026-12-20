@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.ControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.ui.model.UiPage;
 
 /**
@@ -20,8 +21,8 @@ public class WorkflowAdminLayoutAdvice implements ResponseBodyAdvice<Object> {
 
     private final AdminLayoutFactory layoutFactory;
 
-    public WorkflowAdminLayoutAdvice(AdminLayoutFactory layoutFactory) {
-        this.layoutFactory = layoutFactory;
+    public WorkflowAdminLayoutAdvice(AdminUi adminUi) {
+        this.layoutFactory = adminUi.shellAdminUi().adminLayoutFactory();
     }
 
     @Override

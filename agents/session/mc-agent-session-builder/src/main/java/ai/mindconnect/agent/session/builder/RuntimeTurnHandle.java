@@ -15,6 +15,7 @@ import ai.mindconnect.agent.session.port.in.Subscription;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.session.port.in.TurnService;
+import ai.mindconnect.common.NotFoundException;
 
 /**
  * The {@link TurnHandle} a {@link RuntimeSessionHandle} hands out: every method passes on to the
@@ -46,7 +47,7 @@ final class RuntimeTurnHandle implements TurnHandle {
     public Turn getTurn() {
         session.requireOpen();
         return turnService.findTurn(turnId).orElseThrow(() ->
-                new IllegalStateException("The turn " + turnId.value() + " is no longer known"));
+                NotFoundException.of("Turn", turnId.value()));
     }
 
     @Override
@@ -98,29 +99,29 @@ final class RuntimeTurnHandle implements TurnHandle {
             implements TurnListener {
 
         @Override
-        public void listening(TurnId turnId, Subscription ignored) {
-            listener.listening(turnId, place);
+        public void onListening(TurnId turnId, Subscription ignored) {
+            listener.onListening(turnId, place);
         }
 
         @Override
-        public void event(TurnEvent event) {
-            listener.event(event);
+        public void onEvent(TurnEvent event) {
+            listener.onEvent(event);
         }
 
         @Override
-        public void delta(TurnDelta delta) {
-            listener.delta(delta);
+        public void onDelta(TurnDelta delta) {
+            listener.onDelta(delta);
         }
 
         @Override
-        public void waiting(Turn turn) {
-            listener.waiting(turn);
+        public void onWaiting(Turn turn) {
+            listener.onWaiting(turn);
         }
 
         @Override
-        public void ended(Turn turn) {
+        public void onEnded(Turn turn) {
             try {
-                listener.ended(turn);
+                listener.onEnded(turn);
             } finally {
                 if (turn.id().equals(turnId)) {
                     place.release();

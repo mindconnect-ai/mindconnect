@@ -1,5 +1,6 @@
 package ai.mindconnect.llm.model.standard.openai;
 
+import ai.mindconnect.llm.model.domain.LlmEmbeddingModelRequest;
 import ai.mindconnect.llm.model.standard.LlmHttpError;
 import ai.mindconnect.llm.model.domain.LlmModelEndpoint;
 import ai.mindconnect.llm.model.port.out.LlmEmbeddingModel;
@@ -37,7 +38,9 @@ public final class OpenAiEmbeddingModel implements LlmEmbeddingModel {
     }
 
     @Override
-    public List<float[]> embed(LlmModelEndpoint endpoint, String model, List<String> texts) {
+    public List<float[]> embed(LlmModelEndpoint endpoint, LlmEmbeddingModelRequest embedding) {
+        String model = embedding.model();
+        List<String> texts = embedding.texts();
         if (texts.isEmpty()) {
             return List.of();
         }

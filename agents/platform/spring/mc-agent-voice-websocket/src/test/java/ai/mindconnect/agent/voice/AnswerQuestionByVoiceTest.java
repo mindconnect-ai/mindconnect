@@ -19,6 +19,7 @@ class AnswerQuestionByVoiceTest {
     @CsvSource(delimiter = '|', value = {
             "Ja                                   | YES",
             "Ja, mach das.                        | YES",
+            "Ja, ok.                              | YES",
             "OK!                                  | YES",
             "okay, gerne                          | YES",
             "Mach das bitte                       | YES",

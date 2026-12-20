@@ -98,6 +98,42 @@
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
     },
     {
+      "name": "mindconnect.persistence.users.kind",
+      "type": "ai.mindconnect.plugin.setting.Persistence",
+      "description": "Where the users, their API tokens, tools, notices and preferences are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.users.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the users, their API tokens, tools, notices and preferences work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.namespaces.kind",
+      "type": "ai.mindconnect.plugin.setting.Persistence",
+      "description": "Where the namespaces are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.namespaces.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the namespaces work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.credentials.kind",
+      "type": "ai.mindconnect.plugin.setting.Persistence",
+      "description": "Where the users' connections and the OAuth apps they connect through are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
+      "name": "mindconnect.persistence.credentials.datasource",
+      "type": "java.lang.String",
+      "description": "The data source the users' connections and the OAuth apps they connect through work on in Postgres, by name; unset, as mindconnect.persistence.datasource says.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration"
+    },
+    {
       "name": "mindconnect.persistence.migrations.kind",
       "type": "ai.mindconnect.plugin.setting.Persistence",
       "description": "Where the migrations are kept: file, postgres or memory; unset, as mindconnect.persistence.kind says.",
@@ -158,6 +194,27 @@
       "description": "The installation's own namespace, which start-up works in and nobody deletes.",
       "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
       "defaultValue": "local"
+    },
+    {
+      "name": "mindconnect.email-domain",
+      "type": "java.lang.String",
+      "description": "What a bare name becomes an address with.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.namespace-admins",
+      "type": "java.lang.String",
+      "description": "Who shapes the default namespace, comma-separated; blank leaves it open to everybody signed in.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
+    },
+    {
+      "name": "mindconnect.time-zone",
+      "type": "java.lang.String",
+      "description": "The zone of a user without one of their own, such as Europe/Zurich; blank for the JVM's.",
+      "sourceType": "ai.mindconnect.agent.starter.session.SessionAutoConfiguration",
+      "defaultValue": ""
     },
     {
       "name": "mindconnect.agent.tools.permission-mode",

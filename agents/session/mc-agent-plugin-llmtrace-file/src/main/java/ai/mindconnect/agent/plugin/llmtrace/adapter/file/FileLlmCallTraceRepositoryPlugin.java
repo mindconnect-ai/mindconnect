@@ -35,7 +35,7 @@ public final class FileLlmCallTraceRepositoryPlugin implements Plugin {
         if (registry.get(SettingService.class).get(PersistenceSetting.class, STORE).kind() != Persistence.FILE) {
             return;
         }
-        registry.provide(LlmCallTraceRepository.class, () -> new FileLlmCallTraceRepository(registry.setting(InstallationSetting.DATA_DIRECTORY),
-                registry.get(ObjectMapper.class), registry.setting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)));
+        registry.provide(LlmCallTraceRepository.class, () -> new FileLlmCallTraceRepository(registry.getSetting(InstallationSetting.DATA_DIRECTORY),
+                registry.get(ObjectMapper.class), registry.getSetting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)));
     }
 }

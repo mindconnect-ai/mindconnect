@@ -1,13 +1,13 @@
 package ai.mindconnect.namespace.access.check;
 
 import java.util.List;
-import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
@@ -48,11 +48,11 @@ public final class ReadCheckedWorkflowRepository implements WorkflowDataReposito
         return reads(id) ? workflowDataRepository.findById(id) : Optional.empty();
     }
 
-    /** @throws NoSuchElementException for a stored workflow one may not read, as there were none */
+    /** @throws NotFoundException for a stored workflow one may not read, as there were none */
     @Override
     public void save(String id, WorkflowData workflow) {
         if (workflowDataRepository.exists(id) && !reads(id)) {
-            throw new NoSuchElementException("There is no workflow " + id);
+            throw NotFoundException.of("Workflow", id);
         }
         workflowDataRepository.save(id, workflow);
     }

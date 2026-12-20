@@ -6,12 +6,13 @@ sidebar_position: 8
 # LLM configuration reference
 
 An **LLM config** tells an agent which model to call and how to authenticate.
-Each agent references one by name (`llmConfigName`). The same configs ship with
+Each agent references one by name (`modelSettings.model` of its definition, formerly `llmConfigName`). The same configs ship with
 both the Admin UI and the CLI, under `initial-data/llm-configs/` of
 `agents/platform/mc-agent-seeds`; the Admin UI adds `embeddings`,
-`openai-embeddings` and `speech-to-text` in its own resources.
+`openai-embeddings`, `speech-to-text`, `text-to-speech` and the three `assemblyai-*` configs in its own
+resources.
 
-You select a model per agent by setting its `llmConfigName` to one of these.
+You select a model per agent by setting its `modelSettings.model` to one of these.
 
 :::tip
 For *managing* configs in the Admin UI (create / edit / test, and how API keys
@@ -46,7 +47,7 @@ so the agents work as soon as `OPENAI_API_KEY` is set. To move all of them to
 another provider at once, repoint the alias — edit `delegatesTo` in
 `agent-default.json` or in the Admin UI (for example to `claude-default`, or
 to `lm-studio-default` for a fully local setup). To move a single agent,
-change its `llmConfigName` instead.
+change its `modelSettings.model` instead.
 :::
 
 ## Anatomy of a config
@@ -138,7 +139,7 @@ endpoint applies.
 ## Adding your own
 
 Drop a new JSON file into `initial-data/llm-configs/`, give it a unique `name`,
-and reference that name from an agent's `llmConfigName`. In the Admin UI you can
+and reference that name from an agent's `modelSettings.model`. In the Admin UI you can
 also create and edit configs from the **LLM Configs** screen.
 
 ## In a Spring Boot application
@@ -159,7 +160,7 @@ mindconnect:
         model: gpt-6-luna               # for Azure OpenAI the deployment name
         api-key: ${OPENAI_API_KEY}      # a reference, resolved at each call
         base-url: https://api.openai.com   # unset: the provider's default (Azure OpenAI has none)
-        type: chat                      # chat (default), embedding or speech-to-text
+        type: chat                      # chat (default), embedding, speech-to-text or text-to-speech
         default-temperature: 0.7
         max-output-tokens: 8192
         context-window-tokens: 400000
@@ -199,9 +200,9 @@ mindconnect:
   REST API shows. The same holds for the name, the model and the base URL; the numbers take plain
   values.
 - **A provider of the application's own.** Besides ours, a config may name a provider the application
-  declares as beans: an `LlmModelProvider` with its id and defaults, and an `LlmModelBundle` that serves
-  its chat model under that id. `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
-  testing a running server without a model.
+  contributes through a `Plugin` bean: an `LlmModelProvider` with its id and defaults, and an
+  `LlmModelBundle` that serves its chat model under that id (and its embedding, transcription or speech model, if it has one). `mc-agent-starter-scripted-model` is one: the provider `scripted`, for
+  testing a running server without a model — only with `mindconnect.llm.scripted.enabled=true`; the log warns when it is on.
 - **The default config.** Every agent names its config. A new agent created in the admin UI, through
   the REST API or by a workflow step without one gets the config `mindconnect.llm.default-config`
   names, stored or stated in the file; without it, the one config of `mindconnect.llm.configs` when

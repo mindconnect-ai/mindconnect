@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.tools.usermemory;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.schema.Schema;
 
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -24,18 +24,13 @@ public enum MemoryReach {
     /** The override key on a memory tool's binding. */
     public static final String OVERRIDE = "scope";
 
-    /** The setting as {@code ToolFactory.overridesSchema()} describes it, shared by the three tools. */
-    public static Map<String, Object> overridesSchema() {
-        return Map.of(
-                "type", "object",
-                "properties", Map.of(OVERRIDE, Map.of(
-                        "type", "string",
-                        "enum", List.of("user", "agent", "both"),
-                        "default", "user",
-                        "description", "Which memory the agent works on: 'user' — the user's own, shared by "
-                                + "every agent with the memory tools; 'agent' — what this agent keeps about "
-                                + "the user, seen by no other agent; 'both'. Give all memory tools of an "
-                                + "agent the same scope.")));
+    /** The setting as {@code ToolProvider.overridesSchema} describes it, shared by the three tools. */
+    public static Schema overridesSchema() {
+        return Schema.object().prop(OVERRIDE, Schema.enumOf("user", "agent", "both").defaultValue("user")
+                .description("Which memory the agent works on: 'user' — the user's own, shared by "
+                        + "every agent with the memory tools; 'agent' — what this agent keeps about "
+                        + "the user, seen by no other agent; 'both'. Give all memory tools of an "
+                        + "agent the same scope."));
     }
 
     /** The binding's setting; absent or unknown reads as {@link #USER}. */

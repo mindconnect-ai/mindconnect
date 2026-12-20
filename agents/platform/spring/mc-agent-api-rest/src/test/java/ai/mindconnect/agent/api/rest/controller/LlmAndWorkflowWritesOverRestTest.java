@@ -35,20 +35,20 @@ import ai.mindconnect.jackson.JsonMapperFactory;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.llm.management.domain.StandardLlmModelProvider;
 import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
-import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.llm.management.port.out.LlmConfigRepository;
 import ai.mindconnect.llm.jackson.LlmJsonModule;
-import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.admin.api.WorkflowApiController;
+import ai.mindconnect.workflow.admin.run.RunCheck;
 import ai.mindconnect.workflow.admin.service.WorkflowAdminService;
 import ai.mindconnect.workflow.domain.WorkflowData;
 import ai.mindconnect.workflow.persistence.WorkflowRepositoryPlugin;
 import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
 import ai.mindconnect.workflow.persistence.port.WorkflowInstanceRepository;
+import ai.mindconnect.workflow.run.WorkflowRunner;
 import jakarta.servlet.Filter;
 
 /**
@@ -87,14 +87,13 @@ class LlmAndWorkflowWritesOverRestTest {
         // The system writes the workflow, as seeding does; the controllers get the registry's services.
         storedWorkflows.save("payroll", new WorkflowData());
 
-        LlmConfigApiController configs = new LlmConfigApiController(new LlmConfigApiService(
-                registry.get(LlmConfigService.class), runtime));
+        LlmConfigApiController configs = new LlmConfigApiController(runtime, json);
         WorkflowApiController workflows = new WorkflowApiController(new WorkflowAdminService(storedWorkflows,
-                registry.get(WorkflowInstanceRepository.class), new JsonMapperFactory(List.of())),
+                registry.get(WorkflowInstanceRepository.class), registry.get(WorkflowRunner.class), RunCheck.NONE),
                 new JsonMapperFactory(List.of()));
         mvc = MockMvcBuilders.standaloneSetup(configs, workflows)
                 .setControllerAdvice(new ApiErrorAdvice(), new AccessDeniedAdvice())
-                .setMessageConverters(new MappingJackson2HttpMessageConverter(json))
+                .setMessageConverters(new MappingJackson2HttpMessageConverter(WireJson.of(json)))
                 .addFilters(scopeOfTheCaller()).build();
     }
 
@@ -151,7 +150,7 @@ class LlmAndWorkflowWritesOverRestTest {
     }
 
     private String config(String name) throws Exception {
-        return json.writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
+        return WireJson.of(json).writeValueAsString(LlmConfig.of(name, StandardLlmModelProvider.ANTHROPIC, "claude-" + name)
                 .withApiKey("key"));
     }
 

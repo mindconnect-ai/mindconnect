@@ -51,6 +51,13 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
   `mc-agent-starter-bundle`.
 - **Only listed people create namespaces.** Set `MC_NAMESPACE_CREATORS=*` to
   keep self-service.
+- **REST and SSE clients need an update.** Shapes, paths and frames changed;
+  the new `GET /api/version` answers `{"version": "…", "api": 2}` without
+  sign-in, and a server of 0.8.4 or earlier, which has no such endpoint, counts
+  as `1`.
+- **The runnable jars moved.** The Admin UI's and the CLI's `-exec.jar` are
+  assets of the GitHub release; Maven Central has the libraries and the Admin UI's plain jar
+  (`mc-agent-admin-ui-app`, to build on), not the runnable ones.
 
 ## Security
 
@@ -64,5 +71,4 @@ to upgrade, see [Migrating from 0.8.4](./agents/migration-from-0.8.4.md).
 
 All changes are in the
 [changelog on GitHub](https://github.com/mindconnect-ai/mindconnect/blob/main/CHANGELOG.md).
-Entries not yet released sit as fragments in
-[`changelog.d/`](https://github.com/mindconnect-ai/mindconnect/tree/next/changelog.d).
+Each release adds its entries there.

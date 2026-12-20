@@ -1,8 +1,7 @@
 package ai.mindconnect.extension.adapter.classpath;
 
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.agent.tool.port.out.MultiToolProvider;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.extension.domain.ExtensionManifest;
 import ai.mindconnect.extension.domain.NamePattern;
 
@@ -62,8 +61,8 @@ public final class ContributionChecker {
         this.classLoader = Objects.requireNonNull(classLoader, "classLoader");
         this.toolNames = Objects.requireNonNull(toolNames, "toolNames");
         Set<String> providers = new HashSet<>();
-        providers.addAll(serviceTypes(ToolFactory.class));
-        providers.addAll(serviceTypes(MultiToolProvider.class));
+        providers.addAll(serviceTypes(ToolProvider.class));
+        providers.addAll(serviceTypes(ToolProvider.class));
         this.providerTypes = Set.copyOf(providers);
         this.featureTypes = Set.copyOf(serviceTypes(Plugin.class));
     }

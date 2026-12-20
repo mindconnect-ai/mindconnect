@@ -43,6 +43,6 @@ public final class PgLlmCallTraceRepositoryPlugin implements Plugin {
         Supplier<Sql> sql = () -> registry.get(DataSourceService.class).sql(persistence.datasource(),
                 registry.get(ObjectMapper.class));
         registry.provide(LlmCallTraceRepository.class, () -> new PgLlmCallTraceRepository(sql.get(),
-                registry.setting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)).initSchema());
+                registry.getSetting(LlmCallTracePlugin.MAX_PER_SESSION), registry.get(ScopeSupplier.class)).initSchema());
     }
 }

@@ -108,14 +108,14 @@ their dependencies.
       attach to / the session service, the store over a session and a message repository, and the
       core plugins: skills, tool search, sub-agents, guards, permissions. `mc-agent-session-taskqueue`
       runs the turns on the task queue (`TaskQueuePlugin`), `mc-agent-session-taskqueue-file` keeps that
-      queue on files (`FileTaskQueuePlugin`, so turns survive a restart); `mc-agent-plugins-standard` holds the
+      queue on files (`FileTaskQueuePlugin`, used where `task-queue.persistence=file`, so turns survive a restart); `mc-agent-plugins-standard` holds the
       plugins a runtime can leave out — memory, prompt, trace, review, title, attachments, tool results
     - `mc-llm-model-api` / `mc-llm-model-standard` / `mc-llm-gateway` (in `llm/`): what a model implements, called with an endpoint and a resolved request, never a config / our chat, embedding and transcription models per provider / the gateways (one per kind), which route by config name and merge the config's defaults with the request's overrides once
     - `mc-llm-model-catalog` (in `llm/`): which models a provider serves, for the config form
     - `mc-file-store-api` / `mc-file-store` / `mc-file-store-file` (in `filestore/`): the runtime's
       uploads, id-addressed — the ports the runtime core depends on / the backend picked by type /
       the filesystem backend (Postgres: `filestore/mc-file-store-pg`)
-    - `mc-agent-tool-api`: how a tool is bound — `ToolFactory`, `MultiToolProvider`, `ToolRegistry`; a tool is
+    - `mc-agent-tool-api`: how a tool is bound — `ToolProvider`, `ToolRegistry`; a tool is
       the loop's `Tool` (`mc-agent-loop-api`);
       `WorkspaceFiles` / `WorkspaceProvider`: where file tools read and write and where `bash` runs
     - `mc-agent-tool`: the implementation of those ports — `SpiToolRegistry` (ServiceLoader), the
@@ -141,11 +141,12 @@ their dependencies.
       saved with it, `MailListViewFactory` as the seam for a new kind, a file
       `ViewStore`, and `CurrentView` for "what is on the screen"
     - `mc-mail-index`: the window index — the newest heads of every
-      folder somebody looks at (`FolderWindow`, a thousand by default, in a
-      file per user, account and folder), read through by the views and
-      `mail_list`, written through by the actions, compared with the
-      provider's top page when older than two minutes. A search runs over
-      the window and says how far it reached (`MailIndex.Coverage`);
+      folder somebody looks at (`FolderWindow`: the pages looked at, nothing
+      read ahead, in a file per user, account and folder), read through by
+      the views and `mail_list`, written through by the actions, compared
+      with the provider's top when older than two minutes. A search grows
+      the window to 200 heads, runs over it and says how far it reached
+      (`MailIndex.Coverage`);
       `everything=true` on `mail_list` asks the provider instead. No
       background sync yet — that is Concept 42, step 3
     - `mc-calendar-api`, `mc-calendar-caldav`,
@@ -160,7 +161,7 @@ their dependencies.
       without Spring (registrations on disk, discovery cache, Docker catalog, its plugins; Postgres:
       `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
-    - `mc-agent-tools-mcp`: the `MultiToolProvider` exposing registered servers' tools
+    - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).
     `mc-vector-store-api` (domain and ports: `VectorStoreService`, the `VectorStore` handle,
@@ -173,8 +174,8 @@ their dependencies.
     modules store domain objects as JSONB documents via `common/mc-jdbc`
   - `platform/spring/mc-agent-starter-*` — Spring Boot starters: `mc-agent-starter-session` builds the runtime
     with `ManagementRuntimeBuilder` and exports its beans; `mc-agent-starter-file` (default) and
-    `mc-agent-starter-postgres` supply the `Persistence` (`mindconnect.persistence` picks)
-    plus users and tokens; `mc-agent-starter-namespace` the per-request scope;
+    `mc-agent-starter-postgres` bring the stores on files or in Postgres onto the class path, with
+    users and tokens (`mindconnect.persistence.kind` picks; the stores choose themselves in the runtime); `mc-agent-starter-namespace` the per-request scope;
     `mc-agent-starter-registry` and `mc-agent-starter-extension` wire the registry and the
     extensions (the libraries under `management/` carry no Spring), and the namespace starter
     the gateway's purge of a deleted namespace, since it knows both; `mc-agent-starter-workflow`
@@ -210,9 +211,8 @@ their dependencies.
   - `platform/` — delivery only: the protocol, REST, the screens, security, the CLI, the starters
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
     `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
-    POMs and `AgentsArchitectureTest` on the bytecode; the known exceptions,
-    `mc-agent-tools-virtual-env` and the Spring extension
-    `mc-extension-demo`, are listed there). Directly under `platform/` lie the
+    POMs and `AgentsArchitectureTest` on the bytecode; the list of exceptions there is empty,
+    the demos are left out). Directly under `platform/` lie the
     Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
     `mc-agent-protocol-runtime`, `mc-agent-seeds` (the bundled initial data)
     and `mc-agent-command-app` (`mc`, the runtime
@@ -307,6 +307,15 @@ the thing to grep for.
   its own. Whoever holds a
   session is given its handle, whoever works with sessions or turns by id the service, not the
   runtime. The rule for users: `website/docs/agents/architecture.md`.
+- **`*Service` and `*Management`.** A `*Service` is the in-port of one area at its own level, over that
+  area's own records, stateless, every call naming its id: `SessionService` and `TurnService` over `Session`
+  and `TurnMessage`, `UserService`, `LlmConfigService`, `NamespaceService`. A `*Management`
+  (`mc-agent-management-api`: `SessionManagement`, `SessionWorkspaceManagement`, `AgentManagement`,
+  `AccessManagement`) is a port of the management level, which a `ManagementRuntime` hands out: it works on
+  the `Managed*` records — `ManagedSession`, `ManagedAgent`, `ManagedMessage`, which carry what the management
+  keeps beside the area's own record (title, owner, stored agent, status, version) — and does what only the
+  management does (rename, delete, fork, switch to a stored agent, grant). A new port is a `*Service` unless it
+  answers `Managed*` records or acts for the management level; then it is a `*Management`.
 - **Plugins.** A session runtime is plugins in one `PluginRegistry`: the ports and hook points
   in `mc-agent-session-api`, the core plugins in `mc-agent-session`, the ones a runtime can leave
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings
@@ -321,8 +330,9 @@ the thing to grep for.
   (CalDAV is one), `MailListViewFactory` for a new kind of mail list. Tools name an account
   `provider.key` or `all`; every state-changing action is a tool of its own so a binding
   can require approval.
-- **Persistence picks.** `mindconnect.persistence` selects `mc-agent-starter-file` (default)
-  or `mc-agent-starter-postgres`; both supply the `Persistence` plus users and tokens.
+- **Persistence picks.** `mindconnect.persistence.kind` (`file`, the default, `postgres` or `memory`) says
+  where the stores keep their data; `mc-agent-starter-file` and `mc-agent-starter-postgres` only bring
+  the stores, with users and tokens, onto the class path, where each chooses itself.
 - **One `ObjectMapper` per runtime**, injected; a class does not build its own.
 - **Definition : Instance** names the configured thing and the running thing
   (`AgentDefinition`, `SkillDefinition` for what is configured; `WorkflowInstance`, `StepInstance` for what runs).

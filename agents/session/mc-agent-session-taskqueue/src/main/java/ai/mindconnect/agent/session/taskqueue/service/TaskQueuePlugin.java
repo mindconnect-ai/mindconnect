@@ -41,8 +41,10 @@ import ai.mindconnect.agent.session.service.SessionUsageReader;
 import ai.mindconnect.agent.session.service.SystemSessionRepository;
 import ai.mindconnect.agent.session.service.TurnAcceptor;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 import ai.mindconnect.taskqueue.LoggingTaskListener;
 import ai.mindconnect.taskqueue.SharedStateStore;
@@ -85,9 +87,9 @@ public final class TaskQueuePlugin implements Plugin {
     public static LocalTaskQueue localQueue(TaskStore store, PluginRegistry registry) {
         LocalTaskQueue queue = new LocalTaskQueue(store);
         queue.addListener(LoggingTaskListener.failuresOnly());
-        return queue.withRetention(registry.setting(InstallationSetting.TASK_QUEUE_RETENTION))
-                .withMaintenanceInterval(registry.setting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
-                .withCancelGrace(registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
+        return queue.withRetention(registry.getSetting(InstallationSetting.TASK_QUEUE_RETENTION))
+                .withMaintenanceInterval(registry.getSetting(InstallationSetting.TASK_QUEUE_MAINTENANCE_INTERVAL))
+                .withCancelGrace(registry.getSetting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE));
     }
 
     @Override
@@ -110,6 +112,9 @@ public final class TaskQueuePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        // Outermost, so the last work taken up: the turns begin once every other worker is on the queue.
+        registry.after(RegistryHook.START, RegistryHook.working(this::takeUpWork), Ordered.FIRST);
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         // The order of a session's turns has to hold for every process on the queue: in memory for one process.
         registry.provideDefault(SharedStateStore.class, InMemorySharedStateStore::new);
         // Hears every turn before the listeners plugins contributed, and the queue once its work begins; reads
@@ -130,13 +135,13 @@ public final class TaskQueuePlugin implements Plugin {
         registry.provide(SessionEventPublisher.class, () -> registry.get(SessionEventHub.class));
         registry.contribute(SessionCleanup.class, new SessionCleanup() {
             @Override
-            public void deleting(Session session) {
-                registry.get(TurnWork.class).cleanup().deleting(session);
+            public void onDeleting(Session session) {
+                registry.get(TurnWork.class).cleanup().onDeleting(session);
             }
 
             @Override
-            public void deleted(Session session) {
-                registry.get(TurnWork.class).cleanup().deleted(session);
+            public void onDeleted(Session session) {
+                registry.get(TurnWork.class).cleanup().onDeleted(session);
                 registry.get(SessionEventHub.class).forget(session);
             }
         });
@@ -175,7 +180,7 @@ public final class TaskQueuePlugin implements Plugin {
                 new InterruptionAnswerDispatcher(sessionStore, queue, turnTaskMapper, turnStream,
                         new InterruptionAnswerHook(hookRunner, scope), scope);
         ApprovalTimeLimit approvalTimeLimit = new ApprovalTimeLimit(queue,
-                registry.setting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
+                registry.getSetting(PermissionPlugin.APPROVAL_TIME_LIMIT), turnTaskMapper, answerDispatcher);
         TurnQueueing queueing = new TurnQueueing(turnTaskMapper, order, answerDispatcher, scope);
         // The turns under a session are stopped and cleaned up whoever the call runs for.
         Function<SessionId, List<SessionId>> childSessions = sessionId -> SystemSessionRepository.of(
@@ -183,7 +188,7 @@ public final class TaskQueuePlugin implements Plugin {
         DefaultTurnService turnService = new DefaultTurnService(acceptor, sessionStore, queue, queueing, hub, childSessions);
         stopWaiters = turnService.stopWaiters();
         SessionTurnCleanup cleanup = new SessionTurnCleanup(queue, queueing, sessionStore, childSessions,
-                registry.setting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE).plus(STOP_MARGIN));
+                registry.getSetting(InstallationSetting.TASK_QUEUE_CANCEL_GRACE).plus(STOP_MARGIN));
         BackgroundTurnReporter backgroundTurnReporter = new BackgroundTurnReporter(queue, turnService);
         Map<String, TaskWorker> workers = Map.of(
                 ApprovalTimeLimit.TYPE, approvalTimeLimit,
@@ -210,13 +215,11 @@ public final class TaskQueuePlugin implements Plugin {
     }
 
     /** Lets the turns run: those an earlier process left go on, and submitted ones begin. */
-    @Override
-    public void startWork() {
-        installedIn.get(TurnWork.class).begin(installedIn.setting(RUN_WORKERS));
+    private void takeUpWork() {
+        installedIn.get(TurnWork.class).begin(installedIn.getSetting(RUN_WORKERS));
     }
 
-    @Override
-    public void close() {
+    private void close() {
         SessionEventHub hub = sessionEventHub;
         if (hub != null) {
             hub.close();

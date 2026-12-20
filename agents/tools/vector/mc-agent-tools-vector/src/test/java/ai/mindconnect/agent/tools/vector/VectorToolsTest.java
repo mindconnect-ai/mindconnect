@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.vector;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -126,17 +128,17 @@ class VectorToolsTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         stores = registry.get(VectorStoreService.class);
         VectorStoreService service = stores;
         return new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) service);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) embeddings) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return ToolEnvironment.DEFAULT_BASE_DIR.equals(key) ? Optional.of(dir.toString()) : Optional.empty();
             }
         };
@@ -150,7 +152,7 @@ class VectorToolsTest {
     private Tool tool(VectorTools.BaseFactory factory, ToolCallScope callScope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
-        Tool tool = factory.create(null, Optional.ofNullable(callScope));
+        Tool tool = factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.ofNullable(callScope))).orElseThrow();
         Scope turn = Scope.of(NS, callScope == null ? null : callScope.userId().orElse(null));
         return new Tool() {
             @Override public ai.mindconnect.agent.loop.domain.ToolDefinition definition() { return tool.definition(); }
@@ -228,10 +230,10 @@ class VectorToolsTest {
         var factory = new VectorTools.SearchFactory();
         factory.bind(new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) FAKE_EMBEDDINGS) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
         assertThat(factory.unavailableBecause()).as("said by the registry to whoever names the tool")
@@ -242,8 +244,8 @@ class VectorToolsTest {
     void factoriesAreUnavailableWithoutAnEmbeddingModel() {
         var factory = new VectorTools.SearchFactory();
         factory.bind(new ToolEnvironment() {
-            @Override public <T> Optional<T> get(Class<T> type) { return Optional.empty(); }
-            @Override public Optional<String> getString(String key) { return Optional.empty(); }
+            @Override public <T> Optional<T> find(Class<T> type) { return Optional.empty(); }
+            @Override public Optional<String> findString(String key) { return Optional.empty(); }
         });
         assertThat(factory.isAvailable()).isFalse();
         assertThat(factory.unavailableBecause()).contains("LlmEmbeddingGateway");

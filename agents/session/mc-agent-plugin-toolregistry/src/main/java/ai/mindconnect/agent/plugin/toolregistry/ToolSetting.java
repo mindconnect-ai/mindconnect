@@ -68,9 +68,9 @@ final class ToolSetting {
     /** The text set for a tool's key, the setting's default where nothing is; empty for a key no tool reads. */
     static Optional<String> of(PluginRegistry registry, String toolKey) {
         return switch (toolKey) {
-            case "dataBaseDir" -> Optional.of(registry.setting(InstallationSetting.DATA_DIRECTORY).toString());
+            case "dataBaseDir" -> Optional.of(registry.getSetting(InstallationSetting.DATA_DIRECTORY).toString());
             case "fileStoreBackend" -> Optional.of(InstallationSetting.fileStorePersistence(registry));
-            default -> Optional.ofNullable(BY_TOOL_KEY.get(toolKey)).map(registry::setting);
+            default -> Optional.ofNullable(BY_TOOL_KEY.get(toolKey)).map(registry::getSetting);
         };
     }
 }

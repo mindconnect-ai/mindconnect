@@ -12,8 +12,8 @@ import java.util.stream.Stream;
 
 /**
  * One bundled entry an application seeds itself with: its file name and a way
- * to read its content. Where it comes from — a directory, the class path, a
- * Spring resource pattern resolved by the host — is the factory's business; an
+ * to read its content. Where it comes from — a directory, named resources or a
+ * location pattern on the class path — is the factory's business; an
  * {@link InitialDataInstaller} only reads it.
  *
  * @param name    the file name, e.g. {@code hello.json}; its {@link #id() id} is
@@ -55,6 +55,28 @@ public record InitialData(String name, Content content) {
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot list " + directory, e);
         }
+    }
+
+    /**
+     * The entries of a location pattern on the class path of the current thread's class loader, as Spring's
+     * pattern resolver finds them: {@code classpath*:initial-data/agent-definitions/*.json} every root's,
+     * {@code classpath:...} the first root's that has the folder; see {@link #onClasspath(ClassLoader, String)}.
+     */
+    public static List<InitialData> onClasspath(String locationPattern) {
+        ClassLoader contextClassLoader = Thread.currentThread().getContextClassLoader();
+        return onClasspath(contextClassLoader != null ? contextClassLoader : InitialData.class.getClassLoader(),
+                locationPattern);
+    }
+
+    /**
+     * The entries of {@code locationPattern} — {@code classpath*:} or {@code classpath:}, a folder, and a last
+     * segment with one {@code *} — on the class path of {@code classLoader}: in each root (directory, jar or a
+     * nested jar of an executable jar) the entries directly in the folder that match, sorted by name, the roots in
+     * the class loader's order. A folder no root has is no entry; a root that cannot be read is logged and the
+     * pattern finds nothing, as seeding is not worth failing a start for.
+     */
+    public static List<InitialData> onClasspath(ClassLoader classLoader, String locationPattern) {
+        return new ClasspathLocationPattern(locationPattern).resolve(classLoader);
     }
 
     /**

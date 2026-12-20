@@ -8,6 +8,7 @@ import java.util.Optional;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.loop.domain.PermissionRule;
+import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.port.out.ModelSettingsResolver;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.session.port.out.SessionStore;
@@ -18,8 +19,9 @@ import ai.mindconnect.plugin.setting.Setting;
 
 /**
  * Permission rules and model settings from {@code settings.json} files — the user's, and the
- * project's a session works in, which may only narrow — and "allow always" written back to the
- * user's file, so it outlasts the process. A harness on one machine wants that; a server keeps its
+ * project's a session works in, which may only narrow — "allow always" written back to the
+ * user's file, so it outlasts the process, and the commands the user's file wants run around tool
+ * calls. A harness on one machine wants that; a server keeps its
  * rules in its configuration and leaves this out.
  */
 public final class SettingsFilePlugin implements Plugin {
@@ -56,10 +58,14 @@ public final class SettingsFilePlugin implements Plugin {
 
     @Override
     public void install(PluginRegistry registry) {
-        SettingsFiles files = new SettingsFiles(Path.of(registry.setting(USER_SETTINGS)),
+        SettingsFiles files = new SettingsFiles(Path.of(registry.getSetting(USER_SETTINGS)),
                 registry.supplier(SessionStore.class), registry.supplier(ObjectMapper.class));
         registry.contribute(PermissionRuleSource.class, files);
         registry.contribute(ModelSettingsResolver.class, files);
+        ToolCommandHook commandHook = new ToolCommandHook(
+                Path.of(registry.getSetting(USER_SETTINGS)).resolve(FILE_NAME), registry.supplier(ObjectMapper.class));
+        registry.before(SessionHook.TOOL_CALL, commandHook);
+        registry.after(SessionHook.TOOL_CALL, commandHook);
     }
 
     /**

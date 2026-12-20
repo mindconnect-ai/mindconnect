@@ -11,7 +11,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 import org.junit.jupiter.api.AfterEach;
@@ -22,6 +21,7 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -33,14 +33,12 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.management.plugin.ManagementPlugin;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
-import ai.mindconnect.agent.loop.domain.LlmPrompt;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
 import ai.mindconnect.agent.scope.Namespace;
@@ -65,19 +63,18 @@ class RuntimeAgentInvokerTest {
     private final Map<String, Deque<Function<SessionId, TurnMessage>>> scripts = new ConcurrentHashMap<>();
     private final ModelGateway model = new ModelGateway() {
         @Override
-        public LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                             BooleanSupplier cancelRequested) {
+        public LlmAnswer ask(ModelRequest request) {
             Function<SessionId, TurnMessage> next;
             synchronized (script) {
                 Optional<Deque<Function<SessionId, TurnMessage>>> own = scripts.entrySet().stream()
-                        .filter(entry -> request.instructions().contains(entry.getKey()))
+                        .filter(entry -> request.prompt().instructions().contains(entry.getKey()))
                         .map(Map.Entry::getValue).findFirst();
                 if (own.isEmpty()) {
                     return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
                 }
                 next = own.get().pop();
             }
-            return LlmAnswer.of(List.of(next.apply(sessionId)), Usage.of(10, 1));
+            return LlmAnswer.of(List.of(next.apply(request.sessionId())), Usage.of(10, 1));
         }
 
         @Override

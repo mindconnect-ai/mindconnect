@@ -4,6 +4,7 @@ import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.responses.ModelResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -64,7 +65,18 @@ class ModelRuleTest {
             registry.provide(ScopeSupplier.class, () -> ScopeSupplier.withHome(ACME));
         }
         registry.start();
-        return new ResponsesApiConfiguration().responsesModelResolver(registry);
+        return new ResponsesApiAutoConfiguration().responsesModelResolver(runtimeOver(registry));
+    }
+
+    /** The management runtime as the resolver asks it: each service the registry's. */
+    private static ManagementRuntime runtimeOver(PluginRegistry registry) {
+        return (ManagementRuntime) Proxy.newProxyInstance(ModelRuleTest.class.getClassLoader(),
+                new Class<?>[]{ManagementRuntime.class}, (self, called, args) -> switch (called.getName()) {
+                    case "get" -> registry.get((Class<?>) args[0]);
+                    case "find" -> registry.find((Class<?>) args[0]);
+                    case "agentManagement" -> registry.get(AgentManagement.class);
+                    default -> throw new UnsupportedOperationException(called.getName());
+                });
     }
 
     /** An implementation that answers {@code method} from its first argument and fails on everything else. */

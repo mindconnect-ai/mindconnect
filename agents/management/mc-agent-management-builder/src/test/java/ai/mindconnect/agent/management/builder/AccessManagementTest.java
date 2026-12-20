@@ -31,6 +31,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.namespace.domain.AccessGrant;
 import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.namespace.domain.NamespaceRole;
@@ -66,11 +67,11 @@ class AccessManagementTest {
                 .plugin(Plugin.of("audit", registry -> registry.contribute(AccessAuditListener.class,
                         new AccessAuditListener() {
                             @Override
-                            public void decided(AccessDecision decision) {
+                            public void onDecided(AccessDecision decision) {
                             }
 
                             @Override
-                            public void changed(AccessChange change) {
+                            public void onChanged(AccessChange change) {
                                 changes.add(change);
                             }
                         })))
@@ -209,7 +210,7 @@ class AccessManagementTest {
             assertThat(bob.agentManagement().getAgents()).extracting(agent -> agent.definition().name())
                     .containsExactly("writer");
             assertThat(bob.agentManagement().findAgentByName("helpdesk")).isEmpty();
-            assertThatThrownBy(() -> bob.openSession("helpdesk")).isInstanceOf(IllegalArgumentException.class);
+            assertThatThrownBy(() -> bob.openSession(StoredAgents.named(bob, "helpdesk"))).isInstanceOf(NotFoundException.class);
             assertThat(runtime.in(Scope.of(ACME, ANNA)).agentManagement().getAgents())
                     .extracting(agent -> agent.definition().name()).containsExactlyInAnyOrder("helpdesk", "writer");
         }
@@ -248,7 +249,7 @@ class AccessManagementTest {
             var carol = runtime.in(Scope.of(ACME, CAROL));
             ManagedAgent bankX = carol.agentManagement().findAgentByName("bank_x").orElseThrow();
 
-            carol.agentManagement().update(bankX.id(), bankX.version(), 
+            carol.agentManagement().update(bankX.id(), bankX.version(),
                     stored -> stored.withDefinition(stored.definition().withName("vault")));
 
             assertThat(carol.accessManagement().getGrants(AccessResource.Agent.of("vault"))).singleElement()
@@ -276,15 +277,15 @@ class AccessManagementTest {
                     Set.of(AccessGrant.user(runtime.namespaceService().actor(ANNA).email())), AccessAction.USE);
 
             var bob = runtime.in(Scope.of(ACME, BOB));
-            try (ManagedSessionHandle deep = bob.openSession("deep")) {
+            try (ManagedSessionHandle deep = bob.openSession(StoredAgents.named(bob, "deep"))) {
                 assertThat(deep.ask("Hello?")).as("the agent on its own model, a turn and all").isEqualTo("Answered.");
             }
-            try (ManagedSessionHandle writing = bob.openSession("writer")) {
+            try (ManagedSessionHandle writing = bob.openSession(StoredAgents.named(bob, "writer"))) {
                 assertThatThrownBy(() -> bob.sessionManagement().changeAgent(writing.sessionId(),
                         writer.withModel("premium"))).isInstanceOf(AccessDeniedException.class);
             }
             var anna = runtime.in(Scope.of(ACME, ANNA));
-            try (ManagedSessionHandle writing = anna.openSession("writer")) {
+            try (ManagedSessionHandle writing = anna.openSession(StoredAgents.named(anna, "writer"))) {
                 anna.sessionManagement().changeAgent(writing.sessionId(), writer.withModel("premium"));
                 assertThat(writing.ask("Hello?")).isEqualTo("Answered.");
             }
@@ -377,10 +378,10 @@ class AccessManagementTest {
             assertThat(theirs.agentManagement().findAgentByName(name)).as(user.value() + " finds " + name)
                     .isEqualTo(sees ? Optional.of(agent) : Optional.empty());
             if (sees) {
-                theirs.openSession(name).close();
+                theirs.openSession(StoredAgents.named(theirs, name)).close();
             } else {
-                assertThatThrownBy(() -> theirs.openSession(name)).as(user.value() + " opens " + name)
-                        .isInstanceOf(IllegalArgumentException.class);
+                assertThatThrownBy(() -> theirs.openSession(StoredAgents.named(theirs, name))).as(user.value() + " opens " + name)
+                        .isInstanceOf(NotFoundException.class);
             }
         }
     }

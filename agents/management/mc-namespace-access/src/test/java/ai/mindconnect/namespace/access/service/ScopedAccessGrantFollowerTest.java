@@ -36,11 +36,11 @@ class ScopedAccessGrantFollowerTest {
     private final List<AccessChange> changes = new ArrayList<>();
     private final AccessAuditListener audit = new AccessAuditListener() {
         @Override
-        public void decided(ai.mindconnect.agent.access.domain.AccessDecision decision) {
+        public void onDecided(ai.mindconnect.agent.access.domain.AccessDecision decision) {
         }
 
         @Override
-        public void changed(AccessChange change) {
+        public void onChanged(AccessChange change) {
             changes.add(change);
         }
     };
@@ -67,7 +67,7 @@ class ScopedAccessGrantFollowerTest {
 
     @Test
     void a_rename_moves_the_grants_on_the_name_and_leaves_patterns_and_other_kinds() {
-        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
+        follower.onRenamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("support-desk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT support-desk", "AGENT help*", "SKILL helpdesk");
@@ -77,7 +77,7 @@ class ScopedAccessGrantFollowerTest {
 
     @Test
     void a_delete_removes_the_grants_on_the_name_only() {
-        follower.deleted(AccessResource.Skill.of("helpdesk"));
+        follower.onDeleted(AccessResource.Skill.of("helpdesk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name())
                 .containsExactlyInAnyOrder("AGENT helpdesk", "AGENT help*");
@@ -90,8 +90,8 @@ class ScopedAccessGrantFollowerTest {
                 .withGrant(AccessGrant.of(AccessGrant.Kind.LLM_CONFIG, "opus", Set.of("group:support")))
                 .withGrant(AccessGrant.of(AccessGrant.Kind.WORKFLOW, "helpdesk", Set.of("group:support"))));
 
-        follower.renamed(AccessResource.LlmConfig.of("opus"), AccessResource.LlmConfig.of("opus-5"));
-        follower.deleted(AccessResource.Workflow.of("helpdesk"));
+        follower.onRenamed(AccessResource.LlmConfig.of("opus"), AccessResource.LlmConfig.of("opus-5"));
+        follower.onDeleted(AccessResource.Workflow.of("helpdesk"));
 
         assertThat(grants()).extracting(grant -> grant.kind() + " " + grant.name()).containsExactlyInAnyOrder(
                 "AGENT helpdesk", "AGENT help*", "SKILL helpdesk", "LLM_CONFIG opus-5");
@@ -100,9 +100,9 @@ class ScopedAccessGrantFollowerTest {
 
     @Test
     void what_changes_no_grant_is_not_saved_nor_told() {
-        follower.renamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
-        follower.renamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
-        follower.deleted(AccessResource.Tool.of("web_search"));
+        follower.onRenamed(AccessResource.Agent.of("writer"), AccessResource.Agent.of("author"));
+        follower.onRenamed(AccessResource.Agent.of("helpdesk"), AccessResource.Agent.of("helpdesk"));
+        follower.onDeleted(AccessResource.Tool.of("web_search"));
 
         assertThat(grants()).hasSize(3);
         assertThat(changes).isEmpty();
@@ -115,7 +115,7 @@ class ScopedAccessGrantFollowerTest {
         follower = followerFor(DAVE);
 
         // Decides nothing: the caller asked the guard about this store, its owner's, before it deleted it.
-        follower.deleted(new AccessResource.VectorStore("session-daves-chat", AccessResource.VectorStore.Scope.SESSION,
+        follower.onDeleted(new AccessResource.VectorStore("session-daves-chat", AccessResource.VectorStore.Scope.SESSION,
                 DAVE));
 
         assertThat(grants()).hasSize(3);
@@ -124,7 +124,7 @@ class ScopedAccessGrantFollowerTest {
 
     @Test
     void a_definition_written_is_reported_to_the_audit_as_whoever_the_work_runs_for() {
-        follower.changed(AccessResource.Skill.of("release"), "created");
+        follower.onChanged(AccessResource.Skill.of("release"), "created");
 
         assertThat(changes).singleElement().satisfies(change -> {
             assertThat(change.who().user()).isEqualTo(CAROL);

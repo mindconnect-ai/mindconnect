@@ -46,9 +46,9 @@ import ai.mindconnect.agent.loop.domain.TurnStreamEvent;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.loop.port.out.ToolResolver;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -81,6 +81,7 @@ import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import ai.mindconnect.agent.session.port.out.SessionToolResolver;
 import ai.mindconnect.agent.session.taskqueue.service.TaskQueuePlugin;
+import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.jackson.plugin.JacksonPlugin;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.Plugin;
@@ -115,11 +116,10 @@ class InterruptionMessageTest {
         }
 
         @Override
-        public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                          BooleanSupplier cancelRequested) {
-            requests.add(request);
+        public synchronized LlmAnswer ask(ModelRequest request) {
+            requests.add(request.prompt());
             Deque<TurnMessage> script = scripts.entrySet().stream()
-                    .filter(entry -> request.instructions().startsWith(entry.getKey()))
+                    .filter(entry -> request.prompt().instructions().startsWith(entry.getKey()))
                     .map(Map.Entry::getValue).findFirst().orElse(new ArrayDeque<>());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Untitled") : script.pop()),
                     Usage.of(100, 10));
@@ -168,7 +168,7 @@ class InterruptionMessageTest {
 
     /** @param askFirst the tools a call of which asks for approval before it runs */
     private void assemble(Duration approvalTimeLimit, String... askFirst) {
-        registry.install(new Plugin() {
+        registry.add(new Plugin() {
             @Override
             public String name() {
                 return "namespace-fixed";
@@ -180,7 +180,7 @@ class InterruptionMessageTest {
                 into.provide(ModelGateway.class, () -> model);
             }
         });
-        registry.install(new JacksonPlugin());
+        registry.add(new JacksonPlugin());
         registry.provide(SessionRepository.class, () -> sessionRepository);
         registry.provide(SessionMessageRepository.class, () -> messageRepository);
         queue.addAdvisor(new TaskAdvisor() {
@@ -190,15 +190,15 @@ class InterruptionMessageTest {
                         ? submission.withId("lost").after(Duration.ofDays(1)) : submission;
             }
         });
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
+        registry.add(new TaskQueuePlugin());
         registry.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(BOSS, OPERATOR)));
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(
                 tool("bash", () -> "ran bash " + bashRuns.incrementAndGet()), tool("echo", () -> "echoed"), tool("crash", () -> "never"), stubborn(), hold(), twice()))));
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         // A call of "crash" takes its task down with it, as a worker that dies does.
         registry.around(SessionHook.TOOL_CALL, (invocation, next) -> {
             if (invocation.call().toolName().equals("crash")) {
@@ -210,7 +210,6 @@ class InterruptionMessageTest {
                 .map(name -> new PermissionRule(name, PermissionEffect.ASK)).toList());
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();
-        registry.startWork();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);
         if (lead == null) {
@@ -421,7 +420,7 @@ class InterruptionMessageTest {
         assertThat(question.metadata()).containsOnlyKeys("callId", "toolName", "kind", "details", "answer", "answerId", "answeredAt", "timedOut")
                 .containsEntry("callId", "c1").containsEntry("toolName", "bash").containsEntry("kind", "tool_approval")
                 .containsEntry("details", Map.of("tool", "bash", "arguments", Map.of("command", "ls"), "forSession", false))
-                .containsEntry("answer", Map.of("approved", true, "remember", true)).containsEntry("timedOut", false);
+                .containsEntry("answer", Map.of("approved", true, "remember", "session")).containsEntry("timedOut", false);
         assertThat(question.interruptionAnsweredAt().orElseThrow()).isBeforeOrEqualTo(Instant.now());
         assertThat(question.interruptionAnswer()).contains(InterruptionAnswer.approveForSession("c1"));
         assertThat(model.requests).isNotEmpty().allSatisfy(request ->
@@ -852,17 +851,17 @@ class InterruptionMessageTest {
 
         Subscription following = turns.listen(turnId, new TurnListener() {
             @Override
-            public void listening(TurnId listened, Subscription place) {
+            public void onListening(TurnId listened, Subscription place) {
                 told.add("listening " + listened.equals(turnId));
             }
 
             @Override
-            public void event(TurnEvent event) {
+            public void onEvent(TurnEvent event) {
                 told.add(event.kind());
             }
 
             @Override
-            public void ended(Turn turn) {
+            public void onEnded(Turn turn) {
                 ends.add(turn);
             }
         });
@@ -881,7 +880,7 @@ class InterruptionMessageTest {
         assertThat(ends).singleElement().satisfies(ended -> assertThat(ended.text()).isEqualTo("Done."));
         following.close();
         assertThatThrownBy(() -> turns.listen(TurnId.of("no-such-turn"), TurnListener.NOBODY))
-                .isInstanceOf(IllegalArgumentException.class);
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test

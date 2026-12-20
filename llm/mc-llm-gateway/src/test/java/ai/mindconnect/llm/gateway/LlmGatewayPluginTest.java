@@ -32,8 +32,8 @@ class LlmGatewayPluginTest {
     private final AtomicInteger closed = new AtomicInteger();
     private final LlmModelBundle models = new LlmModelBundle() {
         @Override
-        public Map<LlmModelProviderId, LlmChatModel> chatModel() {
-            return Map.of(StandardLlmModelProvider.OPENAI.providerId(), (endpoint, request, handler, cancellation, listener) -> {
+        public Map<LlmModelProviderId, LlmChatModel> chatModels() {
+            return Map.of(new LlmModelProviderId(StandardLlmModelProvider.OPENAI.id()), (endpoint, request, handler, cancellation, listener) -> {
                 handler.accept(new LlmChatStreamChunk.TextDelta("answered by " + request.model()));
                 handler.accept(new LlmChatStreamChunk.Done(FinishReason.STOP, 1, 1, 0, 0));
             });
@@ -49,8 +49,8 @@ class LlmGatewayPluginTest {
     void a_registry_with_the_two_llm_plugins_chats_on_a_stored_configuration() {
         PluginRegistry registry = new DefaultPluginRegistry();
         registry.provide(LlmModelBundle.class, () -> models);
-        registry.install(new LlmConfigPlugin());
-        registry.install(new LlmGatewayPlugin());
+        registry.add(new LlmConfigPlugin());
+        registry.add(new LlmGatewayPlugin());
         registry.start();
         registry.get(LlmConfigRepository.class).save(LlmConfig.of("fast", StandardLlmModelProvider.OPENAI, "gpt-5.4-mini").withApiKey("key"));
 

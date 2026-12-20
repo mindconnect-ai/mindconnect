@@ -15,7 +15,6 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import ai.mindconnect.agent.plugin.toolregistry.ToolSettingSource;
-import ai.mindconnect.agent.starter.postgres.pg.PostgresPersistence;
 import ai.mindconnect.filestore.port.out.FileStore;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.port.out.LlmRepositoryFactory;
@@ -59,17 +58,18 @@ class PostgresEffectiveConfigurationTest {
     private ApplicationContextRunner postgres() {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class))
-                .withBean("postgresDatabase", Plugin.class, PostgresPersistence::database)
-                .withBean("postgresDataSources", Plugin.class, PostgresPersistence::dataSources)
                 .withPropertyValues(
                         "mindconnect.data.base-dir=" + dataDirectory,
                         "mindconnect.namespace=acme",
                         "mindconnect.persistence=postgres",
-                        "mindconnect.migrations.enabled=false")
+                        "mindconnect.migrations.enabled=false",
+                        // The credentials read their store when they start, which would open a connection.
+                        "mindconnect.persistence.credentials.kind=memory")
                 // The exports are made when asked: each store in Postgres opens its table when made.
                 .withBean(LazyInitializationBeanFactoryPostProcessor.class, LazyInitializationBeanFactoryPostProcessor::new)
                 .withInitializer(UnreachableDataSource::withoutRuntimeWork)
-                .withBean(DataSource.class, () -> new UnreachableDataSource())
+                .withBean("testDataSource", Plugin.class, () -> Plugin.of("test-data-source",
+                        registry -> registry.provide(DataSource.class, UnreachableDataSource::new)))
                 .withBean(Plugin.class, () -> new Plugin() {
                     @Override
                     public String name() {

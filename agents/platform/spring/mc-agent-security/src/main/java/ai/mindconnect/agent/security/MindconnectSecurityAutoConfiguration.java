@@ -1,19 +1,10 @@
 package ai.mindconnect.agent.security;
 
-import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
-import ai.mindconnect.agent.starter.session.export.RegistryExport;
-import ai.mindconnect.agent.starter.session.export.RegistryExportRegistrar;
-import ai.mindconnect.agent.tool.port.out.ConnectionResolver;
-import ai.mindconnect.agent.tool.port.out.UserToolSource;
+import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.starter.session.setting.ConditionalOnUserStore;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.user.port.in.UserToolService;
-import ai.mindconnect.credentials.port.in.ConnectionService;
-import ai.mindconnect.user.port.out.ApiTokenRepository;
-import ai.mindconnect.user.port.out.UserRepository;
 import ai.mindconnect.user.port.in.ApiTokenService;
-import ai.mindconnect.user.port.in.NotificationService;
-import ai.mindconnect.user.port.in.UserService;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -25,17 +16,26 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.time.Clock;
 import java.util.List;
 
 /**
- * The parts apps compose their security from: token and notification services,
- * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}. Filter chains are each
- * app's, since which paths take a browser login, a bearer token or nothing is
- * the app's decision.
+ * The parts apps compose their security from: the record of who signed in ({@link UserRecorder}),
+ * the caller's user name ({@link SecurityCurrentUserResolver}) and {@link ApiAuthentication}, on the runtime's
+ * users and API tokens. There where the persistence starter keeps the users ({@link ConditionalOnUserStore}).
+ * Filter chains are each app's, since which paths take a browser login, a bearer token or nothing is
+ * the app's decision — all but the version's, which is open on every host ({@link #apiVersionFilterChain}).
  *
  * <pre>
  * mindconnect:
@@ -45,18 +45,15 @@ import java.util.List;
  *       audiences: mc-api                                          # optional
  * </pre>
  */
-@AutoConfiguration(afterName = {
-        "ai.mindconnect.agent.starter.file.FilePersistenceAutoConfiguration",
-        "ai.mindconnect.agent.starter.postgres.PostgresPersistenceConfig"})
+@AutoConfiguration
 @ConditionalOnClass(HttpSecurity.class)
-@ConditionalOnBean({UserRepository.class, ApiTokenRepository.class})
-@Import(MindconnectSecurityAutoConfiguration.Exports.class)
+@ConditionalOnUserStore
 public class MindconnectSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    UserRecorder userRecorder(UserService userService) {
-        return new UserRecorder(userService, Clock.systemUTC());
+    UserRecorder userRecorder(LocalManagementRuntime runtime) {
+        return new UserRecorder(runtime.userService(), Clock.systemUTC());
     }
 
     @Bean
@@ -68,9 +65,36 @@ public class MindconnectSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    ApiAuthentication apiAuthentication(ApiTokenService tokens, UserRecorder recorder, JwtDecoder jwtDecoder,
+    ApiAuthentication apiAuthentication(LocalManagementRuntime runtime, UserRecorder recorder, JwtDecoder jwtDecoder,
                                         JsonMapperFactory json) {
-        return new ApiAuthentication(tokens, recorder, jwtDecoder, json);
+        return new ApiAuthentication(runtime.get(ApiTokenService.class), recorder, jwtDecoder, json);
+    }
+
+    /** {@code GET /api/version}, the one request {@link #apiVersionFilterChain} takes. */
+    static final RequestMatcher API_VERSION =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, ApiVersionController.PATH);
+
+    /**
+     * {@code GET /api/version} for anybody, on every host: a filter chain of its own for that one request, ahead of
+     * the app's chains, so no app has to list it and none can forget it. No sign-in is asked for and none is read —
+     * a stale token does not turn the answer into a 401 —, no session is made, no cookie set. Every other method and
+     * path, {@code /api/version/…} too, stays with the app's chains; a cross-origin call is answered as the REST
+     * API's own CORS mapping says.
+     *
+     * <p>Only beside a chain that is there already: a chain here alone would take the place of Spring Boot's
+     * default chain, which guards everything of a host that brings none.
+     */
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    @ConditionalOnBean(SecurityFilterChain.class)
+    SecurityFilterChain apiVersionFilterChain(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher(API_VERSION)
+                .authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .build();
     }
 
     /**
@@ -106,24 +130,6 @@ public class MindconnectSecurityAutoConfiguration {
                             .description("A personal API token (mct_…, created on the profile page) "
                                     + "or an access token of the identity provider"))
                     .addSecurityItem(new SecurityRequirement().addList(SCHEME));
-        }
-    }
-
-    /**
-     * The users' and credentials' services as beans for a host that injects them, each the runtime's and checked
-     * where the access plugin is installed; the screens and the API ask the runtime itself.
-     */
-    static final class Exports extends RegistryExportRegistrar {
-
-        @Override
-        protected List<RegistryExport> exports(Environment environment) {
-            return List.of(
-                    RegistryExport.of("apiTokenService", ApiTokenService.class).unlessPresent(),
-                    RegistryExport.of("notificationService", NotificationService.class).unlessPresent(),
-                    RegistryExport.of("userToolService", UserToolService.class).unlessPresent(),
-                    RegistryExport.of("userToolSource", UserToolSource.class).unlessPresent(),
-                    RegistryExport.of("connectionService", ConnectionService.class).unlessPresent(),
-                    RegistryExport.of("connectionLookup", ConnectionResolver.class).unlessPresent());
         }
     }
 }

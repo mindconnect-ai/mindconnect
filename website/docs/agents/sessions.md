@@ -72,7 +72,8 @@ the messages it sums up, and the user told that a session was opened.
 
 A session outlives the process in a durable store: `dataDirectory(path)` keeps sessions and their
 messages on files. A turn that waits for an approval outlives it only on a durable queue as well —
-`FileTaskQueuePlugin`. `RestartDemo` builds its runtime that way:
+`FileTaskQueuePlugin` together with the setting `task-queue.persistence=file`; the plugin alone leaves the
+queue in memory. `RestartDemo` builds its runtime that way:
 
 ```java
 private static SessionRuntime runtimeOver(Path dataDirectory) {
@@ -90,6 +91,7 @@ private static SessionRuntime runtimeOver(Path dataDirectory) {
         .dataDirectory(dataDirectory)
         // The turns' tasks on files too (by default in memory), so a waiting turn survives a restart.
         .plugin(new FileTaskQueuePlugin())
+        .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
         .build();
 }
 ```
@@ -109,7 +111,7 @@ try (SessionRuntime runtime = runtimeOver(dataDirectory);
 
 On its own files the installation goes on in the next runtime over the same data directory — the
 next process of a command-line tool that runs one command per process: the sessions and their
-messages are there, and so is a turn waiting for an approval or an answer, which
+messages are there, and — with `task-queue.persistence=file` — so is a turn waiting for an approval or an answer, which
 `TurnService.getOpenInterruptions(sessionId)` lists and `TurnService.submitResume(sessionId, answers)` answers; the turns of a
 session keep their order. A turn that was running when the process died is not: the next runtime
 fails it when its queue starts, and the session goes on with the next turn. One that was running
@@ -165,7 +167,8 @@ ask(ada, kitchen, SECOND_QUESTION);
 `deleteMessagesInRange(id, from, to)` — refused for what a turn that has not ended wrote — and `delete(id)`,
 which cancels the session's unfinished turns; `changeAgent(id, agent)` changes the session's copy of
 its agent, never the stored agent. A `ManagedSessionHandle` does the same for its session:
-`rename(title)`, `useAgent(agentName)`, `delete()`.
+`rename(title)`, `useAgent(agentId)` (an `AgentId`; find an agent by its name with
+`AgentManagement.findAgentByName`), `delete()`.
 
 ## What each session waits for
 
@@ -200,8 +203,8 @@ asked for (`TurnMessage.usage()`, `llmConfigName()`, `modelName()`). A session's
 usage is counted from them:
 
 ```java
-SessionUsage own = sessionService.getUsage(session.sessionId(), false);  // the model calls of its own turns
-SessionUsage all = sessionService.getUsage(session.sessionId(), true);   // and those of its sub-agents' sessions
+SessionUsage own = sessionService.getUsage(session.sessionId());  // the model calls of its own turns
+SessionUsage all = sessionService.getUsageWithChildSessions(session.sessionId());  // and those of its sub-agents' sessions
 own.total();      // Usage(inputTokens, outputTokens, cachedInputTokens, reasoningTokens)
 own.byModel();    // per config, model and UTC day
 ```
@@ -217,8 +220,8 @@ provider's prompt cache (OpenAI's `cached_tokens`, Anthropic's
 its output without a share of its own). A message stored before the shares were
 kept reads them as zero.
 
-`getUsage(id, false)` counts each round of each turn of the session. A sub-agent runs in a
-session of its own, so its calls are in `getUsage(id, true)`; the
+`getUsage(id)` counts each round of each turn of the session. A sub-agent runs in a
+session of its own, so its calls are in `getUsageWithChildSessions(id)`; the
 history a fork started with is its source's and is not counted again; what the
 runtime asks on its own, such as a session's title, writes no message and is not
 counted. A message stored before messages named their model counts with the

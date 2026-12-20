@@ -75,7 +75,7 @@ class PgMailIndexStoreTest extends MailIndexStoreContract {
         embed("3", "[4,5,6]");
 
         // A new mail on top, head 3 read now, and a new total — every position moves.
-        MailMessage arrived = new MailMessage("4", INBOX, "Mail 4", "Bob <bob@example.com>", List.of(),
+        MailMessage arrived = new MailMessage("4", INBOX, "Mail 4", "Bob <bob@example.com>", List.of(), List.of(),
                 Instant.parse("2026-09-23T12:05:00Z"), false, false, List.of(), "preview 4", true);
         FolderWindow changed = first.with(arrived).replaced(first.head("3").withSeen(true));
         store.save(ME, changed);
@@ -166,7 +166,7 @@ class PgMailIndexStoreTest extends MailIndexStoreContract {
         Clock clock = Clock.fixed(Instant.parse("2026-09-23T12:00:00Z"), ZoneOffset.UTC);
         MailIndex index = new MailIndex(store, clock, 300, MailIndex.TTL);
 
-        index.page(ME, mail, ODD, 0, 10, null);
+        index.window(ME, mail, ODD, false);
         index.removed(ME, ODD, List.of("2500"));
 
         FolderWindow read = store.load(ME, ODD).orElseThrow();

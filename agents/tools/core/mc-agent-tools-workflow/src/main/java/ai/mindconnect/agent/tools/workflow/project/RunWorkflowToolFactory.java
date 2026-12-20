@@ -1,13 +1,13 @@
 package ai.mindconnect.agent.tools.workflow.project;
 
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tools.workflow.ScopeHandOver;
 import ai.mindconnect.workflow.execution.ThreadHandOver;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 import ai.mindconnect.agent.tools.workflow.step.CallerLimits;
 import ai.mindconnect.jackson.JsonMapperFactory;
 
@@ -27,16 +27,14 @@ import java.util.Set;
  * starter's {@code ProjectWorkflowPlugin} fills them in from the agent's
  * bindings and the permission rules.
  */
-public final class RunWorkflowToolFactory implements ToolFactory {
+public final class RunWorkflowToolFactory implements ToolProvider {
 
     private JsonMapperFactory json;
 
     private ThreadHandOver handOver = ThreadHandOver.NONE;
 
     @Override
-    public String name() {
-        return ProjectWorkflowFiles.TOOL;
-    }
+    public Set<String> toolNames() { return Set.of(ProjectWorkflowFiles.TOOL); }
 
     @Override
     public String group() {
@@ -45,26 +43,26 @@ public final class RunWorkflowToolFactory implements ToolFactory {
 
     @Override
     public void bind(ToolEnvironment env) {
-        this.json = env.require(JsonMapperFactory.class);
-        this.handOver = ScopeHandOver.of(env.get(ScopeSupplier.class));
+        this.json = env.get(JsonMapperFactory.class);
+        this.handOver = ScopeHandOver.of(env.find(ScopeSupplier.class));
     }
 
     @Override
-    public Tool create(ToolBinding binding, Optional<ToolCallScope> caller) {
-        if (binding == null) {
-            return new RunWorkflowTool(caller.orElse(null), CallerLimits.none(), handOver, json);
+    public Optional<Tool> create(ToolRequest request) {
+        if (request.binding() == null) {
+            return Optional.of(new RunWorkflowTool(request.caller().orElse(null), CallerLimits.none(), handOver, json));
         }
         List<ToolBinding> tools = new ArrayList<>();
-        if (binding.overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
+        if (request.binding().overrides().get(ProjectWorkflowFiles.CALLER_TOOLS) instanceof Collection<?> raw) {
             for (Object entry : raw) {
                 ToolBinding allowed = ProjectWorkflowFiles.fromCallerTool(entry);
                 if (allowed != null) tools.add(allowed);
             }
         }
         Set<String> agents = new LinkedHashSet<>();
-        if (binding.overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
+        if (request.binding().overrides().get(ProjectWorkflowFiles.CALLER_AGENTS) instanceof Collection<?> raw) {
             raw.forEach(v -> agents.add(String.valueOf(v)));
         }
-        return new RunWorkflowTool(caller.orElse(null), CallerLimits.of(tools, agents), handOver, json);
+        return Optional.of(new RunWorkflowTool(request.caller().orElse(null), CallerLimits.of(tools, agents), handOver, json));
     }
 }

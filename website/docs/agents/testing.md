@@ -37,7 +37,33 @@ script answered — instructions, tools and messages for assertions — and
 under way: a call that finds no step waits up to ten seconds for one. The
 runtime's own calls, such as a session's title after its first turn, take steps
 too: build the runtime without `SessionTitleGeneratorPlugin`, or route them with
-`forRequests(request -> request.turnId().startsWith("session-title"), …)`.
+`forRequests(request -> request.turnId().value().startsWith("session-title"), …)`.
+
+A step can be built by hand, and a request says more than its messages:
+
+```java
+ScriptedModel model = new ScriptedModel()
+        .callTool("ticket-42", "look_up_ticket", Map.of("key", "SUP-42"))   // a call id of the test's own
+        .answer(TurnMessage.toolCalls(List.of(                              // two calls in one step
+                ToolCall.of("a", "look_up_ticket", Map.of("key", "SUP-1")),
+                ToolCall.of("b", "look_up_ticket", Map.of("key", "SUP-2")))))
+        .answer("All three are open.");
+```
+
+- `callTool(callId, name, arguments)` names the call id; without one the script makes it up
+  (`call-1`, `call-2`).
+- `answer(TurnMessage)` answers with any message, such as several tool calls at once.
+- `Request.userTexts()` is what the user said in the conversation, oldest first; `Request.toolChoice()`
+  is which tools the model may call in this request (`ToolChoice.AUTO`, `ANY`, `NONE` or
+  `ToolChoice.tool(name)`); `toolNames()` and `instructions()` are beside them.
+- `isAskedWithin(duration)` says whether the model is asked in that time. A test uses it to check that
+  no further call comes: `assertThat(model.isAskedWithin(Duration.ofMillis(50))).isFalse()`.
+
+`ScriptedModel` is for a test that builds its runtime. For a running Spring Boot server under test
+there is `mc-agent-starter-scripted-model`: with `mindconnect.llm.scripted.enabled=true` it offers the
+LLM provider `scripted`, whose user message is the script (first line `#script`), and no model is
+asked. It is in no distribution; the module's README has the script's lines
+([the starters](./dependencies.md#the-spring-boot-starters)).
 
 ## A demo under test
 
@@ -59,7 +85,7 @@ Plugin embeddings = Plugin.of("embeddings", registry -> {
 
 try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().modelGateway(model).dataDirectory(data)
         .plugin(embeddings).build()) {
-    assertThat(KnowledgeDemo.index(runtime)).isEqualTo(5);
+    assertThat(KnowledgeDemo.index(runtime)).isEqualTo(4);
     assertThat(KnowledgeDemo.run(runtime)).contains("14 days");
 }
 

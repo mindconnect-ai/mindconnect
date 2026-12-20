@@ -21,7 +21,7 @@ mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run
 ```
 
 The key must be **16, 24 or 32 characters** long (it is used directly as an AES
-key) — any other length fails at the first encrypt/decrypt.
+key) — any other length stops the start.
 
 Open **http://localhost:9090** — you're in.
 
@@ -96,6 +96,10 @@ that worked in the background reports back — from its first word through every
 question it waits for to its answer, wherever that question is answered. A tool
 you allowed shows as running until its result is in, and a reload at any point
 shows the chat as it was, then goes on live.
+
+**Files** in a chat's tools lists the session's directories: open, download, edit as text or
+delete a file, or download a folder as a zip. With a virtual environment it shows the chat's
+workspace there instead — see [Virtual environment](../virtual-env.md#the-files-dialog-of-the-admin-ui-chat).
 
 One thing to know about tabs: over HTTP/1.1 a browser keeps at most six
 connections open per site, and every stream the app holds is one of them —
@@ -240,10 +244,10 @@ Two things follow from how they are stored, and both are deliberate:
   the condition come back — a connection removed, a key revoked — you get a
   fresh notice rather than silence.
 
-For hosts: anything can contribute a notice by implementing `SetupCheck` as a
-Spring bean and returning `Notification.Draft`s for whatever is missing right
-now. `NotificationService` handles the collapsing, and `UserSetup` clears what
-a check has stopped reporting. Where no `NotificationRepository` is assembled
+For hosts: anything can contribute a notice by handing `Notification.Draft`s
+for whatever is missing right now to `NotificationService.raiseAll`.
+`NotificationService` handles the collapsing, and its `resolveOthers` clears
+what a check has stopped reporting. Where no `NotificationRepository` is assembled
 there is no bell and nothing is raised.
 
 ## Time zone
@@ -265,7 +269,8 @@ A screen may remember where you left it — the folder that was open, the view
 you chose, the column you sorted by — and open there the next time, on any
 device you sign in from.
 
-For hosts: inject `PreferenceService` and keep what a screen remembers under a
+For hosts: take the `PreferenceService` (`ai.mindconnect.user.port.in`, `mc-user-api`) from the
+runtime, `runtime.get(PreferenceService.class)`, and keep what a screen remembers under a
 *scope* of its own (`office.email`, `admin.agents`), as string values:
 
 ```java

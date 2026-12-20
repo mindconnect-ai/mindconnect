@@ -27,14 +27,14 @@ public final class JournalToolCallListener implements ToolCallListener {
     }
 
     @Override
-    public void asked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
-        journal.append(List.of(TurnMessage.interruption(call.callId(), call.toolName(), question.kind(),
+    public void onAsked(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Interrupted question) {
+        journal.append(List.of(TurnMessage.interruption(call, question.kind(),
                 question.details()).inTurn(turnId)));
     }
 
     @Override
-    public void ended(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
-                      Optional<Duration> ran) {
+    public void onEnded(TurnId turnId, SessionId sessionId, ToolCall call, ToolOutput.Completed output,
+                        Optional<Duration> ran) {
         TurnMessage result = TurnMessage.toolResult(call.callId(), call.toolName(), output.text(), output.failed());
         journal.append(List.of(ran.map(result::withDuration).orElse(result).inTurn(turnId)));
     }

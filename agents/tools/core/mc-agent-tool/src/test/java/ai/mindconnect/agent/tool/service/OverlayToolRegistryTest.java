@@ -8,6 +8,7 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
 import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -31,8 +32,8 @@ class OverlayToolRegistryTest {
     void without_settings_everything_passes_through_untouched() {
         OverlayToolRegistry registry = overlay(new FakeRepository());
 
-        assertThat(registry.knownToolNames()).containsExactly("glob", "web_search");
-        Tool tool = registry.resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
+        assertThat(registry.toolNames()).containsExactly("glob", "web_search");
+        Tool tool = registry.resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE)).orElseThrow();
         assertThat(tool.definition().description()).isEqualTo("description of glob");
     }
 
@@ -42,9 +43,9 @@ class OverlayToolRegistryTest {
                 .set("glob", new ToolSettings(false, null, Map.of(), null));
         OverlayToolRegistry registry = overlay(repository);
 
-        assertThat(registry.knownToolNames()).containsExactly("web_search");
+        assertThat(registry.toolNames()).containsExactly("web_search");
         assertThat(registry.toolNamesByGroup()).doesNotContainKey("files");
-        assertThat(registry.resolve(ToolBinding.of("glob"), Optional.of(SCOPE))).isEmpty();
+        assertThat(registry.resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE))).isEmpty();
     }
 
     @Test
@@ -54,7 +55,7 @@ class OverlayToolRegistryTest {
                 .set("glob", new ToolSettings(false, null, Map.of(), null));
         ToolBinding bound = ToolBinding.of("glob").withDescription("I really want this one");
 
-        assertThat(overlay(repository).resolve(bound, Optional.of(SCOPE))).isEmpty();
+        assertThat(overlay(repository).resolve(ToolRequest.of(bound).withCaller(SCOPE))).isEmpty();
     }
 
     @Test
@@ -62,7 +63,7 @@ class OverlayToolRegistryTest {
         FakeRepository repository = new FakeRepository()
                 .set("glob", new ToolSettings(null, "Finds files. Pass a project directory.", Map.of(), null));
 
-        Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
+        Tool tool = overlay(repository).resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE)).orElseThrow();
 
         assertThat(tool.definition().description()).isEqualTo("Finds files. Pass a project directory.");
         assertThat(tool.definition().name()).isEqualTo("glob");
@@ -74,7 +75,7 @@ class OverlayToolRegistryTest {
         FakeRepository repository = new FakeRepository()
                 .set("glob", new ToolSettings(null, "operator text", Map.of(), null));
 
-        Tool tool = overlay(repository).resolve(ToolBinding.of("glob").withDescription("agent text"), Optional.of(SCOPE)).orElseThrow();
+        Tool tool = overlay(repository).resolve(ToolRequest.of(ToolBinding.of("glob").withDescription("agent text")).withCaller(SCOPE)).orElseThrow();
 
         assertThat(tool.definition().description()).isEqualTo("agent text");
     }
@@ -84,7 +85,7 @@ class OverlayToolRegistryTest {
         FakeRepository repository = new FakeRepository()
                 .set("glob", new ToolSettings(null, "operator text", Map.of(), null));
 
-        Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
+        Tool tool = overlay(repository).resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE)).orElseThrow();
 
         assertThat(tool.definition().description()).isEqualTo("operator text");
     }
@@ -95,7 +96,7 @@ class OverlayToolRegistryTest {
         FakeRepository repository = new FakeRepository().set("glob",
                 new ToolSettings(null, null, Map.of("pattern", "Glob syntax: **/*.java"), null));
 
-        Tool tool = overlay(repository).resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow();
+        Tool tool = overlay(repository).resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE)).orElseThrow();
 
         Map<String, Object> properties = (Map<String, Object>) tool.definition().parametersSchema().get("properties");
         assertThat((Map<String, Object>) properties.get("pattern"))
@@ -114,7 +115,7 @@ class OverlayToolRegistryTest {
         FakeRepository repository = new FakeRepository().set("glob",
                 new ToolSettings(null, "operator text", Map.of("pattern", "Glob syntax: **/*.java"), null));
 
-        Tool tool = overlay(repository).resolve(ToolBinding.of("glob").withDescription("agent text"), Optional.of(SCOPE)).orElseThrow();
+        Tool tool = overlay(repository).resolve(ToolRequest.of(ToolBinding.of("glob").withDescription("agent text")).withCaller(SCOPE)).orElseThrow();
 
         assertThat(tool.definition().description()).isEqualTo("agent text");
         Map<String, Object> properties = (Map<String, Object>) tool.definition().parametersSchema().get("properties");
@@ -132,9 +133,9 @@ class OverlayToolRegistryTest {
 
         ToolRegistry source = registry.source();
 
-        assertThat(registry.knownToolNames()).doesNotContain("glob");
-        assertThat(source.knownToolNames()).contains("glob");
-        assertThat(source.resolve(ToolBinding.of("glob"), Optional.of(SCOPE)).orElseThrow().definition().description())
+        assertThat(registry.toolNames()).doesNotContain("glob");
+        assertThat(source.toolNames()).contains("glob");
+        assertThat(source.resolve(ToolRequest.of(ToolBinding.of("glob")).withCaller(SCOPE)).orElseThrow().definition().description())
                 .isEqualTo("description of glob");
     }
 
@@ -142,22 +143,22 @@ class OverlayToolRegistryTest {
     void a_settings_change_is_noticed_without_a_restart() {
         FakeRepository repository = new FakeRepository();
         OverlayToolRegistry registry = overlay(repository);
-        assertThat(registry.knownToolNames()).contains("glob");
+        assertThat(registry.toolNames()).contains("glob");
 
         repository.set("glob", new ToolSettings(false, null, Map.of(), null));
 
-        assertThat(registry.knownToolNames()).doesNotContain("glob");
+        assertThat(registry.toolNames()).doesNotContain("glob");
     }
 
     @Test
     void an_unchanged_repository_is_read_once() {
         FakeRepository repository = new FakeRepository();
         OverlayToolRegistry registry = overlay(repository);
-        registry.knownToolNames();
+        registry.toolNames();
         int afterFirst = repository.reads;
 
-        registry.knownToolNames();
-        registry.knownToolNames();
+        registry.toolNames();
+        registry.toolNames();
 
         assertThat(repository.reads).isEqualTo(afterFirst);
     }
@@ -191,7 +192,8 @@ class OverlayToolRegistryTest {
         }
 
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> scope) {
+        public Optional<Tool> resolve(ToolRequest request) {
+            ToolBinding binding = request.binding();
             String name = binding.toolName();
             if (!name.equals("glob") && !name.equals("web_search")) {
                 return Optional.empty();
@@ -225,7 +227,7 @@ class OverlayToolRegistryTest {
             return Optional.of(BoundToolResolver.bind(binding, tool));
         }
 
-        @Override public Set<String> knownToolNames() {
+        @Override public Set<String> toolNames() {
             return new LinkedHashSet<>(List.of("glob", "web_search"));
         }
 

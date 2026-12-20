@@ -2,6 +2,8 @@ package ai.mindconnect.agent.api.service;
 
 import java.util.Optional;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import ai.mindconnect.common.DomainException;
 import ai.mindconnect.common.StaleVersionException;
 
@@ -12,13 +14,19 @@ import ai.mindconnect.common.StaleVersionException;
  * @param code            the same for a program
  * @param expectedVersion the version the request was made from; {@code null} but for {@link Code#STALE_VERSION}
  * @param storedVersion   the version stored now; {@code null} but for {@link Code#STALE_VERSION}
+ *
+ * <p>A version that is {@code null} is left out of the body, as a stream leaves out what a frame does not carry:
+ * only a {@code stale_version} has the two.
  */
+@JsonInclude(JsonInclude.Include.NON_NULL)
 public record ApiError(String error, Code code, Long expectedVersion, Long storedVersion) {
 
     /** Why a request was refused. */
     public enum Code {
         /** The request cannot be used as it is: a value of the wrong shape, a field that cannot be cleared. */
         INVALID,
+        /** The request has no caller: sign in first. */
+        UNAUTHORIZED,
         /** The caller may see it, but not do this with it. */
         FORBIDDEN,
         /** There is none, or none the caller may see. */
@@ -37,7 +45,13 @@ public record ApiError(String error, Code code, Long expectedVersion, Long store
          */
         WRONG_KIND,
         /** No turn runs in the session: nothing was said into one. */
-        TURN_NOT_RUNNING
+        TURN_NOT_RUNNING,
+        /** The upload is larger than the server takes. */
+        TOO_LARGE,
+        /** The application has the capability not configured: vector stores, memory, attachments. */
+        NOT_CONFIGURED,
+        /** The server could not do it; the message says why. */
+        FAILED
     }
 
     public static ApiError of(Code code, String error) {

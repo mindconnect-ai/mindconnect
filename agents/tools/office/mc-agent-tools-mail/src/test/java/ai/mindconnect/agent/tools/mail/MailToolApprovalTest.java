@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.tools.mail;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -16,7 +18,7 @@ import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.service.MapToolEnvironment;
 import ai.mindconnect.mail.MailAccounts;
 
-/** The mail tools that change a mailbox or send from it ask before they run; the ones that read do not. */
+/** The mail tools that change a mailbox, send from it or write a file ask before they run; the ones that read do not. */
 class MailToolApprovalTest {
 
     private static final UserId ALICE = UserId.of("alice");
@@ -27,12 +29,14 @@ class MailToolApprovalTest {
         provider.bind(MapToolEnvironment.builder().service(MailAccounts.class, new MemoryMail().box("work").accounts())
                 .build());
 
-        for (String name : List.of("mail_mark_read", "mail_move", "mail_delete", "mail_send")) {
-            assertThat(provider.create(name, null, Optional.of(ToolCallScope.detached(ALICE))).orElseThrow()
+        for (String name : List.of("mail_mark_read", "mail_move", "mail_delete", "mail_send", "mail_draft",
+                // It writes into the working directory and replaces a file of the same name.
+                "mail_attachment_fetch")) {
+            assertThat(provider.create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.detached(ALICE)))).orElseThrow()
                     .needsApproval()).as(name).isTrue();
         }
-        for (String name : List.of("mail_folders", "mail_list", "mail_read")) {
-            assertThat(provider.create(name, null, Optional.of(ToolCallScope.detached(ALICE))).orElseThrow()
+        for (String name : List.of("mail_folders", "mail_list", "mail_read", "mail_attachment_read")) {
+            assertThat(provider.create(new ToolRequest(ToolBinding.of(name), Optional.of(ToolCallScope.detached(ALICE)))).orElseThrow()
                     .needsApproval()).as(name).isFalse();
         }
     }
@@ -44,14 +48,14 @@ class MailToolApprovalTest {
                 .build());
 
         for (String name : provider.toolNames()) {
-            Tool tool = provider.create(name, null, Optional.empty()).orElseThrow();
+            Tool tool = provider.create(new ToolRequest(ToolBinding.of(name), Optional.empty())).orElseThrow();
             assertThat(tool.definition().name()).isEqualTo(name);
             assertThat(tool.definition().description()).isNotBlank();
             assertThat(tool.execute(ToolCall.of("c1", name, Map.of()))).isInstanceOfSatisfying(ToolOutput.Completed.class,
                     done -> assertThat(done.failed()).isTrue());
         }
-        assertThat(provider.create("mail_send", null, Optional.empty()).orElseThrow().needsApproval()).isTrue();
-        assertThat(provider.create("mail_list", null, Optional.of(ToolCallScope.NONE))).as("a call without a user")
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("mail_send"), Optional.empty())).orElseThrow().needsApproval()).isTrue();
+        assertThat(provider.create(new ToolRequest(ToolBinding.of("mail_list"), Optional.of(ToolCallScope.NONE)))).as("a call without a user")
                 .isEmpty();
     }
 }

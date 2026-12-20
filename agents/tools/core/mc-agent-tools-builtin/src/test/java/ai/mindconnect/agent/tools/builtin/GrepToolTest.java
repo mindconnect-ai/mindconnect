@@ -52,7 +52,8 @@ class GrepToolTest {
                 .contains("src/main/App.java:2:     void run() {\n")
                 .contains("src/main/App.java-3-         log(\"todo: wire\");");
         assertThat(grep.execute(Map.of("pattern", "todo", "files_only", "true", "ignore_case", "true")))
-                .startsWith("Files with matches: 3\n").contains("src/main/Util.py\n").contains("README.md");
+                .startsWith("Files with matches: 3\n").contains("src/main/Util.py").contains("src/main/App.java")
+                .contains("README.md");
         assertThat(grep.execute(Map.of("pattern", "todo", "path", "src/main/App.java")))
                 .as("a single file").isEqualTo("Matches: 1 in 1 file(s)\nsrc/main/App.java:3:         log(\"todo: wire\");");
     }

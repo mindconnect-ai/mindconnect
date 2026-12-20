@@ -130,7 +130,8 @@ sessions in memory:
 ```
 
 The stores are named `sessions` (with their messages), `agents`, `skills`, `llm-traces`,
-`todo-lists`, `user-memories`, `migrations`, `llm-configs` and `workflows`.
+`todo-lists`, `user-memories`, `migrations`, `llm-configs`, `workflows`, `users`, `namespaces`,
+`credentials`, `extensions`, `registries` and `vector-store`.
 
 ## The same as properties
 
@@ -151,7 +152,7 @@ datasource.traces.url=jdbc:postgresql://db/traces
 | `persistence[.<store>].datasource` | a name | the data source a store in Postgres works on; unset, the default |
 | `datasource.url`, `.username`, `.password`, `.pool-size` (formerly `postgres.*`, still read) | | the default data source; `pool-size` defaults to 10 |
 | `datasource.<name>.url`, … | | a named data source; what it leaves out comes from the default |
-| `task-queue.persistence` (Spring only; formerly `task-queue.store`) | `memory` (default), `file`, `postgres` | the turns' task queue, see [below](#areas-with-a-switch-of-their-own) |
+| `task-queue.persistence` (formerly `task-queue.store`) | `memory` (default), `file`, `postgres` | the turns' task queue, see [below](#areas-with-a-switch-of-their-own) |
 | `file-store.persistence` (formerly `file-store.backend`) | `file`, `postgres`, or a backend of the SPI | the uploads; unset, `postgres` under Postgres persistence and `file` otherwise |
 
 ### In Spring
@@ -173,15 +174,17 @@ mindconnect:
 ```
 
 Here every store is in Postgres, and the traces are in a second database. The Spring starter's
-default data source is the application's own pool; a named one is a pool of its own.
-`mindconnect.persistence.kind=postgres` without `mc-agent-starter-postgres` on the class path stops
-the start with a message naming it.
+default data source is a pool of the runtime's own, opened from `mindconnect.datasource.*` and handed to the application as the bean
+`mindconnectDataSource` where the application declares no `DataSource`; a `DataSource` bean of the application's
+own stays the application's and is not taken over (a `Plugin` bean that provides a `DataSource` gives the runtime one); a named one is a pool of its own.
+`mindconnect.persistence.kind=postgres` without the Postgres stores on the class path
+(`mc-agent-starter-postgres` in Spring) stops the start with a message naming `mc-agent-postgres-bundle`.
 
 ### In the shipped apps
 
 The shipped apps (the Admin UI, the agent server) read the default from environment variables, in
-the `start.sh` scripts from the git-ignored `mc.env`. Their `application.yaml` binds them to the
-former keys `mindconnect.persistence` and `mindconnect.postgres.*`, which are still read:
+the `start.sh` scripts from the git-ignored `mc.env`. Their `application.yaml` binds `MC_PERSISTENCE` to `mindconnect.persistence.kind` and `MC_POSTGRES_*` to
+`mindconnect.datasource.*`; the former keys `mindconnect.persistence` and `mindconnect.postgres.*` are still read:
 
 ```bash
 MC_PERSISTENCE=postgres                                   # default: file
@@ -198,9 +201,7 @@ Three areas have a key of their own and do not follow `persistence.kind` alone:
 
 | Area | Key | Values | Unset | Note |
 |---|---|---|---|---|
-| The turns' task queue, Spring | `mindconnect.task-queue.persistence` | `memory`, `file`, `postgres` | `memory`, whatever the persistence says; the Spring CLI sets `file` | `postgres` needs `mindconnect.persistence.kind=postgres` and is what several nodes on one queue need |
-| The turns' task queue, `ManagementRuntimeBuilder` | — | — | on files where `persistence.kind` is `file`, in memory otherwise | |
-| The turns' task queue, `SessionRuntimeBuilder` | — | — | in memory | a plugin such as `FileTaskQueuePlugin` brings another ([Turns on files](./files.md#turns-on-files)) |
+| The turns' task queue | `task-queue.persistence` (`mindconnect.` in Spring) | `memory`, `file`, `postgres` | `memory`, whatever the persistence says, on every way the runtime is built; `file` or `postgres` make waiting turns outlive the process; the Spring CLI and `mc` set `file` | `postgres` needs `persistence.kind=postgres` and is what several nodes on one queue need; `SessionRuntimeBuilder` also needs the plugin, such as `FileTaskQueuePlugin` ([Turns on files](./files.md#turns-on-files)) |
 | Uploaded files | `file-store.persistence` | `file` (under the data directory), `postgres` (table `mc_file`), or a backend registered for the file store SPI | `postgres` under Postgres persistence, `file` otherwise | records in Postgres and files on a volume is a valid pairing |
 | The vector indexes | `vector-store.url` | a pgvector database | the application's database where `persistence.vector-store.kind` (else `persistence.kind`) is `postgres`, files otherwise | the stores themselves follow `persistence.vector-store.kind`; see [Knowledge](../knowledge.md#the-embedding-index) |
 

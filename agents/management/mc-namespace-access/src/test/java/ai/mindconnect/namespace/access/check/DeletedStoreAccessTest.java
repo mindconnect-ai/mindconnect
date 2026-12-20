@@ -45,15 +45,15 @@ class DeletedStoreAccessTest {
         });
         registry.provide(AccessGrantFollower.class, () -> new AccessGrantFollower() {
             @Override
-            public void renamed(AccessResource from, AccessResource to) {
+            public void onRenamed(AccessResource from, AccessResource to) {
             }
 
             @Override
-            public void deleted(AccessResource what) {
+            public void onDeleted(AccessResource what) {
                 deleted.add(what);
             }
         });
-        registry.install(new VectorStorePlugin());
+        registry.add(new VectorStorePlugin());
         AccessCheck.install(registry);
         VectorStoreService stores = registry.get(VectorStoreService.class);
         stores.get("docs");

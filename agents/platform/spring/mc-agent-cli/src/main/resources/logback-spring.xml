@@ -10,29 +10,23 @@
         Empty fallbacks render as empty strings, so unset MDC slots disappear.
     -->
 
-    <!-- Console: terse, only the essentials -->
-    <property name="CONSOLE_PATTERN"
-              value="%d{HH:mm:ss} %-5level [%X{agentName:-}/%X{subAgent:-}] [%logger{36}] %msg%n"/>
+    <!-- Beside the data, in the home: the directory the CLI is started in is the user's project. -->
+    <property name="LOG_DIR" value="${MC_HOME:-${user.home}/.mindconnect}/logs"/>
 
     <!-- File: full diagnostics including session id and current tool -->
     <property name="FILE_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] [s=%X{sessionId:-} a=%X{agentName:-} sub=%X{subAgent:-} tool=%X{tool:-}] %logger{50} - %msg%n"/>
 
-    <!-- Console: only WARN and above to keep terminal clean -->
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <filter class="ch.qos.logback.classic.filter.ThresholdFilter">
-            <level>WARN</level>
-        </filter>
-        <encoder>
-            <pattern>${CONSOLE_PATTERN}</pattern>
-        </encoder>
-    </appender>
+    <!--
+        No console appender: the terminal is the chat's. Every log line goes to a file; a failure that
+        ends the CLI is printed by AgentCliApplication, one that ends a turn by the CLI itself.
+    -->
 
     <!-- File: rolling daily, keep 7 days, max 200MB total -->
     <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>logs/agent-cli.log</file>
+        <file>${LOG_DIR}/agent-cli.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>logs/agent-cli.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${LOG_DIR}/agent-cli.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>7</maxHistory>
             <totalSizeCap>200MB</totalSizeCap>
         </rollingPolicy>
@@ -42,9 +36,9 @@
     </appender>
 
     <appender name="FILE_LLM_TRACE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-        <file>logs/agent-cli-llm-trace.log</file>
+        <file>${LOG_DIR}/agent-cli-llm-trace.log</file>
         <rollingPolicy class="ch.qos.logback.core.rolling.TimeBasedRollingPolicy">
-            <fileNamePattern>logs/agent-cli-llm-trace.%d{yyyy-MM-dd}.log</fileNamePattern>
+            <fileNamePattern>${LOG_DIR}/agent-cli-llm-trace.%d{yyyy-MM-dd}.log</fileNamePattern>
             <maxHistory>7</maxHistory>
             <totalSizeCap>200MB</totalSizeCap>
         </rollingPolicy>
@@ -53,10 +47,8 @@
         </encoder>
     </appender>
 
-    <!-- Mindconnect: INFO to file and console -->
     <logger name="ai.mindconnect" level="INFO" additivity="false">
         <appender-ref ref="FILE"/>
-        <appender-ref ref="CONSOLE"/>
     </logger>
 
     <!--
@@ -78,6 +70,14 @@
         <appender-ref ref="FILE_LLM_TRACE"/>
     </logger>
 
+    <!-- MCP at INFO: a server's own chatter on stderr is logged as WARN; /mcp shows whether it answers. -->
+    <logger name="ai.mindconnect.mcp" level="INFO" additivity="false">
+        <appender-ref ref="FILE"/>
+    </logger>
+    <logger name="io.modelcontextprotocol" level="INFO" additivity="false">
+        <appender-ref ref="FILE"/>
+    </logger>
+
     <!-- Spring/OkHttp: INFO to file only -->
     <logger name="org.springframework" level="INFO" additivity="false">
         <appender-ref ref="FILE"/>
@@ -87,7 +87,6 @@
     </logger>
 
     <root level="WARN">
-        <appender-ref ref="CONSOLE"/>
         <appender-ref ref="FILE"/>
     </root>
 

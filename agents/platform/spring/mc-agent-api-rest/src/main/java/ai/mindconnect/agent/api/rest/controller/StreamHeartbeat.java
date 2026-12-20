@@ -20,11 +20,8 @@ final class StreamHeartbeat implements AutoCloseable {
     static final Duration EVERY = Duration.ofSeconds(25);
 
     private final Map<SseEmitter, Runnable> open = new ConcurrentHashMap<>();
-    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(task -> {
-        Thread thread = new Thread(task, "rest-stream-heartbeat");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().name("rest-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
     StreamHeartbeat(Duration every) {
         pulse.scheduleWithFixedDelay(this::beat, every.toMillis(), every.toMillis(), TimeUnit.MILLISECONDS);

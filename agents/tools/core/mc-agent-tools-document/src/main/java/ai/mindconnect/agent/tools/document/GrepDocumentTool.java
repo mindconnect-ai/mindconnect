@@ -22,7 +22,7 @@ import java.util.regex.PatternSyntaxException;
  * so the model finds a clause without reading the whole document.
  */
 public class GrepDocumentTool implements Tool {
-    public static final String NAME = "grep_document";
+    public static final String NAME = "document_grep";
 
 
     private static final Logger log = LoggerFactory.getLogger(GrepDocumentTool.class);
@@ -61,7 +61,7 @@ public class GrepDocumentTool implements Tool {
                "specific clauses or terms without reading the whole file.\n" +
                "Use this when the user asks about a specific term (e.g. 'liability clause', " +
                "'termination', a specific date or amount). For exploring the document's structure, " +
-               "use `document_outline`. To read a contiguous page range, use `read_document`.\n" +
+               "use `document_outline`. To read a contiguous page range, use `document_read`.\n" +
                "Pattern is a Java regex. Matching is case-insensitive by default.", Map.of(
                 "type", "object",
                 "properties", Map.of(
@@ -73,13 +73,13 @@ public class GrepDocumentTool implements Tool {
                                 "type", "string",
                                 "description", "Regex pattern (Java syntax). Case-insensitive by default."
                         ),
-                        "context_lines", Map.of(
+                        "context", Map.of(
                                 "type", "integer",
                                 "description", "Lines of context above and below each match. Default 2, max 10."
                         ),
-                        "case_sensitive", Map.of(
+                        "ignore_case", Map.of(
                                 "type", "boolean",
-                                "description", "Set true to make matching case-sensitive. Default false."
+                                "description", "Set false to make matching case-sensitive. Default true."
                         )
                 ),
                 "required", new String[]{"path", "pattern"}
@@ -99,8 +99,10 @@ public class GrepDocumentTool implements Tool {
 
         String relative = rawPath.toString();
         String patternStr = rawPattern.toString();
-        int contextLines = parseContextLines(arguments.get("context_lines"));
-        boolean caseSensitive = parseBool(arguments.get("case_sensitive"), false);
+        // context_lines and case_sensitive are the names of before 0.9.0, still in agent files and workflow steps.
+        int contextLines = parseContextLines(arguments.getOrDefault("context", arguments.get("context_lines")));
+        boolean caseSensitive = arguments.get("ignore_case") != null ? !parseBool(arguments.get("ignore_case"), true)
+                : parseBool(arguments.get("case_sensitive"), false);
 
         Path target = roots.resolve(relative).orElse(null);
         if (target == null) return roots.outsideError(relative);
@@ -118,7 +120,7 @@ public class GrepDocumentTool implements Tool {
         try {
             model = reader.load(files, baseDir, target);
         } catch (IOException | RuntimeException e) {
-            log.warn("grep_document: failed to parse {}: {}", relative, e.getMessage());
+            log.warn("document_grep: failed to parse {}: {}", relative, e.getMessage());
             return "Error parsing document: " + e.getMessage();
         }
 

@@ -10,10 +10,10 @@ package tool {
     +toString(): String
   }
   interface ToolEnvironment {
-    +get(type: Class<T>): Optional<T>
-    +getString(key: String): Optional<String>
-    +require(type: Class<T>): T
-    +requireString(key: String): String
+    +find(type: Class<T>): Optional<T>
+    +findString(key: String): Optional<String>
+    +get(type: Class<T>): T
+    +getString(key: String): String
   }
   class ToolRegistryRef {
     -registry: ToolRegistry
@@ -34,29 +34,6 @@ package tool {
     {static} +ok(message: String, account: String): ConnectionTest
     {static} +failed(message: String): ConnectionTest
     +namedAccount(): Optional<String>
-  }
-  interface ToolAdvisor {
-    +around(inv: Invocation, chain: Chain): Result
-    +order(): int
-    +applies(inv: Invocation): boolean
-  }
-  class Invocation {
-    -toolName: String
-    -arguments: Map<String, Object>
-    -scope: ToolCallScope
-    -toolCallId: String
-    +withArguments(next: Map<String, Object>): Invocation
-  }
-  class Result {
-    -text: String
-    -failed: boolean
-    {static} +ok(text: String): Result
-    {static} +error(text: String): Result
-    +withText(next: String): Result
-    +append(extra: String): Result
-  }
-  interface Chain {
-    +proceed(inv: Invocation): Result
   }
   class PinnedParamsTool {
     {static} +OVERRIDE_KEY: String
@@ -120,17 +97,6 @@ package tool {
     +strings(lookup: Function<String, Optional<String>>): Builder
     +settings(source: Function<Setting<?>, Object>): Builder
     +build(): MapToolEnvironment
-  }
-  interface MultiToolProvider {
-    +toolNames(): Set<String>
-    +group(): String
-    +subgroup(toolName: String): String
-    +bind(env: ToolEnvironment): void
-    +isAvailable(): boolean
-    +releaseSession(sessionId: SessionId): void
-    +connectionSpec(): Optional<ConnectionSpec>
-    +connectionTester(): Optional<ConnectionTester>
-    +create(toolName: String, binding: ToolBinding, caller: Optional<ToolCallScope>): Optional<Tool>
   }
   class FileRoots {
     -base: Path
@@ -249,17 +215,27 @@ package tool {
     {static} +deferred(name: String): ToolBinding
     {static} +allOf(names: String...): List<ToolBinding>
   }
-  interface ToolFactory {
-    +name(): String
+  interface ToolProvider {
+    {static} +of(tool: Tool): ToolProvider
+    +toolNames(): Set<String>
     +group(): String
+    +subgroup(toolName: String): Optional<String>
     +bind(env: ToolEnvironment): void
     +isAvailable(): boolean
     +unavailableBecause(): String
-    +overridesSchema(): java.util.Map<String, Object>
-    +connectionSpec(): ConnectionSpec
-    +connectionTester(): java.util.Optional<ConnectionTester>
-    {static} +of(tool: Tool): ToolFactory
-    +create(binding: ToolBinding, caller: Optional<ToolCallScope>): Tool
+    +overridesSchema(toolName: String): Optional<Schema>
+    +connectionSpec(): Optional<ConnectionSpec>
+    +connectionProviders(toolName: String): Set<String>
+    +connectionTester(): Optional<ConnectionTester>
+    +releaseSession(sessionId: SessionId): void
+    +create(request: ToolRequest): Optional<Tool>
+  }
+  class ToolRequest <<record>> {
+    +binding: ToolBinding
+    +caller: Optional<ToolCallScope>
+    {static} +of(binding: ToolBinding): ToolRequest
+    +withCaller(caller: ToolCallScope): ToolRequest
+    +toolName(): String
   }
   interface ConnectedTool {
     +execute(call: ToolCall, connections: BoundConnections): ToolOutput
@@ -320,8 +296,9 @@ package tool {
     {static} -log: Logger
     {static} -RETRY_DELAYS: long[]
     {static} -FIRST_ROUND_GRACE_MS: long
-    -factoriesByName: Map<String, ToolFactory>
-    -providers: List<MultiToolProvider>
+    -providers: List<ToolProvider>
+    -classpathProviders: List<ToolProvider>
+    -bound: Set<ToolProvider>
     -warmUpThreads: List<Thread>
     -retryDelays: long[]
     -environment: ToolEnvironment
@@ -329,13 +306,13 @@ package tool {
     -firstRound: java.util.concurrent.CountDownLatch
     +SpiToolRegistry(environment: ToolEnvironment)
     +SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader)
-    {static} +deferred(environment: ToolEnvironment): SpiToolRegistry
+    {static} +deferred(environment: ToolEnvironment, given: List<ToolProvider>): SpiToolRegistry
     ~SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader, retryDelays: long[])
     -SpiToolRegistry(environment: ToolEnvironment, classLoader: ClassLoader, retryDelays: long[], warmUpNow: boolean)
     +warmUp(): void
     -startWarmUp(): void
     -awaitFirstRound(): void
-    -bindWithRetries(provider: MultiToolProvider, environment: ToolEnvironment): void
+    -bindWithRetries(provider: ToolProvider): void
     +close(): void
     +knownToolNames(): Set<String>
     +connectionSpecs(): List<ConnectionSpec>
@@ -343,7 +320,7 @@ package tool {
     +connectionTesterOf(provider: String): Optional<ConnectionTester>
     -bindConnection(spec: ConnectionSpec, tool: Tool, scope: ToolCallScope): Tool
     +toolNamesByGroup(): Map<String, Set<String>>
-    -ready(): List<MultiToolProvider>
+    -ready(): List<ToolProvider>
     {static} -groupOrDefault(group: String): String
     +overridesSchema(toolName: String): Map<String, Object>
     +subgroupOf(toolName: String): String
@@ -485,18 +462,11 @@ Tool <|.. DescribedTool
 ConnectionTester ..> ConnectionTest
 ToolRegistryRef --> ToolRegistry : registry
 ConnectionResolver ..> ToolConnection
-ToolAdvisor ..> Result2
-Invocation --> ToolCallScope : scope
-Result ..> Result2
-Chain ..> Result2
 PinnedParamsTool --> Tool : delegate
 AliasTool --> Tool : delegate
 RequiredParamsTool --> Tool : delegate
 MapToolEnvironment ..> Builder
 Builder ..> MapToolEnvironment
-MultiToolProvider ..> ConnectionSpec
-MultiToolProvider ..> ConnectionTester
-MultiToolProvider ..> Tool
 ConnectionBoundTool --> ConnectedTool : delegate
 ConnectionBoundTool --> ConnectionSpec : spec
 ConnectionBoundTool --> ConnectionResolver : connectionResolver
@@ -521,9 +491,9 @@ LocalWorkspaceFiles ..> WorkspaceEntry
 LocalWorkspaceFiles ..> LocalFile
 CommandRunner ..> Result2
 WorkspaceWalker ..> Step
-ToolFactory ..> ConnectionSpec
-ToolFactory ..> ConnectionTester
-ToolFactory ..> Tool
+ToolProvider ..> ConnectionSpec
+ToolProvider ..> ConnectionTester
+ToolProvider ..> Tool
 ToolRepository ..> ToolSettings
 BoundConnections --> "*" ToolConnection : byParam
 ToolRegistry ..> Tool
@@ -537,8 +507,9 @@ OverlayToolRegistry ..> ConnectionSpec
 OverlayToolRegistry ..> ConnectionTester
 OverlayToolRegistry ..> ToolSettings
 Snapshot --> "*" ToolSettings : settings
-SpiToolRegistry --> "*" ToolFactory : factoriesByName
-SpiToolRegistry --> "*" MultiToolProvider : providers
+SpiToolRegistry --> "*" ToolProvider : providers
+ToolProvider ..> ToolRequest
+ToolRequest --> ToolCallScope
 SpiToolRegistry --> ToolEnvironment : environment
 SpiToolRegistry ..> ConnectionSpec
 SpiToolRegistry ..> ConnectionTester
@@ -553,10 +524,6 @@ ToolBundles --> "*" Bundle : bundles
 ' ToolRegistryRef mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/ToolRegistryRef.java#ToolRegistryRef
 ' ConnectionResolver mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectionResolver.java#ConnectionResolver
 ' ConnectionTest mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionTest.java#ConnectionTest
-' ToolAdvisor mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#ToolAdvisor
-' Invocation mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Invocation
-' Result mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Result
-' Chain mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolAdvisor.java#Chain
 ' PinnedParamsTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/PinnedParamsTool.java#PinnedParamsTool
 ' AliasTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/AliasTool.java#AliasTool
 ' Acquisition mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/Acquisition.java#Acquisition
@@ -565,7 +532,6 @@ ToolBundles --> "*" Bundle : bundles
 ' RequiredParamsTool mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/RequiredParamsTool.java#RequiredParamsTool
 ' MapToolEnvironment mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/MapToolEnvironment.java#MapToolEnvironment
 ' Builder mindconnect/agents/tools/core/mc-agent-tool/src/main/java/ai/mindconnect/agent/tool/service/MapToolEnvironment.java#Builder
-' MultiToolProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/MultiToolProvider.java#MultiToolProvider
 ' FileRoots mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/FileRoots.java#FileRoots
 ' ConnectionParam mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ConnectionParam.java#ConnectionParam
 ' Tool mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/port/out/Tool.java#Tool
@@ -586,7 +552,8 @@ ToolBundles --> "*" Bundle : bundles
 ' Step mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/WorkspaceWalker.java#Step
 ' ToolConnection mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolConnection.java#ToolConnection
 ' ToolBinding mindconnect/agents/loop/mc-agent-loop-api/src/main/java/ai/mindconnect/agent/loop/domain/ToolBinding.java#ToolBinding
-' ToolFactory mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolFactory.java#ToolFactory
+' ToolProvider mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolProvider.java#ToolProvider
+' ToolRequest mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/ToolRequest.java#ToolRequest
 ' ConnectedTool mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ConnectedTool.java#ConnectedTool
 ' ToolRepository mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/port/out/ToolRepository.java#ToolRepository
 ' BoundConnections mindconnect/agents/tools/core/mc-agent-tool-api/src/main/java/ai/mindconnect/agent/tool/domain/BoundConnections.java#BoundConnections

@@ -79,7 +79,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     /** Has what works in the session and in those under it stopped, while they are still there. */
     void stop(Session session) {
-        cleanups.forEach(cleanup -> cleanup.deleting(session));
+        cleanups.forEach(cleanup -> cleanup.onDeleting(session));
     }
 
     /** Said while the session is still there: once it is gone, nobody finds whose it was. */
@@ -89,7 +89,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
 
     /** Tells every cleanup that the session is gone, once nothing of it is stored any more. */
     void deleted(Session session) {
-        cleanups.forEach(cleanup -> cleanup.deleted(session));
+        cleanups.forEach(cleanup -> cleanup.onDeleted(session));
     }
 
     Optional<Turn> unfinishedTurn(SessionId sessionId) {
@@ -152,7 +152,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
         synchronized (channelRegistry) {
             var channel = channelRegistry.<SessionLifecycleEvent>channel(channelId);
             subscribed = channel.subscribe(channel.lastSeq(),
-                    event -> scope.runIn(listening, () -> listener.session(event.value())))::close;
+                    event -> scope.runIn(listening, () -> listener.onEvent(event.value())))::close;
         }
         AtomicBoolean open = new AtomicBoolean(true);
         return () -> {
@@ -176,7 +176,7 @@ public final class SessionLifecycle implements SessionLifecycleListener {
     }
 
     @Override
-    public void session(SessionLifecycleEvent event) {
+    public void onEvent(SessionLifecycleEvent event) {
         switch (event) {
             case SessionLifecycleEvent.Opened opened -> tell(opened.session(), event);
             case SessionLifecycleEvent.StatusChanged changed -> sessionRepository.findById(changed.sessionId())

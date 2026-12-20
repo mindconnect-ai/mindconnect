@@ -66,7 +66,7 @@ like any other.
 
 The [file store](../images-and-documents.md#the-file-store) itself: raw uploads
 addressed by id, independent of any vector store. Upload, download and delete
-files here; attach one to a chat via `POST /api/sessions/{sessionId}/files`,
+files here; attach one to a chat via `POST /api/sessions/{sessionId}/attachments`,
 or ingest it from a store page. Deleting a file leaves its chunks in the
 embedding index; the stores that list it keep finding it until it is taken off
 them.

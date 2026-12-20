@@ -19,7 +19,7 @@ public final class AccessAuditLog implements AccessAuditListener {
     private static final Logger log = LoggerFactory.getLogger(AccessAuditLog.class);
 
     @Override
-    public void decided(AccessDecision decision) {
+    public void onDecided(AccessDecision decision) {
         if (decision.reachesForeignResource()) {
             if (decision.action() == AccessAction.READ || decision.action() == AccessAction.USE) {
                 log.debug("{} may {} {}", decision.who(), decision.action(), decision.what());
@@ -32,7 +32,7 @@ public final class AccessAuditLog implements AccessAuditListener {
     }
 
     @Override
-    public void changed(AccessChange change) {
+    public void onChanged(AccessChange change) {
         log.info("{} changed {}: {}", change.who(), change.what(), change.change());
     }
 }

@@ -3,12 +3,10 @@ package ai.mindconnect.agent.admin.config;
 import ai.mindconnect.agent.registry.adapter.workflow.WorkflowRegistryInstaller;
 import ai.mindconnect.common.crypto.SecretCipher;
 import ai.mindconnect.jackson.JsonMapperFactory;
-import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
+import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.workflow.jackson.JacksonWorkflowSerializer;
 import ai.mindconnect.workflow.jackson.WorkflowObjectMapperFactory;
-import ai.mindconnect.workflow.persistence.port.WorkflowDataRepository;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import okhttp3.OkHttpClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -16,7 +14,7 @@ import org.springframework.context.annotation.Configuration;
 
 import java.util.concurrent.TimeUnit;
 
-/** The admin UI's own infrastructure: its HTTP client, its JSON settings, the credentials key, the registry's workflow installer. */
+/** The admin UI's own infrastructure: its HTTP client, the credentials key, the registry's workflow installer. */
 @Configuration
 public class InfrastructureConfig {
 
@@ -33,17 +31,10 @@ public class InfrastructureConfig {
                 .build();
     }
 
-    /** How this application writes JSON; the runtime builds the mapper, Spring's ObjectMapper is that one. */
-    @Bean
-    JsonMapperCustomizer jsonMapperCustomizer() {
-        return mapper -> mapper
-                .addModule(new JavaTimeModule())
-                .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-    }
-
     /**
-     * The key stored LLM credentials are encrypted with. Required, with no default
-     * on purpose: a hard-coded fallback would be a publicly known key.
+     * The encryption key as a bean, for the Spring beans that ask for one (the MCP starter's). The runtime
+     * reads the same property itself; this bean makes a start without it fail at once. Required, with no
+     * default on purpose: a hard-coded fallback would be a publicly known key.
      */
     @Bean
     SecretCipher secretCipher(
@@ -60,11 +51,12 @@ public class InfrastructureConfig {
 
     /**
      * The registry's workflow installer, wired here because this app is the host that
-     * has both a registry and a workflow store; the installer module knows no Spring.
+     * has both a registry and a workflow store; the installer module knows no Spring. Its store reads
+     * only what the caller may read, as the screens' does.
      */
     @Bean
-    WorkflowRegistryInstaller workflowRegistryInstaller(WorkflowDataRepository repository, JsonMapperFactory json) {
-        return new WorkflowRegistryInstaller(repository,
+    WorkflowRegistryInstaller workflowRegistryInstaller(PluginRegistry registry, JsonMapperFactory json) {
+        return new WorkflowRegistryInstaller(ReadCheckedWorkflowRepository.of(registry),
                 new JacksonWorkflowSerializer(WorkflowObjectMapperFactory.create(json)), json);
     }
 }

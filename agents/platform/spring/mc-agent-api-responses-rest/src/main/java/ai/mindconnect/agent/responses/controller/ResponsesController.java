@@ -11,9 +11,11 @@ import ai.mindconnect.agent.responses.SessionBinder;
 import ai.mindconnect.agent.responses.StreamEvents;
 import ai.mindconnect.agent.responses.wire.CreateResponseRequest;
 import ai.mindconnect.agent.responses.wire.ResponseDto;
+import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -53,7 +55,8 @@ public class ResponsesController {
     private final ObjectMapper json;
 
     public ResponsesController(AgentRuntimeBackend backend, ModelResolver modelResolver,
-                               SessionBinder sessionBinder, ResponsesMapper mapper, ObjectMapper json) {
+                               SessionBinder sessionBinder, ResponsesMapper mapper,
+                               @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
         this.backend = backend;
         this.modelResolver = modelResolver;
         this.sessionBinder = sessionBinder;
@@ -141,14 +144,14 @@ public class ResponsesController {
         return backend.responses().get(id)
                 .<ResponseEntity<?>>map(r -> ResponseEntity.ok(mapper.toDto(r, r.agentName())))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
-                        .body(error("not_found", "No response with id '" + id + "'.")));
+                        .body(error("invalid_request_error", "No response with id '" + id + "'.")));
     }
 
     @PostMapping(value = "/responses/{id}/cancel", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> cancel(@PathVariable String id) {
         if (!backend.responses().cancel(id)) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(error("not_found", "No cancellable response with id '" + id + "'."));
+                    .body(error("invalid_request_error", "No cancellable response with id '" + id + "'."));
         }
         return get(id);
     }

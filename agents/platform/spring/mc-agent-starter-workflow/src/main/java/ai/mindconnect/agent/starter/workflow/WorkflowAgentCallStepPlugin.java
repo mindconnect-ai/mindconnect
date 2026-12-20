@@ -63,13 +63,13 @@ public final class WorkflowAgentCallStepPlugin implements AdminStepPlugin {
     /** A live dropdown of registered tools when the runtime is up; a plain text field otherwise. */
     private static UiField toolField(ToolCallData call) {
         ToolInvoker invoker = ToolInvokers.getOrNull();
-        if (invoker == null || invoker.knownToolNames().isEmpty()) {
+        if (invoker == null || invoker.toolNames().isEmpty()) {
             return UiField.text("tool", "Tool", call.getTool())
                     .asEditable().asRequired()
                     .hint("Registry name of the tool (see the Tools catalog)");
         }
         List<UiField.Option> options = new ArrayList<>();
-        for (String name : new TreeSet<>(invoker.knownToolNames())) {
+        for (String name : new TreeSet<>(invoker.toolNames())) {
             options.add(UiField.Option.of(name, name));
         }
         return UiField.select("tool", "Tool", call.getTool(), options)

@@ -46,6 +46,20 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jdbc-plugin</artifactId>
         </dependency>
+        <!-- The uploads in the database. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-file-store-pg</artifactId>
+        </dependency>
+        <!-- The turns' task queue in the database. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-session-taskqueue</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-task-queue-jdbc</artifactId>
+        </dependency>
 
         <dependency>
             <groupId>ai.mindconnect</groupId>
@@ -57,6 +71,11 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-jackson</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-jackson-plugin</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

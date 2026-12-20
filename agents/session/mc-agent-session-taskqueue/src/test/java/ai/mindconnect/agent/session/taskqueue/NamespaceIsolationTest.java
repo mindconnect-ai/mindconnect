@@ -4,8 +4,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import ai.mindconnect.agent.loop.domain.TurnId;
+import ai.mindconnect.agent.loop.port.out.ModelRequest;
 import ai.mindconnect.taskqueue.TaskQueue;
-import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.concurrent.Callable;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -29,7 +29,6 @@ import ai.mindconnect.agent.loop.domain.TurnMessage;
 import ai.mindconnect.agent.loop.domain.Usage;
 import ai.mindconnect.agent.loop.port.out.AgentResolver;
 import ai.mindconnect.agent.loop.port.out.ModelGateway;
-import ai.mindconnect.agent.loop.port.out.TurnEventListener;
 import ai.mindconnect.agent.plugin.permission.PermissionPlugin;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.scope.Namespace;
@@ -89,16 +88,15 @@ class NamespaceIsolationTest {
 
     @BeforeEach
     void assemble_a_runtime_for_several_namespaces() {
-        registry.install(provides(into -> {
+        registry.add(provides(into -> {
             into.provide(ScopeSupplier.class, () -> namespaces);
             into.provide(ModelGateway.class, () -> new ModelGateway() {
                 @Override
-                public synchronized LlmAnswer ask(TurnId requestId, SessionId sessionId, LlmPrompt request, TurnEventListener events,
-                                                  BooleanSupplier cancelRequested) {
-                    requests.add(request);
+                public synchronized LlmAnswer ask(ModelRequest request) {
+                    requests.add(request.prompt());
                     organisations.add(namespaces.get().attribute("organisation").orElse("none"));
                     long deadline = System.currentTimeMillis() + 5_000;
-                    while (holdUntilCancelled && !cancelRequested.getAsBoolean() && System.currentTimeMillis() < deadline) {
+                    while (holdUntilCancelled && !request.cancelRequested().getAsBoolean() && System.currentTimeMillis() < deadline) {
                         Thread.onSpinWait();
                     }
                     return LlmAnswer.of(List.of(script.pop()), Usage.of(10, 1));
@@ -110,15 +108,14 @@ class NamespaceIsolationTest {
             });
             into.contribute(SessionAgentResolver.class, SessionAgentResolver.of(AgentResolver.of(LEAD, RESEARCHER)));
         }));
-        registry.install(new JacksonPlugin());
-        registry.install(new SessionPlugin());
-        registry.install(new PebblePromptPlugin());
+        registry.add(new JacksonPlugin());
+        registry.add(new SessionPlugin());
+        registry.add(new PebblePromptPlugin());
         registry.provide(TaskQueue.class, () -> queue);
-        registry.install(new TaskQueuePlugin());
-        registry.install(new SubAgentPlugin());
-        registry.install(new PermissionPlugin());
+        registry.add(new TaskQueuePlugin());
+        registry.add(new SubAgentPlugin());
+        registry.add(new PermissionPlugin());
         registry.start();
-        registry.startWork();
         turns = registry.get(TurnService.class);
         for (String namespace : List.of("a", "b")) {
             in(namespace, () -> {

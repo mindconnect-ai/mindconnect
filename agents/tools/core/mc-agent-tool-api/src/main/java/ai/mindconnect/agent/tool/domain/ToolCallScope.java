@@ -4,14 +4,14 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
-import ai.mindconnect.agent.tool.port.out.ToolFactory;
+import ai.mindconnect.agent.tool.port.out.ToolProvider;
 
 import java.nio.file.Path;
 import java.util.Objects;
 import java.util.Optional;
 
 /**
- * Per-invocation context passed to a {@link ToolFactory} when resolving a
+ * Per-invocation context passed to a {@link ToolProvider} when resolving a
  * concrete tool for one agent call: whose call it is, in which
  * session and agent it happens, and where on disk that session works.
  *

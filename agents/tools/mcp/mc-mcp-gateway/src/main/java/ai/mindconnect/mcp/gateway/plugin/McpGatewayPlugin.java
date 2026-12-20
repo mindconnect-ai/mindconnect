@@ -22,6 +22,7 @@ import ai.mindconnect.mcp.gateway.port.out.McpStoreFactory;
 import ai.mindconnect.mcp.proxy.SdkMcpProxy;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -30,8 +31,8 @@ import ai.mindconnect.plugin.setting.Setting;
  * so with this plugin installed every registered server's tools are tools of the runtime.
  *
  * <p>The registrations are kept where a {@link McpStoreFactory} says — {@code FileMcpStorePlugin} for
- * files — and in memory where nobody provides one. Unlike a server with sign-in, a program decides
- * itself what starts on its machine: process and docker targets stay off until it allows them. The
+ * files — and in memory where nobody provides one. What starts on the machine is the installation's
+ * decision: process and docker targets stay off until it allows them, with or without sign-in. The
  * values of a registration's {@code env} and {@code headers} are kept encrypted when the registry has
  * a {@link SecretCipher}.
  */
@@ -64,6 +65,8 @@ public final class McpGatewayPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         installedIn = registry;
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare));
+        registry.after(RegistryHook.CLOSE, RegistryHook.closing(this::close));
         registry.provideDefault(McpStoreFactory.class, InMemoryStores::new);
         registry.provide(McpGateway.class, () -> gateway(registry));
         registry.provide(McpRegistryAdmin.class, () -> {
@@ -74,8 +77,7 @@ public final class McpGatewayPlugin implements Plugin {
     }
 
     /** With an encryption key, what was stored in plain or in an earlier scheme is stored encrypted. */
-    @Override
-    public void start() {
+    private void prepare() {
         if (installedIn.find(SecretCipher.class).isEmpty()) {
             return;
         }
@@ -89,8 +91,7 @@ public final class McpGatewayPlugin implements Plugin {
     }
 
     /** Ends the connections the gateway opened, and the servers it started. */
-    @Override
-    public synchronized void close() {
+    private synchronized void close() {
         if (gateway != null) {
             gateway.close();
         }
@@ -107,7 +108,7 @@ public final class McpGatewayPlugin implements Plugin {
                     .orElse(stored);
             gateway = LocalMcpGateway.withOwnSessionRegistry(repository, new SdkMcpProxy(),
                     mcpStoreFactory.discoveryStore(scope), scope, "auto",
-                    new McpStartPolicy(registry.setting(ALLOW_PROCESS), registry.setting(ALLOW_DOCKER)));
+                    new McpStartPolicy(registry.getSetting(ALLOW_PROCESS), registry.getSetting(ALLOW_DOCKER)));
         }
         return gateway;
     }

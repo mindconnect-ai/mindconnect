@@ -43,7 +43,7 @@ public class VectorStoreContents {
     /** The stores the caller may read, each with its index and how much it holds. */
     public List<StoreSummary> summaries() {
         VectorStoreService vs = stores();
-        return vs.findDefinitions().stream().map(definition -> {
+        return vs.getDefinitions().stream().map(definition -> {
             VectorStore store = vs.get(definition.name());
             try {
                 List<IndexedEntity> entities = store.findIndexedMembers();

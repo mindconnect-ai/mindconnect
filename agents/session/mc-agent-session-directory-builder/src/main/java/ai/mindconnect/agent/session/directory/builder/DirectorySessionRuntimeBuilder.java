@@ -30,7 +30,9 @@ import ai.mindconnect.common.Facade;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
 import ai.mindconnect.llm.management.domain.LlmConfig;
 import ai.mindconnect.plugin.Plugin;
+import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
  * The session runtime whose set-up comes from directories: one home directory and the working
@@ -203,6 +205,18 @@ public final class DirectorySessionRuntimeBuilder {
         return this;
     }
 
+    /** As {@link PluginRegistry#preferPlugin}: which of the plugins added under one name is installed. */
+    public DirectorySessionRuntimeBuilder preferPlugin(String name, String implementation) {
+        sessionRuntimeBuilder.preferPlugin(name, implementation);
+        return this;
+    }
+
+    /** As {@link SessionRuntimeBuilder#settingSource}: where the settings not given in code come from. */
+    public DirectorySessionRuntimeBuilder settingSource(SettingSource source) {
+        sessionRuntimeBuilder.settingSource(source);
+        return this;
+    }
+
     /** As {@link SessionRuntimeBuilder#setting(Object)}: a typed setting, such as a {@code PersistenceSetting}. */
     public DirectorySessionRuntimeBuilder setting(Object setting) {
         sessionRuntimeBuilder.setting(setting);
@@ -246,11 +260,20 @@ public final class DirectorySessionRuntimeBuilder {
     }
 
     /**
+     * As {@link SessionRuntimeBuilder#build}: {@link #install()}, then {@link SessionRuntime#start()}.
+     *
      * @throws IllegalStateException when nothing provides a model, when the home's settings file is
      *                               malformed, has a field of the wrong type, or names a model none
      *                               of the configs given to {@link #model} is called
      */
     public SessionRuntime build() {
+        SessionRuntime runtime = install();
+        runtime.start();
+        return runtime;
+    }
+
+    /** As {@link SessionRuntimeBuilder#install}: the runtime installed, not started. */
+    public SessionRuntime install() {
         checkModelOfSettingsFile();
         sessionRuntimeBuilder.dataDirectory(home.resolve("data"))
                 // In a session, the tools work in the session's working directory.
@@ -266,7 +289,7 @@ public final class DirectorySessionRuntimeBuilder {
                 .plugin(new UserAgentPlugin())
                 .setting(UserAgentPlugin.USER_AGENTS, home.resolve("agents").toString());
         plugins.forEach(sessionRuntimeBuilder::plugin);
-        return sessionRuntimeBuilder.build();
+        return sessionRuntimeBuilder.install();
     }
 
     /** Where the configs are known, a model the settings file names must be one of them: said now, not at the first turn. */

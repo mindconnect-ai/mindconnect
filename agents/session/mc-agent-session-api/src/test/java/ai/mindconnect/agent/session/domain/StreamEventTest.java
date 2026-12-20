@@ -58,7 +58,7 @@ class StreamEventTest {
                 new Told<>(EventType.CANCELLED, new SessionStreamEvent.Cancelled("The turn was cancelled")),
                 new Told<>(EventType.STEERED, new SessionStreamEvent.Steered("m7", "Skip vendor C.")),
                 new Told<>(EventType.SUB_AGENT_STARTED,new SessionStreamEvent.SubAgentStarted("researcher", Optional.of("this project"))),
-                new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", "Paris.")));
+                new Told<>(EventType.SUB_AGENT_DONE, new SessionStreamEvent.SubAgentDone("researcher", TurnStatus.COMPLETED, "Paris.", null)));
     }
 
     @ParameterizedTest
@@ -139,12 +139,22 @@ class StreamEventTest {
     @Test
     void a_sub_agents_answer_is_told_under_text_and_one_told_under_final_text_before_still_reads() {
         TurnEvent told = TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
-                new SessionStreamEvent.SubAgentDone("researcher", "Paris."));
+                new SessionStreamEvent.SubAgentDone("researcher", TurnStatus.COMPLETED, "Paris.", null));
         TurnEvent toldBefore = new TurnEvent("sub_agent_done", SESSION, Optional.of(TURN), Optional.empty(),
                 Map.of("agentName", "researcher", "finalText", "Paris."));
 
         assertThat(told.details()).containsEntry("text", "Paris.").doesNotContainKey("finalText");
-        assertThat(toldBefore.event()).isEqualTo(new SessionStreamEvent.SubAgentDone("researcher", "Paris."));
+        assertThat(toldBefore.event()).isEqualTo(new SessionStreamEvent.SubAgentDone("researcher", TurnStatus.COMPLETED, "Paris.", null));
+    }
+
+    @Test
+    void a_sub_agent_that_broke_off_is_told_with_its_status_and_why() {
+        TurnEvent told = TurnEvent.of(SESSION, Optional.of(TURN), Optional.empty(),
+                new SessionStreamEvent.SubAgentDone("researcher", TurnStatus.FAILED, null, "rate limited"));
+
+        assertThat(told.details()).containsEntry("status", "FAILED").containsEntry("error", "rate limited");
+        assertThat(told.event()).isEqualTo(
+                new SessionStreamEvent.SubAgentDone("researcher", TurnStatus.FAILED, null, "rate limited"));
     }
 
     @Test

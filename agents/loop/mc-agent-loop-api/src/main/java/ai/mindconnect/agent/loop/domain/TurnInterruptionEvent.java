@@ -11,6 +11,9 @@ import ai.mindconnect.agent.SessionId;
  * whoever shows the request as it is asked.
  *
  * <p>The id goes out as {@code callId}: an interruption is named by the call that waits.
+ *
+ * <p>May grow in a minor release: a new kind may join this family. A {@code switch} over it outside this
+ * SDK should have a {@code default} branch, so code compiled against this version keeps working.
  */
 public sealed interface TurnInterruptionEvent extends TurnStreamEvent {
 

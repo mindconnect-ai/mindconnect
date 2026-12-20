@@ -35,7 +35,7 @@ public final class LlmCallTracePlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.provideDefault(LlmCallTraceRepository.class, () -> new InMemoryLlmCallTraceRepository(
-                registry.setting(MAX_PER_SESSION), registry.get(ScopeSupplier.class)));
+                registry.getSetting(MAX_PER_SESSION), registry.get(ScopeSupplier.class)));
         registry.contribute(SessionCleanup.class,
                 session -> registry.get(LlmCallTraceRepository.class).deleteBySession(session.id()));
         registry.provide(LlmCallTraceListener.class, () -> new RepositoryLlmCallTraceListener(

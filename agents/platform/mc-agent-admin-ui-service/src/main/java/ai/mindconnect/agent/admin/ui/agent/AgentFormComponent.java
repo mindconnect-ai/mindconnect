@@ -5,6 +5,7 @@ import ai.mindconnect.agent.plugin.llm.AgentVoiceSetting;
 import ai.mindconnect.agent.admin.ui.route.AgentRoutes;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.agent.session.domain.AgentMetadata;
+import ai.mindconnect.agent.management.attachment.SessionAttachmentService.Indexing;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.plugin.memory.MemoryPlugin;
@@ -162,6 +163,12 @@ public final class AgentFormComponent implements UiComponent {
                         .hint("Off for agents the host calls on its own, like a title generator "
                                 + "or a summarizer: they are not offered as a sub-agent and "
                                 + "run_agent refuses them"))
+                .field(UiField.bool(Indexing.METADATA_KEY, "Add uploaded files to the search index",
+                        !isNew && Indexing.ofAgent(definition.metadata()) == Indexing.SEARCH_INDEX)
+                        .asEditable()
+                        .hint("Recommended for agents that work with large documents: a file attached in a chat "
+                                + "is also indexed for vector_search, which needs an embedding model. Off: the "
+                                + "agent reads it with the document tools"))
                 .field(UiField.multiselect("responseReviewers", "Response Reviewers",
                         reviewers, reviewerOptions)
                         .orderable()

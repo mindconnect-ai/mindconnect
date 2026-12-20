@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.responses;
 
+import ai.mindconnect.agent.api.rest.controller.WireJson;
+import ai.mindconnect.agent.api.service.session.AnswerInterruptionRequest;
 import ai.mindconnect.agent.protocol.IncompleteReason;
 import ai.mindconnect.agent.protocol.Response;
 import ai.mindconnect.agent.protocol.ResponseStatus;
@@ -8,9 +10,9 @@ import ai.mindconnect.agent.protocol.item.ConversationItem;
 import ai.mindconnect.agent.protocol.item.ConversationItemRecord;
 import ai.mindconnect.agent.responses.wire.ResponseDto;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -26,11 +28,14 @@ import java.util.Map;
 public final class ResponsesMapper {
 
     private final ObjectMapper json;
+    /** The REST API's reading, for what both APIs take alike: an answer to an interruption. */
+    private final ObjectMapper wire;
     private final UrlFetcher fetcher;
 
     /** @param fetcher fetches the URLs a request names, see {@link UrlFetcher} */
     public ResponsesMapper(ObjectMapper json, UrlFetcher fetcher) {
         this.json = json;
+        this.wire = WireJson.of(json);
         this.fetcher = fetcher;
     }
 
@@ -90,19 +95,19 @@ public final class ResponsesMapper {
     }
 
     /**
-     * The answer to an {@code interruption_request} of an earlier response: its id, and the answer as
-     * the interruptions resource takes it.
+     * The answer to an {@code interruption_request} of an earlier response: its id, and the answer read as
+     * the interruptions resource reads it ({@code remember: "session"}).
      */
     private ConversationItem interruptionResponse(JsonNode node) {
-        Map<String, Object> given = json.convertValue(node, new TypeReference<Map<String, Object>>() { });
+        ObjectNode given = node.deepCopy();
         given.remove("type");
         given.remove("id");
         String id = text(node, "id");
-        InterruptionAnswer answer = InterruptionAnswer.of(id, given);
+        InterruptionAnswer answer = wire.convertValue(given, AnswerInterruptionRequest.class).toAnswer(id);
         if (!answer.decidesApproval()) {
             return ConversationItem.InterruptionResponse.reply(id, answer.text().orElse(""));
         }
-        return new ConversationItem.InterruptionResponse(id, answer.approved(), answer.remember(),
+        return new ConversationItem.InterruptionResponse(id, answer.approved(), answer.remember().isPresent(),
                 answer.approved() ? null : answer.text().orElse(null), null);
     }
 
@@ -228,21 +233,17 @@ public final class ResponsesMapper {
     }
 
     /**
-     * OpenAI knows two reasons; Mindconnect has more, because it can pause a
-     * turn for a human. The ones without a counterpart keep their own name —
-     * a client that does not recognise it still sees that the response is
-     * incomplete and why, which is better than a wrong familiar word.
+     * OpenAI knows {@code max_output_tokens} and {@code content_filter}. {@code max_output_tokens} means the same
+     * here; the round cap has no counterpart — OpenAI's {@code max_tool_calls} is a request parameter that counts
+     * built-in tool calls, not an incomplete reason, and a round is a model call, not a tool call — so it keeps its
+     * own name, {@code max_rounds}, as the session stream says it. A client that does not recognise it still sees
+     * that the response is incomplete and why, which is better than a wrong familiar word.
      */
     private ResponseDto.IncompleteDetailsDto incomplete(IncompleteReason reason) {
         if (reason == null) {
             return null;
         }
-        String name = switch (reason) {
-            case MAX_OUTPUT_TOKENS -> "max_output_tokens";
-            case MAX_ROUNDS -> "max_tool_calls";
-            default -> reason.name().toLowerCase(java.util.Locale.ROOT);
-        };
-        return new ResponseDto.IncompleteDetailsDto(name);
+        return new ResponseDto.IncompleteDetailsDto(reason.name().toLowerCase(java.util.Locale.ROOT));
     }
 
     private static String text(JsonNode node, String field) {

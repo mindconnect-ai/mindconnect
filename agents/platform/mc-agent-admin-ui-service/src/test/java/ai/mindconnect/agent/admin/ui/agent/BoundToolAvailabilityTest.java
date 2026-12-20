@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.ConfiguredToolRegistry;
 
@@ -21,12 +21,12 @@ class BoundToolAvailabilityTest {
 
     private final ToolRegistry installed = new ToolRegistry() {
         @Override
-        public Optional<Tool> resolve(ToolBinding binding, Optional<ToolCallScope> caller) {
+        public Optional<Tool> resolve(ToolRequest request) {
             return Optional.empty();
         }
 
         @Override
-        public Set<String> knownToolNames() {
+        public Set<String> toolNames() {
             return Set.of("file_read", "bash");
         }
 

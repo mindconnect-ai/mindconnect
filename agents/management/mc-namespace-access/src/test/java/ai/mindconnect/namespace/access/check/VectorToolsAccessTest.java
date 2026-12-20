@@ -1,5 +1,7 @@
 package ai.mindconnect.namespace.access.check;
 
+import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
@@ -21,7 +23,7 @@ import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionSteering;
 import ai.mindconnect.agent.session.port.out.SessionRepository;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.ServiceToolFactory;
+import ai.mindconnect.agent.tool.port.out.ServiceToolProvider;
 import ai.mindconnect.agent.tool.port.out.ToolEnvironment;
 import ai.mindconnect.agent.jackson.IdJsonModule;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -164,33 +166,33 @@ class VectorToolsAccessTest {
         registry.provide(JsonMapperFactory.class, () -> new JsonMapperFactory(List.of(new IdJsonModule())));
         registry.provide(LlmEmbeddingGateway.class, () -> embeddings);
         registry.provide(LlmConfigRepository.class, () -> configs);
-        registry.install(new VectorStorePlugin());
-        registry.install(new FileVectorStorePlugin());
+        registry.add(new VectorStorePlugin());
+        registry.add(new FileVectorStorePlugin());
         // The access plugin's checks on the vector stores.
         AccessCheck.install(registry);
         stores = registry.get(VectorStoreService.class);
         VectorStoreService service = stores;
         return new ToolEnvironment() {
             @Override @SuppressWarnings("unchecked")
-            public <T> Optional<T> get(Class<T> type) {
+            public <T> Optional<T> find(Class<T> type) {
                 if (type == VectorStoreService.class) return Optional.of((T) service);
                 return type == LlmEmbeddingGateway.class ? Optional.of((T) embeddings) : Optional.empty();
             }
-            @Override public Optional<String> getString(String key) {
+            @Override public Optional<String> findString(String key) {
                 return ToolEnvironment.DEFAULT_BASE_DIR.equals(key) ? Optional.of(dir.toString()) : Optional.empty();
             }
         };
     }
 
-    private Tool tool(ServiceToolFactory<VectorStoreService> factory) {
+    private Tool tool(ServiceToolProvider<VectorStoreService> factory) {
         return tool(factory, null);
     }
 
     /** The tool of {@code factory} for a call in {@code callScope}, run as the user it names; none is the system. */
-    private Tool tool(ServiceToolFactory<VectorStoreService> factory, ToolCallScope callScope) {
+    private Tool tool(ServiceToolProvider<VectorStoreService> factory, ToolCallScope callScope) {
         factory.bind(env);
         assertThat(factory.isAvailable()).isTrue();
-        Tool tool = factory.create(null, Optional.ofNullable(callScope));
+        Tool tool = factory.create(new ToolRequest(ToolBinding.of(factory.toolNames().iterator().next()), Optional.ofNullable(callScope))).orElseThrow();
         Scope turn = Scope.of(NS, callScope == null ? null : callScope.userId().orElse(null));
         return new Tool() {
             @Override public ai.mindconnect.agent.loop.domain.ToolDefinition definition() { return tool.definition(); }

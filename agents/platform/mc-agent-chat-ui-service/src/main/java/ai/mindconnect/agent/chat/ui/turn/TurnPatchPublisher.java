@@ -122,7 +122,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         boolean own = event.sessionId().equals(chat);
         switch (event.event()) {
             case SessionStreamEvent.Resumed resumed -> resumed();
@@ -136,7 +136,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         if (delta.sessionId().equals(chat)) {
             ownDelta(delta);
         } else {
@@ -185,7 +185,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void waiting(Turn stood) {
+    public void onWaiting(Turn stood) {
         waiting = true;
         if (!replying) {
             publish(view.streamWaiting(typingId));
@@ -223,7 +223,8 @@ final class TurnPatchPublisher implements TurnListener {
             case TurnStreamEvent.MessageWritten written -> drawToolMessage(written.message(), taskId);
             case SessionStreamEvent.SubAgentDone ended -> {
                 log.info("sub-agent done: {}", card.name);
-                finishSubAgentCard(taskId, ended.text() == null ? "" : ended.text());
+                finishSubAgentCard(taskId, ended.error() != null ? "Error: " + ended.error()
+                        : ended.text() == null ? "" : ended.text());
             }
             default -> { }
         }
@@ -256,7 +257,7 @@ final class TurnPatchPublisher implements TurnListener {
     }
 
     @Override
-    public void ended(Turn ended) {
+    public void onEnded(Turn ended) {
         streamPublisher.release(handle);
         try {
             for (LiveThinking open : thinkings.values()) closeThinking(open, false);
@@ -264,7 +265,7 @@ final class TurnPatchPublisher implements TurnListener {
             switch (ended.status()) {
                 case CANCELLED -> {
                     log.info("Chat turn {} cancelled in session {}", turn.value(), chat.value());
-                    publish(streamPublisher.callsClosed(chatHandle, turn) ? streamPublisher.storedConversation(chatHandle).streamDone(typingId)
+                    publish(streamPublisher.callsClosed(chatHandle, turn) ? streamPublisher.storedConversation(chatHandle, turn).streamDone(typingId)
                             : view.streamCancelled(typingId, ToolCallHistory.cancelledNotice(turn)));
                 }
                 case FAILED -> {
@@ -274,7 +275,7 @@ final class TurnPatchPublisher implements TurnListener {
                     bus.publish("error", failure);
                 }
                 default -> {
-                    ChatConversationComponent done = streamPublisher.storedConversation(chatHandle);
+                    ChatConversationComponent done = streamPublisher.storedConversation(chatHandle, turn);
                     publish(done.streamDone(typingId));
                     reviewerVerdicts.forEach(verdict -> publish(done.streamTaskStart(verdict)));
                 }

@@ -87,12 +87,12 @@ public final class AccessPlugin implements Plugin {
         // The grants of the namespace's definitions: after the rules of other plugins, before the defaults.
         registry.contribute(AccessRule.class, new GrantAccessRule(() -> registry.find(NamespaceService.class)),
                 Ordered.LAST - 1);
-        DefaultAccessRules.of(registry.setting(ADMIN_WRITES_FOREIGN_SESSIONS))
+        DefaultAccessRules.of(registry.getSetting(ADMIN_WRITES_FOREIGN_SESSIONS))
                 .forEach(rule -> registry.contribute(AccessRule.class, rule, Ordered.LAST));
         registry.contribute(GroupProvider.class, new NamespaceGroupProvider(
-                () -> registry.find(NamespaceService.class), registry.setting(OPEN_DEFAULT_NAMESPACE_OVERSEERS)));
+                () -> registry.find(NamespaceService.class), registry.getSetting(OPEN_DEFAULT_NAMESPACE_OVERSEERS)));
         registry.contribute(GroupProvider.class, new ListedGroupProvider(AccessPrincipal.INSTALLATION_ADMIN,
-                registry.setting(INSTALLATION_ADMINS), () -> registry.find(NamespaceService.class)));
+                registry.getSetting(INSTALLATION_ADMINS), () -> registry.find(NamespaceService.class)));
         registry.contribute(GroupProvider.class, creators(registry));
         registry.contribute(AccessAuditListener.class, new AccessAuditLog());
         // Made on first use, once every plugin has contributed its rules, groups and listeners.
@@ -106,7 +106,7 @@ public final class AccessPlugin implements Plugin {
 
     /** The namespace creators as {@link #NAMESPACE_CREATORS} lists them, or every user for {@value #EVERYBODY}. */
     private static GroupProvider creators(PluginRegistry registry) {
-        String listed = registry.setting(NAMESPACE_CREATORS);
+        String listed = registry.getSetting(NAMESPACE_CREATORS);
         if (Arrays.stream(listed.split(",")).map(String::strip).anyMatch(EVERYBODY::equals)) {
             return (user, namespace) -> Set.of(AccessPrincipal.NAMESPACE_CREATOR);
         }

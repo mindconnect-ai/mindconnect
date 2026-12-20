@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.security.ApiAuthentication;
-import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
+import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceOnboardingFilter;
 import ai.mindconnect.agent.security.UserRecorder;
 import ai.mindconnect.agent.security.DevUserFilter;
@@ -71,7 +71,7 @@ public class SecurityConfig {
             HttpSecurity http,
             ClientRegistrationRepository clientRegistrationRepository,
             UserRecorder userRecorder,
-            NamespaceOnboarding onboarding) throws Exception {
+            AdminUi adminUi) throws Exception {
 
         // Only browser navigations are the post-login return target; a remembered
         // XHR call would show the user raw JSON after the OAuth round-trip.
@@ -115,7 +115,7 @@ public class SecurityConfig {
             )
             .addFilterBefore(new UserRecordingFilter(userRecorder), AuthorizationFilter.class)
             // Right after it, because it needs the user record.
-            .addFilterAfter(new NamespaceOnboardingFilter(onboarding), UserRecordingFilter.class);
+            .addFilterAfter(new NamespaceOnboardingFilter(adminUi.namespaceOnboarding()), UserRecordingFilter.class);
 
         // Same-origin framing only: the admin shell embeds its own pages
         // (Swagger UI in the API section); foreign sites still can't frame us.
@@ -129,7 +129,7 @@ public class SecurityConfig {
             HttpSecurity http,
             @Value("${mindconnect.auth.dev-user:mc_user}") String devUser,
             UserRecorder userRecorder,
-            NamespaceOnboarding onboarding) throws Exception {
+            AdminUi adminUi) throws Exception {
         http
             .cors(Customizer.withDefaults())
             .csrf(AbstractHttpConfigurer::disable)
@@ -137,7 +137,7 @@ public class SecurityConfig {
             // Controllers read the user id from an OidcUser principal, so a fixed dev user stands in.
             .addFilterBefore(new DevUserFilter(devUser), AuthorizationFilter.class)
             .addFilterBefore(new UserRecordingFilter(userRecorder), AuthorizationFilter.class)
-            .addFilterAfter(new NamespaceOnboardingFilter(onboarding), UserRecordingFilter.class);
+            .addFilterAfter(new NamespaceOnboardingFilter(adminUi.namespaceOnboarding()), UserRecordingFilter.class);
         // Same-origin framing only: the admin shell embeds its own pages
         // (Swagger UI in the API section); foreign sites still can't frame us.
         http.headers(headers -> headers.frameOptions(f -> f.sameOrigin()));

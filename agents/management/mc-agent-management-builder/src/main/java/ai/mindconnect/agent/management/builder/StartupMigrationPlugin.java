@@ -12,8 +12,10 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.NamespaceFirstUse;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.plugin.setting.Setting;
 
 /**
@@ -54,11 +56,12 @@ final class StartupMigrationPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         this.registry = registry;
+        // The last to prepare: after every plugin's own first look at the stores.
+        registry.before(RegistryHook.START, RegistryHook.preparing(this::prepare), Ordered.LAST);
     }
 
-    @Override
-    public void start() {
-        if (!registry.setting(ENABLED)) {
+    private void prepare() {
+        if (!registry.getSetting(ENABLED)) {
             return;
         }
         Consumer<Namespace> migrate = namespace -> {

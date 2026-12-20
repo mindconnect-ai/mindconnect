@@ -17,17 +17,17 @@ public abstract class TurnViewListener implements TurnListener {
 
     /** An override, for a listener that wants the turn's id or its place, calls this one first. */
     @Override
-    public void listening(TurnId turnId, Subscription place) {
+    public void onListening(TurnId turnId, Subscription place) {
         mapper = new TurnEventViewMapper(turnId);
     }
 
     @Override
-    public void event(TurnEvent event) {
+    public void onEvent(TurnEvent event) {
         mapper.view(event).ifPresent(this::view);
     }
 
     @Override
-    public void delta(TurnDelta delta) {
+    public void onDelta(TurnDelta delta) {
         view(mapper.view(delta));
     }
 
