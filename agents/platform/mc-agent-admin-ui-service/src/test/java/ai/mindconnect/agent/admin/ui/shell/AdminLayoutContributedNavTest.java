@@ -11,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A module's screen gets into the sidebar through {@link AdminMenuContribution}.
- * The layout only places what it is handed: after the shipped sections, before
- * the Install group, and — for a chat-only viewer — right after the chat.
+ * The layout only places what it is handed: after the chat and before Settings,
+ * or inside the shipped group it names, which waits behind Settings.
  * Whether a viewer may open an entry is the contribution's call, made before
  * the layout ever sees it.
  */
@@ -31,12 +31,14 @@ class AdminLayoutContributedNavTest {
     }
 
     @Test
-    void a_contributed_entry_follows_the_shipped_sections_and_precedes_install() throws Exception {
-        String json = menuJson(false, "/admin/agents", List.of(USAGE));
+    void a_contributed_entry_follows_the_chat_and_precedes_the_settings() throws Exception {
+        String json = menuJson(false, "/chat", List.of(USAGE));
 
         assertThat(json).contains("nav-usage").contains("/admin/usage");
-        assertThat(json.indexOf("nav-vector-stores")).isLessThan(json.indexOf("nav-usage"));
-        assertThat(json.indexOf("nav-usage")).isLessThan(json.indexOf("nav-install"));
+        assertThat(json.indexOf("nav-chat")).isLessThan(json.indexOf("nav-usage"));
+        assertThat(json.indexOf("nav-usage")).isLessThan(json.indexOf("nav-settings"));
+        assertThat(menuJson(false, "/admin/agents", List.of(USAGE)))
+                .as("a page under Settings lists the settings alone").doesNotContain("nav-usage");
     }
 
     @Test
@@ -66,15 +68,15 @@ class AdminLayoutContributedNavTest {
     @Test
     void a_group_holds_its_links_and_opens_while_one_of_them_is_current() throws Exception {
         var reports = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
-        String elsewhere = menuJson(false, "/admin/agents", List.of(reports));
+        String elsewhere = menuJson(false, "/chat", List.of(reports));
         String inside = menuJson(false, "/admin/usage?days=7", List.of(reports));
 
         var closed = new ObjectMapper().readTree(elsewhere).findParents("id").stream()
                 .filter(n -> "nav-reports".equals(n.path("id").asText())).findFirst().orElseThrow();
         assertThat(closed.path("open").asBoolean()).isFalse();
         assertThat(closed.path("children").get(0).path("id").asText()).isEqualTo("nav-usage");
-        assertThat(elsewhere.indexOf("nav-vector-stores")).isLessThan(elsewhere.indexOf("nav-reports"));
-        assertThat(elsewhere.indexOf("nav-reports")).isLessThan(elsewhere.indexOf("nav-install"));
+        assertThat(elsewhere.indexOf("nav-chat")).isLessThan(elsewhere.indexOf("nav-reports"));
+        assertThat(elsewhere.indexOf("nav-reports")).isLessThan(elsewhere.indexOf("nav-settings"));
 
         var open = new ObjectMapper().readTree(inside).findParents("id").stream()
                 .filter(n -> "nav-reports".equals(n.path("id").asText())).findFirst().orElseThrow();
@@ -87,7 +89,7 @@ class AdminLayoutContributedNavTest {
         var mine = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
         var theirs = AdminMenuContribution.Entry.group("nav-reports", "Reports", null, List.of(
                 AdminMenuContribution.Entry.of("nav-audit", "Audit", "/admin/audit", "shield")));
-        String json = menuJson(false, "/admin/agents", List.of(mine, theirs));
+        String json = menuJson(false, "/chat", List.of(mine, theirs));
 
         var groups = new ObjectMapper().readTree(json).findParents("id").stream()
                 .filter(n -> "nav-reports".equals(n.path("id").asText())).toList();

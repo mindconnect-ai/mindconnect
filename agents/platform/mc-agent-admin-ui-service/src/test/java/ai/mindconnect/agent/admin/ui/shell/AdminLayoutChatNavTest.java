@@ -14,7 +14,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * The chats are part of the one side navigation: starting a chat is its first entry, and the user's chats follow
- * the host's own entries on every page, not only on the chat's.
+ * the host's own entries on every page but those under Settings.
  */
 class AdminLayoutChatNavTest {
 
@@ -43,9 +43,15 @@ class AdminLayoutChatNavTest {
 
     @Test
     void new_chat_leads_the_menu_and_the_chats_close_it_before_the_version() {
+        assertThat(menu(layout().chats(TWO_CHATS), "/admin/profile")).extracting(UiMenuItem::getId)
+                .containsExactly("chat-new", "nav-chat", "nav-settings", "chat-s1", "chat-s2", "nav-version");
+    }
+
+    @Test
+    void a_page_under_settings_lists_the_settings_and_the_way_back_without_the_chats() {
         assertThat(menu(layout().chats(TWO_CHATS), "/admin/agents")).extracting(UiMenuItem::getId)
-                .containsExactly("chat-new", "nav-chat", "nav-group-ai", "nav-group-tools", "nav-group-data",
-                        "nav-install", "nav-api", "chat-s1", "chat-s2", "nav-version");
+                .containsExactly("nav-back", "nav-group-ai", "nav-group-tools", "nav-group-data", "nav-install",
+                        "nav-api", "nav-version");
     }
 
     @Test
@@ -58,7 +64,7 @@ class AdminLayoutChatNavTest {
 
     @Test
     void a_host_without_a_chat_keeps_its_menu() {
-        assertThat(menu(layout(), "/admin/agents")).extracting(UiMenuItem::getId)
-                .doesNotContain("chat-new").first().isEqualTo("nav-chat");
+        assertThat(menu(layout(), "/admin/profile")).extracting(UiMenuItem::getId)
+                .containsExactly("nav-chat", "nav-settings", "nav-version");
     }
 }

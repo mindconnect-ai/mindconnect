@@ -75,7 +75,7 @@ class AdminMenuOrderTest {
     @Test
     void the_admin_menu_with_a_bean_and_an_extension() throws Exception {
         assertThat(menu(false, "/admin/archive")).containsExactly(
-                "nav-chat | Chat | chat",
+                "nav-back | Back to app | arrow-left",
                 "nav-group-ai | AI | bot",
                 "  nav-agents | Agents | bot",
                 "  nav-llm-configs | LLM Configs | ai",
@@ -88,16 +88,24 @@ class AdminMenuOrderTest {
                 "  nav-vector-stores | Vector Stores | database",
                 "  nav-memories | Memory | brain",
                 "  nav-archive | Archive | box | *",
-                "nav-usage | Usage | chart",
-                "nav-office-home | Office home | home",
-                "nav-office | Office | briefcase",
-                "  nav-office-email | Email | mail",
-                "  nav-office-files | Files | folder",
                 "nav-install | Install | download",
                 "  nav-registry | Registry | package",
                 "  nav-initial-data-updates | Initial data updates | refresh",
                 "  nav-extensions | Extensions | package",
                 "nav-api | API | code",
+                "nav-version | 0.8.3 | info");
+    }
+
+    @Test
+    void the_admins_everyday_menu_with_a_bean_and_an_extension() throws Exception {
+        assertThat(menu(false, "/admin/office/email")).containsExactly(
+                "nav-chat | Chat | chat",
+                "nav-usage | Usage | chart",
+                "nav-office-home | Office home | home",
+                "nav-office | Office | briefcase | open",
+                "  nav-office-email | Email | mail | *",
+                "  nav-office-files | Files | folder",
+                "nav-settings | Settings | settings",
                 "nav-version | 0.8.3 | info");
     }
 
