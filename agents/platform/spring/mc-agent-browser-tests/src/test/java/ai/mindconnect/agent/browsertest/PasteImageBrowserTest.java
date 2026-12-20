@@ -7,7 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import com.microsoft.playwright.Locator;
 
-/** An image on the clipboard, pasted into the composer, is attached to the chat; text is pasted as text. */
+/** An image on the clipboard, pasted into the composer, is attached to the chat; text beside it is pasted as text. */
 class PasteImageBrowserTest extends ChatInBrowser {
 
     /**
@@ -53,12 +53,12 @@ class PasteImageBrowserTest extends ChatInBrowser {
     }
 
     @Test
-    void a_clipboard_that_also_holds_text_is_left_to_the_browser() {
+    void an_image_with_text_beside_it_is_attached_and_the_text_is_left_to_the_browser() {
         open(api.openSession(api.createAgent("paste-text")));
 
         assertThat(paste(true)).isFalse();
 
-        assertThat(attachedCount()).hasCount(0);
+        assertThat(attachedCount()).hasText("1");
     }
 
     private boolean paste(boolean withText) {

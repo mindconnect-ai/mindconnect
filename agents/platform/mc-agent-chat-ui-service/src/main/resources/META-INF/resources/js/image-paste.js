@@ -5,9 +5,9 @@
  * posted to the chat's own upload, the one the "+" menu's "Add images" dialog
  * uses, and the UiPatch response redraws the composer with its new count.
  *
- * A clipboard that also holds plain text is left to the browser: a
- * spreadsheet or a word processor copies a picture of the selection along
- * with its text, and there the text is what was meant.
+ * Text that lies on the clipboard beside the image (a selection copied from a
+ * spreadsheet or a word processor) is pasted by the browser as always: the
+ * image is attached, the text lands in the input, and both go with the message.
  */
 
 /** The upload part of ChatFileUiService.attach. */
@@ -17,8 +17,7 @@ const PART = "chat-attach";
 const GENERIC_NAME = /^image\.[a-z0-9]+$/i;
 
 function pastedImages(clipboard) {
-    if (!clipboard || Array.from(clipboard.types || []).includes("text/plain")) return [];
-    return Array.from(clipboard.files || []).filter(file => file.type.startsWith("image/"));
+    return Array.from((clipboard && clipboard.files) || []).filter(file => file.type.startsWith("image/"));
 }
 
 function named(file, index) {
@@ -59,7 +58,8 @@ export function installImagePaste(bus, fetcher) {
         if (!form || !form.id.startsWith("chat-form-")) return;
         const images = pastedImages(event.clipboardData);
         if (images.length === 0) return;
-        event.preventDefault();
+        // Without text there is nothing left for the browser to paste.
+        if (!Array.from(event.clipboardData.types || []).includes("text/plain")) event.preventDefault();
         void attach(form, images);
     });
 }
