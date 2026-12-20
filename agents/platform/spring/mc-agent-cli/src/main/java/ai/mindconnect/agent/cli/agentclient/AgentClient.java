@@ -135,8 +135,13 @@ public class AgentClient {
      */
     public void submit(SessionId sessionId, String userMessage, Consumer<TurnId> started,
                        Consumer<TurnEventView> eventHandler) {
+        submit(TurnRequest.text(sessionId, userMessage), started, eventHandler);
+    }
+
+    /** {@link #submit(SessionId, String, Consumer, Consumer)} for a message of more than text. */
+    public void submit(TurnRequest request, Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
         ShownTurn shown = new ShownTurn(started, eventHandler);
-        TurnId turnId = turns().submit(TurnRequest.text(sessionId, userMessage), shown);
+        TurnId turnId = turns().submit(request, shown);
         shown.showUntil(turns().awaitStandstill(turnId));
     }
 

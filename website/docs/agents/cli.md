@@ -189,6 +189,16 @@ with it, start the CLI with
 `--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
 :::
 
+## Images
+
+A message that names an image file sends the image with it: `What is wrong in
+shots/error.png?` attaches `shots/error.png`. The path may be absolute, start
+with `~/` or be meant from the session's working directory, and may stand in
+quotes or have its spaces escaped, as a terminal types a file dropped into it.
+png, jpg, gif and webp up to 10 MB are sent; the CLI names each image it attached
+under the message. Whether the image is understood is up to the model of the
+session.
+
 ## Prompt files
 
 A message you send again and again can be kept as a file and sent by its name:

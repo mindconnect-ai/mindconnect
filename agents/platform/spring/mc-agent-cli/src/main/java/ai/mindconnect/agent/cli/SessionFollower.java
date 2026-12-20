@@ -12,6 +12,8 @@ import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
+import ai.mindconnect.agent.loop.domain.ContentPart;
+import ai.mindconnect.agent.session.domain.TurnRequest;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -49,9 +51,16 @@ final class SessionFollower {
         this.client = client;
     }
 
-    /** Sends the message and shows the turn it starts until it stands still; {@link #follow} goes on from there. */
+    /**
+     * Sends the message, with the images whose files it names, and shows the turn it starts until it
+     * stands still; {@link #follow} goes on from there.
+     */
     void submit(String userMessage) {
-        followTurn((started, shown) -> client.submit(session.id(), userMessage, started, shown), List.of());
+        TurnRequest request = new MessagePartReader(session.directories().workingDirectory()
+                .orElse(Path.of("").toAbsolutePath())).request(session.id(), userMessage);
+        request.input().stream().filter(ContentPart.Image.class::isInstance).map(ContentPart.Image.class::cast)
+                .forEach(image -> System.out.println("\033[90m  📎 image: " + image.name() + "\033[0m"));
+        followTurn((started, shown) -> client.submit(request, started, shown), List.of());
     }
 
     /**
