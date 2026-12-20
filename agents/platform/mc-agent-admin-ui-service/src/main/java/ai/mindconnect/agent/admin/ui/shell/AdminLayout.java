@@ -190,10 +190,10 @@ public final class AdminLayout {
             chatNavigation.newChat().ifPresent(menu::item);
             merged.stream().filter(entry -> !settingIds.contains(entry.id()))
                     .forEach(entry -> menu.item(item(entry, navigate)));
+            chatNavigation.rows(navigate).forEach(menu::item);
             if (!shaping.isEmpty()) {
                 menu.item(UiMenuItem.link("nav-settings", "Settings", AgentListPage.NAVIGATE).icon("settings"));
             }
-            chatNavigation.rows(navigate).forEach(menu::item);
         }
         version(menu);
         return menu;

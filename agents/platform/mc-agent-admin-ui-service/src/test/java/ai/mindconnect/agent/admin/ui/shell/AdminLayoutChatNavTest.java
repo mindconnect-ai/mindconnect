@@ -42,9 +42,9 @@ class AdminLayoutChatNavTest {
     }
 
     @Test
-    void new_chat_leads_the_menu_and_the_chats_close_it_before_the_version() {
+    void new_chat_leads_the_menu_and_the_chats_stand_above_settings_and_the_version() {
         assertThat(menu(layout().chats(TWO_CHATS), "/admin/profile")).extracting(UiMenuItem::getId)
-                .containsExactly("chat-new", "nav-chat", "nav-settings", "chat-s1", "chat-s2", "nav-version");
+                .containsExactly("chat-new", "nav-chat", "chat-s1", "chat-s2", "nav-settings", "nav-version");
     }
 
     @Test
