@@ -1,0 +1,72 @@
+package ai.mindconnect.agent.browsertest;
+
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+
+import com.microsoft.playwright.Locator;
+
+/** An image on the clipboard, pasted into the composer, is attached to the chat; text is pasted as text. */
+class PasteImageBrowserTest extends ChatInBrowser {
+
+    /**
+     * Fires the paste a browser fires for a copied picture: the clipboard holds a PNG under the name every
+     * screenshot gets, and plain text beside it when asked for. Answers whether the page took the paste.
+     */
+    private static final String PASTE = """
+            async (withText) => {
+                const canvas = document.createElement('canvas');
+                canvas.width = 4;
+                canvas.height = 4;
+                const png = await new Promise(done => canvas.toBlob(done, 'image/png'));
+                const clipboard = new DataTransfer();
+                clipboard.items.add(new File([png], 'image.png', { type: 'image/png' }));
+                if (withText) clipboard.setData('text/plain', 'cells');
+                const paste = new ClipboardEvent('paste',
+                        { clipboardData: clipboard, bubbles: true, cancelable: true });
+                document.querySelector('form.chat-form textarea').dispatchEvent(paste);
+                return paste.defaultPrevented;
+            }""";
+
+    @Test
+    void a_pasted_image_is_attached_and_the_draft_stays() {
+        open(api.openSession(api.createAgent("paste-image")));
+        composer().locator("textarea").fill("What is on this picture?");
+
+        assertThat(paste(false)).isTrue();
+
+        assertThat(attachedCount()).hasText("1");
+        assertThat(page().getByText("File attached")).isVisible();
+        assertThat(composer().locator("textarea")).hasValue("What is on this picture?");
+    }
+
+    @Test
+    void a_second_pasted_image_does_not_replace_the_first() {
+        open(api.openSession(api.createAgent("paste-two-images")));
+
+        paste(false);
+        assertThat(attachedCount()).hasText("1");
+        paste(false);
+
+        assertThat(attachedCount()).hasText("2");
+    }
+
+    @Test
+    void a_clipboard_that_also_holds_text_is_left_to_the_browser() {
+        open(api.openSession(api.createAgent("paste-text")));
+
+        assertThat(paste(true)).isFalse();
+
+        assertThat(attachedCount()).hasCount(0);
+    }
+
+    private boolean paste(boolean withText) {
+        return (Boolean) page().evaluate(PASTE, withText);
+    }
+
+    /** The count of attached files beside the composer's "+". */
+    private Locator attachedCount() {
+        return composer().locator(".chat-plus-count");
+    }
+}
