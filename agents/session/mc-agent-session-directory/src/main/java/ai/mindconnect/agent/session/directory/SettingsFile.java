@@ -16,8 +16,8 @@ import ai.mindconnect.agent.loop.domain.ModelSettings;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 
 /**
- * One {@code settings.json}: the model settings and the tool permissions of one place — a user's
- * home or a project.
+ * One {@code settings.json}: the model settings, the tool permissions and the hooks of one place — a
+ * user's home or a project.
  *
  * <pre>
  * {
@@ -32,6 +32,10 @@ import ai.mindconnect.agent.loop.domain.PermissionRule;
  *   },
  *   "projects": {
  *     "/home/ada/src/shop": {"permissions": {"allow": ["bash"]}}
+ *   },
+ *   "hooks": {
+ *     "preToolUse":  [{"tool": "bash", "command": "~/bin/check-command"}],
+ *     "postToolUse": [{"tool": "file_*", "command": "npx prettier --write ."}]
  *   }
  * }
  * </pre>
@@ -104,6 +108,32 @@ final class SettingsFile {
             case "ask" -> PermissionRule.ask(tool);
             default -> PermissionRule.allow(tool);
         };
+    }
+
+    /** The commands of one list under {@code hooks}; a hook that names no tool is for every tool. */
+    List<CommandHook> hooks(String event) {
+        Map<?, ?> hooks = typed(content, "hooks", Map.class, "hooks", "an object");
+        if (hooks == null) {
+            return List.of();
+        }
+        String path = "hooks." + event;
+        List<?> entries = typed(hooks, event, List.class, path, "a list of hooks");
+        if (entries == null) {
+            return List.of();
+        }
+        List<CommandHook> read = new ArrayList<>();
+        for (Object entry : entries) {
+            if (!(entry instanceof Map<?, ?> hook)) {
+                throw wrongType(path, "a list of hooks, each an object with a command");
+            }
+            String command = typed(hook, "command", String.class, path + ".command", "a text");
+            if (command == null || command.isBlank()) {
+                throw wrongType(path + ".command", "a command to run");
+            }
+            String tool = typed(hook, "tool", String.class, path + ".tool", "a tool name");
+            read.add(new CommandHook(tool == null ? PermissionRule.ANY : tool, command));
+        }
+        return read;
     }
 
     /** The tool names of one permission list of the project in {@code project}; none for {@code null}. */

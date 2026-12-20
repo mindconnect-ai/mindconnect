@@ -11,11 +11,13 @@ import ai.mindconnect.common.env.InheritedEnvironment;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,7 +46,11 @@ public class BashTool implements Tool {
     static final int DEFAULT_TIMEOUT_SECONDS = 120;
     static final int MAX_TIMEOUT_SECONDS = 600;
     /** The most output one call returns; the rest is counted, not shown. */
-    static final int MAX_OUTPUT_CHARS = 30_000;
+    static final int HEAD_CHARS = 10_000;
+    static final int TAIL_CHARS = 20_000;
+    static final int MAX_OUTPUT_CHARS = HEAD_CHARS + TAIL_CHARS;
+    /** How much of an output is written to its file: a command that prints without end must not fill the disk. */
+    static final long FILE_MAX_CHARS = 10_000_000;
     /** How long output may keep coming after the shell exited — from a process it started that inherited the pipe. */
     static final long OUTPUT_GRACE_MS = 2_000;
     /** The longest pause between two looks at the processes a command started. */
@@ -88,8 +94,8 @@ public class BashTool implements Tool {
                 : " The session may also use these directories: " + String.join(", ",
                         roots.extra().stream().map(java.nio.file.Path::toString).toList()) + ".";
         return "Runs a bash command in the working directory " + workingDir.getAbsolutePath()
-                + " and returns its combined stdout and stderr (at most " + MAX_OUTPUT_CHARS
-                + " characters — pipe long output through head, tail or grep). Each call is a fresh "
+                + " and returns its combined stdout and stderr (of an output longer than " + MAX_OUTPUT_CHARS
+                + " characters the start and the end, and the file all of it was written to). Each call is a fresh "
                 + "shell: cd and variables do not carry over. Default timeout " + DEFAULT_TIMEOUT_SECONDS
                 + "s, raise `timeout` (up to " + MAX_TIMEOUT_SECONDS + ") for a build or test run. A command "
                 + "that does not return on its own — a dev server, a watcher — must run with "
@@ -159,7 +165,7 @@ public class BashTool implements Tool {
         log.info("bash> {}", command);
         Process process = null;
         Thread drainer = null;
-        Output output = new Output();
+        Output output = new Output(logDir());
         // The processes the command started, as seen while the shell ran. One
         // its parent let go of is re-parented and no descendant any more, but
         // its handle still reaches it.
@@ -226,6 +232,7 @@ public class BashTool implements Tool {
                 killLeftovers(started);
                 drainer.interrupt();
             }
+            output.close();
         }
     }
 
@@ -334,7 +341,7 @@ public class BashTool implements Tool {
     }
 
     /**
-     * Where a background process logs: the session's own directory when the
+     * Where a background process logs and an output too long to return is written: the session's own directory when the
      * session works in it or keeps it reachable — its {@code logs/} — else a
      * temp directory of the runtime. The session's directory is the root
      * named after the session id.
@@ -556,22 +563,32 @@ public class BashTool implements Tool {
     }
 
     /**
-     * The command's output as it arrives: the first {@link #MAX_OUTPUT_CHARS}
-     * characters kept — cut inside a line when the cap falls there — the rest
-     * counted, never held. Line breaks come out as {@code \n}, and the last
-     * one is dropped.
+     * The command's output as it arrives. A build says whether it passed in its last lines, so of an
+     * output longer than {@link #MAX_OUTPUT_CHARS} the first {@link #HEAD_CHARS} and the last
+     * {@link #TAIL_CHARS} characters are kept and the middle is left out; all of it goes to a file
+     * the note names, for the model to search instead of running the command again. Line breaks
+     * come out as {@code \n}, and the last one is dropped.
      */
-    static class Output {
-        private final StringBuilder kept = new StringBuilder();
-        private boolean full;
-        private long droppedLines;
-        private long droppedChars;
+    static class Output implements Closeable {
+        private final Path directory;
+        private final StringBuilder head = new StringBuilder();
+        private final char[] tail = new char[TAIL_CHARS];
+        private int tailStart;
+        private int tailLength;
+        private long leftOutChars;
+        private long leftOutBreaks;
+        private Path file;
+        private Writer fileWriter;
+        private long fileChars;
         /** A line break read but not yet written: the output's last one never is. */
         private boolean pendingBreak;
         /** The previous character was a {@code \r}; a {@code \n} right after it is the same break. */
         private boolean afterCr;
-        /** Whether the current line has characters kept, and whether it has characters dropped. */
-        private boolean lineKept, lineDropped;
+
+        /** @param directory where the file of an output too long to return is written */
+        Output(Path directory) {
+            this.directory = directory;
+        }
 
         synchronized void add(char[] chars, int offset, int length) {
             for (int i = offset; i < offset + length; i++) {
@@ -593,39 +610,94 @@ public class BashTool implements Tool {
         }
 
         private void put(char c) {
-            // A surrogate pair is kept whole or not at all.
-            int room = Character.isHighSurrogate(c) ? 2 : 1;
-            if (!full && kept.length() + room <= MAX_OUTPUT_CHARS) {
-                kept.append(c);
-                lineKept = c != '\n';
-                if (c == '\n') lineDropped = false;
+            if (head.length() < HEAD_CHARS) {
+                head.append(c);
                 return;
             }
-            full = true;
-            droppedChars++;
-            if (c != '\n') {
-                lineDropped = true;
-                return;
+            if (tailLength == TAIL_CHARS) {
+                if (leftOutChars == 0) startFile();
+                leftOutChars++;
+                if (tail[tailStart] == '\n') leftOutBreaks++;
+                tailStart = (tailStart + 1) % TAIL_CHARS;
+                tailLength--;
             }
-            // A line counts as not shown unless all of it was kept and only its break fell past the cap.
-            if (lineDropped || !lineKept) droppedLines++;
-            lineKept = false;
-            lineDropped = false;
+            tail[(tailStart + tailLength) % TAIL_CHARS] = c;
+            tailLength++;
+            write(c);
+        }
+
+        /** Everything so far is still held when the first character is about to be left out. */
+        private void startFile() {
+            try {
+                file = Files.createDirectories(directory).resolve("bash-output-" + System.nanoTime() + ".log");
+                fileWriter = Files.newBufferedWriter(file, StandardCharsets.UTF_8);
+                fileWriter.write(head + tail());
+                fileChars = head.length() + tailLength;
+            } catch (IOException e) {
+                log.warn("bash: the whole output cannot be written to {}: {}", directory, e.getMessage());
+                file = null;
+                fileWriter = null;
+            }
+        }
+
+        private void write(char c) {
+            if (fileWriter == null || fileChars >= FILE_MAX_CHARS) return;
+            try {
+                fileWriter.write(c);
+                fileChars++;
+            } catch (IOException e) {
+                log.warn("bash: writing the whole output to {} stopped: {}", file, e.getMessage());
+                fileWriter = null;
+            }
+        }
+
+        private String tail() {
+            int firstPart = Math.min(tailLength, TAIL_CHARS - tailStart);
+            return new String(tail, tailStart, firstPart) + new String(tail, 0, tailLength - firstPart);
         }
 
         synchronized boolean isEmpty() {
-            return kept.length() == 0 && droppedChars == 0;
+            return head.isEmpty();
         }
 
         synchronized int length() {
-            return kept.length();
+            return head.length() + tailLength;
         }
 
         synchronized String text() {
-            if (droppedChars == 0) return kept.toString();
-            long lines = droppedLines + (lineDropped ? 1 : 0);
-            return kept + "\n\n[output cut after " + MAX_OUTPUT_CHARS + " chars — " + lines
-                    + " more line(s), " + droppedChars + " chars, not shown; pipe through head, tail or grep]";
+            if (leftOutChars == 0) return head + tail();
+            flush();
+            // A surrogate pair the cut went through is shown from neither side.
+            String before = Character.isHighSurrogate(head.charAt(head.length() - 1))
+                    ? head.substring(0, head.length() - 1) : head.toString();
+            String after = tail();
+            if (Character.isLowSurrogate(after.charAt(0))) after = after.substring(1);
+            String whole = file == null ? ""
+                    : fileChars < FILE_MAX_CHARS ? "; the whole output is in " + file + " — search it with grep"
+                    : "; its first " + FILE_MAX_CHARS + " characters are in " + file + " — search it with grep";
+            return before + "\n\n[… " + leftOutChars + " characters (" + (leftOutBreaks + 1)
+                    + " lines) of the output left out here" + whole + " …]\n\n" + after;
+        }
+
+        private void flush() {
+            if (fileWriter == null) return;
+            try {
+                fileWriter.flush();
+            } catch (IOException e) {
+                log.warn("bash: writing the whole output to {} stopped: {}", file, e.getMessage());
+                fileWriter = null;
+            }
+        }
+
+        @Override
+        public synchronized void close() {
+            if (fileWriter == null) return;
+            try {
+                fileWriter.close();
+            } catch (IOException e) {
+                log.warn("bash: the file of the whole output {} was not closed: {}", file, e.getMessage());
+            }
+            fileWriter = null;
         }
     }
 }

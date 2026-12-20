@@ -37,6 +37,7 @@ import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.session.domain.AnswerDelivery.NotDelivered;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.port.in.TurnService;
 import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.session.view.TurnEventView;
@@ -91,6 +92,11 @@ class AgentClientTest {
             .withInstructions(LEADS)
             .withTools(List.of("ask_user"))
             .withSubAgents(List.of("operator"));
+    private static final String BUILDS = "You build.";
+    private static final AgentDefinition BUILDER = AgentDefinition.of("builder", "any")
+            .withDescription("Builds and deploys.")
+            .withInstructions(BUILDS)
+            .withTools(List.of("build", "deploy"));
 
     @TempDir
     Path data;
@@ -102,6 +108,7 @@ class AgentClientTest {
         deployed.incrementAndGet();
         return "deployed";
     }));
+    private final Tool build = Tool.of("build", "Builds.", Schema.object(), arguments -> "built");
     private final List<TurnEventView> seen = new CopyOnWriteArrayList<>();
     private PluginRegistry registry;
     private ManagementRuntime runtime;
@@ -114,7 +121,7 @@ class AgentClientTest {
         registry = new DefaultPluginRegistry();
         runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model).dataDirectory(data)
                 .setting(InstallationSetting.TASK_QUEUE_PERSISTENCE, InstallationSetting.FILE)
-                .tool(deploy).agent(LEAD).agent(OPERATOR)
+                .tool(deploy).tool(build).agent(LEAD).agent(OPERATOR).agent(BUILDER)
                 .without(SessionTitleGeneratorPlugin.class).build();
         return new AgentClient(registry);
     }
@@ -198,6 +205,30 @@ class AgentClientTest {
                 && prompt.history().stream().anyMatch(message -> message.text().contains("Deployed.")));
     }
 
+    /**
+     * The stop that ends the follow too early is one of timing: it is on its way when the answer
+     * comes, about once in twenty approvals. A hundred of them miss it about once in five hundred runs.
+     */
+    @Test
+    @Timeout(120)
+    void an_approved_turn_is_followed_to_its_end_also_when_a_stop_from_before_the_answer_comes_late() {
+        AgentClient client = client();
+        TurnService turns = registry.get(TurnService.class);
+        for (int i = 0; i < 100; i++) {
+            model.add(BUILDS, TurnMessage.toolCalls(List.of(ToolCall.of("b" + i, "build", Map.of()),
+                    ToolCall.of("d" + i, "deploy", Map.of()), ToolCall.of("c" + i, "build", Map.of()))),
+                    TurnMessage.assistant("Built and deployed."));
+            SessionId builder = runtime.get(SessionService.class).createSession(SessionSpec.of(ADA, BUILDER)).id();
+            follow(client, builder, "Ship it.");
+            seen.clear();
+
+            answer(client, builder, InterruptionAnswer.approve("d" + i));
+
+            assertThat(seen).as("approval %d", i).anyMatch(TurnEventView.Done.class::isInstance);
+            turns.awaitIdle(builder, Duration.ofSeconds(10));
+        }
+    }
+
     @Test
     void a_question_left_open_is_listed_after_the_runtime_was_built_again_and_answered_there() {
         AgentClient before = client();
@@ -222,5 +253,25 @@ class AgentClientTest {
         assertThat(answer(client, lead, InterruptionAnswer.text("gone", "Too late.")))
                 .containsExactly(new NotDelivered(InterruptionAnswer.text("gone", "Too late."), NotDelivered.Reason.NOT_WAITING));
         assertThat(seen).isEmpty();
+    }
+
+    @Test
+    void a_line_no_turn_takes_any_more_starts_the_next_turn_which_is_found_and_followed() {
+        AgentClient client = client();
+        model.add(LEADS, TurnMessage.assistant("Hello."), call("q1", "ask_user", Map.of("question", "Which city?")),
+                TurnMessage.assistant("Bremen it is."));
+        SessionId lead = lead();
+        follow(client, lead, "Hi.");
+
+        assertThat(client.say(lead, "Plan a trip.")).isFalse();
+
+        Turn next = client.nextTurn(lead, Duration.ofSeconds(5)).orElseThrow();
+        client.follow(next.id(), turn -> { }, seen::add);
+        assertThat(client.openInterruptions(lead)).extracting(Interruption::id).containsExactly("q1");
+        seen.clear();
+        assertThat(answer(client, lead, InterruptionAnswer.text("q1", "Bremen"))).isEmpty();
+        assertThat(seen).anyMatch(TurnEventView.Done.class::isInstance);
+        assertThat(model.prompts.getLast().history()).anyMatch(message -> message.text().contains("Plan a trip."));
+        assertThat(client.nextTurn(lead, Duration.ofSeconds(5))).isEmpty();
     }
 }
