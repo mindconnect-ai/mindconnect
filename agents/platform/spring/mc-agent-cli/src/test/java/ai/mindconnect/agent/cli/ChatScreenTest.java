@@ -95,6 +95,17 @@ class ChatScreenTest {
     }
 
     @Test
+    void a_line_being_written_shows_after_the_conversation_until_it_is_taken_back() {
+        screen.print("Agent:\n");
+        screen.draft("I rea");
+        assertThat(rows().subList(1, 3)).containsExactly("Agent:", "I rea");
+
+        screen.draft("");
+        screen.print("I read.\n");
+        assertThat(rows().subList(1, 4)).containsExactly("Agent:", "I read.", "");
+    }
+
+    @Test
     void a_list_leaves_the_input_row_empty() {
         screen.prompt("You: ");
         screen.menu("Agents", List.of("planner", "coder"), 0);

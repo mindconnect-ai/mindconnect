@@ -266,9 +266,15 @@ final class CliConsole implements Closeable {
         System.out.println(line);
     }
 
-    /** How many columns a line has; 0 where that is not known. */
-    int width() {
-        return terminal == null ? 0 : terminal.getWidth();
+    /** Shows a line still being written under the conversation, in place of the one shown before; empty for none. Shown only in a terminal. */
+    void draft(String line) {
+        screen.draft(line);
+        draw();
+    }
+
+    /** A renderer for one agent text shown here: styled in a terminal, as written where the output is piped. */
+    MarkdownRenderer markdown() {
+        return new MarkdownRenderer(terminal != null);
     }
 
     /** Shows what the turn does now above the input line; empty for nothing. Shown only in a terminal. */

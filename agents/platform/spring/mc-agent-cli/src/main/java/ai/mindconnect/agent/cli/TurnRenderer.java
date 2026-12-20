@@ -5,11 +5,11 @@ import java.util.Optional;
 import ai.mindconnect.agent.session.view.TurnEventView;
 
 /**
- * Shows a turn on the console as it goes: the answer's text line by line as the model writes it, what
- * the turn does now — asking the model, thinking, the tools that run — as the console's status, and
- * sub-agents, answers and what the user said into the turn as lines of their own. Lines are whole
- * because the input line under them is redrawn after each; a line longer than the terminal is broken
- * at a space, so a long paragraph shows while it is written.
+ * Shows a turn on the console as it goes: the answer's text as the model writes it, what the turn
+ * does now — asking the model, thinking, the tools that run — as the console's status, and finished
+ * tool calls, sub-agents, answers and what the user said into the turn as lines of their own. A line
+ * enters the conversation once it is whole, since its markdown is only then known; until then it
+ * shows as a draft under the conversation.
  */
 final class TurnRenderer {
 
@@ -18,6 +18,7 @@ final class TurnRenderer {
     private static final String RESET = "\033[0m";
 
     private final CliConsole console;
+    private final MarkdownRenderer markdown;
     private final ToolCallLine toolCallLine = new ToolCallLine();
     /** The text of the line being written, not yet shown. */
     private final StringBuilder text = new StringBuilder();
@@ -27,6 +28,7 @@ final class TurnRenderer {
 
     TurnRenderer(CliConsole console) {
         this.console = console;
+        this.markdown = console.markdown();
     }
 
     synchronized void show(TurnEventView view) {
@@ -52,10 +54,16 @@ final class TurnRenderer {
             }
             case TurnEventView.ToolCallResult result -> {
                 toolCalls++;
+                endText();
+                console.println(ToolCallReport.succeeded(
+                        toolCallLine.label(result.callId(), result.toolName()), result.result()));
                 console.status(toolCallLine.ended(result.callId(), "✓ " + result.toolName()));
             }
             case TurnEventView.ToolCallFailed failed -> {
                 toolCalls++;
+                endText();
+                console.println(ToolCallReport.failed(
+                        toolCallLine.label(failed.callId(), failed.toolName()), failed.error()));
                 console.status(toolCallLine.ended(failed.callId(), "✗ " + failed.toolName() + ": " + failed.error()));
             }
             // Not shown: the REPL has no per-turn footer; /memory shows the counts.
@@ -101,8 +109,9 @@ final class TurnRenderer {
     /** Shows the line being written as it is: the model's text stops here, for a step or for good. */
     private void endText() {
         if (!text.isEmpty()) {
-            console.println(text.toString());
+            markdown.line(text.toString()).ifPresent(console::println);
             text.setLength(0);
+            console.draft("");
         }
     }
 
@@ -110,16 +119,10 @@ final class TurnRenderer {
     private void write(String piece) {
         text.append(piece);
         for (int end = text.indexOf("\n"); end >= 0; end = text.indexOf("\n")) {
-            console.println(text.substring(0, end));
+            markdown.line(text.substring(0, end)).ifPresent(console::println);
             text.delete(0, end + 1);
         }
-        int width = console.width();
-        while (width > 1 && text.length() >= width) {
-            int space = text.lastIndexOf(" ", width - 1);
-            int end = space > 0 ? space : width - 1;
-            console.println(text.substring(0, end));
-            text.delete(0, space > 0 ? end + 1 : end);
-        }
+        console.draft(markdown.draft(text.toString()));
     }
 
     /**

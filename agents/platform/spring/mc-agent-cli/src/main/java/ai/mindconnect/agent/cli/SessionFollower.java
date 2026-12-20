@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.stream.Collectors;
 
 /**
  * Follows a session's turns on the console: shows a turn while it runs, with the input line under
@@ -50,7 +51,7 @@ final class SessionFollower {
 
     /** Sends the message and shows the turn it starts until it stands still; {@link #follow} goes on from there. */
     void submit(String userMessage) {
-        followTurn((started, shown) -> client.submit(session.id(), userMessage, started, shown));
+        followTurn((started, shown) -> client.submit(session.id(), userMessage, started, shown), List.of());
     }
 
     /**
@@ -66,7 +67,7 @@ final class SessionFollower {
             }
             if (!next.get().waitsForAnswer()) {
                 TurnId turnId = next.get().id();
-                followTurn((started, shown) -> client.follow(turnId, started, shown));
+                followTurn((started, shown) -> client.follow(turnId, started, shown), List.of());
             }
         }
     }
@@ -94,7 +95,8 @@ final class SessionFollower {
             insteads.forEach(instead -> client.say(instead.getKey(), instead.getValue()));
             List<NotDelivered> refused = new ArrayList<>();
             followTurn((started, shown) ->
-                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()));
+                    refused.addAll(client.submitResume(session.id(), answers, started, shown).notDelivered()),
+                    callsAnswered(open, answers));
             for (NotDelivered each : refused) {
                 System.out.println("[Answer to " + each.answer().interruptionId() + switch (each.reason()) {
                     case NOT_WAITING -> " no longer awaited — answered elsewhere or timed out.]";
@@ -104,6 +106,16 @@ final class SessionFollower {
             open = client.openInterruptions(session.id());
         }
         return true;
+    }
+
+    /** The session's own calls whose approval was answered: they go on now, and their end names only the tool. */
+    private List<TurnEventView.ToolCallStarted> callsAnswered(List<Interruption> open, List<InterruptionAnswer> answers) {
+        Set<String> answered = answers.stream().map(InterruptionAnswer::interruptionId).collect(Collectors.toSet());
+        return open.stream()
+                .filter(asked -> answered.contains(asked.id()) && asked.sessionId().equals(session.id()))
+                .flatMap(asked -> asked.toolApproval().stream().map(call ->
+                        new TurnEventView.ToolCallStarted(asked.id(), call.toolName(), asked.runsWith())))
+                .toList();
     }
 
     /**
@@ -145,11 +157,15 @@ final class SessionFollower {
      * Shows the turn {@code starting} sets going until it stands still — it has ended, or it waits for
      * an answer. In a terminal the input line stays under it meanwhile: Esc cancels the turn, and a
      * line entered there is said into it.
+     *
+     * @param callsGoingOn those that began before this part of the turn and end in it
      */
-    private void followTurn(BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting) {
+    private void followTurn(BiConsumer<Consumer<TurnId>, Consumer<TurnEventView>> starting,
+                            List<TurnEventView.ToolCallStarted> callsGoingOn) {
         System.out.println("\nAgent:" + (console.interactive()
                 ? " \033[90m(Esc cancels; type and press enter to say something into the turn)\033[0m" : ""));
         TurnRenderer renderer = new TurnRenderer(console);
+        callsGoingOn.forEach(renderer::show);
         AtomicReference<TurnId> following = new AtomicReference<>();
         AtomicBoolean cancelSent = new AtomicBoolean(false);
         FutureTask<Void> turn = new FutureTask<>(() -> {

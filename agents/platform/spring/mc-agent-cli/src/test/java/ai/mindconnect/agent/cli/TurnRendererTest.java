@@ -38,7 +38,8 @@ class TurnRendererTest {
         }
 
         assertThat(printed.toString(StandardCharsets.UTF_8))
-                .isEqualTo("I read a.txt first.\nIt says\nfile a\n\033[1m> Stop now.\033[0m\nStopped.\n");
+                .isEqualTo("I read a.txt first.\n\033[32m⏺ \033[0mread_file(a.txt)\n\033[90m  ⎿ file a\033[0m\n"
+                        + "It says\nfile a\n\033[1m> Stop now.\033[0m\nStopped.\n");
         assertThat(renderer.toolCalls()).isEqualTo(1);
     }
 
@@ -78,6 +79,6 @@ class TurnRendererTest {
         assertThat(printedBy(new TurnEventView.AskingLlm(), new TurnEventView.TextDelta("Let me look."),
                 new TurnEventView.ToolCallStarted("c1", "read_file", Map.of()),
                 new TurnEventView.ToolCallResult("c1", "read_file", "x", Optional.empty()),
-                new TurnEventView.AskingLlm(), done("It says x."))).isEqualTo("Let me look.\nIt says x.\n");
+                new TurnEventView.AskingLlm(), done("It says x."))).isEqualTo("Let me look.\n\033[32m⏺ \033[0mread_file\n\033[90m  ⎿ x\033[0m\nIt says x.\n");
     }
 }

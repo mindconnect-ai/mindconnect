@@ -96,6 +96,13 @@ stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
 the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
 reads nothing while a turn runs, and the answer comes line by line.
 
+A tool call that has ended stays in the conversation as a line with the call and,
+under it, the first line of what came back and how many lines follow; `/tool-calls`
+shows the whole result. In a terminal the agent's markdown is shown by style instead
+of by its marks: headings, bold and italic, inline code and code blocks, lists,
+quotes and links; a table stays as written. With its output piped, the text stays as
+the model wrote it.
+
 The arrow keys and PgUp / PgDn scroll the conversation; Ctrl+P and Ctrl+N bring
 back lines entered before. A `/` at the start of the line lists the commands
 above it, each with what it does, and typing on narrows the list; the arrow keys

@@ -137,7 +137,7 @@ public class CliRunner implements CommandLineRunner {
             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
 
             printSessionHeader(console, selectedAgent, session);
-            printHistory(session, client);
+            printHistory(console, session, client);
             new SessionFollower(console, session, client).follow();
 
             while (true) {
@@ -160,7 +160,7 @@ public class CliRunner implements CommandLineRunner {
                         session = client.startSession(selectedAgent.id(), userId, launchDir());
                         stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                         printSessionHeader(console, selectedAgent, session);
-                        printHistory(session, client);
+                        printHistory(console, session, client);
                         continue;
                     }
 
@@ -170,7 +170,7 @@ public class CliRunner implements CommandLineRunner {
                             session = picked;
                             stateStore.save(CliState.activeSession(selectedAgent.id().value(), session.id().value()));
                             printSessionHeader(console, selectedAgent, session);
-                            printHistory(session, client);
+                            printHistory(console, session, client);
                             new SessionFollower(console, session, client).follow();
                         }
                         continue;
@@ -210,7 +210,7 @@ public class CliRunner implements CommandLineRunner {
                     if (input.equals("/history") || input.startsWith("/history ")) {
                         String arg = input.length() > "/history".length()
                                 ? input.substring("/history".length()).trim() : "";
-                        printHistoryWithArg(session, client, arg);
+                        printHistoryWithArg(console, session, arg);
                         continue;
                     }
 
@@ -397,8 +397,8 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("Type /back, /sessions, /tools, /tool-calls, /messages, /history, /memory, /compress, /quit or /help.");
     }
 
-    private void printHistory(ManagedSession session, AgentClient client) {
-        renderHistory(session, client, client.loadHistory(session.id()), null);
+    private void printHistory(CliConsole console, ManagedSession session, AgentClient client) {
+        renderHistory(console, session, client.loadHistory(session.id()), null);
     }
 
     /**
@@ -409,7 +409,7 @@ public class CliRunner implements CommandLineRunner {
      *   <li>integer N      → only the last N CHAT pairs (each pair = user + agent)</li>
      * </ul>
      */
-    private void printHistoryWithArg(ManagedSession session, AgentClient client, String arg) {
+    private void printHistoryWithArg(CliConsole console, ManagedSession session, String arg) {
         List<ManagedMessage> all = client.loadHistory(session.id());
         Integer pairLimit = null;
         if (arg != null && !arg.isEmpty() && !arg.equalsIgnoreCase("all")) {
@@ -425,7 +425,7 @@ public class CliRunner implements CommandLineRunner {
                 return;
             }
         }
-        renderHistory(session, client, all, pairLimit);
+        renderHistory(console, session, all, pairLimit);
     }
 
     /**
@@ -433,13 +433,13 @@ public class CliRunner implements CommandLineRunner {
      * summarised as a one-line hint. The full list is passed even with a
      * {@code pairLimit}, so the tool-call counts of a kept message stay correct.
      */
-    private void renderHistory(ManagedSession session, AgentClient client,
+    private void renderHistory(CliConsole console, ManagedSession session,
                                 List<ManagedMessage> history, Integer pairLimit) {
         if (history.isEmpty()) {
             String welcome = session.agentId().flatMap(client::findAgent)
                     .flatMap(ManagedAgent::welcomeMessage).orElse(null);
             if (welcome != null && !welcome.isBlank()) {
-                System.out.println("\nAgent:\n" + welcome);
+                System.out.println("\nAgent:\n" + console.markdown().text(welcome));
             } else {
                 System.out.println("\n[No messages in this session yet.]");
             }
@@ -486,7 +486,8 @@ public class CliRunner implements CommandLineRunner {
                         j++;
                     }
                 }
-                System.out.print("\n" + speaker + ":\n" + m.message().text());
+                System.out.print("\n" + speaker + ":\n"
+                        + (isFromUser(m) ? m.message().text() : console.markdown().text(m.message().text())));
                 if (toolCallCount > 0) {
                     System.out.print("\n\033[90m(" + toolCallCount
                             + " tool call" + (toolCallCount > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");

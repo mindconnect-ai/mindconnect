@@ -24,6 +24,8 @@ final class ChatScreen {
     private final List<AttributedString> conversation = new ArrayList<>();
     /** The text printed after the last line break. */
     private final StringBuilder unfinished = new StringBuilder();
+    /** A line still being written, shown after the conversation until it joins it. */
+    private String draft = "";
     private String header = "";
     private String status = "";
     private String prompt = "";
@@ -38,6 +40,10 @@ final class ChatScreen {
 
     synchronized void header(String text) {
         header = text;
+    }
+
+    synchronized void draft(String line) {
+        draft = line;
     }
 
     synchronized void status(String text) {
@@ -119,6 +125,9 @@ final class ChatScreen {
         }
         if (!unfinished.isEmpty()) {
             wrapped.addAll(wrapped(AttributedString.fromAnsi(unfinished.toString()), width));
+        }
+        if (!draft.isEmpty()) {
+            wrapped.addAll(wrapped(AttributedString.fromAnsi(draft), width));
         }
         scrolledBack = Math.min(scrolledBack, Math.max(0, wrapped.size() - height));
         int end = wrapped.size() - scrolledBack;
