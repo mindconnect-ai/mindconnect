@@ -271,6 +271,9 @@ class TurnAfterRestartTest {
             model.nextPrompt();
             copy(live, crashed);
             model.answer(TurnMessage.assistant("Too late."));
+            // Closing interrupts a model call that has not taken its answer yet: the answer would
+            // stay with the model and go to the next runtime's turn.
+            turns().awaitStandstill(running);
         }
 
         try (ManagementRuntime after = installation(crashed, PermissionPlugin.APPROVAL_TIME_LIMIT.defaultValue())) {
