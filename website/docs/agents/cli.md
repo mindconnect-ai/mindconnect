@@ -118,6 +118,8 @@ turn has ended.
 | Command | What it does |
 |---------|--------------|
 | `/new` | Start a new session (keep the same agent) — it works in the directory the CLI was launched in |
+| `/model` | List the LLM configs; the session's own is marked |
+| `/model <name>` | Switch this session to that LLM config, from its next turn on. The agent and the other sessions keep theirs; the model every new session starts with stays the agent's, or `model` in `settings.json` for an agent that names none |
 | `/cd <dir>` | Change the session's working directory (`~` and relative paths allowed; `/cd` alone clears it). The file tools and `bash` work there from the next message on, and the model is told |
 | `/add-dir <dir>` | Let the tools reach one more directory by absolute path, beside the working directory |
 | `/dirs` | Show the session's working and additional directories |

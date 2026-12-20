@@ -35,7 +35,9 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
-import ai.mindconnect.agent.cli.mcp.McpServerListRenderer;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
@@ -49,10 +51,12 @@ class CliRunnerTest {
     private static final class ScriptedModel implements ModelGateway {
         private final Deque<TurnMessage> script = new ArrayDeque<>();
         private final List<String> lastSaid = new CopyOnWriteArrayList<>();
+        private final List<String> modelsAsked = new CopyOnWriteArrayList<>();
 
         @Override
         public synchronized LlmAnswer ask(ModelRequest request) {
             lastSaid.add(request.prompt().history().getLast().text());
+            modelsAsked.add(request.prompt().modelSettings().model());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()), Usage.of(10, 1));
         }
 
@@ -82,13 +86,15 @@ class CliRunnerTest {
         PrintStream out = System.out;
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
-                .dataDirectory(data).tool(deploy).without(SessionTitleGeneratorPlugin.class).build()) {
+                .dataDirectory(data).tool(deploy).plugin(new LlmConfigPlugin())
+                .without(SessionTitleGeneratorPlugin.class).build()) {
             runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));
+            runtime.in(Scope.local()).get(LlmConfigService.class).save(LlmConfig.alias("fast", "any"));
             System.setIn(new ByteArrayInputStream(("1\n" + String.join("\n", lines) + "\n/quit\n")
                     .getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
             new CliRunner(new AgentClient(registry), mock(InitialDataLoader.class),
-                    new McpServerListRenderer(registry),
+                    List.of(new ModelCommand(registry)),
                     new CliStateStore(new ObjectMapper(), data.toString()), "ada", new ObjectMapper(), data.toString()).run();
         } finally {
             System.setIn(in);
@@ -111,6 +117,15 @@ class CliRunnerTest {
         assertThat(typed("Ship it.", "Deploy to staging instead.")).contains("denied; said to the agent");
 
         assertThat(model.lastSaid).containsExactly("Ship it.", "Deploy to staging instead.");
+    }
+
+    @Test
+    void model_lists_the_llm_configs_and_switches_this_session_to_one_from_its_next_turn_on() {
+        String printed = typed("Hello.", "/model", "/model slow", "/model fast", "Again.");
+
+        assertThat(printed).contains("    fast").contains("[No LLM config named 'slow'.")
+                .contains("[This session talks to fast from its next turn on;");
+        assertThat(model.modelsAsked).containsExactly("any", "fast");
     }
 
     @Test

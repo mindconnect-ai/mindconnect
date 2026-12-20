@@ -79,8 +79,15 @@ public class CliConfig {
     }
 
     @Bean
-    McpServerListRenderer mcpServerListRenderer(PluginRegistry registry) {
-        return new McpServerListRenderer(registry);
+    SlashCommand mcpCommand(PluginRegistry registry) {
+        McpServerListRenderer renderer = new McpServerListRenderer(registry);
+        return SlashCommand.of("/mcp", "list the MCP servers of mcp.json and the tools they offer",
+                (session, argument) -> renderer.render());
+    }
+
+    @Bean
+    SlashCommand modelCommand(PluginRegistry registry) {
+        return new ModelCommand(registry);
     }
 
     /** {@code MC_HOME}, else {@code ~/.mindconnect}, as {@code mc} has it. */
