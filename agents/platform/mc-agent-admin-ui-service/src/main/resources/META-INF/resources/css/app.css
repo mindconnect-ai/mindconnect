@@ -722,8 +722,31 @@ body {
    version as the hover tip, like any other entry. */
 .sui-menu > .sui-menu-list { flex: 1; }
 #nav-version { margin-top: auto; }
-/* Settings stands at the foot, below the chats however few there are. */
-#nav-settings { margin-top: auto; }
+/* The everyday menu is an accordion: Chat on top with the chats folded under
+   it, and what follows (Office, Settings) stacked at the foot. Open, Chat
+   takes the height between and the chats scroll inside it, so the foot never
+   scrolls away; shut, the foot still stands at the bottom. The rail keeps the
+   framework's fly-outs. */
+#nav-chat + .sui-menu-item { margin-top: auto; }
+#nav-chat ~ #nav-version:not(#nav-chat + *) { margin-top: 0; }
+.sui-menu--expanded > .sui-menu-list { min-height: 0; overflow-y: auto; }
+.sui-menu--expanded #nav-chat:has(> .sui-menu-group[open]) {
+    flex: 1 1 0;
+    min-height: 4.5rem;
+    display: flex;
+    flex-direction: column;
+}
+.sui-menu--expanded #nav-chat > .sui-menu-group[open] {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.sui-menu--expanded #nav-chat > .sui-menu-group[open]::details-content {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
 #nav-version .sui-menu-link {
     font-size: var(--sui-text-xs, 12px);
     color: var(--sui-color-text-muted);

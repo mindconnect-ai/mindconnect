@@ -41,10 +41,30 @@ class AdminLayoutChatNavTest {
         return new AdminLayout("alice", true, "0.8.3", null, null, false, false);
     }
 
+    private static UiMenuItem chat(List<UiMenuItem> menu) {
+        return menu.stream().filter(item -> "nav-chat".equals(item.getId())).findFirst().orElseThrow();
+    }
+
     @Test
-    void new_chat_leads_the_menu_and_the_chats_stand_above_settings() {
-        assertThat(menu(layout().chats(TWO_CHATS), "/admin/profile")).extracting(UiMenuItem::getId)
-                .containsExactly("chat-new", "nav-chat", "chat-s1", "chat-s2", "nav-settings");
+    void chat_folds_the_new_chat_and_the_chats_under_it_above_settings() {
+        List<UiMenuItem> menu = menu(layout().chats(TWO_CHATS), "/admin/profile");
+
+        assertThat(menu).extracting(UiMenuItem::getId).containsExactly("nav-chat", "nav-settings");
+        assertThat(chat(menu).getChildren()).extracting(UiMenuItem::getId)
+                .containsExactly("chat-new", "chat-s1", "chat-s2");
+        assertThat(chat(menu).isOpen()).isTrue();
+    }
+
+    @Test
+    void chat_arrives_shut_on_a_page_another_entry_of_the_menu_leads_to() {
+        AdminLayout layout = layout().chats(TWO_CHATS)
+                .contributions(List.of(AdminMenuContribution.Entry.group("nav-office", "Office", "mail",
+                        List.of(AdminMenuContribution.Entry.of("nav-mail", "Mail", "/office/mail", "mail")))));
+
+        assertThat(menu(layout, "/office/mail")).extracting(UiMenuItem::getId)
+                .containsExactly("nav-chat", "nav-office", "nav-settings");
+        assertThat(chat(menu(layout, "/office/mail")).isOpen()).isFalse();
+        assertThat(chat(menu(layout, "/chat/sessions/s1")).isOpen()).isTrue();
     }
 
     @Test
@@ -56,7 +76,7 @@ class AdminLayoutChatNavTest {
 
     @Test
     void a_user_of_the_namespace_gets_the_chats_as_well() {
-        assertThat(menu(layout().chatOnly(true).chats(TWO_CHATS), "/chat/sessions/s1"))
+        assertThat(chat(menu(layout().chatOnly(true).chats(TWO_CHATS), "/chat/sessions/s1")).getChildren())
                 .extracting(UiMenuItem::getId, UiMenuItem::isSelected)
                 .contains(tuple("chat-s1", true),
                         tuple("chat-s2", false));
