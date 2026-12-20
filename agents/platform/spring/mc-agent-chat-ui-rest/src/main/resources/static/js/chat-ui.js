@@ -64,6 +64,9 @@
             '<button type="button" class="sui-menu-button-item" role="menuitem"' +
             " data-trigger='" + trigger("GET", "/chat/sessions/" + sessionId + "/rename") + "'>" +
             '<span class="sui-menu-button-item-label">Rename</span></button>' +
+            '<button type="button" class="sui-menu-button-item" role="menuitem"' +
+            " data-trigger='" + trigger("GET", "/chat/sessions/" + sessionId + "/section") + "'>" +
+            '<span class="sui-menu-button-item-label">Move to section…</span></button>' +
             '<button type="button" class="sui-menu-button-item is-danger" role="menuitem"' +
             " data-trigger='" + trigger("POST", "/chat/sessions/" + sessionId + "/delete") + "'" +
             ' data-confirm="Delete this chat and its whole conversation?">' +
@@ -155,7 +158,14 @@
         if (label) label.textContent = "New chat";
         const tip = row.querySelector(".sui-menu-tip");
         if (tip) tip.textContent = "New chat";
-        rows[0].parentNode.insertBefore(row, rows[0]);
+        // Among the recent chats, never inside a section: nobody filed it yet.
+        const recent = rows.find((r) => !r.closest(".sui-menu-sublist"));
+        if (recent) {
+            recent.parentNode.insertBefore(row, recent);
+        } else {
+            const sections = document.querySelectorAll(SECTION_SELECTOR);
+            sections[sections.length - 1].after(row);
+        }
         setBadge(row, BADGE_NEW);
         return row;
     }
@@ -194,8 +204,51 @@
 
     document.addEventListener("mc-user-event", (e) => applyUserEvent(e.detail));
 
+    /*
+     * Which sections are folded shut is the browser's to remember: the server
+     * sends every section open, and a patch or a reload must not undo a fold.
+     */
+    const SECTION_SELECTOR = "li.sui-menu-item[data-id^='chatsection-']";
+    const FOLDED_KEY = "chat.sections.folded";
+
+    function foldedSections() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) || "[]"));
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function foldSections() {
+        const folded = foldedSections();
+        document.querySelectorAll(SECTION_SELECTOR).forEach((section) => {
+            const group = section.querySelector(":scope > details");
+            if (group) group.open = !folded.has(section.dataset.id);
+        });
+    }
+
+    // The click, not "toggle": a section drawn open fires that as well, and
+    // would be taken for the person's own unfolding.
+    document.addEventListener("click", function (event) {
+        const summary = event.target.closest && event.target.closest(SECTION_SELECTOR + " > details > summary");
+        if (!summary) return;
+        const group = summary.parentNode;
+        const id = group.parentNode.dataset.id;
+        setTimeout(function () {
+            const folded = foldedSections();
+            if (group.open) folded.delete(id);
+            else folded.add(id);
+            try {
+                localStorage.setItem(FOLDED_KEY, JSON.stringify(Array.from(folded)));
+            } catch (e) {
+                // Private mode: the fold lasts as long as the page.
+            }
+        }, 0);
+    });
+
     /** Gives every history row its menu; runs again after each patch. */
     function decorateRows() {
+        foldSections();
         document.querySelectorAll("#" + HOST_MENU_ID + " li.sui-menu-item, #" + MENU_ID + " li.sui-menu-item")
             .forEach((row) => {
                 if (!isHistoryRow(row)) return;

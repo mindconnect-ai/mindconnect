@@ -394,6 +394,7 @@
    breakpoint the rail is the full drawer again, and the list stays. */
 @media (min-width: 769px) {
     #app-menu.sui-menu--rail li.sui-menu-item[data-id^="chat-"]:not([data-id="chat-new"]),
+    #app-menu.sui-menu--rail li.sui-menu-item[data-id^="chatsection-"],
     #app-menu.sui-menu--rail li.sui-menu-item::after {
         display: none;
     }

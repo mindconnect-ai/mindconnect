@@ -133,10 +133,23 @@ public final class ChatShellComponent implements UiComponent {
         List<UiMenuItem> rows = new java.util.ArrayList<>();
         SessionId activeId = active == null ? null : active.id();
         java.util.Set<SessionId> shown = new java.util.HashSet<>();
+        java.util.Map<String, List<UiMenuItem>> sections = new java.util.TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        List<UiMenuItem> recent = new java.util.ArrayList<>();
         for (ManagedSession s : sessions) {
-            row(rows, s, "", activeId, shown);
+            List<UiMenuItem> filed = ChatSection.of(s)
+                    .map(name -> sections.computeIfAbsent(name, n -> new java.util.ArrayList<>()))
+                    .orElse(recent);
+            row(filed, s, "", activeId, shown);
         }
+        sections.forEach((name, filed) -> rows.add(section(name, filed)));
+        rows.addAll(recent);
         return rows;
+    }
+
+    /** Open as it arrives: which sections a person folded shut is theirs to keep, in the browser. */
+    private static UiMenuItem section(String name, List<UiMenuItem> filed) {
+        return UiMenuItem.group(ChatSection.id(name), name, filed.toArray(UiMenuItem[]::new))
+                .icon("folder").open(true);
     }
 
     private UiMenu menu() {
