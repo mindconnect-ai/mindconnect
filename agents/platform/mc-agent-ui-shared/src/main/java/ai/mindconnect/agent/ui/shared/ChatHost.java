@@ -26,4 +26,9 @@ public interface ChatHost {
     default String llmConfigHref(String configName) {
         return null;
     }
+
+    /** True when the host lists the user's chats itself, from a {@link ChatHistorySource}, on every page. */
+    default boolean showsChatHistory() {
+        return false;
+    }
 }

@@ -71,8 +71,9 @@ public final class ChatConversationComponent {
     }
 
     public ChatConversationComponent withChatHost(ChatHost chatHost) {
-        this.messageListComponent.withOverflow(ChatOverflowMenu.of(session,
-                chatHost == null ? ChatHost.NONE : chatHost));
+        ChatHost host = chatHost == null ? ChatHost.NONE : chatHost;
+        this.messageListComponent.withOverflow(ChatOverflowMenu.of(session, host))
+                .withHistoryToggle(!ChatShellComponent.historyInHost(host, session));
         return this;
     }
 

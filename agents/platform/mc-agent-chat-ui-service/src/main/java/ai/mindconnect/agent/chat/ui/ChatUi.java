@@ -19,6 +19,7 @@ import ai.mindconnect.agent.chat.ui.session.ChatSettingsUiService;
 import ai.mindconnect.agent.chat.ui.session.ChatConversationContentLoader;
 import ai.mindconnect.agent.chat.ui.session.ChatShellPage;
 import ai.mindconnect.agent.chat.ui.session.DefaultChat;
+import ai.mindconnect.agent.chat.ui.session.ManagedChatHistorySource;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamBusRegistry;
 import ai.mindconnect.agent.chat.ui.stream.ChatStreamUiService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
@@ -38,6 +39,7 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.ConnectionChipComponent;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.Facade;
@@ -53,6 +55,7 @@ public final class ChatUi implements AutoCloseable {
 
     private final ChatStreamBusRegistry streamBusRegistry;
     private final RunningTurnStreamRegistry runningTurnStreamRegistry;
+    private final ChatHistorySource chatHistorySource;
     private final ChatSessionUiService chatSessionUiService;
     private final ChatSettingsUiService chatSettingsUiService;
     private final TurnUiService turnUiService;
@@ -96,7 +99,9 @@ public final class ChatUi implements AutoCloseable {
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
         ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader,
-                new ChatConversationContentLoader(chatRuntime, conversationLoader, streamBusRegistry, setup));
+                new ChatConversationContentLoader(chatRuntime, conversationLoader, streamBusRegistry, setup),
+                input.chatHost());
+        this.chatHistorySource = new ManagedChatHistorySource(sessionManagement, lifecycle, shellPage);
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, attachmentService,
                 runningTurnStreamRegistry, setup);
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
@@ -118,6 +123,10 @@ public final class ChatUi implements AutoCloseable {
                 llmConfigService);
 
         streamPublisher.watchSessions();
+    }
+
+    public ChatHistorySource chatHistorySource() {
+        return chatHistorySource;
     }
 
     public ChatSessionUiService chatSessionUiService() {

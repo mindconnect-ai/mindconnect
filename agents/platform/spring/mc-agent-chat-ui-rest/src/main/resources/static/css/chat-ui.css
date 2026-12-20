@@ -306,7 +306,7 @@
    The menu button is injected per row (see chat-ui.js) and only shows on
    hover or while its popover is open — a list of chats should read as a list
    of chats, not as a column of buttons. */
-#chat-menu li.sui-menu-item.chat-row {
+:is(#chat-menu, #app-menu) li.sui-menu-item.chat-row {
     position: relative;
 }
 
@@ -315,7 +315,7 @@
    transformed ancestor turns "fixed" into "relative to me" — the menu then
    opened hundreds of pixels away from the row it belongs to. Centred with a
    margin instead. */
-#chat-menu .chat-row-menu {
+:is(#chat-menu, #app-menu) .chat-row-menu {
     position: absolute;
     inset-block-start: 50%;
     margin-block-start: -0.9rem;
@@ -324,41 +324,79 @@
     transition: opacity 120ms ease;
 }
 
-#chat-menu li.sui-menu-item:hover .chat-row-menu,
-#chat-menu li.sui-menu-item:focus-within .chat-row-menu,
-#chat-menu .chat-row-menu[open] {
+:is(#chat-menu, #app-menu) li.sui-menu-item:hover .chat-row-menu,
+:is(#chat-menu, #app-menu) li.sui-menu-item:focus-within .chat-row-menu,
+:is(#chat-menu, #app-menu) .chat-row-menu[open] {
     opacity: 1;
 }
 
 /* A chat that is busy says so where its age would be (chat-ui.js keeps the
    class in step with the badge as the user stream reports changes). */
-#chat-menu li.sui-menu-item.is-running .sui-menu-badge {
+:is(#chat-menu, #app-menu) li.sui-menu-item.is-running .sui-menu-badge {
     color: var(--sui-accent, #2563eb);
     font-weight: 600;
 }
-#chat-menu li.sui-menu-item.needs-input .sui-menu-badge {
+:is(#chat-menu, #app-menu) li.sui-menu-item.needs-input .sui-menu-badge {
     color: var(--sui-warning, #b45309);
     font-weight: 600;
 }
 /* A chat started elsewhere that this browser has not opened yet. */
-#chat-menu li.sui-menu-item.is-new .sui-menu-badge {
+:is(#chat-menu, #app-menu) li.sui-menu-item.is-new .sui-menu-badge {
     color: var(--sui-success, #15803d);
     font-weight: 600;
 }
-#chat-menu li.sui-menu-item.is-new .sui-menu-label {
+:is(#chat-menu, #app-menu) li.sui-menu-item.is-new .sui-menu-label {
     font-weight: 600;
 }
 
 /* The row's own badge steps aside so the two never overlap. */
 #chat-menu li.sui-menu-item:hover .sui-menu-badge,
-#chat-menu li.sui-menu-item:focus-within .sui-menu-badge {
+#chat-menu li.sui-menu-item:focus-within .sui-menu-badge,
+#app-menu li.chat-row:hover .sui-menu-badge,
+#app-menu li.chat-row:focus-within .sui-menu-badge {
     visibility: hidden;
 }
 
 /* Hidden while the history is a rail or gone. */
 #chat-menu.sui-menu--rail .chat-row-menu,
-#chat-menu.sui-menu--hidden .chat-row-menu {
+#chat-menu.sui-menu--hidden .chat-row-menu,
+#app-menu.sui-menu--hidden .chat-row-menu {
     display: none;
+}
+
+/* ── The chats in the host's side navigation ──────────────────────────────
+   A host that lists the chats itself (ChatHistorySource) shows them below its
+   own entries on every page; the rows are the drawer's rows, so they take the
+   drawer's quiet badge. The entry before the first row carries the caption
+   and the hairline that set the list apart: the menu renderer has no heading
+   of its own, and a caption on the row itself would push its "…" off centre. */
+#app-menu li.chat-row .sui-menu-badge {
+    background: transparent;
+    color: var(--sui-color-text-subtle);
+    font-weight: 400;
+}
+
+#app-menu li.sui-menu-item:not([data-id^="chat-"]):has(+ li.sui-menu-item[data-id^="chat-"])::after {
+    content: "Recents";
+    display: block;
+    margin-block-start: var(--sui-space-sm, 8px);
+    border-block-start: 1px solid var(--sui-color-border);
+    padding: var(--sui-space-md, 12px) 10px 4px;
+    font-size: 0.75em;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--sui-color-text-subtle);
+}
+
+/* Collapsed to its rail the navigation keeps "New chat" and drops the list:
+   a column of identical agent icons picks no conversation. Below the
+   breakpoint the rail is the full drawer again, and the list stays. */
+@media (min-width: 769px) {
+    #app-menu.sui-menu--rail li.sui-menu-item[data-id^="chat-"]:not([data-id="chat-new"]),
+    #app-menu.sui-menu--rail li.sui-menu-item::after {
+        display: none;
+    }
 }
 
 /* Everything below is appearance, not layout. A chat is a document, not a

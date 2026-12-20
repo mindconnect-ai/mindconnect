@@ -29,6 +29,9 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 ### Other
 
+- [ ] **agents/platform/mc-agent-chat-ui-service** `ChatTurnDrawingTest.a_message_sent_while_a_turn_runs_is_drawn_as_the_next_turn_after_the_first_ended` depends on timing: it fails in most runs on a loaded machine, either in `eventually` (two `done` frames within ten seconds) or because the queued message is drawn one frame before the first turn's `done`, so the order it asserts is a race between the two stream writes.
+  Found 2026-12-20 in claude/relaxed-keller-537pzl by the agent. Size: small. Rule: –.
+
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
   Found 2026-10-14 by the ArchUnit baseline (41 entries on 2026-10-15) and mc-sandbox refactorings.md. Size: one wave. Rule: D1, reuse.
 - [ ] **agents/runtime/mc-agent-runtime-core** `Persistence.Postgres` takes a `javax.sql.DataSource`; a core type names a JDBC type.

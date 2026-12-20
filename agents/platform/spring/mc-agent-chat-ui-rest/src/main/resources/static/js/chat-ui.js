@@ -8,7 +8,24 @@
  */
 (function () {
     const MENU_ID = "chat-menu";
+    // A host that lists the chats itself has the rows in its own navigation.
+    const HOST_MENU_ID = "app-menu";
     const STATES = ["expanded", "rail", "hidden"];
+
+    function isHistoryRow(row) {
+        const id = row.dataset.id || "";
+        return id.startsWith("chat-") && id !== "chat-new";
+    }
+
+    /** The history rows of the host's navigation, or else of the chat's own drawer. */
+    function historyRows() {
+        for (const menuId of [HOST_MENU_ID, MENU_ID]) {
+            const menu = document.getElementById(menuId);
+            const rows = menu ? Array.from(menu.querySelectorAll("li.sui-menu-item")).filter(isHistoryRow) : [];
+            if (rows.length > 0) return rows;
+        }
+        return [];
+    }
 
     function apply(menu, state) {
         STATES.forEach((s) => menu.classList.toggle("sui-menu--" + s, s === state));
@@ -121,11 +138,7 @@
      * now, cloned from a server-rendered row so the markup is the framework's.
      */
     function addNewRow(sessionId) {
-        const menu = document.getElementById(MENU_ID);
-        if (!menu) return null;
-        const rows = Array.from(menu.querySelectorAll("li.sui-menu-item"))
-            .filter((r) => (r.dataset.id || "").startsWith("chat-") && r.dataset.id !== "chat-new"
-                && r.querySelector("a.sui-menu-link"));
+        const rows = historyRows().filter((r) => r.querySelector("a.sui-menu-link"));
         if (rows.length === 0) return null; // nothing to model the row on; the next render shows it
         const row = rows[0].cloneNode(true);
         row.id = "chat-" + sessionId;
@@ -183,16 +196,14 @@
 
     /** Gives every history row its menu; runs again after each patch. */
     function decorateRows() {
-        const menu = document.getElementById(MENU_ID);
-        if (!menu) return;
-        menu.querySelectorAll("li.sui-menu-item").forEach((row) => {
-            const id = (row.dataset.id || "");
-            if (!id.startsWith("chat-") || id === "chat-new") return;
-            markRow(row);
-            if (row.querySelector(".chat-row-menu")) return;
-            row.classList.add("chat-row");
-            row.appendChild(buildRowMenu(id.slice("chat-".length)));
-        });
+        document.querySelectorAll("#" + HOST_MENU_ID + " li.sui-menu-item, #" + MENU_ID + " li.sui-menu-item")
+            .forEach((row) => {
+                if (!isHistoryRow(row)) return;
+                markRow(row);
+                if (row.querySelector(".chat-row-menu")) return;
+                row.classList.add("chat-row");
+                row.appendChild(buildRowMenu(row.dataset.id.slice("chat-".length)));
+            });
     }
 
     /*

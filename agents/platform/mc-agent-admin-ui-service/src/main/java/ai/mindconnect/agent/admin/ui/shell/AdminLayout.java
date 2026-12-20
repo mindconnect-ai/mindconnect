@@ -46,6 +46,7 @@ public final class AdminLayout {
     private NamespaceSwitch namespaceSwitch;
     private Brand brand = Brand.DEFAULT;
     private List<AdminMenuContribution.Entry> contributed = List.of();
+    private ChatNavigation chatNavigation = ChatNavigation.NONE;
 
     public record Brand(String title, String logo, String href) {
         public static final Brand DEFAULT = new Brand(BrandingProperties.DEFAULT_TITLE,
@@ -157,9 +158,15 @@ public final class AdminLayout {
         return this;
     }
 
+    public AdminLayout chats(ChatNavigation chatNavigation) {
+        this.chatNavigation = chatNavigation;
+        return this;
+    }
+
     private UiMenu buildMenu(String navigate) {
         UiMenu menu = UiMenu.of("app-menu", null);
         menu.mode(UiMenu.Mode.RESPONSIVE);
+        chatNavigation.newChat().ifPresent(menu::item);
         List<AdminMenuContribution.Entry> head = new ArrayList<>();
         List<AdminMenuContribution.Entry> tail = new ArrayList<>();
         head.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
@@ -175,6 +182,7 @@ public final class AdminLayout {
         List<AdminMenuContribution.Entry> merged = distinct(all);
         merged.stream().filter(entry -> !tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
         merged.stream().filter(entry -> tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
+        chatNavigation.rows(navigate).forEach(menu::item);
         version(menu);
         return menu;
     }

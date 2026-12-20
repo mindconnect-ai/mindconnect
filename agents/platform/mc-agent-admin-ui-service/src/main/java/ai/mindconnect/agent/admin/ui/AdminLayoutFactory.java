@@ -68,6 +68,7 @@ public class AdminLayoutFactory {
         layout.contributions(menuEntries(input.extensionInput().menuContributions().stream()
                 .flatMap(contribution -> contribution.entries(admin).stream())
                 .toList(), admin));
+        layout.chats(input.extensionInput().chatNavigation());
         notificationBell().ifPresent(layout::notifications);
         namespaceSwitch().ifPresent(layout::namespaces);
         return layout;

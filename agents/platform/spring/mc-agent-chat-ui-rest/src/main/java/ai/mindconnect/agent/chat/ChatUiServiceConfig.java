@@ -12,12 +12,18 @@ import ai.mindconnect.agent.chat.ui.tool.SubAgentUiService;
 import ai.mindconnect.agent.chat.ui.tool.ToolConnectionUiService;
 import ai.mindconnect.agent.chat.ui.turn.RunningTurnUiService;
 import ai.mindconnect.agent.chat.ui.turn.TurnUiService;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /** Chat UI: makes each UI service of the {@link ChatUi} a bean of its own type, where the endpoint framework finds it. */
 @Configuration(proxyBeanMethods = false)
 public class ChatUiServiceConfig {
+
+    @Bean
+    ChatHistorySource chatHistorySource(ChatUi chatUi) {
+        return chatUi.chatHistorySource();
+    }
 
     @Bean
     ChatSessionUiService chatSessionUiService(ChatUi chatUi) {

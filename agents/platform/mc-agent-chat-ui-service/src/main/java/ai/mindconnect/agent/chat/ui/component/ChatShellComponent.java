@@ -3,6 +3,7 @@ package ai.mindconnect.agent.chat.ui.component;
 import ai.mindconnect.agent.chat.ui.route.ChatSessionRoutes;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.session.domain.SessionStatus;
+import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiMenu;
@@ -47,6 +48,7 @@ public final class ChatShellComponent implements UiComponent {
     private java.util.Set<SessionId> unseen = java.util.Set.of();
     private History history = History.CHAT;
     private java.util.Map<SessionId, List<ManagedSession>> branches = java.util.Map.of();
+    private boolean hostedHistory;
 
     public record History(String title, String newLabel, ai.mindconnect.ui.model.UiTrigger newChat,
                           java.util.function.Function<SessionId, String> href) {
@@ -82,6 +84,16 @@ public final class ChatShellComponent implements UiComponent {
         this.agentIcons = agentIcons == null ? java.util.Map.of() : agentIcons;
     }
 
+    public ChatShellComponent withHostedHistory(boolean hostedHistory) {
+        this.hostedHistory = hostedHistory;
+        return this;
+    }
+
+    /** A person's chat in a host that lists the chats itself has its history there, not in a drawer. */
+    public static boolean historyInHost(ChatHost chatHost, ManagedSession session) {
+        return chatHost.showsChatHistory() && ManagedSession.CHAT.equals(session.type());
+    }
+
     public ChatShellComponent withActivity(java.util.Set<SessionId> running) {
         this.running = running == null ? java.util.Set.of() : running;
         return this;
@@ -109,9 +121,22 @@ public final class ChatShellComponent implements UiComponent {
 
     @Override
     public UiAppShell render() {
-        return UiAppShell.of(ID)
-                .menu(menu())
-                .content(content);
+        UiAppShell shell = UiAppShell.of(ID).content(content);
+        return hostedHistory ? shell : shell.menu(menu());
+    }
+
+    public UiMenuItem newChat() {
+        return UiMenuItem.of("chat-new", history.newLabel()).icon("add").onClick(history.newChat());
+    }
+
+    public List<UiMenuItem> rows() {
+        List<UiMenuItem> rows = new java.util.ArrayList<>();
+        SessionId activeId = active == null ? null : active.id();
+        java.util.Set<SessionId> shown = new java.util.HashSet<>();
+        for (ManagedSession s : sessions) {
+            row(rows, s, "", activeId, shown);
+        }
+        return rows;
     }
 
     private UiMenu menu() {
@@ -120,28 +145,23 @@ public final class ChatShellComponent implements UiComponent {
         menu.mode(UiMenu.Mode.OVERLAY);
         menu.state(UiMenu.State.HIDDEN);
         menu.toggle(true);
-        menu.item(UiMenuItem.of("chat-new", history.newLabel()).icon("add").onClick(history.newChat()));
+        menu.item(newChat());
         menu.item(UiMenuItem.divider());
-
-        SessionId activeId = active == null ? null : active.id();
-        java.util.Set<SessionId> shown = new java.util.HashSet<>();
-        for (ManagedSession s : sessions) {
-            row(menu, s, "", activeId, shown);
-        }
+        rows().forEach(menu::item);
         return menu;
     }
 
-    private void row(UiMenu menu, ManagedSession s, String indent, SessionId activeId,
+    private void row(List<UiMenuItem> rows, ManagedSession s, String indent, SessionId activeId,
                      java.util.Set<SessionId> shown) {
         SessionId id = s.id();
         if (!shown.add(id)) return;
         String label = indent + s.title().filter(title -> !title.isBlank()).orElse("New chat");
-        menu.item(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
+        rows.add(UiMenuItem.link("chat-" + id.value(), label, history.href().apply(id))
                 .icon(iconFor(s))
                 .badge(badge(s, running, unseen))
                 .selected(id.equals(activeId)));
         for (ManagedSession branch : branches.getOrDefault(id, List.of())) {
-            row(menu, branch, indent.isEmpty() ? "\u21b3 " : "\u2003" + indent, activeId, shown);
+            row(rows, branch, indent.isEmpty() ? "\u21b3 " : "\u2003" + indent, activeId, shown);
         }
     }
 

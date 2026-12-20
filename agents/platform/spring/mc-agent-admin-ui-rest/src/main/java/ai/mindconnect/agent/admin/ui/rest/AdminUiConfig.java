@@ -14,6 +14,9 @@ import okhttp3.OkHttpClient;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
 import ai.mindconnect.agent.admin.namespace.BrandHostNamespaceResolver;
+import ai.mindconnect.agent.admin.ui.rest.web.ServletChatNavigation;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.admin.ui.AdminExtensionInput;
 import ai.mindconnect.agent.admin.ui.AdminHost;
 import ai.mindconnect.agent.admin.ui.AdminUi;
@@ -58,7 +61,8 @@ public class AdminUiConfig {
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry, ObjectProvider<ExtensionAudit> extensionAudit,
                     ObjectProvider<ContributionChecker> contributionChecker,
-                    ObjectProvider<AdminMenuContribution> menuContributions) {
+                    ObjectProvider<AdminMenuContribution> menuContributions,
+                    ObjectProvider<ChatHistorySource> chatHistorySource, ScopeSupplier scope) {
         AdminHost host = new AdminHost(branding, buildInfo(build, git),
                 environment.getProperty("mindconnect.auth.enabled", Boolean.class, false)
                         ? AdminHost.SignIn.REQUIRED : AdminHost.SignIn.NONE,
@@ -67,7 +71,8 @@ public class AdminUiConfig {
                 httpClient, InitialDataPatternResolver::resolve);
         AdminExtensionInput extensionInput = new AdminExtensionInput(Optional.ofNullable(assetRegistry.getIfAvailable()),
                 extensionAudit.getIfAvailable(ExtensionAudit::clean),
-                Optional.ofNullable(contributionChecker.getIfAvailable()), menuContributions.orderedStream().toList());
+                Optional.ofNullable(contributionChecker.getIfAvailable()), menuContributions.orderedStream().toList(),
+                new ServletChatNavigation(() -> Optional.ofNullable(chatHistorySource.getIfAvailable()), scope));
         return new AdminUi(new AdminUiInput(runtime, llmConfigService, workflowDataRepository,
                 new ServletAdminRequest(),
                 () -> registry.all(PluginTool.class), host, extensionInput));

@@ -10,8 +10,12 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.ui.shared.ChatHost;
+import ai.mindconnect.ui.model.UiMenuItem;
+import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -25,8 +29,11 @@ public final class ChatShellPage {
     private final ChatConversationLoader conversationLoader;
     private final ChatConversationContentLoader conversationContentLoader;
 
+    private final ChatHost chatHost;
+
     public ChatShellPage(ChatRuntime runtime, ChatConversationLoader conversationLoader,
-                         ChatConversationContentLoader conversationContentLoader) {
+                         ChatConversationContentLoader conversationContentLoader, ChatHost chatHost) {
+        this.chatHost = chatHost;
         this.sessionManagement = runtime.sessionManagement();
         this.agentManagement = runtime.agentManagement();
         this.conversationLoader = conversationLoader;
@@ -38,21 +45,36 @@ public final class ChatShellPage {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
         var conversation = conversationContentLoader.load(session, agent);
-        var branches = ChatForkTree.around(sessionManagement, session);
-        List<ManagedSession> listed = new ArrayList<>(sessions);
-        branches.values().forEach(listed::addAll);
-        var appShell = new ChatShellComponent(
-                sessions, session, agent.definition().name(), conversation.content(), agentIcons())
-                .withBranches(branches)
-                .withActivity(conversationLoader.runningSessions(listed))
-                .withUnseen(seen.unseen(sessions))
+        var appShell = history(session, sessions, agent.definition().name(), conversation.content(), seen)
                 .withHistory(history)
+                .withHostedHistory(ChatShellComponent.historyInHost(chatHost, session))
                 .render();
         var page = UiPage.of("/chat/sessions/" + chatId.value(), appShell);
         if (!conversation.activeStreams().isEmpty()) {
             page.setActiveStreams(conversation.activeStreams());
         }
         return page;
+    }
+
+    /** The user's chats as the rows a host lists; {@code shown} is the chat on screen, null on any other page. */
+    List<UiMenuItem> rows(ManagedSession shown, List<ManagedSession> sessions, SeenChats seen) {
+        return history(shown, sessions, null, null, seen).rows();
+    }
+
+    UiMenuItem newChat() {
+        return history(null, List.of(), null, null, SeenChats.from(Instant.now())).newChat();
+    }
+
+    private ChatShellComponent history(ManagedSession shown, List<ManagedSession> sessions, String agentName,
+                                       UiNode content, SeenChats seen) {
+        Map<SessionId, List<ManagedSession>> branches = shown == null
+                ? Map.of() : ChatForkTree.around(sessionManagement, shown);
+        List<ManagedSession> listed = new ArrayList<>(sessions);
+        branches.values().forEach(listed::addAll);
+        return new ChatShellComponent(sessions, shown, agentName, content, agentIcons())
+                .withBranches(branches)
+                .withActivity(conversationLoader.runningSessions(listed))
+                .withUnseen(seen.unseen(sessions));
     }
 
     public UiPage emptyPage() {

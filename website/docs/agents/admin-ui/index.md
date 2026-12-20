@@ -39,6 +39,14 @@ The navigation files the sections under **AI**, **Tools**, **Data** and
 namespace and no admin sees **Chat** alone, plus what an
 [extension](./extensions.md) opens to users.
 
+Your chats are part of the same navigation, on every page: **New chat** is its
+first entry, and under **Recents** it lists your chats, newest first, each with
+its state or age and, on hover, a menu to rename or delete it. The menu button
+in the header collapses the navigation to a rail of icons, which keeps **New
+chat** and drops the list, and brings it back; the choice is remembered. The
+session list of a feature that chats in its own session type, such as a
+builder, stays a drawer on that feature's page.
+
 | Section | What you do there |
 |---------|-------------------|
 | **[Agents](./agents.md)** | Create, edit, delete and copy agents. In the detail view: configure tools and start or continue sessions. |
