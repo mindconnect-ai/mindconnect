@@ -42,9 +42,9 @@ class AdminLayoutChatNavTest {
     }
 
     @Test
-    void new_chat_leads_the_menu_and_the_chats_stand_above_settings_and_the_version() {
+    void new_chat_leads_the_menu_and_the_chats_stand_above_settings() {
         assertThat(menu(layout().chats(TWO_CHATS), "/admin/profile")).extracting(UiMenuItem::getId)
-                .containsExactly("chat-new", "nav-chat", "chat-s1", "chat-s2", "nav-settings", "nav-version");
+                .containsExactly("chat-new", "nav-chat", "chat-s1", "chat-s2", "nav-settings");
     }
 
     @Test
@@ -65,6 +65,6 @@ class AdminLayoutChatNavTest {
     @Test
     void a_host_without_a_chat_keeps_its_menu() {
         assertThat(menu(layout(), "/admin/profile")).extracting(UiMenuItem::getId)
-                .containsExactly("nav-chat", "nav-settings", "nav-version");
+                .containsExactly("nav-chat", "nav-settings");
     }
 }

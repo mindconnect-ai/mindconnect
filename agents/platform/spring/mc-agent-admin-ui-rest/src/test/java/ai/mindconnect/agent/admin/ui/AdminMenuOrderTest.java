@@ -105,8 +105,7 @@ class AdminMenuOrderTest {
                 "nav-office | Office | briefcase | open",
                 "  nav-office-email | Email | mail | *",
                 "  nav-office-files | Files | folder",
-                "nav-settings | Settings | settings",
-                "nav-version | 0.8.3 | info");
+                "nav-settings | Settings | settings");
     }
 
     @Test

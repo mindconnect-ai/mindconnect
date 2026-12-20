@@ -168,7 +168,8 @@ public final class AdminLayout {
     /**
      * One menu, two faces: the work an everyday user does (chat, what extensions open, the chats), and behind
      * Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the
-     * way back on top, so neither list has to scroll past the other.
+     * way back on top, so neither list has to scroll past the other. Which build runs is a detail of the
+     * settings; who has none reads it in the everyday menu.
      */
     private UiMenu buildMenu(String navigate) {
         UiMenu menu = UiMenu.of("app-menu", null);
@@ -186,16 +187,18 @@ public final class AdminLayout {
         if (shaping.stream().anyMatch(entry -> leads(entry, navigate))) {
             menu.item(UiMenuItem.link("nav-back", "Back to app", "/chat").icon("arrow-left"));
             shaping.forEach(entry -> menu.item(item(entry, navigate)));
+            version(menu);
         } else {
             chatNavigation.newChat().ifPresent(menu::item);
             merged.stream().filter(entry -> !settingIds.contains(entry.id()))
                     .forEach(entry -> menu.item(item(entry, navigate)));
             chatNavigation.rows(navigate).forEach(menu::item);
-            if (!shaping.isEmpty()) {
+            if (shaping.isEmpty()) {
+                version(menu);
+            } else {
                 menu.item(UiMenuItem.link("nav-settings", "Settings", AgentListPage.NAVIGATE).icon("settings"));
             }
         }
-        version(menu);
         return menu;
     }
 
