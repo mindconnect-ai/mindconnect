@@ -95,7 +95,12 @@ request to the model is built.
 A message is made of **content parts** — its text, plus the images and
 files sent with it, referenced by the id the file store holds them under.
 An image or PDF attached to the chat becomes a part of the user's next
-message, so a model that reads it sees the picture with the question:
+message, so a model that reads it sees the picture with the question. In the
+Admin UI's chat an image is attached through **+ → Add images**, or pasted
+from the clipboard into the message input (a screenshot, a copied picture);
+text that lies on the clipboard beside the image is pasted into the input as
+well. Until the message is sent its images stand as thumbnails in the input,
+each with a **×** that removes it again:
 
 - The model's `LlmConfig` says what it reads — `capabilities` with `VISION`
   for images, `DOCUMENTS` for PDFs, or the provider's default when the config

@@ -35,6 +35,7 @@ public final class ChatConversationComponent {
 
     private final MessageListComponent messageListComponent;
     private final ChatFormComponent    chatForm;
+    private final List<ManagedMessage> history;
     private final ObjectMapper json;
 
     public ChatConversationComponent(ManagedSession session, ManagedAgent agent,
@@ -45,6 +46,7 @@ public final class ChatConversationComponent {
         this.agent = agent;
         this.sessionId = session.id();
         this.json = json;
+        this.history = history;
         this.messageListComponent = new MessageListComponent(sessionId, agent, history, memory, callReader, json)
                 .withSessionTitle(session.title().orElse(null))
                 .withParentSession(session.parentId().orElse(null))
@@ -84,7 +86,8 @@ public final class ChatConversationComponent {
     }
 
     public ChatConversationComponent withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
-        this.chatForm.withAttachments(attachments);
+        this.chatForm.withAttachments(attachments)
+                .withPendingImages(ChatImagePreviewComponent.pending(attachments, history));
         return this;
     }
 

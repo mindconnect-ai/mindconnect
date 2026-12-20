@@ -10,6 +10,7 @@ import { installMarkdownSafety }       from "/js/markdown-safety.js";
 import { watchConnectionBudget }        from "/js/connection-budget.js";
 import { installAudioRecorder }         from "/js/audio-recorder.js";
 import { installVoiceConversation }     from "/js/voice-conversation.js";
+import { installImagePaste }            from "/js/image-paste.js";
 import { installCopyField }             from "/js/copy-field.js";
 import { installSpeechTest }            from "/js/speech-test.js";
 
@@ -68,6 +69,9 @@ installAudioRecorder(bus);
 
 // The chat composer's hands-free voice conversation; the chat page draws its turns.
 installVoiceConversation(bus);
+
+// An image pasted into the chat composer is attached to the chat.
+installImagePaste(bus, bffFetch);
 
 installCopyField(bus);
 
