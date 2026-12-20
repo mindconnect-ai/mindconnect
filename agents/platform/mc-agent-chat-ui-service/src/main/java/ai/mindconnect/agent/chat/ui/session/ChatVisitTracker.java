@@ -19,9 +19,12 @@ final class ChatVisitTracker {
         return value instanceof String id ? SessionId.of(id) : null;
     }
 
+    static SeenChats seen(UiSession session) {
+        return session.get(SEEN_CHATS) instanceof SeenChats known ? known : SeenChats.from(Instant.now());
+    }
+
     static SeenChats remember(UiSession session, SessionId sessionId) {
-        Object stored = session.get(SEEN_CHATS);
-        SeenChats seen = (stored instanceof SeenChats known ? known : SeenChats.from(Instant.now())).withShown(sessionId);
+        SeenChats seen = seen(session).withShown(sessionId);
         session.put(LAST_SHOWN_CHAT, sessionId.value());
         session.put(SEEN_CHATS, seen);
         return seen;

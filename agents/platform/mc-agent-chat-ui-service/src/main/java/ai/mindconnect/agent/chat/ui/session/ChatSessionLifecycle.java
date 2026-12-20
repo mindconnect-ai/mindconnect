@@ -3,6 +3,7 @@ package ai.mindconnect.agent.chat.ui.session;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.chat.ui.component.ChatSection;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
 import org.slf4j.Logger;
@@ -66,6 +67,18 @@ public final class ChatSessionLifecycle {
             sessionManagement.rename(sessionId, title.trim());
         }
         return sessionManagement.getSession(sessionId);
+    }
+
+    /** Files the chat under {@code section}; a blank name takes it back among the recent chats. */
+    public ManagedSession moveToSection(SessionId sessionId, String section) {
+        return sessionManagement.setMetadata(sessionId, ChatSection.KEY, section == null ? "" : section.trim());
+    }
+
+    /** Gives the section another name: every chat of the user's that stands in it moves along. */
+    public void renameSection(UserId user, String section, String name) {
+        if (name == null || name.isBlank()) return;
+        chats(user).stream().filter(chat -> ChatSection.holds(section, chat))
+                .forEach(chat -> moveToSection(chat.id(), name));
     }
 
     public ManagedSession deleteToNewest(SessionId sessionId, UserId user) {

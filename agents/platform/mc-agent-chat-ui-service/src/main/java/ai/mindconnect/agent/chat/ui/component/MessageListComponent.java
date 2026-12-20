@@ -51,6 +51,7 @@ public final class MessageListComponent implements UiComponent {
     private String sessionTitle;
     private boolean changedInSession;
     private ai.mindconnect.ui.model.UiMenuButton overflow;
+    private boolean historyToggle = true;
 
     public MessageListComponent(SessionId sessionId, ManagedAgent agent,
                                 List<ManagedMessage> history, WorkingMemory memory,
@@ -83,6 +84,11 @@ public final class MessageListComponent implements UiComponent {
         return this;
     }
 
+    public MessageListComponent withHistoryToggle(boolean historyToggle) {
+        this.historyToggle = historyToggle;
+        return this;
+    }
+
     @Override
     public String id() {
         return SessionOwnership.channelOf(sessionId);
@@ -95,8 +101,10 @@ public final class MessageListComponent implements UiComponent {
         var list = UiList.of(id(), titled ? sessionTitle : agentName);
         list.icon(agent == null ? "chat" : ChatAgent.icon(agent));
         list.withCssClass("chat-container");
-        list.action(ai.mindconnect.ui.model.UiAction.icon("chat-history", "Chats")
-                .icon("panel-left-open"));
+        if (historyToggle) {
+            list.action(ai.mindconnect.ui.model.UiAction.icon("chat-history", "Chats")
+                    .icon("panel-left-open"));
+        }
         var tools = ai.mindconnect.ui.model.UiStack.of(id() + "-tools")
                 .direction(ai.mindconnect.ui.model.UiStack.Direction.HORIZONTAL)
                 .<ai.mindconnect.ui.model.UiStack>withCssClass("chat-header-tools");

@@ -24,6 +24,8 @@ import ai.mindconnect.ui.model.UiStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Admin shell: builds the header, side navigation and content of every admin page as a semantic-ui
@@ -46,6 +48,7 @@ public final class AdminLayout {
     private NamespaceSwitch namespaceSwitch;
     private Brand brand = Brand.DEFAULT;
     private List<AdminMenuContribution.Entry> contributed = List.of();
+    private ChatNavigation chatNavigation = ChatNavigation.NONE;
 
     public record Brand(String title, String logo, String href) {
         public static final Brand DEFAULT = new Brand(BrandingProperties.DEFAULT_TITLE,
@@ -157,26 +160,51 @@ public final class AdminLayout {
         return this;
     }
 
+    public AdminLayout chats(ChatNavigation chatNavigation) {
+        this.chatNavigation = chatNavigation;
+        return this;
+    }
+
+    /**
+     * One menu, two faces: the work an everyday user does (chat, what extensions open, the chats), and behind
+     * Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the
+     * way back on top, so neither list has to scroll past the other. Which build runs is a detail of the
+     * settings; who has none reads it in the everyday menu.
+     */
     private UiMenu buildMenu(String navigate) {
         UiMenu menu = UiMenu.of("app-menu", null);
         menu.mode(UiMenu.Mode.RESPONSIVE);
-        List<AdminMenuContribution.Entry> head = new ArrayList<>();
-        List<AdminMenuContribution.Entry> tail = new ArrayList<>();
-        head.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
-        if (!chatOnly) {
-            head.addAll(List.of(aiGroup(), toolsGroup(), dataGroup()));
-            tail.add(installGroup());
-            tail.add(AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
-        }
-        List<AdminMenuContribution.Entry> all = new ArrayList<>(head);
-        all.addAll(tail);
+        List<AdminMenuContribution.Entry> settings = chatOnly ? List.of() : List.of(aiGroup(), toolsGroup(),
+                dataGroup(), installGroup(), AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
+        Set<String> settingIds = settings.stream().map(AdminMenuContribution.Entry::id).collect(Collectors.toSet());
+        List<AdminMenuContribution.Entry> all = new ArrayList<>();
+        all.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
+        all.addAll(settings);
         all.addAll(contributed);
-        java.util.Set<String> tailIds = new java.util.HashSet<>(tail.stream().map(AdminMenuContribution.Entry::id).toList());
         List<AdminMenuContribution.Entry> merged = distinct(all);
-        merged.stream().filter(entry -> !tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
-        merged.stream().filter(entry -> tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
-        version(menu);
+        List<AdminMenuContribution.Entry> shaping = merged.stream()
+                .filter(entry -> settingIds.contains(entry.id())).toList();
+        if (shaping.stream().anyMatch(entry -> leads(entry, navigate))) {
+            menu.item(UiMenuItem.link("nav-back", "Back to app", "/chat").icon("arrow-left"));
+            shaping.forEach(entry -> menu.item(item(entry, navigate)));
+            version(menu);
+        } else {
+            chatNavigation.newChat().ifPresent(menu::item);
+            merged.stream().filter(entry -> !settingIds.contains(entry.id()))
+                    .forEach(entry -> menu.item(item(entry, navigate)));
+            chatNavigation.rows(navigate).forEach(menu::item);
+            if (shaping.isEmpty()) {
+                version(menu);
+            } else {
+                menu.item(UiMenuItem.link("nav-settings", "Settings", AgentListPage.NAVIGATE).icon("settings"));
+            }
+        }
         return menu;
+    }
+
+    private static boolean leads(AdminMenuContribution.Entry entry, String navigate) {
+        return entry.isGroup() ? entry.children().stream().anyMatch(child -> isActive(child.href(), navigate))
+                : isActive(entry.href(), navigate);
     }
 
     public static List<AdminMenuContribution.Entry> distinct(List<AdminMenuContribution.Entry> entries) {

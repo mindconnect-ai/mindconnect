@@ -37,12 +37,14 @@ class AdminLayoutChatOnlyNavTest {
     }
 
     @Test
-    void an_admin_gets_the_whole_navigation() throws Exception {
+    void an_admin_gets_the_chat_and_the_way_to_the_settings() throws Exception {
         String json = menuJson(false);
 
-        assertThat(json).contains("nav-chat").contains("nav-agents").contains("nav-workflows")
-                .contains("nav-llm-configs").contains("nav-vector-stores").contains("nav-api")
-                .contains("nav-version");
+        assertThat(json).contains("nav-chat").contains("nav-settings");
+        assertThat(json).as("the build is a detail of the settings").doesNotContain("nav-version");
+        assertThat(json).as("what shapes the namespace waits behind Settings").doesNotContain("nav-agents")
+                .doesNotContain("nav-workflows").doesNotContain("nav-llm-configs")
+                .doesNotContain("nav-vector-stores").doesNotContain("nav-api");
     }
 
     @Test

@@ -28,6 +28,11 @@ public interface ChatHost {
         return null;
     }
 
+    /** True when the host lists the user's chats itself, from a {@link ChatHistorySource}, on every page. */
+    default boolean showsChatHistory() {
+        return false;
+    }
+
     default List<UiFilter> filtersAroundChatScreens() {
         return List.of();
     }

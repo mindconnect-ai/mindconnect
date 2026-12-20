@@ -722,6 +722,8 @@ body {
    version as the hover tip, like any other entry. */
 .sui-menu > .sui-menu-list { flex: 1; }
 #nav-version { margin-top: auto; }
+/* Settings stands at the foot, below the chats however few there are. */
+#nav-settings { margin-top: auto; }
 #nav-version .sui-menu-link {
     font-size: var(--sui-text-xs, 12px);
     color: var(--sui-color-text-muted);

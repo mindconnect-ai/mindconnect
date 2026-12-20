@@ -4,9 +4,13 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
 import ai.mindconnect.agent.chat.ui.component.ChatRenameComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSection;
+import ai.mindconnect.agent.chat.ui.component.ChatSectionComponent;
+import ai.mindconnect.agent.chat.ui.component.ChatSectionRenameComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -23,7 +27,7 @@ import org.slf4j.LoggerFactory;
 import java.util.List;
 import java.util.Map;
 
-/** Chat UI: the chat shell — opens, starts, renames, deletes and branches off the caller's own chats. */
+/** Chat UI: the chat shell — opens, starts, renames, files, deletes and branches off the caller's own chats. */
 @UiEndpoint(name = "ChatSession", value = ChatSessionUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class ChatSessionUiService {
 
@@ -44,6 +48,11 @@ public class ChatSessionUiService {
         this.lifecycle = lifecycle;
         this.agentCopyEditor = agentCopyEditor;
         this.sessionManagement = sessionManagement;
+    }
+
+    /** The chats this service opens, as a host that lists them in its own navigation reads them. */
+    public ChatHistorySource chatHistory() {
+        return new ManagedChatHistorySource(sessionManagement, lifecycle, shellPage);
     }
 
     @UiGet
@@ -91,6 +100,42 @@ public class ChatSessionUiService {
     public UiResponse rename(String sessionId, Map<String, Object> raw, @UiValue UserId user, UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, session -> shell(
                 lifecycle.rename(session.id(), new FormBody(raw).str("title")), lifecycle.chats(user), uiSession));
+    }
+
+    @UiGet("/sessions/{sessionId}/section")
+    public UiResponse sectionDialog(String sessionId, @UiValue UserId user) {
+        return OwnedChat.patch(ownership, sessionId, user, session -> DialogPatch.open(ChatShellComponent.DIALOG_ID,
+                ChatSectionComponent.TITLE,
+                ChatSectionComponent.form(session, ChatSection.names(lifecycle.chats(user)))));
+    }
+
+    @UiPost("/sessions/{sessionId}/section")
+    public UiResponse moveToSection(String sessionId, Map<String, Object> raw, @UiValue UserId user,
+                                    UiSession uiSession) {
+        FormBody form = new FormBody(raw);
+        String named = form.str(ChatSectionComponent.NEW_SECTION);
+        String section = named == null || named.isBlank() ? form.str(ChatSectionComponent.SECTION) : named;
+        return OwnedChat.page(ownership, sessionId, user, session -> shell(
+                lifecycle.moveToSection(session.id(), section), lifecycle.chats(user), uiSession));
+    }
+
+    @UiGet("/sections/{sectionId}/rename")
+    public UiResponse renameSectionDialog(String sectionId, @UiValue UserId user) {
+        return ChatSection.withId(lifecycle.chats(user), sectionId)
+                .map(section -> UiResponse.patch(DialogPatch.open(ChatShellComponent.DIALOG_ID,
+                        ChatSectionRenameComponent.TITLE, ChatSectionRenameComponent.form(section))))
+                .orElseGet(UiResponse::notFound);
+    }
+
+    @UiPost("/sections/{sectionId}/rename")
+    public UiResponse renameSection(String sectionId, Map<String, Object> raw, @UiValue UserId user,
+                                    UiSession uiSession) {
+        return ChatSection.withId(lifecycle.chats(user), sectionId)
+                .map(section -> {
+                    lifecycle.renameSection(user, section, new FormBody(raw).str(ChatSectionRenameComponent.NAME));
+                    return UiResponse.page(home(user, uiSession));
+                })
+                .orElseGet(UiResponse::notFound);
     }
 
     @UiPost("/sessions/{sessionId}/delete")

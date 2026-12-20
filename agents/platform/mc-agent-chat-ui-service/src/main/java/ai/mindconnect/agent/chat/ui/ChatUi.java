@@ -126,7 +126,8 @@ public final class ChatUi implements AutoCloseable {
         ChatAgentCopyEditor agentCopyEditor = new ChatAgentCopyEditor(sessionManagement, agentManagement, setup,
                 defaultChat);
         ChatShellPage shellPage = new ChatShellPage(chatRuntime, conversationLoader,
-                new ChatConversationContentLoader(chatRuntime, conversationLoader, streamBusRegistry, setup));
+                new ChatConversationContentLoader(chatRuntime, conversationLoader, streamBusRegistry, setup),
+                input.chatHost());
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, attachmentService,
                 runningTurnStreamRegistry, setup);
         SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());

@@ -10,6 +10,7 @@ import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
@@ -45,6 +46,11 @@ public class ChatUiAutoConfiguration {
                                      MultipartProperties multipart) {
         return router -> chatUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters),
                 UploadLimitAdvice.message(multipart));
+    }
+
+    @Bean
+    ChatHistorySource chatHistorySource(ChatUi chatUi) {
+        return chatUi.chatSessionUiService().chatHistory();
     }
 
     @Bean

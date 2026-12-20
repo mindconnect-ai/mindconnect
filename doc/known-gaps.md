@@ -29,6 +29,9 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 ### Other
 
+- [ ] **agents/platform/mc-agent-chat-ui-service** `ChatTurnDrawingTest.a_message_sent_while_a_turn_runs_is_drawn_as_the_next_turn_after_the_first_ended` depends on timing: it fails in most runs on a loaded machine, either in `eventually` (two `done` frames within ten seconds) or because the queued message is drawn one frame before the first turn's `done`, so the order it asserts is a race between the two stream writes.
+  Found 2026-12-20 in claude/relaxed-keller-537pzl by the agent. Size: small. Rule: –.
+
 - [ ] **agents/session/mc-agent-session, agents/platform** One stand-still is now and then told twice (`TurnStopReporter` tells `Waiting` on each call that ends, two ending at once both do), and a listener put in place with `TurnService.listen` just before `submitResume` takes the late one as a new question, about once in twenty approvals. Clients that decide on the event instead of the state, against decision 0010: `ResponseTurnListener` with `AgentRuntimeBackend.answered`, `TurnFrameStream` (REST and `VoiceTurn`) and `VoiceInput.deliver`.
   Found 2026-12-19 in claude/pensive-hopper-q22fo0 by the agent. Size: one change per client. Rule: decision 0010.
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.

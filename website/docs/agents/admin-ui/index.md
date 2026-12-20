@@ -34,10 +34,28 @@ Keycloak login, branding, several brands in one process and who may work in whic
 
 ## The main sections
 
-The navigation files the sections under **AI**, **Tools**, **Data** and
-**Install**, beside **Chat** and **API**. Somebody who is a user of the
-namespace and no admin sees **Chat** alone, plus what an
-[extension](./extensions.md) opens to users.
+The navigation has two faces. The everyday one holds **Chat**, what an
+[extension](./extensions.md) adds beside it, and your chats. An admin of the
+namespace also finds **Settings** there: it leads to the sections that shape
+the namespace, filed under **AI**, **Tools**, **Data** and **Install**, with
+**API** beside them. On a page under Settings the navigation lists those
+sections alone, and **Back to app** on top returns to the chat. Somebody who is
+a user of the namespace and no admin has no Settings: they see **Chat**, plus
+what an extension opens to users.
+
+Your chats are part of the everyday navigation, on every page outside
+Settings: **New chat** is its first entry, and under **Recents** it lists your chats, newest first, each with
+its state or age and, on hover, a menu to rename or delete it. **Move to
+section…** in that menu files a chat under a section of your own — one that
+exists or a new one you name there — and **No section** takes it back to
+**Recents**. Sections stand above **Recents** in alphabetical order, fold shut
+and open with a click, and the browser remembers which are shut; a section is
+gone when its last chat leaves it. A section's own menu, beside its name,
+renames it for every chat in it. The menu button
+in the header collapses the navigation to a rail of icons, which keeps **New
+chat** and drops the list, and brings it back; the choice is remembered. The
+session list of a feature that chats in its own session type, such as a
+builder, stays a drawer on that feature's page.
 
 | Section | What you do there |
 |---------|-------------------|
