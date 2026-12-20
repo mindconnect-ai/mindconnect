@@ -8,6 +8,7 @@ import java.io.OutputStream;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +48,7 @@ final class CliConsole implements Closeable {
     private static final long TICK_MILLIS = 100;
     private static final String PASTE_MARKS_ON = "\033[?2004h";
     private static final String PASTE_MARKS_OFF = "\033[?2004l";
-    private static final String PROMPT_KEYS = " Enter send · ↑↓ PgUp PgDn scroll · / commands · Ctrl+P earlier lines · Ctrl+C leave";
+    private static final String PROMPT_KEYS = " Enter send · ↑↓ PgUp PgDn scroll · / commands · Ctrl+V image · Ctrl+P earlier lines · Ctrl+C leave";
     private static final String TURN_KEYS = " Esc cancel the turn · Enter say something into it · ↑↓ PgUp PgDn scroll";
     private static final String LIST_KEYS = " ↑↓ choose · Enter open · Esc back";
 
@@ -60,6 +61,7 @@ final class CliConsole implements Closeable {
     private final BufferedReader piped;
     private final ChatScreen screen = new ChatScreen();
     private final InputLine input = new InputLine();
+    private final ClipboardImageReader clipboardImageReader = new ClipboardImageReader(System.getProperty("os.name"));
     /** The commands offered while one is typed, by name, each with the line that says what it does. */
     private SortedMap<String, String> commands = new TreeMap<>();
     /** What was typed while a turn ran and not entered: the next message starts with it. */
@@ -357,6 +359,7 @@ final class CliConsole implements Closeable {
                         interrupted.run();
                     }
                     case TEXT, PASTE -> input.insert(stroke.get().text());
+                    case PASTE_IMAGE -> pasteImage();
                     case BACKSPACE -> input.backspace();
                     case DELETE -> input.delete();
                     case LEFT -> input.left();
@@ -391,6 +394,13 @@ final class CliConsole implements Closeable {
                 }
             }
         }
+    }
+
+    /** Puts the clipboard's image into the line as the path of a file, which a message sends as an image. */
+    private void pasteImage() {
+        Optional<String> path = clipboardImageReader.read().map(Path::toString);
+        path.ifPresent(file -> input.insert((file.contains(" ") ? "'" + file + "'" : file) + " "));
+        screen.status(path.isPresent() ? "" : "No image in the clipboard.");
     }
 
     /** Draws the screen as it stands now; whoever prints or types calls it, from any thread. */

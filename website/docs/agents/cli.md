@@ -199,6 +199,11 @@ png, jpg, gif and webp up to 10 MB are sent; the CLI names each image it attache
 under the message. Whether the image is understood is up to the model of the
 session.
 
+Ctrl+V puts the image in the system's clipboard into the line, as a file the
+message then sends: a screenshot goes to the agent without being saved first.
+The CLI asks the system for it with AppleScript on macOS, PowerShell on Windows,
+and `wl-paste` or `xclip` on Linux, one of which has to be installed there.
+
 ## Prompt files
 
 A message you send again and again can be kept as a file and sent by its name:

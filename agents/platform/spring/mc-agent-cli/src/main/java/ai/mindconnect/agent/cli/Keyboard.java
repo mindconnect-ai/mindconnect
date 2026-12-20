@@ -18,7 +18,7 @@ final class Keyboard {
 
     enum Key {
         TEXT, ENTER, ESCAPE, INTERRUPT, END_OF_INPUT, BACKSPACE, DELETE, LEFT, RIGHT, HOME, END, UP, DOWN,
-        PAGE_UP, PAGE_DOWN, COMPLETE, OLDER, NEWER, KILL_LINE, KILL_WORD, PASTE
+        PAGE_UP, PAGE_DOWN, COMPLETE, OLDER, NEWER, KILL_LINE, KILL_WORD, PASTE, PASTE_IMAGE
     }
 
     /** A key, and for {@link Key#TEXT} and {@link Key#PASTE} what was typed or pasted. */
@@ -50,6 +50,7 @@ final class Keyboard {
         keys.bind(Key.NEWER, KeyMap.ctrl('N'), KeyMap.alt("[B"), "\033[1;3B");
         keys.bind(Key.KILL_LINE, KeyMap.ctrl('U'));
         keys.bind(Key.KILL_WORD, KeyMap.ctrl('W'));
+        keys.bind(Key.PASTE_IMAGE, KeyMap.ctrl('V'));
         keys.bind(Key.HOME, KeyMap.ctrl('A'), "\033[H", "\033OH", "\033[1~");
         keys.bind(Key.END, KeyMap.ctrl('E'), "\033[F", "\033OF", "\033[4~");
         keys.bind(Key.LEFT, "\033[D", "\033OD");
