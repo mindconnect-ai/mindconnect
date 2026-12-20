@@ -33,6 +33,8 @@ import java.util.stream.Collectors;
  */
 public final class AdminLayout {
 
+    private static final String CHAT_ID = "nav-chat";
+
     public static final String PROFILE_URL = "/admin/profile";
 
     private final String userName;
@@ -166,8 +168,8 @@ public final class AdminLayout {
     }
 
     /**
-     * One menu, two faces: the work an everyday user does (chat, what extensions open, the chats), and behind
-     * Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the
+     * One menu, two faces: the work an everyday user does (chat with its chats folded under it, then what
+     * extensions open), and behind Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the
      * way back on top, so neither list has to scroll past the other. Which build runs is a detail of the
      * settings; who has none reads it in the everyday menu.
      */
@@ -178,7 +180,7 @@ public final class AdminLayout {
                 dataGroup(), installGroup(), AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
         Set<String> settingIds = settings.stream().map(AdminMenuContribution.Entry::id).collect(Collectors.toSet());
         List<AdminMenuContribution.Entry> all = new ArrayList<>();
-        all.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
+        all.add(AdminMenuContribution.Entry.of(CHAT_ID, "Chat", "/chat", "chat"));
         all.addAll(settings);
         all.addAll(contributed);
         List<AdminMenuContribution.Entry> merged = distinct(all);
@@ -189,10 +191,12 @@ public final class AdminLayout {
             shaping.forEach(entry -> menu.item(item(entry, navigate)));
             version(menu);
         } else {
-            chatNavigation.newChat().ifPresent(menu::item);
-            merged.stream().filter(entry -> !settingIds.contains(entry.id()))
-                    .forEach(entry -> menu.item(item(entry, navigate)));
-            chatNavigation.rows(navigate).forEach(menu::item);
+            List<AdminMenuContribution.Entry> everyday = merged.stream()
+                    .filter(entry -> !settingIds.contains(entry.id())).toList();
+            boolean elsewhere = everyday.stream()
+                    .anyMatch(entry -> !CHAT_ID.equals(entry.id()) && leads(entry, navigate));
+            everyday.forEach(entry -> menu.item(CHAT_ID.equals(entry.id())
+                    ? chat(entry, navigate, !elsewhere) : item(entry, navigate)));
             if (shaping.isEmpty()) {
                 version(menu);
             } else {
@@ -200,6 +204,20 @@ public final class AdminLayout {
             }
         }
         return menu;
+    }
+
+    /**
+     * Chat is the fold the chats live in: opening it shows the new chat and the chats, and what else the
+     * everyday menu holds stacks beneath it. A host without chats keeps the plain link.
+     */
+    private UiMenuItem chat(AdminMenuContribution.Entry entry, String navigate, boolean open) {
+        List<UiMenuItem> children = new ArrayList<>();
+        chatNavigation.newChat().ifPresent(children::add);
+        children.addAll(chatNavigation.rows(navigate));
+        if (children.isEmpty()) return item(entry, navigate);
+        UiMenuItem group = UiMenuItem.group(entry.id(), entry.label(), children.toArray(UiMenuItem[]::new));
+        if (entry.icon() != null) group.icon(entry.icon());
+        return group.open(open);
     }
 
     private static boolean leads(AdminMenuContribution.Entry entry, String navigate) {
