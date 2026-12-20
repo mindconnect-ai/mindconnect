@@ -1,1 +1,0 @@
-- **admin and chat UI:** **mc-semantic-ui 0.6.0** (was 0.4.0), its version managed by `mc-bom`: a UI extension that imports the BOM writes no semantic-ui version. A table's row buttons wrap at every width, and a button bar can fold into a "⋯" menu (`actionsOverflow(Overflow.MENU)`). `GET /mcp-gateway/{id}` and `/registry/{id}/…` answer 404 for an unknown id instead of the list.

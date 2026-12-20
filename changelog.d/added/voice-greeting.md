@@ -1,1 +1,0 @@
-- **agents:** **an agent can greet in a voice conversation.** A text under `voice.greeting` in its metadata, or in the **Greeting** field of the agent form's Voice section, is spoken when a conversation opens, without a model call or a turn; talking over it stops it. [Voice conversations](https://mindconnect-ai.github.io/mindconnect/agents/voice#greeting)

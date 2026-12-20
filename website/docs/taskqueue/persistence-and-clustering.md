@@ -19,7 +19,7 @@ This page is the queue on its own. The agents' turns choose their queue with
 <dependency>
   <groupId>ai.mindconnect</groupId>
   <artifactId>mc-task-queue-jdbc</artifactId>
-  <version>@mc.version@</version>
+  <version>0.9.0</version>
 </dependency>
 ```
 

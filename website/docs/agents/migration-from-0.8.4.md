@@ -61,7 +61,7 @@ dependencies, so it is declared with `<type>pom</type>`:
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-bom</artifactId>
-            <version>@mc.version@</version>
+            <version>0.9.0</version>
             <type>pom</type>
             <scope>import</scope>
         </dependency>

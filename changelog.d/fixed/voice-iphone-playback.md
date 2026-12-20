@@ -1,1 +1,0 @@
-- **agents:** **a voice conversation is heard on the iPhone.** Safari on iOS refused to play the agent's answers because they did not start from a tap, so a conversation often stayed silent. The answers now play through the audio the tap on the voice button opened, for the whole conversation; a page that stopped hearing after an empty recording or a too-long one listens again.
