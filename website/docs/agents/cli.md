@@ -189,6 +189,25 @@ with it, start the CLI with
 `--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
 :::
 
+## Prompt files
+
+A message you send again and again can be kept as a file and sent by its name:
+`commands/review.md` in the home (`~/.mindconnect/commands`, `$MC_HOME/commands`)
+is typed as `/review`, and so is `.mindconnect/commands/review.md` in the
+session's working directory; of two files with one name the project's is sent.
+What is typed after the name takes the place of `$ARGUMENTS` in the file, or
+follows the text of a file without it. A `description` in the file's header is
+the line the `/` list shows beside the name:
+
+```markdown
+---
+description: Review a change for bugs
+---
+Review $ARGUMENTS. List bugs first, each with file and line, then what to simplify.
+```
+
+A command of the CLI wins over a prompt file of its name.
+
 ## MCP servers
 
 The CLI starts the MCP servers named in `mcp.json` in its home

@@ -60,7 +60,7 @@ public class CliRunner implements CommandLineRunner {
 
     private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
-    private final List<SlashCommand> slashCommands;
+    private final SlashCommandCatalog slashCommandCatalog;
     private final CliStateStore stateStore;
     private final String userId;
     /** The runtime's mapper, which indents as {@link CliConfig} says. */
@@ -70,14 +70,14 @@ public class CliRunner implements CommandLineRunner {
 
     public CliRunner(AgentClient client,
                      InitialDataLoader initialDataLoader,
-                     List<SlashCommand> slashCommands,
+                     SlashCommandCatalog slashCommandCatalog,
                      CliStateStore stateStore,
                      @Value("${mindconnect.user.id}") String userId,
                      @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper prettyMapper,
                      @Value("${mindconnect.data.base-dir}") String dataDirectory) {
         this.client = client;
         this.initialDataLoader = initialDataLoader;
-        this.slashCommands = slashCommands;
+        this.slashCommandCatalog = slashCommandCatalog;
         this.stateStore = stateStore;
         this.userId = userId;
         this.prettyMapper = prettyMapper;
@@ -88,9 +88,6 @@ public class CliRunner implements CommandLineRunner {
     @Override
     public void run(String... args) {
         try (CliConsole console = CliConsole.open()) {
-            Map<String, String> commands = new HashMap<>(BUILT_IN_COMMANDS);
-            slashCommands.forEach(command -> commands.put(command.name(), command.usage()));
-            console.offerCommands(commands);
             try {
                 talk(console);
             } catch (NoSuchElementException ended) {
@@ -142,6 +139,9 @@ public class CliRunner implements CommandLineRunner {
 
             while (true) {
                 System.out.println();
+                Map<String, String> commands = new HashMap<>(slashCommandCatalog.described(session));
+                commands.putAll(BUILT_IN_COMMANDS);
+                console.offerCommands(commands);
                 String input = console.nextMessage("You: ").trim();
 
                 try {
@@ -181,7 +181,7 @@ public class CliRunner implements CommandLineRunner {
                         continue;
                     }
 
-                    Optional<SlashCommand> command = slashCommand(input);
+                    Optional<SlashCommand> command = slashCommandCatalog.command(input);
                     if (command.isPresent()) {
                         System.out.println(command.get().run(session,
                                 input.substring(command.get().name().length()).trim()));
@@ -312,7 +312,7 @@ public class CliRunner implements CommandLineRunner {
                         }
                     }
 
-                    streamAgentResponse(console, session, input, client);
+                    streamAgentResponse(console, session, slashCommandCatalog.prompt(session, input).orElse(input), client);
                 } catch (RuntimeException e) {
                     System.out.println("[Failed: " + rootMessage(e) + "]");
                 }
@@ -1007,19 +1007,13 @@ public class CliRunner implements CommandLineRunner {
         }
     }
 
-    private Optional<SlashCommand> slashCommand(String input) {
-        return slashCommands.stream()
-                .filter(command -> input.equals(command.name()) || input.startsWith(command.name() + " "))
-                .findFirst();
-    }
-
     private void printHelp() {
         System.out.println("Commands:");
         System.out.println("  <message>   — send a message to the current agent");
         System.out.println("  <enter>     — show and answer what the agent or a sub-agent asks (an approval: y/a/n)");
         System.out.println("  /cancel     — end the turn that waits for an answer, without one");
         System.out.println("  /tools      — list tools available to this agent");
-        slashCommands.forEach(command ->
+        slashCommandCatalog.commands().forEach(command ->
                 System.out.println("  " + String.format("%-11s", command.name()) + " — " + command.usage()));
         System.out.println("  /tool-calls                    — show tool calls for the current turn (since last user message)");
         System.out.println("  /tool-calls all                — show all tool calls in this session");
@@ -1036,6 +1030,7 @@ public class CliRunner implements CommandLineRunner {
         System.out.println("  /delete-message last-<n>       — delete the last <n> messages");
         System.out.println("  /memory                        — show full context: system prompt + current window + token usage");
         System.out.println("  /compress   — compress all messages into summary, clear working memory");
+        System.out.println("  /<name>     — send the prompt file commands/<name>.md of the home or of the project's .mindconnect");
         System.out.println("  /cd <dir>   — change the session's working directory (/cd alone clears it)");
         System.out.println("  /add-dir <dir> — let the tools reach another directory by absolute path");
         System.out.println("  /dirs       — show the session's working and additional directories");

@@ -18,6 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 
 import java.nio.file.Path;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
@@ -83,6 +84,12 @@ public class CliConfig {
         McpServerListRenderer renderer = new McpServerListRenderer(registry);
         return SlashCommand.of("/mcp", "list the MCP servers of mcp.json and the tools they offer",
                 (session, argument) -> renderer.render());
+    }
+
+    /** The user's prompt files live in the home, beside the skills and agents kept there. */
+    @Bean
+    SlashCommandCatalog slashCommandCatalog(List<SlashCommand> commands, @Value("${MC_HOME:}") String home) {
+        return new SlashCommandCatalog(commands, new PromptFileReader(home(home).resolve("commands")));
     }
 
     @Bean

@@ -6,8 +6,10 @@ import static org.mockito.Mockito.mock;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -94,7 +96,8 @@ class CliRunnerTest {
                     .getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
             new CliRunner(new AgentClient(registry), mock(InitialDataLoader.class),
-                    List.of(new ModelCommand(registry)),
+                    new SlashCommandCatalog(List.of(new ModelCommand(registry)),
+                            new PromptFileReader(data.resolve("commands"))),
                     new CliStateStore(new ObjectMapper(), data.toString()), "ada", new ObjectMapper(), data.toString()).run();
         } finally {
             System.setIn(in);
@@ -117,6 +120,16 @@ class CliRunnerTest {
         assertThat(typed("Ship it.", "Deploy to staging instead.")).contains("denied; said to the agent");
 
         assertThat(model.lastSaid).containsExactly("Ship it.", "Deploy to staging instead.");
+    }
+
+    @Test
+    void a_prompt_file_of_the_home_is_sent_by_its_name_with_what_is_typed_after_it() throws IOException {
+        Files.createDirectories(data.resolve("commands"));
+        Files.writeString(data.resolve("commands/review.md"), "Review $ARGUMENTS for bugs.\n");
+
+        typed("/review the parser");
+
+        assertThat(model.lastSaid).containsExactly("Review the parser for bugs.");
     }
 
     @Test
