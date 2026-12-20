@@ -129,6 +129,13 @@ class CliRunnerTest {
     }
 
     @Test
+    void a_turn_the_model_ends_without_text_is_not_left_looking_unanswered() {
+        model.script.add(TurnMessage.assistant(""));
+
+        assertThat(typed("Hello.")).contains("[The agent ended the turn without saying anything.]");
+    }
+
+    @Test
     void a_command_the_runtime_refuses_says_why_and_the_prompt_goes_on() {
         model.script.add(ASKS);
 

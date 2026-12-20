@@ -209,6 +209,11 @@ public class AgentClient {
         shown.showUntil(turns().awaitStandstill(turnId));
     }
 
+    /** The turn as it stands now, for whoever tells the user how it ended. */
+    public Optional<Turn> findTurn(TurnId turnId) {
+        return turns().findTurn(turnId);
+    }
+
     /** The session's turn that waits for an answer: a message sent now would stand in line behind it. */
     public Optional<TurnId> waitingTurn(SessionId sessionId) {
         return turns().findUnfinishedTurn(sessionId).filter(Turn::waitsForAnswer).map(Turn::id);

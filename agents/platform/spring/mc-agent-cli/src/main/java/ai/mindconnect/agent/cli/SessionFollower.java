@@ -177,6 +177,8 @@ final class SessionFollower {
         if (cancelSent.get()) {
             System.out.println("\033[90m(cancelled)\033[0m");
         }
+        Optional.ofNullable(following.get()).flatMap(client::findTurn).flatMap(TurnEndNotice::of)
+                .ifPresent(notice -> System.out.println("\033[33m[" + notice + "]\033[0m"));
         if (renderer.toolCalls() > 0) {
             System.out.println("\033[90m(" + renderer.toolCalls() + " tool call"
                     + (renderer.toolCalls() > 1 ? "s" : "") + " executed — use /tool-calls for details)\033[0m");
