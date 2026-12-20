@@ -189,6 +189,16 @@ with it, start the CLI with
 `--mindconnect.data.base-dir=<that directory> --mindconnect.user.id=mcuser`.
 :::
 
+## Hooks
+
+Shell commands in the home's `settings.json` run before and after tool calls, for
+a check that must not be skipped or a formatter after every edit
+([hooks](./coding-harness.md#hooks)):
+
+```json
+{"hooks": {"postToolUse": [{"tool": "file_*", "command": "npx prettier --write ."}]}}
+```
+
 ## Images
 
 A message that names an image file sends the image with it: `What is wrong in

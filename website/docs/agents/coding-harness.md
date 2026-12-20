@@ -133,6 +133,31 @@ field. Read on every tool call, so an edit holds from the next one.
   agent's. `DirectorySessionRuntimeBuilder.build()` refuses a `model` that none of the configs given to
   `model(LlmConfig...)` is called, naming the file.
 
+### Hooks
+
+The user's file may name shell commands to run around tool calls:
+
+```json
+{
+  "hooks": {
+    "preToolUse":  [{"tool": "bash", "command": "~/bin/check-command"}],
+    "postToolUse": [{"tool": "file_*", "command": "npx prettier --write ."}]
+  }
+}
+```
+
+- `tool` is a tool's name, with `*` as in a permission rule; a hook without it is for every tool.
+- The command runs through the shell (`sh -c`, `cmd /c` on Windows) in the session's working
+  directory and reads the call as JSON on its input: `event`, `tool`, `arguments`, `sessionId`,
+  `workingDirectory`, and for `postToolUse` the `result`. It has 60 seconds.
+- A `preToolUse` command that ends with another exit code than 0 keeps the call from running; the
+  model gets what the command printed as the call's error. It runs once the call may run — after an
+  approval, not before the question.
+- A `postToolUse` command that fails does not undo the call: what it printed is added to the result
+  the model reads, so a linter's complaint reaches the agent.
+- **Only the user's file counts.** The `hooks` of a project's `settings.json` are not read: a cloned
+  repository must not be able to run a command by being opened.
+
 The user's agents in `<home>/agents/<name>.md` (the format of a project's `.mindconnect/agents`) are
 offered to every agent as sub-agents, their tools cut from the caller's; `mc session open --agent NAME`
 finds them too, after the project's agent of that name.
