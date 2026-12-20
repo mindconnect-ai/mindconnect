@@ -153,8 +153,7 @@ The files around a session are read as by `mc` ([the home](#the-home)): the
 home's `AGENTS.md`, `skills/`, `agents/` and `settings.json`, and those of the
 session's working directory, `AGENTS.md`, `.mindconnect/skills`,
 `.mindconnect/agents` and `.mindconnect/settings.json`. An `allow` rule does not
-loosen a tool the agent's binding marks as needing approval, as the bundled
-`coding-assistant` marks `bash`.
+loosen a tool the agent's binding marks as needing approval.
 
 The data directory is one process's at a time: while the CLI runs, `mc` (or
 the Admin UI on the same directory) waits or stops with a message saying so.
