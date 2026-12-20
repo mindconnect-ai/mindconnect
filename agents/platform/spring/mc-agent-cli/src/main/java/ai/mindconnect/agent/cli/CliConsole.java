@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.Charset;
+import java.util.List;
 import java.util.NoSuchElementException;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -74,6 +75,13 @@ final class CliConsole implements Closeable {
             return new CliConsole(TerminalBuilder.builder().system(true).build(), null);
         } catch (IOException e) {
             throw new UncheckedIOException("The terminal could not be opened", e);
+        }
+    }
+
+    /** The tab key completes these commands from here on; without a terminal there is no tab key. */
+    void completeCommands(List<String> commands) {
+        if (reader != null) {
+            reader.setCompleter(new SlashCommandCompleter(commands));
         }
     }
 

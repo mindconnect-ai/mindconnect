@@ -27,12 +27,18 @@ import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.NoSuchElementException;
+import java.util.stream.Stream;
 
 @Component
 public class CliRunner implements CommandLineRunner {
 
     private static final DateTimeFormatter DATE_FMT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+
+    /** The commands {@link #talk} answers itself, for the tab key; those of the beans come from them. */
+    private static final List<String> BUILT_IN_COMMANDS = List.of("/add-dir", "/back", "/cancel", "/cd",
+            "/compress", "/delete-message", "/dirs", "/exit", "/help", "/history", "/memory",
+            "/message", "/messages", "/new", "/quit", "/sessions", "/tool-calls", "/tools");
 
     private final AgentClient client;
     private final InitialDataLoader initialDataLoader;
@@ -64,6 +70,8 @@ public class CliRunner implements CommandLineRunner {
     @Override
     public void run(String... args) {
         try (CliConsole console = CliConsole.open()) {
+            console.completeCommands(Stream.concat(BUILT_IN_COMMANDS.stream(),
+                    slashCommands.stream().map(SlashCommand::name)).toList());
             try {
                 talk(console);
             } catch (NoSuchElementException ended) {

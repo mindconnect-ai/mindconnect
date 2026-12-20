@@ -87,6 +87,9 @@ stops is kept at the next `You:` prompt. At a prompt, Ctrl+C or Ctrl+D leaves
 the CLI as `/quit` does. With its input piped in instead of a terminal, the CLI
 reads nothing while a turn runs, and the answer comes line by line.
 
+In a terminal the tab key completes a command: `/mo` and tab gives `/model`, `/` and tab lists
+them all.
+
 ### Tools & inspection
 
 | Command | What it does |
