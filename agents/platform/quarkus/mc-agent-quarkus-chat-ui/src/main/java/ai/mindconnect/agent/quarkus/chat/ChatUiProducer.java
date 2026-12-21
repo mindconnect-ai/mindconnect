@@ -9,6 +9,7 @@ import ai.mindconnect.agent.quarkus.ui.endpoint.UiRouterCustomizer;
 import ai.mindconnect.agent.quarkus.ui.endpoint.VertxUiRequestCustomizer;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -33,6 +34,12 @@ public class ChatUiProducer {
                 () -> PluginTool.offeredNames(registry), registry.get(EnvVarResolver.class),
                 chatHost.isResolvable() ? chatHost.get() : null,
                 connectionSource.isResolvable() ? connectionSource.get() : null, null));
+    }
+
+    @Produces
+    @Singleton
+    ChatHistorySource chatHistorySource(ChatUi chatUi) {
+        return chatUi.chatSessionUiService().chatHistory();
     }
 
     void close(@Disposes ChatUi chatUi) {

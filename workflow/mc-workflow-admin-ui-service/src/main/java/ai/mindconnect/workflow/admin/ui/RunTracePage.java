@@ -45,10 +45,14 @@ final class RunTracePage {
         this.resumeForm = resumeForm;
     }
 
+    static String nodeId(String wf) {
+        return "run:" + wf;
+    }
+
     UiPage render(String wf, WorkflowRunner.RunReport report) {
         String runId = runStore.put(report);
 
-        String base = "run:" + wf;
+        String base = nodeId(wf);
         UiList header = UiList.of(base + ":header", wf).icon("workflow");
         header.action(UiAction.secondary(base + ":back", "Back to workflow").icon("back")
                 .onClick(UiTrigger.go(BASE + "/" + wf)));

@@ -12,6 +12,7 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.route.AboutRoutes;
 import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiHeader;
 import ai.mindconnect.ui.model.UiLink;
@@ -24,12 +25,16 @@ import ai.mindconnect.ui.model.UiStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Admin shell: builds the header, side navigation and content of every admin page as a semantic-ui
  * app shell, per request.
  */
 public final class AdminLayout {
+
+    private static final String CHAT_ID = "nav-chat";
 
     public static final String PROFILE_URL = "/admin/profile";
 
@@ -46,6 +51,8 @@ public final class AdminLayout {
     private NamespaceSwitch namespaceSwitch;
     private Brand brand = Brand.DEFAULT;
     private List<AdminMenuContribution.Entry> contributed = List.of();
+    private ChatNavigation chatNavigation = ChatNavigation.NONE;
+    private UiSession uiSession = UiSession.inMemory();
 
     public record Brand(String title, String logo, String href) {
         public static final Brand DEFAULT = new Brand(BrandingProperties.DEFAULT_TITLE,
@@ -157,26 +164,68 @@ public final class AdminLayout {
         return this;
     }
 
+    public AdminLayout chats(ChatNavigation chatNavigation, UiSession uiSession) {
+        this.chatNavigation = chatNavigation;
+        this.uiSession = uiSession;
+        return this;
+    }
+
+    /**
+     * One menu, two faces: the work an everyday user does (chat with its chats folded under it, then what
+     * extensions open), and behind Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the
+     * way back on top, so neither list has to scroll past the other. Which build runs is a detail of the
+     * settings; who has none reads it in the everyday menu.
+     */
     private UiMenu buildMenu(String navigate) {
         UiMenu menu = UiMenu.of("app-menu", null);
         menu.mode(UiMenu.Mode.RESPONSIVE);
-        List<AdminMenuContribution.Entry> head = new ArrayList<>();
-        List<AdminMenuContribution.Entry> tail = new ArrayList<>();
-        head.add(AdminMenuContribution.Entry.of("nav-chat", "Chat", "/chat", "chat"));
-        if (!chatOnly) {
-            head.addAll(List.of(aiGroup(), toolsGroup(), dataGroup()));
-            tail.add(installGroup());
-            tail.add(AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
-        }
-        List<AdminMenuContribution.Entry> all = new ArrayList<>(head);
-        all.addAll(tail);
+        List<AdminMenuContribution.Entry> settings = chatOnly ? List.of() : List.of(aiGroup(), toolsGroup(),
+                dataGroup(), installGroup(), AdminMenuContribution.Entry.of("nav-api", "API", "/admin/api-explorer", "code"));
+        Set<String> settingIds = settings.stream().map(AdminMenuContribution.Entry::id).collect(Collectors.toSet());
+        List<AdminMenuContribution.Entry> all = new ArrayList<>();
+        all.add(AdminMenuContribution.Entry.of(CHAT_ID, "Chat", "/chat", "chat"));
+        all.addAll(settings);
         all.addAll(contributed);
-        java.util.Set<String> tailIds = new java.util.HashSet<>(tail.stream().map(AdminMenuContribution.Entry::id).toList());
         List<AdminMenuContribution.Entry> merged = distinct(all);
-        merged.stream().filter(entry -> !tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
-        merged.stream().filter(entry -> tailIds.contains(entry.id())).forEach(entry -> menu.item(item(entry, navigate)));
-        version(menu);
+        List<AdminMenuContribution.Entry> shaping = merged.stream()
+                .filter(entry -> settingIds.contains(entry.id())).toList();
+        if (shaping.stream().anyMatch(entry -> leads(entry, navigate))) {
+            menu.item(UiMenuItem.link("nav-back", "Back to app", "/chat").icon("arrow-left"));
+            shaping.forEach(entry -> menu.item(item(entry, navigate)));
+            version(menu);
+        } else {
+            List<AdminMenuContribution.Entry> everyday = merged.stream()
+                    .filter(entry -> !settingIds.contains(entry.id())).toList();
+            boolean elsewhere = everyday.stream()
+                    .anyMatch(entry -> !CHAT_ID.equals(entry.id()) && leads(entry, navigate));
+            everyday.forEach(entry -> menu.item(CHAT_ID.equals(entry.id())
+                    ? chat(entry, navigate, !elsewhere) : item(entry, navigate)));
+            if (shaping.isEmpty()) {
+                version(menu);
+            } else {
+                menu.item(UiMenuItem.link("nav-settings", "Settings", AgentListPage.NAVIGATE).icon("settings"));
+            }
+        }
         return menu;
+    }
+
+    /**
+     * Chat is the fold the chats live in: opening it shows the new chat and the chats, and what else the
+     * everyday menu holds stacks beneath it. A host without chats keeps the plain link.
+     */
+    private UiMenuItem chat(AdminMenuContribution.Entry entry, String navigate, boolean open) {
+        List<UiMenuItem> children = new ArrayList<>();
+        chatNavigation.newChat().ifPresent(children::add);
+        children.addAll(chatNavigation.rows(navigate, uiSession));
+        if (children.isEmpty()) return item(entry, navigate);
+        UiMenuItem group = UiMenuItem.group(entry.id(), entry.label(), children.toArray(UiMenuItem[]::new));
+        if (entry.icon() != null) group.icon(entry.icon());
+        return group.open(open);
+    }
+
+    private static boolean leads(AdminMenuContribution.Entry entry, String navigate) {
+        return entry.isGroup() ? entry.children().stream().anyMatch(child -> isActive(child.href(), navigate))
+                : isActive(entry.href(), navigate);
     }
 
     public static List<AdminMenuContribution.Entry> distinct(List<AdminMenuContribution.Entry> entries) {

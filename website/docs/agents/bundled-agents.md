@@ -20,7 +20,7 @@ bundled agent follows.
 | Agent | What it does | Key tools |
 |-------|--------------|-----------|
 | **default-chat** | What a chat runs on when it was not started from an agent: runs commands, reads and writes files, searches the web, reads documents, remembers the user. | `bash`, `file_*`, `web_search`, `document_read`, `code_execute`, `memory_*`, `todo_write`, `gmail_*`; calls `url-reader`, `explorer`, `presentation-builder` |
-| **coding-assistant** | Works in a code project: finds its way around, edits files, runs builds and tests. | `grep`, `glob`, `file_*`, `bash`, `process_*`, `todo_write`; calls `explorer` |
+| **coding-assistant** | Works in a code project: finds its way around, edits files, runs builds and tests, looks up documentation on the web. | `grep`, `glob`, `file_*`, `bash`, `process_*`, `todo_write`, `web_search`, `web_read`; calls `explorer` |
 | **planner** | Orchestrator: decomposes a large task into sub-tasks and delegates each to a specialized sub-agent. | `todo_*`; calls `explorer`, `code-analyst`, `document-analyst`, `web-researcher`, `verifier` |
 | **research-lead** | Research orchestrator: splits a question into sub-topics, dispatches them to `web-researcher` **in parallel**, then verifies and writes a report. | `todo_*`; calls `web-researcher`, `verifier` |
 

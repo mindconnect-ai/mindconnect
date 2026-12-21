@@ -22,10 +22,14 @@ final class WorkflowAdminUiFixture implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
 
     WorkflowAdminUiFixture(Path directory, WorkflowAccessDialog accessDialog) {
+        this(directory, accessDialog, RunCheck.NONE);
+    }
+
+    WorkflowAdminUiFixture(Path directory, WorkflowAccessDialog accessDialog, RunCheck runCheck) {
         JsonMapperFactory mappers = new JsonMapperFactory(List.of());
         InMemoryWorkflowRepositoryFactory stores = new InMemoryWorkflowRepositoryFactory(directory, () -> "local", mappers);
         service = new WorkflowAdminService(stores.workflowDataRepository(), stores.workflowInstanceRepository(), null,
-                RunCheck.NONE, mappers);
+                runCheck, mappers);
         workflowAdminUi = new WorkflowAdminUi(WorkflowAdminUiInput.of(service, mappers)
                 .withBrowseDirectory(directory).withAccessDialog(accessDialog));
         workflowAdminUi.mountOn(router);

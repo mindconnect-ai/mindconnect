@@ -8,7 +8,6 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.Interruption;
 import ai.mindconnect.agent.loop.domain.InterruptionAnswer;
-import ai.mindconnect.agent.loop.domain.TurnFailure;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
@@ -18,19 +17,18 @@ import ai.mindconnect.agent.management.port.in.SessionManagement;
 import ai.mindconnect.agent.management.directory.WorkingDirPolicy;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnRequest;
-import ai.mindconnect.agent.session.domain.TurnStatus;
-import ai.mindconnect.agent.session.port.in.Subscription;
+import ai.mindconnect.agent.session.port.in.TurnListener;
 import ai.mindconnect.agent.plugin.memory.MemoryCompaction;
 import ai.mindconnect.agent.plugin.memory.MemoryInspection;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.agent.session.view.TurnEventView;
-import ai.mindconnect.agent.session.view.TurnViewListener;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.agent.session.port.in.TurnService;
@@ -137,58 +135,14 @@ public class AgentClient {
      */
     public void submit(SessionId sessionId, String userMessage, Consumer<TurnId> started,
                        Consumer<TurnEventView> eventHandler) {
-        ShownTurn shown = new ShownTurn(started, eventHandler);
-        turns().submit(TurnRequest.text(sessionId, userMessage), shown);
-        shown.await();
+        submit(TurnRequest.text(sessionId, userMessage), started, eventHandler);
     }
 
-    /** One turn shown to its first standstill, where its listener lets go: an answer sets it going again. */
-    private static final class ShownTurn extends TurnViewListener {
-
-        private final Consumer<TurnId> started;
-        private final Consumer<TurnEventView> eventHandler;
-        private final CompletableFuture<Turn> standstill = new CompletableFuture<>();
-        private volatile Subscription place;
-
-        ShownTurn(Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
-            this.started = started;
-            this.eventHandler = eventHandler;
-        }
-
-        @Override
-        public void onListening(TurnId turnId, Subscription place) {
-            super.onListening(turnId, place);
-            this.place = place;
-            started.accept(turnId);
-        }
-
-        @Override
-        protected void view(TurnEventView view) {
-            if (!standstill.isDone()) {
-                eventHandler.accept(view);
-            }
-        }
-
-        @Override
-        public void onWaiting(Turn stopped) {
-            onEnded(stopped);
-        }
-
-        @Override
-        public void onEnded(Turn stopped) {
-            place.close();
-            standstill.complete(stopped);
-        }
-
-        void await() {
-            Turn turn = standstill.join();
-            if (turn.status() == TurnStatus.CANCELLED) {
-                throw new CancellationException("The turn was cancelled");
-            }
-            if (turn.status() == TurnStatus.FAILED) {
-                throw new RuntimeException(turn.failure().map(TurnFailure::message).orElse("The turn failed"));
-            }
-        }
+    /** {@link #submit(SessionId, String, Consumer, Consumer)} for a message of more than text. */
+    public void submit(TurnRequest request, Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
+        ShownTurn shown = new ShownTurn(started, eventHandler);
+        TurnId turnId = turns().submit(request, shown);
+        shown.showUntil(turns().awaitStandstill(turnId));
     }
 
     /**
@@ -201,49 +155,88 @@ public class AgentClient {
 
     /**
      * Answers what waits in the session tree; each turn that waited goes on with its answers. The
-     * turn the first answer to an open question is given through is shown as {@link #submit} shows a
-     * turn, until it stands still: it is listened to before the answers are given, so nothing of how
-     * it goes on is missed. Returns at once where that turn took no answer.
+     * session's own unfinished turn is shown as {@link #submit} shows a turn, until it stands still
+     * anew; it is listened to before the answers are given, so nothing of how it goes on is missed.
+     * Returns at once where the answers left that turn as it stood, or the session has none: an
+     * answer to a sub-agent in the background goes on there by itself.
      *
      * @return the turns that took the answers and the answers nothing waited for any more
      */
     public AnswerDelivery submitResume(SessionId sessionId, List<InterruptionAnswer> answers, Consumer<TurnId> started,
                                        Consumer<TurnEventView> eventHandler) {
+        Optional<Turn> before = turns().findUnfinishedTurn(sessionId);
+        if (before.isEmpty()) {
+            return turns().submitResume(sessionId, answers);
+        }
         ShownTurn shown = new ShownTurn(started, eventHandler);
-        Optional<TurnId> goesOn = answeredThrough(sessionId, answers);
-        Optional<Subscription> following = goesOn.map(turnId -> turns().listen(turnId, shown));
+        turns().listen(before.get().id(), shown);
         AnswerDelivery delivery = turns().submitResume(sessionId, answers);
-        if (goesOn.filter(delivery.turns()::contains).isPresent()) {
-            shown.await();
+        Turn standing = turns().awaitStandstill(before.get().id());
+        if (ShownTurn.sameStandstill(before.get(), standing)) {
+            shown.letGo();
         } else {
-            following.ifPresent(Subscription::close);
+            shown.showUntil(standing);
         }
         return delivery;
     }
 
     /**
-     * The turn the first of the answers to an open question is given through, which goes on with it:
-     * the turn that asked, or the one above it that waits for it — the turn without a parent.
+     * The session's turn that has not ended, once the one before it has: a follow-up that stood in
+     * line, or the turn the messages said into an ended turn are handed on as. Those messages wait in
+     * the session until their turn stands in line, so while any wait this looks again, for at most
+     * {@code patience}. Empty when the session rests.
      */
-    private Optional<TurnId> answeredThrough(SessionId sessionId, List<InterruptionAnswer> answers) {
-        List<Interruption> open = turns().getOpenInterruptions(sessionId);
-        Optional<TurnId> turnId = answers.stream()
-                .flatMap(answer -> open.stream().filter(asked -> asked.id().equals(answer.interruptionId())))
-                .map(Interruption::turnId).findFirst();
-        for (Optional<TurnId> parent = turnId.flatMap(this::parentOf); parent.isPresent();
-                parent = turnId.flatMap(this::parentOf)) {
-            turnId = parent;
+    public Optional<Turn> nextTurn(SessionId sessionId, Duration patience) {
+        long deadline = System.nanoTime() + patience.toNanos();
+        Optional<Turn> next = turns().findUnfinishedTurn(sessionId);
+        while (next.isEmpty() && !turns().getWaitingMessages(sessionId).isEmpty() && System.nanoTime() < deadline) {
+            try {
+                TimeUnit.MILLISECONDS.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return Optional.empty();
+            }
+            next = turns().findUnfinishedTurn(sessionId);
         }
-        return turnId;
+        return next;
     }
 
-    private Optional<TurnId> parentOf(TurnId turnId) {
-        return turns().findTurn(turnId).flatMap(Turn::parentId);
+    /**
+     * Shows a turn that is already underway as {@link #submit} shows the turn it starts, from now on,
+     * until it stands still.
+     *
+     * @throws CancellationException if the turn was cancelled
+     * @throws RuntimeException      with the turn's error if it broke off
+     */
+    public void follow(TurnId turnId, Consumer<TurnId> started, Consumer<TurnEventView> eventHandler) {
+        ShownTurn shown = new ShownTurn(started, eventHandler);
+        turns().listen(turnId, shown);
+        shown.showUntil(turns().awaitStandstill(turnId));
+    }
+
+    /** The turn as it stands now, for whoever tells the user how it ended. */
+    public Optional<Turn> findTurn(TurnId turnId) {
+        return turns().findTurn(turnId);
     }
 
     /** The session's turn that waits for an answer: a message sent now would stand in line behind it. */
     public Optional<TurnId> waitingTurn(SessionId sessionId) {
         return turns().findUnfinishedTurn(sessionId).filter(Turn::waitsForAnswer).map(Turn::id);
+    }
+
+    /**
+     * Says {@code text} into the session: the turn that runs takes it up between two rounds, once the
+     * calls of the model's current answer are done; with none left to take it, it starts the next turn
+     * of the session, so nothing typed waits unsent.
+     *
+     * @return whether a running turn took it; {@code false} when it started a turn of its own
+     */
+    public boolean say(SessionId sessionId, String text) {
+        if (turns().steer(sessionId, text).isPresent()) {
+            return true;
+        }
+        turns().submit(TurnRequest.text(sessionId, text), TurnListener.NOBODY);
+        return false;
     }
 
     /** Tells the turn to stop; it ends cancelled at the next point it can. */

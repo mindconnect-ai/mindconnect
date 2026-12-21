@@ -162,6 +162,8 @@ class AdminUiEndpointsOverHttpTest {
             "GET /chat/sessions/{sessionId}/tool-results/{messageId}", "GET /chat", "POST /chat/sessions",
             "GET /chat/sessions/{sessionId}", "POST /chat/agents/{agentId}/sessions",
             "GET /chat/sessions/{sessionId}/rename", "POST /chat/sessions/{sessionId}/rename",
+            "GET /chat/sessions/{sessionId}/section", "POST /chat/sessions/{sessionId}/section",
+            "GET /chat/sections/{sectionId}/rename", "POST /chat/sections/{sectionId}/rename",
             "POST /chat/sessions/{sessionId}/delete", "POST /chat/sessions/{sessionId}/fork-on-current-agent",
             "POST /chat/sessions/{sessionId}/fork-as-child", "GET /chat/sessions/{sessionId}/settings",
             "POST /chat/sessions/{sessionId}/settings/agent", "POST /chat/sessions/{sessionId}/settings",

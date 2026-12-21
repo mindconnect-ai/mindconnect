@@ -12,6 +12,7 @@ import java.net.http.HttpResponse;
 import java.io.ByteArrayInputStream;
 import java.nio.file.Files;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentService;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
@@ -231,6 +233,25 @@ class ChatUiEndpointsOverHttpTest {
             assertThat(stream.headers().firstValue("Sui-Stream-Channel")).contains("user-stream");
             assertThat(stream.headers().firstValue("Sui-Stream-Label")).contains("Live updates");
         }
+    }
+
+    @Test
+    void ones_own_chat_is_in_the_menu_of_the_next_admin_page_and_someone_elses_is_not() throws Exception {
+        assertThat(rest.postForEntity("/chat/sessions", null, String.class).getStatusCode().value()).isEqualTo(200);
+        scope.callIn(Scope.of(Namespace.DEFAULT, SOMEONE_ELSE),
+                () -> chatUi.chatSessionUiService().createSession(SOMEONE_ELSE, UiSession.inMemory()));
+
+        String adminPage = rest.getForEntity("/admin/profile", String.class).getBody();
+
+        assertThat(chatsOf(DEV_USER)).isNotEmpty().allSatisfy(chat -> assertThat(adminPage).contains(chat));
+        assertThat(chatsOf(SOMEONE_ELSE)).isNotEmpty().allSatisfy(chat -> assertThat(adminPage).doesNotContain(chat));
+        assertThat(adminPage).contains("New chat");
+    }
+
+    private List<String> chatsOf(UserId user) throws Exception {
+        return scope.callIn(Scope.local(), () -> sessions.getSessions(user).stream()
+                .filter(session -> ManagedSession.CHAT.equals(session.type()))
+                .map(session -> "/chat/sessions/" + session.id().value()).toList());
     }
 
     private ManagedSession chatOf(UserId user) throws Exception {

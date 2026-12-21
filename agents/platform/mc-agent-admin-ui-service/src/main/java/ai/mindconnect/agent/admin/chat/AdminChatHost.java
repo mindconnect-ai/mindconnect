@@ -52,6 +52,11 @@ public class AdminChatHost implements ChatHost {
     }
 
     @Override
+    public boolean showsChatHistory() {
+        return true;
+    }
+
+    @Override
     public String llmConfigHref(String configName) {
         return LlmConfigRoutes.DETAIL_BY_NAME.url(configName);
     }

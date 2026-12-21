@@ -174,6 +174,35 @@ class WorkflowAdminUiRouteTest {
     }
 
     @Test
+    void a_streamed_run_that_is_refused_ends_its_stream_with_the_failure_in_place_of_the_streams_target() throws Exception {
+        try (WorkflowAdminUiFixture refusing = new WorkflowAdminUiFixture(directory, null, workflowId -> {
+            throw new IllegalStateException("payroll may not run here");
+        })) {
+            refusing.save("payroll");
+            String livePage = refusing.postAsJson("/workflow-admin/payroll/run/start", "{\"__persist\":false}");
+            Matcher stream = Pattern.compile("/workflow-admin/payroll/run/live/([0-9a-f]{12})/stream").matcher(livePage);
+            assertThat(stream.find()).as("the live page names its stream: %s", livePage).isTrue();
+
+            RecordingSink page = new RecordingSink();
+            ((UiResponse.Stream) refusing.get(stream.group())).open().accept(page);
+
+            assertThat(page.closed.await(10, TimeUnit.SECONDS)).as("the stream ends with the run").isTrue();
+            String last = page.events.get(page.events.size() - 1);
+            assertThat(last).contains("Workflow run failed", "payroll may not run here")
+                    .as("the last event takes the stream's target off the page, as a run that ended does")
+                    .startsWith("patch {\"patches\":[{\"op\":\"REPLACE\",\"targetId\":\"wf-run-live-" + stream.group(1) + "\"")
+                    .contains("\"node\":{\"type\":\"stack\",\"id\":\"run:payroll\"")
+                    .doesNotContain("\"id\":\"wf-run-live-" + stream.group(1) + "\"");
+            assertThat(page.eventsAfterClose).as("nothing is sent once the stream has ended").isEmpty();
+
+            RecordingSink late = new RecordingSink();
+            ((UiResponse.Stream) refusing.get(stream.group())).open().accept(late);
+            assertThat(late.closed.await(10, TimeUnit.SECONDS)).as("a late page gets the failure and the end").isTrue();
+            assertThat(late.events.get(late.events.size() - 1)).contains("payroll may not run here", "\"id\":\"run:payroll\"");
+        }
+    }
+
+    @Test
     void a_plain_run_answers_with_the_trace_whose_steps_open_from_the_run_store() throws Exception {
         String trace = screens.postAsJson("/workflow-admin/payroll/run", "{}");
         assertThat(trace).contains("Success");

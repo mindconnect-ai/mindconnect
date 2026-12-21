@@ -24,7 +24,7 @@ class AdminLayoutGroupsNavTest {
         List<UiMenuItem> items = menu(layout, "/admin/agents");
 
         assertThat(items).extracting(UiMenuItem::getId)
-                .containsExactly("nav-chat", "nav-group-ai", "nav-group-tools", "nav-group-data",
+                .containsExactly("nav-back", "nav-group-ai", "nav-group-tools", "nav-group-data",
                         "nav-install", "nav-api", "nav-version");
         assertThat(group(items, "nav-group-ai").getChildren()).extracting(UiMenuItem::getId)
                 .containsExactly("nav-agents", "nav-llm-configs", "nav-skills");

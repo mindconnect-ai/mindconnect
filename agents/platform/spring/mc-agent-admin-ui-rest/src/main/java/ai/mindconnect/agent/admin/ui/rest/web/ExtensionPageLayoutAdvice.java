@@ -4,6 +4,7 @@ import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.extension.port.in.ExtensionService;
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiPage;
 import org.springframework.core.MethodParameter;
 import org.springframework.http.MediaType;
@@ -40,6 +41,6 @@ public class ExtensionPageLayoutAdvice implements ResponseBodyAdvice<Object> {
         if (!(body instanceof UiPage page)) return body;
         if (!AdminLayoutFactory.isScreen(page)) return page;
         if (extensionService.pageOwner(request.getURI().getPath()).isEmpty()) return page;
-        return layoutFactory.wrap(page);
+        return layoutFactory.wrap(page, UiSession.inMemory());
     }
 }

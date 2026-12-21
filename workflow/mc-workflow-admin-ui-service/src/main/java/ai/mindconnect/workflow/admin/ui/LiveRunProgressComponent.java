@@ -12,19 +12,29 @@ import java.util.List;
 
 import static ai.mindconnect.workflow.admin.ui.WorkflowAdminAddress.BASE;
 
-/** Workflow admin UI: the progress panel of a live run, in the row grammar of the editor and the finished trace; its header lives inside the streamed node, so the finished view replaces it instead of stacking a second bar. */
+/** Workflow admin UI: the progress panel of a live run, in the row grammar of the editor and the finished trace; its header lives inside the streamed node, so the finished view replaces it instead of stacking a second bar. A run that failed before it had a trace ends as the trace does: under the trace's id, so the stream's target is gone from the page. */
 final class LiveRunProgressComponent {
 
     private LiveRunProgressComponent() {
     }
 
     static UiNode render(String channelId, String wf, List<LiveRunStepRow> rows) {
-        UiStack panel = UiStack.of(channelId).gap(6);
+        return panel(channelId, channelId, wf, rows,
+                UiText.of(channelId + ":status", "Running…").withCssClass("wf-run-meta"));
+    }
+
+    static UiNode failed(String channelId, String wf, List<LiveRunStepRow> rows, String reason) {
+        return panel(RunTracePage.nodeId(wf), channelId, wf, rows,
+                UiText.of(channelId + ":status", "Failed: " + reason).withCssClass("wf-run-error-text"));
+    }
+
+    private static UiNode panel(String id, String channelId, String wf, List<LiveRunStepRow> rows, UiNode status) {
+        UiStack panel = UiStack.of(id).gap(6);
         UiList header = UiList.of(channelId + ":header", wf).icon("workflow");
         header.action(UiAction.secondary(channelId + ":back", "Back to workflow").icon("back")
                 .onClick(UiTrigger.go(BASE + "/" + wf)));
         panel.child(header);
-        panel.child(UiText.of(channelId + ":status", "Running…").withCssClass("wf-run-meta"));
+        panel.child(status);
         UiStack list = UiStack.of(channelId + ":rows");
         list.withCssClass("wf-body");
         for (int i = 0; i < rows.size(); i++) {
@@ -55,7 +65,7 @@ final class LiveRunProgressComponent {
             line.withCssClass("wf-step");
             list.child(line);
         }
-        if (rows.isEmpty()) {
+        if (rows.isEmpty() && id.equals(channelId)) {
             list.child(UiText.of(channelId + ":empty", "Starting…"));
         }
         panel.child(list);

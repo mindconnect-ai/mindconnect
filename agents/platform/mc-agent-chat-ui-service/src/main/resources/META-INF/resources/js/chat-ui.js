@@ -8,7 +8,24 @@
  */
 (function () {
     const MENU_ID = "chat-menu";
+    // A host that lists the chats itself has the rows in its own navigation.
+    const HOST_MENU_ID = "app-menu";
     const STATES = ["expanded", "rail", "hidden"];
+
+    function isHistoryRow(row) {
+        const id = row.dataset.id || "";
+        return id.startsWith("chat-") && id !== "chat-new";
+    }
+
+    /** The history rows of the host's navigation, or else of the chat's own drawer. */
+    function historyRows() {
+        for (const menuId of [HOST_MENU_ID, MENU_ID]) {
+            const menu = document.getElementById(menuId);
+            const rows = menu ? Array.from(menu.querySelectorAll("li.sui-menu-item")).filter(isHistoryRow) : [];
+            if (rows.length > 0) return rows;
+        }
+        return [];
+    }
 
     function apply(menu, state) {
         STATES.forEach((s) => menu.classList.toggle("sui-menu--" + s, s === state));
@@ -47,6 +64,9 @@
             '<button type="button" class="sui-menu-button-item" role="menuitem"' +
             " data-trigger='" + trigger("GET", "/chat/sessions/" + sessionId + "/rename") + "'>" +
             '<span class="sui-menu-button-item-label">Rename</span></button>' +
+            '<button type="button" class="sui-menu-button-item" role="menuitem"' +
+            " data-trigger='" + trigger("GET", "/chat/sessions/" + sessionId + "/section") + "'>" +
+            '<span class="sui-menu-button-item-label">Move to section…</span></button>' +
             '<button type="button" class="sui-menu-button-item is-danger" role="menuitem"' +
             " data-trigger='" + trigger("POST", "/chat/sessions/" + sessionId + "/delete") + "'" +
             ' data-confirm="Delete this chat and its whole conversation?">' +
@@ -121,11 +141,7 @@
      * now, cloned from a server-rendered row so the markup is the framework's.
      */
     function addNewRow(sessionId) {
-        const menu = document.getElementById(MENU_ID);
-        if (!menu) return null;
-        const rows = Array.from(menu.querySelectorAll("li.sui-menu-item"))
-            .filter((r) => (r.dataset.id || "").startsWith("chat-") && r.dataset.id !== "chat-new"
-                && r.querySelector("a.sui-menu-link"));
+        const rows = historyRows().filter((r) => r.querySelector("a.sui-menu-link"));
         if (rows.length === 0) return null; // nothing to model the row on; the next render shows it
         const row = rows[0].cloneNode(true);
         row.id = "chat-" + sessionId;
@@ -142,7 +158,14 @@
         if (label) label.textContent = "New chat";
         const tip = row.querySelector(".sui-menu-tip");
         if (tip) tip.textContent = "New chat";
-        rows[0].parentNode.insertBefore(row, rows[0]);
+        // Among the recent chats, never inside a section: nobody filed it yet.
+        const recent = rows.find((r) => !r.closest(".sui-menu-sublist"));
+        if (recent) {
+            recent.parentNode.insertBefore(row, recent);
+        } else {
+            const sections = document.querySelectorAll(SECTION_SELECTOR);
+            sections[sections.length - 1].after(row);
+        }
         setBadge(row, BADGE_NEW);
         return row;
     }
@@ -181,18 +204,82 @@
 
     document.addEventListener("mc-user-event", (e) => applyUserEvent(e.detail));
 
-    /** Gives every history row its menu; runs again after each patch. */
-    function decorateRows() {
-        const menu = document.getElementById(MENU_ID);
-        if (!menu) return;
-        menu.querySelectorAll("li.sui-menu-item").forEach((row) => {
-            const id = (row.dataset.id || "");
-            if (!id.startsWith("chat-") || id === "chat-new") return;
-            markRow(row);
-            if (row.querySelector(".chat-row-menu")) return;
-            row.classList.add("chat-row");
-            row.appendChild(buildRowMenu(id.slice("chat-".length)));
+    /*
+     * Which sections are folded shut is the browser's to remember: the server
+     * sends every section open, and a patch or a reload must not undo a fold.
+     */
+    const SECTION_SELECTOR = "li.sui-menu-item[data-id^='chatsection-']";
+    const FOLDED_KEY = "chat.sections.folded";
+
+    function foldedSections() {
+        try {
+            return new Set(JSON.parse(localStorage.getItem(FOLDED_KEY) || "[]"));
+        } catch (e) {
+            return new Set();
+        }
+    }
+
+    function foldSections() {
+        const folded = foldedSections();
+        document.querySelectorAll(SECTION_SELECTOR).forEach((section) => {
+            const group = section.querySelector(":scope > details");
+            if (group) group.open = !folded.has(section.dataset.id);
         });
+    }
+
+    // The click, not "toggle": a section drawn open fires that as well, and
+    // would be taken for the person's own unfolding.
+    document.addEventListener("click", function (event) {
+        const summary = event.target.closest && event.target.closest(SECTION_SELECTOR + " > details > summary");
+        if (!summary) return;
+        const group = summary.parentNode;
+        const id = group.parentNode.dataset.id;
+        setTimeout(function () {
+            const folded = foldedSections();
+            if (group.open) folded.delete(id);
+            else folded.add(id);
+            try {
+                localStorage.setItem(FOLDED_KEY, JSON.stringify(Array.from(folded)));
+            } catch (e) {
+                // Private mode: the fold lasts as long as the page.
+            }
+        }, 0);
+    });
+
+    /** The menu of a section: beside its name, outside the summary, so opening it does not fold the section. */
+    function buildSectionMenu(sectionId) {
+        const el = document.createElement("details");
+        el.className =
+            "sui-menu-button sui-menu-button--icon sui-menu-button--align-end chat-row-menu chat-section-menu";
+        el.dataset.sui = "menu-button";
+        el.innerHTML =
+            '<summary class="sui-menu-button-trigger" role="button" aria-haspopup="menu"' +
+            ' aria-expanded="false" aria-label="Section actions">' +
+            '<span class="sui-menu-button-glyph">' + MORE_SVG + "</span></summary>" +
+            '<div class="sui-menu-button-popover" role="menu">' +
+            '<button type="button" class="sui-menu-button-item" role="menuitem"' +
+            " data-trigger='" + trigger("GET", "/chat/sections/" + sectionId + "/rename") + "'>" +
+            '<span class="sui-menu-button-item-label">Rename section</span></button>' +
+            "</div>";
+        return el;
+    }
+
+    /** Gives every history row and section its menu; runs again after each patch. */
+    function decorateRows() {
+        foldSections();
+        document.querySelectorAll(SECTION_SELECTOR).forEach((section) => {
+            if (section.querySelector(":scope > .chat-section-menu")) return;
+            section.classList.add("chat-section");
+            section.appendChild(buildSectionMenu(section.dataset.id));
+        });
+        document.querySelectorAll("#" + HOST_MENU_ID + " li.sui-menu-item, #" + MENU_ID + " li.sui-menu-item")
+            .forEach((row) => {
+                if (!isHistoryRow(row)) return;
+                markRow(row);
+                if (row.querySelector(".chat-row-menu")) return;
+                row.classList.add("chat-row");
+                row.appendChild(buildRowMenu(row.dataset.id.slice("chat-".length)));
+            });
     }
 
     /*

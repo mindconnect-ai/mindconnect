@@ -44,6 +44,11 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 ### Other
 
+- [ ] **agents/platform/mc-agent-chat-ui-service** `ChatTurnDrawingTest.a_message_sent_while_a_turn_runs_is_drawn_as_the_next_turn_after_the_first_ended` depends on timing: it fails in most runs on a loaded machine, either in `eventually` (two `done` frames within ten seconds) or because the queued message is drawn one frame before the first turn's `done`, so the order it asserts is a race between the two stream writes.
+  Found 2026-12-20 in claude/relaxed-keller-537pzl by the agent. Size: small. Rule: –.
+
+- [ ] **agents/session/mc-agent-session, agents/platform** One stand-still is now and then told twice (`TurnStopReporter` tells `Waiting` on each call that ends, two ending at once both do), and a listener put in place with `TurnService.listen` just before `submitResume` takes the late one as a new question, about once in twenty approvals. Clients that decide on the event instead of the state, against decision 0010: `ResponseTurnListener` with `AgentRuntimeBackend.answered`, `TurnFrameStream` (REST and `VoiceTurn`) and `VoiceInput.deliver`.
+  Found 2026-12-19 in claude/pensive-hopper-q22fo0 by the agent. Size: one change per client. Rule: decision 0010.
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.
   Found 2026-10-14 by the ArchUnit baseline (41 entries on 2026-10-15) and mc-sandbox refactorings.md. Size: one wave. Rule: D1, reuse.
 - [ ] **agents/runtime/mc-agent-runtime-core** `Persistence.Postgres` takes a `javax.sql.DataSource`; a core type names a JDBC type.
@@ -177,6 +182,11 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: namespace isolation.
 - [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserToolAccount` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: one source of truth.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `ExtensionPageLayoutAdvice` (line 44) wraps the Spring MVC pages of an extension with `UiSession.inMemory()`, because the request's session is only wrapped inside the framework: `HttpUiSession` is a private record in `UiEndpointRouterFunction` (`mc-semantic-ui-endpoint-spring` 0.6.0, line 232). The chats in the menu of such a page therefore never carry the "unseen" mark; the pages of the router do. Clean once `mc-semantic-ui-endpoint-spring` offers the `UiSession` of a servlet request publicly.
+  Found 2026-12-21 in feature/quarkus-admin-ui by the agent. Size: small. Rule: framework gaps go into mc-semantic-ui.
+
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `ServletAdminRequest` still reads the request being answered from the thread instead of being handed it: `addressBarHostOrNull` through `RequestContextHolder` (line 20) and `baseUrl` through `ServletUriComponentsBuilder.fromCurrentContextPath()` (line 27), which reads the same holder. The same kind of detour the chat navigation had until `ChatHistoryNavigation`; older than next. `AdminRequest` would take both from the `UiRequest`, as the layout takes the session.
+  Found 2026-12-21 in feature/quarkus-admin-ui by the agent. Size: small. Rule: framework-free services (the request is passed, not looked up).
 
 ## Closed
 

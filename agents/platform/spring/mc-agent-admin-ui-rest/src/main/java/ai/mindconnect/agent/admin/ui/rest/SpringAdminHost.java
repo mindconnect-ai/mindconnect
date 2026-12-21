@@ -19,6 +19,7 @@ import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -51,9 +52,11 @@ final class SpringAdminHost {
 
     static AdminExtensionInput extensionInput(PluginRegistry registry, ObjectProvider<SuiAssetRegistry> assetRegistry,
                                               ObjectProvider<AdminMenuContribution> menuContributions,
-                                              ObjectProvider<AdminEndpointContribution> endpointContributions) {
+                                              ObjectProvider<AdminEndpointContribution> endpointContributions,
+                                              ChatNavigation chatNavigation) {
         return AdminExtensionInput.of(registry, Optional.ofNullable(assetRegistry.getIfAvailable()),
-                menuContributions.orderedStream().toList(), endpointContributions.orderedStream().toList());
+                menuContributions.orderedStream().toList(), endpointContributions.orderedStream().toList(),
+                chatNavigation);
     }
 
     static void seedNamespacesOnFirstUse(AdminUi adminUi) {

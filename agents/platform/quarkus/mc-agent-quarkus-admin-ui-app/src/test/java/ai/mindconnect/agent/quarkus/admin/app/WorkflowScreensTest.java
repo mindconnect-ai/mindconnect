@@ -90,6 +90,28 @@ class WorkflowScreensTest {
     }
 
     @Test
+    void a_streamed_run_that_fails_ends_its_stream_with_the_failure_in_place_of_its_target() throws Exception {
+        var halted = post("/workflow-admin/approval/run/start", "{\"__persist\":true}");
+        Matcher firstStream = Pattern.compile("/workflow-admin/approval/run/live/[0-9a-f]{12}/stream").matcher(halted.body());
+        assertThat(firstStream.find()).isTrue();
+        get(firstStream.group(), "text/event-stream");
+        Matcher instance = Pattern.compile("/workflow-admin/approval/instance/[0-9a-f-]{36}")
+                .matcher(get("/workflow-admin/approval", "application/json").body());
+        assertThat(instance.find()).as("the halted run is in the history").isTrue();
+        var livePage = post(instance.group() + "/resume/start", "{\"approver\":\"mc_user\",\"verdict\":\"approve\"}");
+        Matcher stream = Pattern.compile("/workflow-admin/approval/run/live/[0-9a-f]{12}/stream").matcher(livePage.body());
+        assertThat(stream.find()).as("the live page names its stream: %s", livePage.body()).isTrue();
+        post(instance.group() + "/delete", "{}");
+
+        var events = get(stream.group(), "text/event-stream");
+
+        String lastEvent = events.body().strip().substring(events.body().strip().lastIndexOf("event: patch"));
+        assertThat(lastEvent).as("a failure ends the stream as an outcome does: the page is not left listening")
+                .contains("\"op\":\"REPLACE\",\"targetId\":\"wf-run-live-", "\"node\":{\"type\":\"stack\",\"id\":\"run:approval\"",
+                        "Workflow run failed", "No suspended run");
+    }
+
+    @Test
     void an_unknown_workflow_step_or_run_is_not_found() throws Exception {
         assertThat(get("/workflow-admin/no-such-workflow", "application/json").statusCode()).isEqualTo(404);
         assertThat(get("/workflow-admin/hello/step/no-such-step", "application/json").statusCode()).isEqualTo(404);

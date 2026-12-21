@@ -79,7 +79,8 @@ final class LiveRunProgress implements WorkflowEventListener {
 
     synchronized void fail(Exception e) {
         sendPatch(UiPatch.of()
-                .patch(UiPatch.Operation.replace(channelId, progressNode()))
+                .patch(UiPatch.Operation.replace(channelId,
+                        LiveRunProgressComponent.failed(channelId, wf, rows, String.valueOf(e.getMessage()))))
                 .toast(UiToast.error(String.valueOf(e.getMessage())).title("Workflow run failed")));
     }
 

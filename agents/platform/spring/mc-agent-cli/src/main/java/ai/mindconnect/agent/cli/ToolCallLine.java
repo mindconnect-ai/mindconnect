@@ -28,6 +28,12 @@ final class ToolCallLine {
         return running.isEmpty() ? outcome : outcome + "  " + running();
     }
 
+    /** The call as it was started, or its tool alone when its start was not seen. */
+    String label(String callId, String toolName) {
+        TurnEventView.ToolCallStarted call = running.get(callId);
+        return call == null ? toolName : label(call);
+    }
+
     private String running() {
         String calls = running.size() == 1 ? label(running.values().iterator().next())
                 : String.join(", ", running.values().stream().map(TurnEventView.ToolCallStarted::toolName).toList());

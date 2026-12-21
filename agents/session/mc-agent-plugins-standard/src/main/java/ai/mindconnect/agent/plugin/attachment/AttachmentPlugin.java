@@ -121,7 +121,7 @@ public final class AttachmentPlugin implements Plugin {
     }
 
     /** What the model has been told is attached, after reading the history in order. */
-    private static Set<String> told(List<TurnMessage> history) {
+    public static Set<String> told(List<TurnMessage> history) {
         Set<String> told = new LinkedHashSet<>();
         for (TurnMessage message : history) {
             if (message.type() == TurnMessage.Type.USER) {

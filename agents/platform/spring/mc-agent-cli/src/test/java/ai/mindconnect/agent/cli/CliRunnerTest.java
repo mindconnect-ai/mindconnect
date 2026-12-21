@@ -6,8 +6,10 @@ import static org.mockito.Mockito.mock;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -35,6 +37,9 @@ import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.plugin.title.SessionTitleGeneratorPlugin;
 import ai.mindconnect.agent.cli.agentclient.AgentClient;
+import ai.mindconnect.llm.management.domain.LlmConfig;
+import ai.mindconnect.llm.management.plugin.LlmConfigPlugin;
+import ai.mindconnect.llm.management.port.in.LlmConfigService;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.schema.Schema;
@@ -48,10 +53,12 @@ class CliRunnerTest {
     private static final class ScriptedModel implements ModelGateway {
         private final Deque<TurnMessage> script = new ArrayDeque<>();
         private final List<String> lastSaid = new CopyOnWriteArrayList<>();
+        private final List<String> modelsAsked = new CopyOnWriteArrayList<>();
 
         @Override
         public synchronized LlmAnswer ask(ModelRequest request) {
             lastSaid.add(request.prompt().history().getLast().text());
+            modelsAsked.add(request.prompt().modelSettings().model());
             return LlmAnswer.of(List.of(script.isEmpty() ? TurnMessage.assistant("Done.") : script.pop()), Usage.of(10, 1));
         }
 
@@ -81,12 +88,16 @@ class CliRunnerTest {
         PrintStream out = System.out;
         ByteArrayOutputStream printed = new ByteArrayOutputStream();
         try (LocalManagementRuntime runtime = new ManagementRuntimeBuilder().registry(registry).modelGateway(model)
-                .dataDirectory(data).tool(deploy).without(SessionTitleGeneratorPlugin.class).build()) {
+                .dataDirectory(data).tool(deploy).plugin(new LlmConfigPlugin())
+                .without(SessionTitleGeneratorPlugin.class).build()) {
             runtime.in(Scope.local()).agentManagement().create(ManagedAgent.of(agent));
+            runtime.in(Scope.local()).get(LlmConfigService.class).save(LlmConfig.alias("fast", "any"));
             System.setIn(new ByteArrayInputStream(("1\n" + String.join("\n", lines) + "\n/quit\n")
                     .getBytes(StandardCharsets.UTF_8)));
             System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
             new CliRunner(new AgentClient(registry), mock(InitialDataLoader.class),
+                    new SlashCommandCatalog(List.of(new ModelCommand(registry)),
+                            new PromptFileReader(data.resolve("commands"))),
                     new CliStateStore(new ObjectMapper(), data.toString()), "ada", new ObjectMapper(), data.toString()).run();
         } finally {
             System.setIn(in);
@@ -100,6 +111,48 @@ class CliRunnerTest {
         model.script.add(TurnMessage.toolCalls(List.of(ToolCall.of("d1", "deploy", Map.of()))));
 
         assertThat(typed("Ship it.", "n")).contains("approval required: tool 'deploy' {target=production}");
+    }
+
+    @Test
+    void a_sentence_typed_at_an_approval_denies_the_call_and_reaches_the_model_after_the_denial() {
+        model.script.add(TurnMessage.toolCalls(List.of(ToolCall.of("d1", "deploy", Map.of()))));
+
+        assertThat(typed("Ship it.", "Deploy to staging instead.")).contains("denied; said to the agent");
+
+        assertThat(model.lastSaid).containsExactly("Ship it.", "Deploy to staging instead.");
+    }
+
+    @Test
+    void a_prompt_file_of_the_home_is_sent_by_its_name_with_what_is_typed_after_it() throws IOException {
+        Files.createDirectories(data.resolve("commands"));
+        Files.writeString(data.resolve("commands/review.md"), "Review $ARGUMENTS for bugs.\n");
+
+        typed("/review the parser");
+
+        assertThat(model.lastSaid).containsExactly("Review the parser for bugs.");
+    }
+
+    @Test
+    void model_lists_the_llm_configs_and_switches_this_session_to_one_from_its_next_turn_on() {
+        String printed = typed("Hello.", "/model", "/model slow", "/model fast", "Again.");
+
+        assertThat(printed).contains("    fast").contains("[No LLM config named 'slow'.")
+                .contains("[This session talks to fast from its next turn on;");
+        assertThat(model.modelsAsked).containsExactly("any", "fast");
+    }
+
+    @Test
+    void the_answer_of_a_model_that_does_not_stream_is_printed() {
+        model.script.add(TurnMessage.assistant("Bremen it is."));
+
+        assertThat(typed("Where to?")).contains("Bremen it is.");
+    }
+
+    @Test
+    void a_turn_the_model_ends_without_text_is_not_left_looking_unanswered() {
+        model.script.add(TurnMessage.assistant(""));
+
+        assertThat(typed("Hello.")).contains("[The agent ended the turn without saying anything.]");
     }
 
     @Test
