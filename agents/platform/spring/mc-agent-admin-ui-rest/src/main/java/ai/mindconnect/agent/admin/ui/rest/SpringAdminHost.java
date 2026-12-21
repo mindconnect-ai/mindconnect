@@ -21,11 +21,6 @@ import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
-import ai.mindconnect.agent.session.domain.PluginTool;
-import ai.mindconnect.extension.adapter.classpath.ContributionChecker;
-import ai.mindconnect.extension.adapter.classpath.ExtensionAudit;
-import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
-import ai.mindconnect.namespace.access.check.ReadCheckedWorkflowRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 
@@ -40,10 +35,7 @@ final class SpringAdminHost {
 
     static AdminUi adminUi(LocalManagementRuntime runtime, PluginRegistry registry, AdminHost host,
                            AdminExtensionInput extensionInput) {
-        return new AdminUi(new AdminUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
-                ReadCheckedWorkflowRepository.of(registry),
-                new ServletAdminRequest(),
-                () -> registry.all(PluginTool.class), host, extensionInput));
+        return new AdminUi(AdminUiInput.of(runtime, registry, new ServletAdminRequest(), host, extensionInput));
     }
 
     static AdminHost host(LocalManagementRuntime runtime, BrandingProperties branding,
@@ -60,10 +52,8 @@ final class SpringAdminHost {
     static AdminExtensionInput extensionInput(PluginRegistry registry, ObjectProvider<SuiAssetRegistry> assetRegistry,
                                               ObjectProvider<AdminMenuContribution> menuContributions,
                                               ObjectProvider<AdminEndpointContribution> endpointContributions) {
-        return new AdminExtensionInput(Optional.ofNullable(assetRegistry.getIfAvailable()),
-                registry.find(ExtensionAudit.class).orElseGet(ExtensionAudit::clean),
-                registry.find(ContributionChecker.class), menuContributions.orderedStream().toList(),
-                endpointContributions.orderedStream().toList());
+        return AdminExtensionInput.of(registry, Optional.ofNullable(assetRegistry.getIfAvailable()),
+                menuContributions.orderedStream().toList(), endpointContributions.orderedStream().toList());
     }
 
     static void seedNamespacesOnFirstUse(AdminUi adminUi) {

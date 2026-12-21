@@ -65,6 +65,7 @@
         <module>management/mc-extension-pg</module>
         <module>management/mc-extension</module>
         <module>management/mc-extension-file</module>
+        <module>platform/mc-agent-host</module>
         <module>platform/spring/mc-agent-starter-file</module>
         <module>platform/spring/mc-agent-starter-postgres</module>
         <module>platform/spring/mc-agent-starter-namespace</module>

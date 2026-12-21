@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.host.runtime;
 
 import java.util.List;
 
@@ -12,7 +12,7 @@ import ai.mindconnect.plugin.PluginRegistry;
  * The runtime's one model bundle: our models, the standard ones and AssemblyAI's, with the bundles plugins
  * contribute as {@link LlmModelBundle} beside them.
  */
-final class ModelBundlePlugin implements Plugin {
+public final class ModelBundlePlugin implements Plugin {
 
     @Override
     public String name() {

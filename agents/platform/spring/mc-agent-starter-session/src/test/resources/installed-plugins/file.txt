@@ -66,8 +66,8 @@ credentials ai.mindconnect.credentials.plugin.CredentialsPlugin
 credentials-json ai.mindconnect.credentials.jackson.CredentialsJsonPlugin
 spring-json-mapper-customizers (anonymous)
 llm-configs-spring-properties ai.mindconnect.agent.starter.session.SpringPropertyLlmConfigPlugin
-model-bundles ai.mindconnect.agent.starter.session.ModelBundlePlugin
-namespace-scope ai.mindconnect.agent.starter.session.NamespaceScopePlugin
+model-bundles ai.mindconnect.agent.host.runtime.ModelBundlePlugin
+namespace-scope ai.mindconnect.agent.host.runtime.NamespaceScopePlugin
 spring-agent-beans ai.mindconnect.agent.starter.session.SpringAgentBeanPlugin
 test-data-source (anonymous)
 test-model (anonymous)

@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
 import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceOnboardingGuard;
 import ai.mindconnect.agent.admin.ui.namespace.NoAccessUiService;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.security.SecurityCurrentUserResolver;
@@ -13,8 +14,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.util.List;
-import java.util.Objects;
 
 /**
  * Admin UI namespaces: runs the namespace onboarding once per signed-in session and turns away
@@ -22,21 +21,16 @@ import java.util.Objects;
  */
 public class NamespaceOnboardingFilter extends OncePerRequestFilter {
 
-    public static final String NO_ACCESS = NoAccessUiService.PAGE;
+    public static final String NO_ACCESS = NamespaceOnboardingGuard.NO_ACCESS;
 
-    static final String ONBOARDED_SESSION_ATTRIBUTE = "mindconnect.namespace.onboarded";
+    static final String ONBOARDED_SESSION_ATTRIBUTE = NamespaceOnboardingGuard.ONBOARDED_SESSION_ATTRIBUTE;
 
     public static final String RELOGIN_COOKIE = NoAccessUiService.RELOGIN_COOKIE;
 
-    private static final List<String> OPEN_WITHOUT_NAMESPACE = List.of(
-            NO_ACCESS, "/admin/logout", "/logout", "/login", "/error",
-            "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/favicon.ico",
-            "/.well-known/");
-
-    private final NamespaceOnboarding onboarding;
+    private final NamespaceOnboardingGuard guard;
 
     public NamespaceOnboardingFilter(NamespaceOnboarding onboarding) {
-        this.onboarding = Objects.requireNonNull(onboarding, "onboarding");
+        this.guard = new NamespaceOnboardingGuard(onboarding);
     }
 
     @Override
@@ -52,8 +46,7 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        NamespaceOnboarding.Outcome outcome = onboarding.onboard(user, request.getServerName());
-        if (outcome == NamespaceOnboarding.Outcome.NO_NAMESPACE) {
+        if (guard.turnsAway(user, request.getServerName())) {
             turnAway(request, response);
             return;
         }
@@ -72,8 +65,7 @@ public class NamespaceOnboardingFilter extends OncePerRequestFilter {
         if (request.getContextPath() != null && !request.getContextPath().isEmpty()) {
             path = path.substring(request.getContextPath().length());
         }
-        if (path.equals("/")) return false;
-        return OpenPathMatcher.matches(request.getMethod(), path, OPEN_WITHOUT_NAMESPACE);
+        return NamespaceOnboardingGuard.isOpen(request.getMethod(), path);
     }
 
     private static void turnAway(HttpServletRequest request, HttpServletResponse response) throws IOException {

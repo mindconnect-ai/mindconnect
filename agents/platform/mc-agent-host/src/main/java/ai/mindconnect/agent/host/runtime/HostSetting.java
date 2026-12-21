@@ -1,0 +1,36 @@
+package ai.mindconnect.agent.host.runtime;
+
+import ai.mindconnect.plugin.DefaultPluginRegistry;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.Persistence;
+import ai.mindconnect.plugin.setting.PersistenceSetting;
+import ai.mindconnect.plugin.setting.Setting;
+import ai.mindconnect.plugin.setting.SettingService;
+import ai.mindconnect.plugin.setting.SettingSource;
+
+/**
+ * A setting of the runtime read from the host's configuration the way the runtime reads it: the setting's key,
+ * its former keys, its parser and its default. For what a host decides before the runtime is built — which
+ * namespace start-up works in, where the stores keep their data — so it decides as the runtime will.
+ */
+public final class HostSetting {
+
+    private HostSetting() {
+    }
+
+    /** What {@code settings} say for {@code setting}, else its default. */
+    public static <T> T read(SettingSource settings, Setting<T> setting) {
+        return registry(settings).getSetting(setting);
+    }
+
+    /** Where the stores keep what they keep: {@code persistence.kind}, by default {@code file}. */
+    public static Persistence persistence(SettingSource settings) {
+        return registry(settings).get(SettingService.class).get(PersistenceSetting.class).kind();
+    }
+
+    private static PluginRegistry registry(SettingSource settings) {
+        PluginRegistry registry = new DefaultPluginRegistry();
+        registry.provide(SettingSource.class, () -> settings);
+        return registry;
+    }
+}

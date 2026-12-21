@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.host.runtime;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.scope.TenantScope;
@@ -11,7 +11,7 @@ import ai.mindconnect.workflow.persistence.port.WorkflowPartition;
  * shared {@link TenantScope}, which the runtime's {@link ScopeSupplier} is; the workflows keep a scope
  * type of their own, which this one place derives from the runtime's {@link ScopeSupplier}, asked per call.
  */
-final class NamespaceScopePlugin implements Plugin {
+public final class NamespaceScopePlugin implements Plugin {
 
     @Override
     public String name() {

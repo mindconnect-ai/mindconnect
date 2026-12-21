@@ -16,6 +16,9 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import ai.mindconnect.agent.host.runtime.ModelBundlePlugin;
+import ai.mindconnect.agent.host.runtime.NamespaceScopePlugin;
+import ai.mindconnect.agent.host.runtime.SignInOffAccess;
 import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
@@ -108,7 +111,7 @@ public class SessionAutoConfiguration {
                         new NamespaceScopePlugin(),
                         // The tools, rules, skills and agents the application declares as beans.
                         new SpringAgentBeanPlugin(context));
-        SignInOffAccess.addTo(builder, environment);
+        SignInOffAccess.addTo(builder, PropertySetting.source(environment));
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
         customizers.orderedStream().forEach(customizer -> customizer.customize(builder));

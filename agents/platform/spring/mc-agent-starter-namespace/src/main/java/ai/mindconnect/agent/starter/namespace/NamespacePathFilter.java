@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.starter.namespace;
 
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.namespace.port.in.NamespaceService;
+import ai.mindconnect.agent.host.namespace.NamespacePathPrefix;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,7 +25,7 @@ import java.io.IOException;
 public class NamespacePathFilter extends OncePerRequestFilter {
 
     /** The prefix, without trailing slash. */
-    public static final String PREFIX = "/ns";
+    public static final String PREFIX = NamespacePathPrefix.PREFIX;
     /** Request attribute the namespace of the prefix is stored under. */
     public static final String ATTRIBUTE = NamespacePathFilter.class.getName() + ".namespace";
 
@@ -36,19 +35,13 @@ public class NamespacePathFilter extends OncePerRequestFilter {
         String contextPath = request.getContextPath() == null ? "" : request.getContextPath();
         String uri = request.getRequestURI();
         String path = uri.startsWith(contextPath) ? uri.substring(contextPath.length()) : uri;
-        if (!path.startsWith(PREFIX + "/")) {
+        NamespacePathPrefix prefix = NamespacePathPrefix.of(path).orElse(null);
+        if (prefix == null) {
             chain.doFilter(request, response);
             return;
         }
-        int end = path.indexOf('/', PREFIX.length() + 1);
-        String id = end < 0 ? path.substring(PREFIX.length() + 1) : path.substring(PREFIX.length() + 1, end);
-        if (!NamespaceService.ID.matcher(id).matches()) {
-            chain.doFilter(request, response);
-            return;
-        }
-        String rest = end < 0 ? "/" : path.substring(end);
-        request.setAttribute(ATTRIBUTE, new Namespace(id));
-        chain.doFilter(new Stripped(request, contextPath, rest), response);
+        request.setAttribute(ATTRIBUTE, prefix.namespace());
+        chain.doFilter(new Stripped(request, contextPath, prefix.rest()), response);
     }
 
     /** The request as it looks without the prefix. */

@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.starter.session;
+package ai.mindconnect.agent.host.runtime;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -25,7 +25,7 @@ import ai.mindconnect.llm.model.port.out.LlmTranscriptionModel;
  *
  * @param ourBundles the standard models first, then the ones of a single provider
  */
-record ApplicationModelBundle(List<LlmModelBundle> ourBundles, Supplier<List<LlmModelBundle>> ownBundles) implements LlmModelBundle {
+public record ApplicationModelBundle(List<LlmModelBundle> ourBundles, Supplier<List<LlmModelBundle>> ownBundles) implements LlmModelBundle {
 
     @Override
     public Map<LlmModelProviderId, LlmChatModel> chatModels() {
