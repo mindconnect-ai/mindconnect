@@ -86,7 +86,8 @@ window.mc = {
 };
 
 /**
- * A page's stream never ends on its own while the page is mounted, so one that
+ * A page's stream never ends on its own while what it feeds is on the page
+ * (see finishedOnPurpose for the one that does), so one that
  * is lost — the bus marks it "errored" (it ended, or went silent past the
  * heartbeat), or "completed" with its page attached — leaves the page deaf:
  * new messages would not show and the composer could stay on Stop for good.
@@ -100,7 +101,7 @@ function noticeLostStream(streams) {
     for (const s of streams) {
         if (s.pageAttached && (s.state === "completed" || s.state === "errored") && !reportedStreams.has(s)) {
             reportedStreams.add(s);
-            lost.push(s.channelId);
+            if (!finishedOnPurpose(s)) lost.push(s.channelId);
         }
     }
     // A stream that vanished from the list: the page closed it on purpose
@@ -130,6 +131,15 @@ function reportLostStreams(channels) {
             else if (!connectionLost._polling) showLostStreamBadge(STREAM_INTERRUPTED, "interrupted");
         })
         .finally(() => { noticeLostStream._probing = false; });
+}
+
+/**
+ * A stream of finite work — a workflow's live run — ends itself: its last event
+ * replaces the element its events landed in with the outcome, then the server
+ * closes it. Nothing on the page listens any more, so nothing is lost.
+ */
+function finishedOnPurpose(stream) {
+    return stream.state === "completed" && !streamTargetShown(stream.channelId);
 }
 
 function hasLiveStream(channel) {

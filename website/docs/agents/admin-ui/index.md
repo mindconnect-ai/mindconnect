@@ -46,7 +46,7 @@ namespace and no admin sees **Chat** alone, plus what an
 | **[Skills](./skills.md)** | Create, edit and delete the instruction packs agents load on demand. |
 | **[LLM Configs](./llm-configs.md)** | Create, edit, delete and **test** LLM configs. API keys come from environment variables. |
 | **[MCP Servers](../mcp.md#registered-in-the-admin-ui)** | Register MCP servers and see the tools they bring. |
-| **Workflows** | The embedded workflow admin UI (`mc-workflow-admin-rest`): edit, save and run workflows. |
+| **Workflows** | The embedded workflow admin UI (`mc-workflow-admin-ui-service`): edit, save and run workflows. |
 | **[Vector Stores](./vector-stores.md)** | Manage vector-store templates and stores, upload files, run semantic searches. |
 | **Memory** | Read and delete the long-term memory agents keep about users. |
 | **[Registry](../registry.md)** | Import agents, LLM configs, workflows, skills and packages from GitHub. |

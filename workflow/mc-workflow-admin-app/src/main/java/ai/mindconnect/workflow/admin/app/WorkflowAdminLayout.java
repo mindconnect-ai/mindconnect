@@ -7,7 +7,7 @@ import ai.mindconnect.ui.model.UiStack;
 
 /**
  * App-level chrome for the standalone workflow admin; it lives in the app so the
- * rest module stays chrome-free and droppable into hosts with their own header.
+ * screens stay chrome-free and droppable into hosts with their own header.
  */
 public final class WorkflowAdminLayout {
 
@@ -18,12 +18,21 @@ public final class WorkflowAdminLayout {
         this.userName = userName;
     }
 
-    /** Wraps {@code page}'s content with the header, preserving its navigate target. */
+    /**
+     * Wraps {@code page}'s content with the header, preserving its navigate target, toasts and streams. A page that
+     * carries dialogs renders over the current page and gets no header.
+     */
     public UiPage withLayout(UiPage page) {
+        if (page.getDialogs() != null && !page.getDialogs().isEmpty()) {
+            return page;
+        }
         var wrapped = UiStack.of("workflow-admin-layout")
                 .child(buildHeader(page.getNavigate()))
                 .child(page.getNode());
-        return UiPage.of(page.getNavigate(), wrapped);
+        UiPage withHeader = UiPage.of(page.getNavigate(), wrapped);
+        withHeader.setToasts(page.getToasts());
+        withHeader.setActiveStreams(page.getActiveStreams());
+        return withHeader;
     }
 
     private UiHeader buildHeader(String navigate) {

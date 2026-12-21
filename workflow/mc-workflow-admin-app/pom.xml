@@ -17,7 +17,8 @@
 
     <description>
         Standalone Spring Boot app for the workflow admin. Runs the embeddable
-        mc-workflow-admin-rest module against a file-based store, in SPA mode
+        mc-workflow-admin-rest module against a file-based store and mounts its
+        screens (mc-workflow-admin-ui-service) on the UiRouter, in SPA mode
         (no SSR, no auth). Doubles as a smoke target for the admin library.
     </description>
 
@@ -28,10 +29,27 @@
     </properties>
 
     <dependencies>
-        <!-- The embeddable workflow admin (auto-configures the controller + store) -->
+        <!-- The embeddable workflow admin (auto-configures the service, the screens, the REST API + store) -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-admin-rest</artifactId>
+        </dependency>
+        <!-- The screens and the router they are mounted on -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-ui-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

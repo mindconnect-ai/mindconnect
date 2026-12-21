@@ -35,11 +35,11 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: –.
 - [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `SuiAssetRoutes`, `BrandingAssetRoute` and the screens' static files are served before the interceptors, so the guards do not see them; harmless while only the development user exists.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: –.
-- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui** No workflow screens (`/admin/workflows`), no REST and Responses API (the menu's "API" entry leads nowhere), no voice, no in-process MCP gateway screens, no provider OAuth sign-in: their wiring is in `mc-agent-starter-workflow`, `mc-agent-rest`, `mc-agent-starter-mcp` and the `OAuthCallbackController` of `mc-agent-admin-ui-rest`, the last with logic that belongs in a service.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui** No REST and Responses API (the menu's "API" entry leads nowhere; the workflow REST API `/api/workflows`, `WorkflowApiController` of `mc-workflow-admin-rest`, is Spring-only too), no voice, no in-process MCP gateway screens, no provider OAuth sign-in: their wiring is in `mc-agent-rest`, `mc-agent-starter-mcp` and the `OAuthCallbackController` of `mc-agent-admin-ui-rest`, the last with logic that belongs in a service.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: Controllers are thin.
 - [ ] **agents/platform/spring/mc-agent-starter-namespace** `NamespaceToolPaths` (tool path confinement, `mindconnect.tools.namespace-confined`) is a plain plugin inside a Spring starter, so the Quarkus host runs tools unconfined; it belongs in `mc-agent-host`.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: namespace isolation.
-- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui-app** File stores only (no Postgres), no LLM configs from properties, no host variants of the branding (`mindconnect.branding.switch.*`), no initial registry sources, and of the seeds only `mc-agent-seeds`: the workflows and the voice and embedding configs are resources of the Spring application. `InitialDataLoader` does not report what an update of the seeds skipped.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui-app** In Postgres none of the in-process MCP gateway's stores (`PostgresMcpStoreConfig` of `mc-agent-starter-postgres`), no LLM configs from properties, no host variants of the branding (`mindconnect.branding.switch.*`), no initial registry sources, and of the seeds only `mc-agent-seeds` and the workflows of `mc-agent-seeds-workflow`: the registries and the voice and embedding configs are resources of the Spring application. `InitialDataLoader` does not report what an update of the seeds skipped.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: one wave. Rule: –.
 
 ### Other
@@ -56,8 +56,6 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-10-14 by the ArchUnit baseline, recounted 2026-10-15 in chore/refactor-ns by the maintainer. Size: one wave. Rule: D1.
 - [ ] **agents/platform/spring/mc-agent-chat-ui-rest** `ChatUiController` has 2494 lines (2026-10-15), 83 methods, 20 fields: routing, page building, four dialogs, session-agent management and helpers in one class.
   Found 2026-10-14 by the baseline (classes over 300 lines). Size: large. Rule: D3, one responsibility.
-- [ ] **workflow/mc-workflow-admin-rest** `WorkflowAdminUiController` has 2100 lines; same shape as the chat controller.
-  Found 2026-10-14 by the baseline. Size: large. Rule: D3, one responsibility.
 - [ ] **agents/platform/spring/mc-agent-cli** `CliRunner` has 1456 lines; one class per command would do.
   Found 2026-10-14 by the baseline. Size: large. Rule: D3, one responsibility.
 - [ ] **agents/runtime/mc-agent-runtime-core** `AgentChatService` has 770 lines and 11 constructor dependencies plus three concurrent maps of turn state; turn start, turn watching, approvals, attachments and title generation are separate responsibilities.

@@ -18,13 +18,26 @@
         Workflows for a Spring Boot server: the workflow stores routed per
         namespace (file or Postgres, following mindconnect.persistence), the
         admin's runs in the request's namespace and on the request user's
-        behalf, and the plugins and step invokers of
-        mc-agent-management-workflow wired to the in-process runtime.
+        behalf (the beans of mc-agent-workflow-host), and the plugins and step
+        invokers of mc-agent-management-workflow wired to the in-process runtime.
         mc-agent-tools-workflow and mc-agent-management-workflow are plain
         libraries — a server gets their wiring from here.
     </description>
 
     <dependencies>
+        <!-- The workflow admin of a host without Spring: its service, run check and editor steps. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-workflow-host</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-scope</artifactId>

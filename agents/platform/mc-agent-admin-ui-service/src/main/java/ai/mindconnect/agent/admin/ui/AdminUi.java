@@ -37,7 +37,8 @@ import java.util.function.Function;
 public final class AdminUi implements AutoCloseable {
 
     public static final List<String> SCREENS = List.of(AdminUi.class.getPackageName(),
-            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
+            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui",
+            "ai.mindconnect.workflow.admin.ui");
 
     private final BrandedDocuments brandedDocuments;
     private final NamespaceOnboarding namespaceOnboarding;

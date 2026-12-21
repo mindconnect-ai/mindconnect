@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -37,13 +38,14 @@ import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
+import ai.mindconnect.workflow.admin.ui.WorkflowAdminUi;
 
 /**
  * Admin UI: builds the one {@link AdminUi} from the management runtime and what only this Spring host knows, and
  * hands Spring what Spring calls of it: {@link AdminUi#mountOn} inside the endpoint filter beans, the request values
  * and the SPA shell bean the shell advice of the annotated controllers reads, the seeding
- * once every bean is there, and what the chat and the workflow screens, modules that cannot see the {@link AdminUi},
- * take from it. Found by component scanning, so extension auto-configurations can ask for the {@link AdminUi}.
+ * once every bean is there, what the chat, a module that cannot see the {@link AdminUi}, takes from it, and the
+ * workflow screens as a contribution to it. Found by component scanning, so extension auto-configurations can ask for the {@link AdminUi}.
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminUiConfig {
@@ -119,6 +121,12 @@ public class AdminUiConfig {
     @Bean
     AdminChatHost adminChatHost(AdminUi adminUi) {
         return adminUi.profileAdminUi().adminChatHost();
+    }
+
+    /** The workflow screens beside the admin's own, where the host has the workflow admin. */
+    @Bean
+    AdminEndpointContribution workflowScreens(ObjectProvider<WorkflowAdminUi> workflowAdminUi) {
+        return runtime -> workflowAdminUi.stream().findFirst().map(WorkflowAdminUi::endpoints).orElse(List.of());
     }
 
     @Bean

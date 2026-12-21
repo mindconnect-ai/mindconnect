@@ -152,6 +152,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-admin-rest</artifactId>
         </dependency>
+        <!-- Its screens are endpoints of the admin UI (WorkflowAdminUi). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-ui-service</artifactId>
+        </dependency>
         <!-- Code steps in workflows need a script engine (same choice as the standalone admin app) -->
         <!-- Seeds the bundled example workflows into the store on startup -->
         <dependency>

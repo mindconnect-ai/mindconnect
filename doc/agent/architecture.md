@@ -68,7 +68,8 @@ their dependencies.
   - `mc-workflow-persistence`: pause / resume workflow instances
   - `mc-workflow-step-form`: a halt step that carries a semantic-ui form
   - `mc-workflow-dsl-puml`: build workflows from PlantUML
-  - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: embeddable workflow admin UI + standalone app
+  - `mc-workflow-admin-service`, `mc-workflow-admin-ui-service`: the workflow admin's operations and its screens, framework-free
+  - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: the workflow admin on Spring (beans + REST API) + standalone app
   - `mc-workflow-ui-diagram`: diagram view of a workflow
   - `mc-workflow-spi-lookup`, `mc-workflow-test`: pluggable-step lookup, test fixtures
 
@@ -218,7 +219,8 @@ their dependencies.
     request whatever serves it: the runtime's builder, the namespace of a request, recording the
     signed-in user), the screens (`mc-agent-admin-ui-service`, `mc-agent-chat-ui-service`,
     `mc-agent-registry-admin-ui-service`), `mc-agent-protocol`, `mc-agent-protocol-openai`,
-    `mc-agent-protocol-runtime`, `mc-agent-seeds` (the bundled initial data)
+    `mc-agent-protocol-runtime`, `mc-agent-workflow-host` (the workflow admin of a host),
+    `mc-agent-seeds` and `mc-agent-seeds-workflow` (the bundled initial data)
     and `mc-agent-command-app` (`mc`, the runtime
     as a shell command on `ManagementRuntimeBuilder`)
     - `quarkus/`, one flat folder per module, named after its Spring counterpart

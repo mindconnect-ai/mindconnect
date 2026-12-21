@@ -65,7 +65,10 @@
         <!-- Integration test suite — depends on all modules above -->
         <module>mc-workflow-test</module>
 
-        <!-- Embeddable semantic-ui workflow admin + its standalone app -->
+        <!-- The workflow admin: its operations and its screens without a web framework,
+             the Spring shell around both, and the standalone app -->
+        <module>mc-workflow-admin-service</module>
+        <module>mc-workflow-admin-ui-service</module>
         <module>mc-workflow-admin-rest</module>
         <module>mc-workflow-admin-app</module>
         <module>mc-workflow-arch-tests</module>
