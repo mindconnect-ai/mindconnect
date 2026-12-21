@@ -57,6 +57,11 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-vector-store-api</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-user-api</artifactId>
         </dependency>
         <!-- UserTimeZone: the zone a browser reports is parsed as the tools read it. -->

@@ -29,7 +29,8 @@ working there. How the areas fit, the seams and the patterns with a name:
   docs, commit messages, PR titles and bodies. Conversation can be German.
 - No framework in an `-api` or base module or an engine. In `agents/`, Spring lives
   under `agents/platform/spring/` and nowhere else (held by `LevelDependencyTest`, whose
-  list of exceptions is empty; the demos are left out); elsewhere Spring wiring only in a starter,
+  list of exceptions is empty; the demos are left out), Quarkus under `agents/platform/quarkus/`,
+  and a rule both hosts need goes into a framework-free module beside them; elsewhere Spring wiring only in a starter,
   an `-app`, `-rest` or `-ui` module. Controllers are thin.
 - One responsibility per class; a name says what the thing is for (no
   `Helper`, `Util`, `Manager`); one constructor per class; Javadoc says why,

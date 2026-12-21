@@ -33,7 +33,7 @@ management, the session and the tools know no management, and nothing outside
 | `tools/` | The tool SPI and the tools: built-in (`core/`), mail and calendar (`office/`), MCP servers (`mcp/`), knowledge (`vector/`). |
 | `vectorstore/` | The embedding index of the knowledge tools and the uploaded files, on files or on pgvector. A library beside the levels, used by `tools/vector/` and `mc-agent-plugin-filestore`. |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, and the installation around them — users, namespaces, credentials, extensions, the registry. |
-| `platform/` | Delivery: the protocol and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. |
+| `platform/` | Delivery: the protocol and `mc`, plain Java; Spring lives under `platform/spring/` and nowhere else — the starters, the REST and screen libraries, security and the applications. `platform/quarkus/` serves the Admin UI on Quarkus from the same plain-Java modules. |
 | `demo/` | Runnable examples, not published. |
 
 A module's own adapters lie beside it: `-file` keeps its data on files (through
@@ -197,6 +197,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to, assembled by `ChatUi` from the `ManagementRuntime` and what the host hands in (`ChatUiInput`). | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
 | `mc-agent-command-app` | `mc`, the runtime as a shell command — see [CLI](./cli.md#mc-the-runtime-as-a-shell-command). An application. | Jackson, SLF4J Simple |
+| `mc-agent-host` | What a host does whatever framework wires it: how its runtime begins (`HostRuntime`), which namespace a request works in (`RequestScopeResolver`), the namespace prefix of an address, the host's part of the namespaces, the dev user of a host without sign-in and the record of who signed in. The Spring starters and the Quarkus modules both call it. | SLF4J |
 | `mc-agent-seeds` | Resources only: the [initial data](./initial-data.md) the CLI and the Admin UI ship. | — |
 
 ### `platform/spring/`
@@ -228,6 +229,25 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-cli` | Application: the terminal chat client in one JVM ([CLI](./cli.md)). Not in the BOM. | Spring Boot |
 | `mc-agent-smoke-tests` | Tests only: the Admin UI app started on the scripted model and driven over HTTP and Server-Sent Events, as a client sees it. Not in the BOM, not published. | — |
 | `mc-agent-browser-tests` | Tests only: the same running application, its chat opened in headless Chromium, for what only shows when the page draws. Opt-in with `-Pbrowser-tests`; skips itself without an installed Chromium. Not in the BOM, not published. | Playwright |
+
+### `platform/quarkus/`
+
+The Admin UI on [Quarkus](./quarkus.md), cut like `platform/spring/`. The modules hold
+wiring only: the screens are `mc-agent-admin-ui-service` and `mc-agent-chat-ui-service`,
+what a host decides is `mc-agent-host`. No module here knows one of `platform/spring/`
+and none there knows one of these; Quarkus, Vert.x and CDI are used nowhere else under
+`agents/` (`LevelDependencyTest`, `AgentsArchitectureTest`).
+
+| Module | What it holds | Brings |
+|--------|---------------|--------|
+| `mc-agent-quarkus-parent` | Parent POM: the Quarkus BOM in front of the Spring Boot one. Not in the BOM. | — |
+| `mc-agent-quarkus-ui-endpoint` | The routes of a `UiRouter` on the Vert.x router Quarkus serves HTTP with — request, session, uploads, files, Server-Sent Events — and the beans that finish the router. The counterpart of the Semantic UI's adapter for Spring MVC; knows no agent. | Quarkus, Vert.x Web, Jackson |
+| `mc-agent-quarkus-session` | The one runtime of a Quarkus application as CDI beans, built from its configuration and its `Plugin` beans. The counterpart of `mc-agent-starter-session`. | Quarkus |
+| `mc-agent-quarkus-security` | Who a request is made by: for now the one dev user of a host without sign-in. The counterpart of `mc-agent-security`. | Quarkus |
+| `mc-agent-quarkus-namespace` | Namespaces for a server: the `/ns/{namespace}` prefix, the scope bound around every call, a strict scope supplier. The counterpart of `mc-agent-starter-namespace`. | Quarkus |
+| `mc-agent-quarkus-chat-ui` | The chat screens as beans, mounted on the application's router. The counterpart of `mc-agent-chat-ui-rest`. | Quarkus |
+| `mc-agent-quarkus-admin-ui` | The Admin UI as beans: `AdminUi`, its guards around every call, the branding assets, the *Registry* screen. The counterpart of `mc-agent-admin-ui-rest`. | Quarkus, OkHttp |
+| `mc-agent-quarkus-admin-ui-app` | Application: the Admin UI on Quarkus, port 9090, file stores, no sign-in. | Quarkus |
 
 ### `demo/`
 

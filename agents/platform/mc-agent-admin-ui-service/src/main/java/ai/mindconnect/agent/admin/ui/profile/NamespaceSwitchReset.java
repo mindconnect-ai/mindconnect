@@ -1,10 +1,10 @@
-package ai.mindconnect.agent.admin.ui.namespace;
+package ai.mindconnect.agent.admin.ui.profile;
 
-import ai.mindconnect.agent.admin.ui.profile.ProfileNamespaceUiService;
+import ai.mindconnect.agent.admin.ui.namespace.NamespaceUiService;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiResponse;
 
-/** Admin UI namespaces: forgets the session's chosen namespace once a switch has navigated away. */
+/** Forgets the session's chosen namespace once a switch has navigated away. */
 public final class NamespaceSwitchReset {
 
     private NamespaceSwitchReset() {

@@ -21,26 +21,26 @@ public final class SignInOffAccess {
     }
 
     /** Whether the host's settings ask users to sign in. */
-    public static boolean signInRequired(SettingSource settings) {
-        return settings.get(SIGN_IN).map(Boolean::parseBoolean).orElse(false);
+    public static boolean signInRequired(SettingSource settingSource) {
+        return settingSource.get(SIGN_IN).map(Boolean::parseBoolean).orElse(false);
     }
 
     /** The user every request runs as while sign-in is off. */
-    public static String devUser(SettingSource settings) {
-        return settings.get(DEV_USER).orElse(DEFAULT_DEV_USER);
+    public static String devUser(SettingSource settingSource) {
+        return settingSource.get(DEV_USER).orElse(DEFAULT_DEV_USER);
     }
 
-    public static void addTo(ManagementRuntimeBuilder builder, SettingSource settings) {
-        boolean signInOff = !signInRequired(settings);
-        if (isUnset(settings, AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS.key())) {
+    public static void addTo(ManagementRuntimeBuilder builder, SettingSource settingSource) {
+        boolean signInOff = !signInRequired(settingSource);
+        if (isUnset(settingSource, AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS.key())) {
             builder.setting(AccessPlugin.OPEN_DEFAULT_NAMESPACE_OVERSEERS, signInOff);
         }
-        if (signInOff && isUnset(settings, AccessPlugin.INSTALLATION_ADMINS.key())) {
-            builder.setting(AccessPlugin.INSTALLATION_ADMINS, devUser(settings));
+        if (signInOff && isUnset(settingSource, AccessPlugin.INSTALLATION_ADMINS.key())) {
+            builder.setting(AccessPlugin.INSTALLATION_ADMINS, devUser(settingSource));
         }
     }
 
-    private static boolean isUnset(SettingSource settings, String key) {
-        return settings.get(key).isEmpty();
+    private static boolean isUnset(SettingSource settingSource, String key) {
+        return settingSource.get(key).isEmpty();
     }
 }

@@ -27,6 +27,21 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 - [ ] **agents/management/mc-agent-management-initialdata** `InitialDataUpdateService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
 
+### The Admin UI on Quarkus, first cut
+
+`agents/platform/quarkus/` serves the Admin UI and the chat for one trusted user. What the Spring application does and this one does not yet:
+
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-security** Only the development user: no OIDC sign-in, no CSRF protection, no API tokens; `DevUserInterceptor` refuses to start with `mindconnect.auth.enabled=true`. The rules are in `mc-agent-security` (Spring Security) and need a framework-free half first.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: –.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `SuiAssetRoutes`, `BrandingAssetRoute` and the screens' static files are served before the interceptors, so the guards do not see them; harmless while only the development user exists.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: –.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui** No workflow screens (`/admin/workflows`), no REST and Responses API (the menu's "API" entry leads nowhere), no voice, no in-process MCP gateway screens, no provider OAuth sign-in: their wiring is in `mc-agent-starter-workflow`, `mc-agent-rest`, `mc-agent-starter-mcp` and the `OAuthCallbackController` of `mc-agent-admin-ui-rest`, the last with logic that belongs in a service.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: Controllers are thin.
+- [ ] **agents/platform/spring/mc-agent-starter-namespace** `NamespaceToolPaths` (tool path confinement, `mindconnect.tools.namespace-confined`) is a plain plugin inside a Spring starter, so the Quarkus host runs tools unconfined; it belongs in `mc-agent-host`.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui-app** File stores only (no Postgres), no LLM configs from properties, no host variants of the branding (`mindconnect.branding.switch.*`), no initial registry sources, and of the seeds only `mc-agent-seeds`: the workflows and the voice and embedding configs are resources of the Spring application. `InitialDataLoader` does not report what an update of the seeds skipped.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: one wave. Rule: –.
+
 ### Other
 
 - [ ] **agents/runtime/mc-agent-runtime-core, mc-agent-memory-strategies** Jackson `ObjectMapper` is built and held as a static `MAPPER` in `MessageToLlmMessageMapper`, `TurnMessage`, `LlmChatProvider`, `ToolCallWorker`, `SummarizingWindowStrategy` and `ToolPairSanitizer`; `FeatureContext` exposes one. The core is meant to know no Jackson databind: a codec port in `-core` with the Jackson adapter in `mc-agent-runtime`, one injected mapper per runtime. The gateway modules are done: the file repositories take the host's mapper, the port parses nothing.

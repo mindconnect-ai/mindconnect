@@ -268,6 +268,14 @@
         <module>agents/platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-app</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-parent</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-ui-endpoint</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-session</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-security</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-namespace</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-chat-ui</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-admin-ui</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-admin-ui-app</module>
         <module>agents/platform/spring/mc-agent-starter-scripted-model</module>
         <module>agents/platform/spring/mc-agent-smoke-tests</module>
         <module>agents/platform/spring/mc-agent-browser-tests</module>

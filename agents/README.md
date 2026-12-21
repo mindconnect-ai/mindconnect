@@ -63,12 +63,12 @@ The modules lie in one directory per level:
 | `tools/` | The tool SPI (`core/mc-agent-tool-api`) and the tools: built-in in `core/`, mail and calendar in `office/`, MCP servers in `mcp/`, knowledge in `vector/` | `mc-agent-tools-builtin`, `mc-agent-tools-web` |
 | `vectorstore/` | The embedding index the knowledge tools and uploaded files are indexed in, on files or on pgvector | `mc-vector-store` |
 | `management/` | The product core without Spring: stored agents and sessions, skills, migration, users, namespaces, credentials, extensions, the registry | `mc-agent-management-builder` (`ManagementRuntimeBuilder`) |
-| `platform/` | Delivery: the protocol and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications | `mc-agent-command-app`, `mc-agent-starter-session` |
+| `platform/` | Delivery: the protocol and `mc` (`mc-agent-command-app`) in plain Java; under `platform/spring/` the starters, the REST and screen libraries, security and the applications; under `platform/quarkus/` the Admin UI on Quarkus | `mc-agent-command-app`, `mc-agent-starter-session` |
 | `demo/` | Runnable examples, not published | |
 
 The loop knows no session and no management, the session and the tools know no
 management, and nothing outside `platform/` knows the platform. Spring lives in
-`platform/spring/` and nowhere else under `agents/`. The rules are held on the
+`platform/spring/` and nowhere else under `agents/`, Quarkus in `platform/quarkus/`. The rules are held on the
 POMs (`LevelDependencyTest`) and on the bytecode (`AgentsArchitectureTest`); their
 lists of exceptions are empty, and the demos are left out.
 

@@ -18,19 +18,19 @@ public final class HostSetting {
     private HostSetting() {
     }
 
-    /** What {@code settings} say for {@code setting}, else its default. */
-    public static <T> T read(SettingSource settings, Setting<T> setting) {
-        return registry(settings).getSetting(setting);
+    /** What {@code settingSource} says for {@code setting}, else its default. */
+    public static <T> T read(SettingSource settingSource, Setting<T> setting) {
+        return registry(settingSource).getSetting(setting);
     }
 
     /** Where the stores keep what they keep: {@code persistence.kind}, by default {@code file}. */
-    public static Persistence persistence(SettingSource settings) {
-        return registry(settings).get(SettingService.class).get(PersistenceSetting.class).kind();
+    public static Persistence persistence(SettingSource settingSource) {
+        return registry(settingSource).get(SettingService.class).get(PersistenceSetting.class).kind();
     }
 
-    private static PluginRegistry registry(SettingSource settings) {
+    private static PluginRegistry registry(SettingSource settingSource) {
         PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SettingSource.class, () -> settings);
+        registry.provide(SettingSource.class, () -> settingSource);
         return registry;
     }
 }

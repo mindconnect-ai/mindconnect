@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest;
 
-import ai.mindconnect.agent.admin.ui.namespace.NamespaceSwitchReset;
+import ai.mindconnect.agent.admin.ui.profile.NamespaceSwitchReset;
 import ai.mindconnect.agent.starter.namespace.NamespaceSelection;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiHandler;

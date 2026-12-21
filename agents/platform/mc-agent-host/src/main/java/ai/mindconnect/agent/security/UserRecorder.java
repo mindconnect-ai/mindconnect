@@ -5,6 +5,8 @@ import ai.mindconnect.user.port.in.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,4 +75,18 @@ public class UserRecorder {
 
     /** The cookie the Admin UI's shell writes the browser's time zone into. */
     public static final String TIME_ZONE_COOKIE = "mc-time-zone";
+
+    /**
+     * The zone in the value of the {@value #TIME_ZONE_COOKIE} cookie as the browser sent it: the Admin
+     * UI's shell URI-encodes it, and a zone id is short and plain ASCII. Null when it reads as neither.
+     */
+    public static String timeZoneOfCookie(String cookieValue) {
+        if (cookieValue == null) return null;
+        try {
+            String zone = URLDecoder.decode(cookieValue, StandardCharsets.UTF_8);
+            return zone.length() > 64 ? null : zone;
+        } catch (IllegalArgumentException undecodable) {
+            return null;
+        }
+    }
 }
