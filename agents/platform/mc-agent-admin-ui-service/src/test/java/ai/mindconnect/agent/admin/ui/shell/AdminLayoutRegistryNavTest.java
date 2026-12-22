@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import java.util.List;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiPage;
@@ -17,7 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminLayoutRegistryNavTest {
 
     private static String menuJson(boolean registry) throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, false, registry);
+        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
+                new AdminMenu(false, false, registry, "0.8.2", List.of()));
         UiPage page = UiPage.of("/admin/agents", UiStack.of("body"));
         return new ObjectMapper().writeValueAsString(layout.withLayout(page));
     }
@@ -41,7 +43,8 @@ class AdminLayoutRegistryNavTest {
 
     @Test
     void registry_and_migrations_sit_under_install_which_opens_on_either_page() {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, false, true);
+        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
+                new AdminMenu(false, false, true, "0.8.2", List.of()));
 
         UiMenuItem onAgents = install(layout, "/admin/agents");
 
@@ -55,7 +58,8 @@ class AdminLayoutRegistryNavTest {
 
     @Test
     void without_a_registry_install_holds_migrations_and_extensions() {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, false, false);
+        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
+                new AdminMenu(false, false, false, "0.8.2", List.of()));
 
         assertThat(install(layout, "/admin/agents").getChildren()).extracting(UiMenuItem::getId)
                 .containsExactly("nav-initial-data-updates", "nav-extensions");
@@ -71,7 +75,8 @@ class AdminLayoutRegistryNavTest {
 
     @Test
     void the_older_constructor_leaves_the_entry_away() throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.2", null, null, true, false);
+        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
+                new AdminMenu(false, true, false, "0.8.2", List.of()));
         UiPage page = UiPage.of("/admin/agents", UiStack.of("body"));
 
         assertThat(new ObjectMapper().writeValueAsString(layout.withLayout(page)))

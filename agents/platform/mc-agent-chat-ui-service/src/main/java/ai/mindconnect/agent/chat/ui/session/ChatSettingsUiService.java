@@ -49,8 +49,8 @@ public class ChatSettingsUiService {
                                     UiSession uiSession) {
         return OwnedChat.page(ownership, sessionId, user, session -> {
             var applied = agentCopyEditor.applySettings(session, new FormBody(raw));
-            return shellPage.page(applied, lifecycle.chats(user), ChatShellComponent.History.CHAT,
-                    ChatVisitTracker.remember(uiSession, applied.id()));
+            ChatVisitTracker.remember(uiSession, applied.id());
+            return shellPage.page(applied, lifecycle.chats(user), ChatShellComponent.History.CHAT);
         });
     }
 }

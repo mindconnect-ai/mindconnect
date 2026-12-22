@@ -1,7 +1,6 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
-import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiDialog;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
@@ -16,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminLayoutAroundScreenTest {
 
     private static UiPage wrap(UiPage page) {
-        return new PlainAdminLayoutFactory().wrap(page, UiSession.inMemory());
+        return new PlainAdminLayoutFactory().wrap(page);
     }
 
     @Test

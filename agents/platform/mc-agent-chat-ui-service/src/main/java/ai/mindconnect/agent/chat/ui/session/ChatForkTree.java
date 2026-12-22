@@ -24,15 +24,7 @@ final class ChatForkTree {
     }
 
     static Map<SessionId, List<ManagedSession>> around(SessionManagement sessionManagement, ManagedSession shown) {
-        Set<SessionId> seen = new HashSet<>();
-        ManagedSession root = shown;
-        while (seen.add(root.id()) && isBranch(root)) {
-            Optional<ManagedSession> parent = sessionManagement.findSession(root.parentId().orElseThrow());
-            if (parent.isEmpty()) {
-                break;
-            }
-            root = parent.get();
-        }
+        ManagedSession root = root(sessionManagement, shown);
         Map<SessionId, List<ManagedSession>> branches = new LinkedHashMap<>();
         Set<SessionId> visited = new HashSet<>(List.of(root.id()));
         ArrayDeque<SessionId> frontier = new ArrayDeque<>(List.of(root.id()));
@@ -50,7 +42,20 @@ final class ChatForkTree {
         return branches;
     }
 
-    private static boolean isBranch(ManagedSession session) {
+    static ManagedSession root(SessionManagement sessionManagement, ManagedSession session) {
+        Set<SessionId> seen = new HashSet<>();
+        ManagedSession root = session;
+        while (seen.add(root.id()) && isBranch(root)) {
+            Optional<ManagedSession> parent = sessionManagement.findSession(root.parentId().orElseThrow());
+            if (parent.isEmpty()) {
+                break;
+            }
+            root = parent.get();
+        }
+        return root;
+    }
+
+    static boolean isBranch(ManagedSession session) {
         return session.parentId().isPresent() && !session.metadata().containsKey(Session.PARENT_TOOL_CALL_ID);
     }
 }

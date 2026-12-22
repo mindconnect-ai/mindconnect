@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
@@ -32,9 +33,9 @@ class ExtensionMenuContributionTest {
                         entry("nav-acme-hidden", null, null, null, null, null))), true);
 
         assertThat(entries).singleElement().satisfies(link -> {
-            assertThat(link.id()).isEqualTo("nav-acme");
-            assertThat(link.href()).isEqualTo("/admin/acme");
-            assertThat(link.isGroup()).isFalse();
+            assertThat(link.getId()).isEqualTo("nav-acme");
+            assertThat(link.getHref()).isEqualTo("/admin/acme");
+            assertThat(AdminMenu.isGroup(link)).isFalse();
         });
     }
 
@@ -50,24 +51,24 @@ class ExtensionMenuContributionTest {
                 entry("nav-acme", "Acme", "/admin/acme", null, null, null),
                 entry("nav-my-acme", "My Acme", "/admin/profile/acme", null, null, List.of("ADMIN", "USER"))));
 
-        assertThat(ExtensionMenuContribution.entries(statuses, false)).extracting(AdminMenuContribution.Entry::id)
+        assertThat(ExtensionMenuContribution.entries(statuses, false)).extracting(UiMenuItem::getId)
                 .containsExactly("nav-my-acme");
-        assertThat(ExtensionMenuContribution.entries(statuses, true)).extracting(AdminMenuContribution.Entry::id)
+        assertThat(ExtensionMenuContribution.entries(statuses, true)).extracting(UiMenuItem::getId)
                 .containsExactly("nav-acme", "nav-my-acme");
     }
 
     @Test
     void entries_with_a_group_are_grouped_under_the_first_label_given() {
-        var entries = AdminLayout.distinct(ExtensionMenuContribution.entries(List.of(
+        var entries = AdminMenu.distinct(ExtensionMenuContribution.entries(List.of(
                 status("acme-crm", true, entry("nav-acme", "Acme", "/admin/acme", "nav-group-tools", null, null)),
                 status("demo", true, entry("nav-demo", "Demo", "/admin/demo", "nav-reports", "Reports", null),
                         entry("nav-demo-2", "Demo 2", "/admin/demo2", "nav-reports", "Ignored", null))), true));
 
-        assertThat(entries).extracting(AdminMenuContribution.Entry::id).containsExactly("nav-group-tools", "nav-reports");
-        assertThat(entries.get(0).label()).isEqualTo("nav-group-tools");
-        assertThat(entries.get(0).children()).extracting(AdminMenuContribution.Entry::id).containsExactly("nav-acme");
-        assertThat(entries.get(1).label()).isEqualTo("Reports");
-        assertThat(entries.get(1).children()).extracting(AdminMenuContribution.Entry::id)
+        assertThat(entries).extracting(UiMenuItem::getId).containsExactly("nav-group-tools", "nav-reports");
+        assertThat(entries.get(0).getLabel()).isEqualTo("nav-group-tools");
+        assertThat(entries.get(0).getChildren()).extracting(UiMenuItem::getId).containsExactly("nav-acme");
+        assertThat(entries.get(1).getLabel()).isEqualTo("Reports");
+        assertThat(entries.get(1).getChildren()).extracting(UiMenuItem::getId)
                 .containsExactly("nav-demo", "nav-demo-2");
     }
 
@@ -80,13 +81,13 @@ class ExtensionMenuContributionTest {
         var third = new ExtensionManifest.Ui.MenuEntry("nav-office-todos", "Todos", "/admin/office/todos", "check",
                 "nav-office", "Office", "list", null);
 
-        var entries = AdminLayout.distinct(ExtensionMenuContribution.entries(List.of(
+        var entries = AdminMenu.distinct(ExtensionMenuContribution.entries(List.of(
                 status("office", true, first, second), status("office-extra", true, third)), true));
 
         assertThat(entries).singleElement().satisfies(group -> {
-            assertThat(group.isGroup()).isTrue();
-            assertThat(group.icon()).isEqualTo("briefcase");
-            assertThat(group.children()).hasSize(3);
+            assertThat(AdminMenu.isGroup(group)).isTrue();
+            assertThat(group.getIcon()).isEqualTo("briefcase");
+            assertThat(group.getChildren()).hasSize(3);
         });
     }
 
@@ -96,6 +97,6 @@ class ExtensionMenuContributionTest {
                 status("acme-crm", true, entry("nav-acme", "Acme", "/admin/acme", "nav-acme-group", "Acme", null))),
                 true);
 
-        assertThat(entries).singleElement().satisfies(group -> assertThat(group.icon()).isNull());
+        assertThat(entries).singleElement().satisfies(group -> assertThat(group.getIcon()).isNull());
     }
 }

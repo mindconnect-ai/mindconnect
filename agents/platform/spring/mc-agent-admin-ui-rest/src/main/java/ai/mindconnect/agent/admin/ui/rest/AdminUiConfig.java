@@ -26,9 +26,9 @@ import ai.mindconnect.agent.chat.UiEndpointFilterSelection;
 import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
 import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.admin.ui.profile.ProfileUiService;
-import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
-import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.LiveParticipant;
+import ai.mindconnect.agent.ui.shared.MenuContribution;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -71,14 +71,14 @@ public class AdminUiConfig {
                     BrandHostNamespaceResolver hostNamespaceResolver, Optional<BuildProperties> build,
                     Optional<GitProperties> git, Environment environment, OkHttpClient httpClient,
                     ObjectProvider<SuiAssetRegistry> assetRegistry,
-                    ObjectProvider<AdminMenuContribution> menuContributions,
-                    ObjectProvider<AdminEndpointContribution> endpointContributions,
-                    ChatNavigation chatNavigation) {
+                    ObjectProvider<MenuContribution> menuContributions,
+                    ObjectProvider<LiveParticipant> liveParticipants,
+                    ObjectProvider<AdminEndpointContribution> endpointContributions) {
         return SpringAdminHost.adminUi(runtime, registry,
                 SpringAdminHost.host(runtime, branding, hostNamespaceResolver, SpringAdminHost.buildInfo(build, git),
                         environment, httpClient),
-                SpringAdminHost.extensionInput(registry, assetRegistry, menuContributions, endpointContributions,
-                        chatNavigation));
+                SpringAdminHost.extensionInput(registry, assetRegistry, menuContributions, liveParticipants,
+                        endpointContributions));
     }
 
     @Bean

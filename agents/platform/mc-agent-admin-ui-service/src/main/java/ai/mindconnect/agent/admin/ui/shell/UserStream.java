@@ -1,63 +1,50 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.function.Function;
+import java.util.function.Supplier;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.admin.task.TaskMonitor;
-import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
-import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.scope.Namespace;
-import ai.mindconnect.channel.Subscription;
+import ai.mindconnect.agent.ui.shared.LivePage;
+import ai.mindconnect.agent.ui.shared.LiveParticipant;
+import ai.mindconnect.agent.ui.shared.LiveRequest;
+import ai.mindconnect.agent.ui.shared.LiveSubscription;
 import ai.mindconnect.common.TestOnly;
 import ai.mindconnect.ui.endpoint.UiEventSink;
+import ai.mindconnect.ui.model.UiPatch;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
- * Admin UI shell: the one live stream per browser tab, carrying the task board patches and the
- * user's own session events as the browser's scripts read them.
+ * Admin UI shell: the one live stream per browser tab. Whatever keeps a page up to date takes part in it: every
+ * participant is attached when a page opens the stream and let go when the page closes it. The stream itself knows
+ * the wire only, the heartbeat and the end of a page it failed for.
  */
 public class UserStream implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(UserStream.class);
 
     public static final String CHANNEL_ID = "user-stream";
+
     public static final String STREAM_URL = "/admin/stream";
 
     private static final long HEARTBEAT_SECONDS = 20;
 
-    private record Attached(Subscription taskSubscription,
-                            ai.mindconnect.agent.session.port.in.Subscription sessionSubscription) {
-        void close() {
-            if (taskSubscription != null) taskSubscription.close();
-            sessionSubscription.close();
-        }
-    }
-
-    private final TaskMonitor taskMonitor;
-    private final SessionManagement sessionManagement;
+    private final Supplier<List<LiveParticipant>> participants;
     private final ObjectMapper objectMapper;
-    private final Map<UiEventSink, Attached> attached = new ConcurrentHashMap<>();
-    private final Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer;
+    private final Map<UiEventSink, List<LiveSubscription>> attached = new ConcurrentHashMap<>();
     private final ScheduledExecutorService pulse = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().name("user-stream-heartbeat").daemon(true).inheritInheritableThreadLocals(false).factory());
 
-    public UserStream(TaskMonitor taskMonitor, SessionManagement sessionManagement, ObjectMapper objectMapper,
-                      Function<UserId, Optional<Namespace>> lastChosenNamespaceOfViewer) {
-        this.taskMonitor = taskMonitor;
-        this.sessionManagement = sessionManagement;
+    public UserStream(Supplier<List<LiveParticipant>> participants, ObjectMapper objectMapper) {
+        this.participants = participants;
         this.objectMapper = objectMapper;
-        this.lastChosenNamespaceOfViewer = lastChosenNamespaceOfViewer;
         pulse.scheduleWithFixedDelay(this::heartbeat, HEARTBEAT_SECONDS, HEARTBEAT_SECONDS, TimeUnit.SECONDS);
     }
 
@@ -65,46 +52,47 @@ public class UserStream implements AutoCloseable {
     public void close() {
         pulse.shutdownNow();
         for (var entry : attached.entrySet()) {
-            entry.getValue().close();
+            entry.getValue().forEach(LiveSubscription::close);
             entry.getKey().close();
         }
         attached.clear();
     }
 
-    @TestOnly
-    public void attach(UiEventSink page, String userId) {
-        attach(page, userId, null);
+    public void attach(UiEventSink sink, LiveRequest request) {
+        sink.heartbeat();
+        LivePage page = new LivePage() {
+            @Override
+            public void patch(UiPatch patch) {
+                send(UiEventSink.PATCH_EVENT, patch);
+            }
+
+            @Override
+            public void send(String channel, Object value) {
+                try {
+                    sink.send(channel, json(value));
+                } catch (RuntimeException e) {
+                    end(e);
+                }
+            }
+
+            @Override
+            public void end(RuntimeException failure) {
+                UserStream.this.end(sink, failure);
+            }
+        };
+        List<LiveSubscription> subscriptions = participants.get().stream()
+                .map(participant -> participant.attach(request, page))
+                .toList();
+        List<LiveSubscription> previous = attached.put(sink, subscriptions);
+        if (previous != null) previous.forEach(LiveSubscription::close);
+        sink.onClose(() -> detach(sink));
+        log.debug("User stream attached for {} — {} open", request.user().value(), attached.size());
     }
 
-    public void attach(UiEventSink page, String userId, Namespace attachedIn) {
-        page.heartbeat();
-        UserId viewer = UserId.of(userId);
-        Subscription taskSubscription = taskMonitor == null ? null : taskMonitor.subscribe(event -> {
-            try {
-                Namespace boardNamespace = lastChosenNamespaceOfViewer.apply(viewer).orElse(attachedIn);
-                page.send(UiEventSink.PATCH_EVENT, event.seq(), json(TaskMonitorComponent.livePatch(
-                        taskMonitor.seenBy(event.value(), viewer, boardNamespace), userId)));
-            } catch (RuntimeException e) {
-                end(page, e);
-            }
-        });
-        var sessionSubscription = sessionManagement.listen(viewer, event -> {
-            try {
-                page.send("user", json(ManagedSessionEvent.of(event)));
-            } catch (RuntimeException e) {
-                end(page, e);
-            }
-        });
-        Attached previous = attached.put(page, new Attached(taskSubscription, sessionSubscription));
-        if (previous != null) previous.close();
-        page.onClose(() -> detach(page));
-        log.debug("User stream attached for {} — {} open", userId, attached.size());
-    }
-
-    public void detach(UiEventSink page) {
-        Attached detached = attached.remove(page);
+    public void detach(UiEventSink sink) {
+        List<LiveSubscription> detached = attached.remove(sink);
         if (detached != null) {
-            detached.close();
+            detached.forEach(LiveSubscription::close);
             log.debug("User stream detached — {} open", attached.size());
         }
     }
@@ -123,19 +111,19 @@ public class UserStream implements AutoCloseable {
     }
 
     private void heartbeat() {
-        for (UiEventSink page : attached.keySet()) {
+        for (UiEventSink sink : attached.keySet()) {
             try {
-                page.heartbeat();
+                sink.heartbeat();
             } catch (RuntimeException e) {
-                end(page, e);
+                end(sink, e);
             }
         }
     }
 
     /** A page the stream failed for: closed, so the browser sees the stream end and reconnects (a sink that lost its client does not throw). */
-    private void end(UiEventSink page, RuntimeException failure) {
+    private void end(UiEventSink sink, RuntimeException failure) {
         log.warn("User stream ended after a failure: {}", failure.toString(), failure);
-        detach(page);
-        page.close();
+        detach(sink);
+        sink.close();
     }
 }

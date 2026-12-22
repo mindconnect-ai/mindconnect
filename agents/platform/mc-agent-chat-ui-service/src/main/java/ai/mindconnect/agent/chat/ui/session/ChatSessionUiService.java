@@ -10,7 +10,7 @@ import ai.mindconnect.agent.chat.ui.component.ChatSectionRenameComponent;
 import ai.mindconnect.agent.chat.ui.component.ChatShellComponent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.SessionManagement;
-import ai.mindconnect.agent.ui.shared.ChatHistorySource;
+import ai.mindconnect.agent.ui.shared.MenuContribution;
 import ai.mindconnect.agent.ui.shared.DialogPatch;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
@@ -50,9 +50,9 @@ public class ChatSessionUiService {
         this.sessionManagement = sessionManagement;
     }
 
-    /** The chats this service opens, as a host that lists them in its own navigation reads them. */
-    public ChatHistorySource chatHistory() {
-        return new ManagedChatHistorySource(sessionManagement, lifecycle, shellPage);
+    /** The chats this service opens, as the entries a host's menu lists on every page. */
+    public MenuContribution menuContribution() {
+        return new ChatMenuContribution(sessionManagement, lifecycle, shellPage);
     }
 
     @UiGet
@@ -166,6 +166,7 @@ public class ChatSessionUiService {
 
     private UiPage shell(ManagedSession session, List<ManagedSession> sessions, ChatShellComponent.History history,
                          UiSession uiSession) {
-        return shellPage.page(session, sessions, history, ChatVisitTracker.remember(uiSession, session.id()));
+        ChatVisitTracker.remember(uiSession, session.id());
+        return shellPage.page(ChatMark.shown(sessionManagement, session), sessions, history);
     }
 }

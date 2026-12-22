@@ -10,10 +10,14 @@ import ai.mindconnect.agent.admin.ui.shell.EntryUiService;
 import ai.mindconnect.agent.admin.ui.shell.IconCatalogUiService;
 import ai.mindconnect.agent.admin.ui.shell.NotificationUiService;
 import ai.mindconnect.agent.admin.ui.shell.TaskMonitorUiService;
+import ai.mindconnect.agent.admin.ui.shell.MenuLiveParticipant;
+import ai.mindconnect.agent.admin.ui.shell.TaskBoardLiveParticipant;
 import ai.mindconnect.agent.admin.ui.shell.UserStream;
 import ai.mindconnect.agent.admin.ui.shell.UserStreamUiService;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.ui.shared.LiveParticipant;
+import ai.mindconnect.agent.ui.shared.MenuRequest;
 import ai.mindconnect.common.Facade;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.taskqueue.TaskQueue;
@@ -23,6 +27,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Admin UI, shell part: the layout around every screen, the entry page, the About and API dialogs, the icons,
@@ -36,6 +41,7 @@ public final class ShellAdminUi implements AutoCloseable {
 
     private final TaskMonitor taskMonitor;
     private final UserStream userStream;
+    private final MenuLiveParticipant menuLiveParticipant;
     private final AdminLayoutFactory adminLayoutFactory;
     private final AboutUiService aboutUiService;
     private final ApiExplorerUiService apiExplorerUiService;
@@ -52,9 +58,16 @@ public final class ShellAdminUi implements AutoCloseable {
         NamespaceService namespaceService = runtime.namespaceService();
 
         this.taskMonitor = new TaskMonitor((LocalTaskQueue) runtime.get(TaskQueue.class), runtime);
-        this.userStream = new UserStream(taskMonitor, runtime.sessionManagement(),
-                runtime.get(ObjectMapper.class), user -> lastChosenNamespace(userService, namespaceService, user));
         this.adminLayoutFactory = new AdminLayoutFactory(input, taskMonitor, namespaceOffer);
+        this.menuLiveParticipant = new MenuLiveParticipant(adminLayoutFactory::menu,
+                request -> new MenuRequest(Optional.of(request.user()),
+                        adminLayoutFactory.shapesCurrentNamespace(Optional.of(request.user()))),
+                input.extensionInput().menuContributions(), runtime.scopeSupplier(),
+                MenuLiveParticipant.BUNDLED_WITHIN);
+        LiveParticipant taskBoard = new TaskBoardLiveParticipant(taskMonitor,
+                user -> lastChosenNamespace(userService, namespaceService, user));
+        this.userStream = new UserStream(() -> Stream.concat(Stream.of(taskBoard, menuLiveParticipant),
+                input.extensionInput().liveParticipants().get().stream()).toList(), runtime.get(ObjectMapper.class));
 
         this.aboutUiService = new AboutUiService(input.host().buildInfo());
         this.apiExplorerUiService = new ApiExplorerUiService();
@@ -110,6 +123,7 @@ public final class ShellAdminUi implements AutoCloseable {
     @Override
     public void close() {
         userStream.close();
+        menuLiveParticipant.close();
         taskMonitor.shutdown();
     }
 }

@@ -150,7 +150,7 @@ public final class AdminUi implements AutoCloseable {
     private static UiFilter layoutAroundPages(AdminLayoutFactory layoutFactory) {
         return (request, next) -> {
             UiResponse response = next.handle(request);
-            return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page(), request.session())) : response;
+            return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page())) : response;
         };
     }
 

@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import java.util.List;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -17,8 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminLayoutChatOnlyNavTest {
 
     private static String menuJson(boolean chatOnly) throws Exception {
-        AdminLayout layout = new AdminLayout("alice", true, "0.8.3", null, null, true, true)
-                .chatOnly(chatOnly);
+        AdminLayout layout = new AdminLayout("alice", true, null, null,
+                new AdminMenu(chatOnly, true, true, "0.8.3", List.of()));
         UiPage page = UiPage.of("/chat", UiStack.of("body"));
         return new ObjectMapper().writeValueAsString(layout.withLayout(page));
     }
@@ -49,7 +50,8 @@ class AdminLayoutChatOnlyNavTest {
 
     @Test
     void the_header_and_the_namespace_switcher_stay_either_way() throws Exception {
-        AdminLayout layout = new AdminLayout("alice", true, "0.8.3", null, null, false, false).chatOnly(true)
+        AdminLayout layout = new AdminLayout("alice", true, null, null,
+                new AdminMenu(true, false, false, "0.8.3", List.of()))
                 .namespaces(new AdminLayout.NamespaceSwitch("acme", "ACME",
                         java.util.List.of(new AdminLayout.NamespaceSwitch.Entry("acme", "ACME"),
                                 new AdminLayout.NamespaceSwitch.Entry("alice", "alice"))));

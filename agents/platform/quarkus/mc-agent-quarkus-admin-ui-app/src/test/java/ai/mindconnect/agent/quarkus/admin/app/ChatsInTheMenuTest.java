@@ -65,6 +65,44 @@ class ChatsInTheMenuTest {
         assertThat(adminPage).contains("New chat");
     }
 
+    @Test
+    void a_chat_started_while_a_page_is_open_reaches_its_menu_over_the_pages_stream() throws Exception {
+        var frames = new java.util.concurrent.LinkedBlockingQueue<String>();
+        var streaming = client.sendAsync(HttpRequest.newBuilder(base.resolve("/admin/stream"))
+                .header("Accept", "text/event-stream").build(), BodyHandlers.ofLines())
+                .thenAccept(response -> response.body().forEach(frames::add));
+        try {
+            assertThat(frames.poll(30, java.util.concurrent.TimeUnit.SECONDS)).as("the stream is open").isNotNull();
+
+            // The first frame is sent before the stream's participants listen: a chat started in between is not told.
+            String chat = null;
+            String menu = null;
+            long deadline = System.currentTimeMillis() + 30_000;
+            while (menu == null && System.currentTimeMillis() < deadline) {
+                chat = startedElsewhere();
+                long patient = System.currentTimeMillis() + 3_000;
+                while (menu == null && System.currentTimeMillis() < patient) {
+                    String line = frames.poll(200, java.util.concurrent.TimeUnit.MILLISECONDS);
+                    if (line != null && line.startsWith("data:") && line.contains("\"targetId\":\"nav-chat\"")
+                            && line.contains(chat)) {
+                        menu = line;
+                    }
+                }
+            }
+            assertThat(menu).as("one patch that replaces the Chat entry of the menu").isNotNull()
+                    .contains("/chat/sessions/" + chat, "New chat", "\"badge\":\"new\"");
+        } finally {
+            streaming.cancel(true);
+        }
+    }
+
+    private String startedElsewhere() throws Exception {
+        return scope.callIn(Scope.of(Scope.local().namespace(), DEVELOPMENT_USER),
+                () -> runtime.sessionManagement().createSession(ai.mindconnect.agent.session.domain.SessionSpec.of(
+                        DEVELOPMENT_USER, ai.mindconnect.agent.loop.domain.AgentDefinition.of("helper", "any")
+                                .withDescription("Helps.").withInstructions("You help."))).id().value());
+    }
+
     private List<String> chatsOf(UserId user) throws Exception {
         return scope.callIn(Scope.local(), () -> runtime.sessionManagement().getSessions(user).stream()
                 .filter(session -> ManagedSession.CHAT.equals(session.type()))

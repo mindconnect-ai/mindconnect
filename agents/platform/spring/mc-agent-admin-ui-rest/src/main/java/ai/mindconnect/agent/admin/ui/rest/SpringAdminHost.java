@@ -17,10 +17,10 @@ import ai.mindconnect.agent.admin.ui.AdminHost;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
-import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
-import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.ui.shared.LiveParticipant;
+import ai.mindconnect.agent.ui.shared.MenuContribution;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
@@ -50,13 +50,14 @@ final class SpringAdminHost {
                 httpClient);
     }
 
+    /** The menu entries and the stream's participants are asked for on each use: the chat that brings some is assembled after the admin UI. */
     static AdminExtensionInput extensionInput(PluginRegistry registry, ObjectProvider<SuiAssetRegistry> assetRegistry,
-                                              ObjectProvider<AdminMenuContribution> menuContributions,
-                                              ObjectProvider<AdminEndpointContribution> endpointContributions,
-                                              ChatNavigation chatNavigation) {
+                                              ObjectProvider<MenuContribution> menuContributions,
+                                              ObjectProvider<LiveParticipant> liveParticipants,
+                                              ObjectProvider<AdminEndpointContribution> endpointContributions) {
         return AdminExtensionInput.of(registry, Optional.ofNullable(assetRegistry.getIfAvailable()),
-                menuContributions.orderedStream().toList(), endpointContributions.orderedStream().toList(),
-                chatNavigation);
+                () -> menuContributions.orderedStream().toList(), () -> liveParticipants.orderedStream().toList(),
+                endpointContributions.orderedStream().toList());
     }
 
     static void seedNamespacesOnFirstUse(AdminUi adminUi) {

@@ -15,9 +15,9 @@ import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -40,12 +40,12 @@ public final class ChatShellPage {
         this.conversationContentLoader = conversationContentLoader;
     }
 
-    public UiPage page(ManagedSession session, List<ManagedSession> sessions, ChatShellComponent.History history,
-                       SeenChats seen) {
+    public UiPage page(ManagedSession session, List<ManagedSession> sessions, ChatShellComponent.History history) {
         var agent = ChatAgent.effective(sessionManagement, agentManagement, session);
         SessionId chatId = session.id();
         var conversation = conversationContentLoader.load(session, agent);
-        var appShell = history(session, sessions, agent.definition().name(), conversation.content(), seen)
+        var appShell = history(session, sessions, agent.definition().name(), conversation.content(),
+                ChatForkTree.around(sessionManagement, session))
                 .withHistory(history)
                 .withHostedHistory(ChatShellComponent.historyInHost(chatHost, session))
                 .render();
@@ -56,25 +56,26 @@ public final class ChatShellPage {
         return page;
     }
 
-    /** The user's chats as the rows a host lists; {@code shown} is the chat on screen, null on any other page. */
-    List<UiMenuItem> rows(ManagedSession shown, List<ManagedSession> sessions, SeenChats seen) {
-        return history(shown, sessions, null, null, seen).rows();
+    /** The user's chats as the rows a host's menu lists on every page, the branches of a chat under it. */
+    List<UiMenuItem> menuRows(List<ManagedSession> sessions) {
+        Map<SessionId, List<ManagedSession>> branches = new LinkedHashMap<>();
+        sessions.stream().filter(ChatMark::isBranched)
+                .forEach(branched -> branches.putAll(ChatForkTree.around(sessionManagement, branched)));
+        return history(null, sessions, null, null, branches).rows();
     }
 
     UiMenuItem newChat() {
-        return history(null, List.of(), null, null, SeenChats.from(Instant.now())).newChat();
+        return history(null, List.of(), null, null, Map.of()).newChat();
     }
 
     private ChatShellComponent history(ManagedSession shown, List<ManagedSession> sessions, String agentName,
-                                       UiNode content, SeenChats seen) {
-        Map<SessionId, List<ManagedSession>> branches = shown == null
-                ? Map.of() : ChatForkTree.around(sessionManagement, shown);
+                                       UiNode content, Map<SessionId, List<ManagedSession>> branches) {
         List<ManagedSession> listed = new ArrayList<>(sessions);
         branches.values().forEach(listed::addAll);
         return new ChatShellComponent(sessions, shown, agentName, content, agentIcons())
                 .withBranches(branches)
                 .withActivity(conversationLoader.runningSessions(listed))
-                .withUnseen(seen.unseen(sessions));
+                .withUnseen(ChatMark.newAmong(sessions, shown));
     }
 
     public UiPage emptyPage() {

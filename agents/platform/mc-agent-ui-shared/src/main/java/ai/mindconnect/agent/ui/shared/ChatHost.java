@@ -28,7 +28,7 @@ public interface ChatHost {
         return null;
     }
 
-    /** True when the host lists the user's chats itself, from a {@link ChatHistorySource}, on every page. */
+    /** True when the host lists the user's chats itself, in its menu, on every page. */
     default boolean showsChatHistory() {
         return false;
     }
