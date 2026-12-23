@@ -33,6 +33,8 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 - [ ] **agents/platform/quarkus/mc-agent-quarkus-security** Only the development user: no OIDC sign-in, no CSRF protection, no API tokens; `DevUserInterceptor` refuses to start with `mindconnect.auth.enabled=true`. The rules are in `mc-agent-security` (Spring Security) and need a framework-free half first.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: –.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `UiRouterVertxAdapter.mountOn` sets the session cookie `HttpOnly` and `SameSite=Lax` but not `Secure`, so behind TLS a single plain-HTTP request sends it in the clear; harmless while only the development user exists, to be set (by the request's scheme or a setting) before a sign-in comes.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: secrets go only where they belong.
 - [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `SuiAssetRoutes`, `BrandingAssetRoute` and the screens' static files are served before the interceptors, so the guards do not see them; harmless while only the development user exists.
   Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: –.
 - [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui** No REST and Responses API (the menu's "API" entry leads nowhere; the workflow REST API `/api/workflows`, `WorkflowApiController` of `mc-workflow-admin-rest`, is Spring-only too), no voice, no in-process MCP gateway screens, no provider OAuth sign-in: their wiring is in `mc-agent-rest`, `mc-agent-starter-mcp` and the `OAuthCallbackController` of `mc-agent-admin-ui-rest`, the last with logic that belongs in a service.
@@ -187,6 +189,10 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 - [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `ServletAdminRequest` still reads the request being answered from the thread instead of being handed it: `addressBarHostOrNull` through `RequestContextHolder` (line 20) and `baseUrl` through `ServletUriComponentsBuilder.fromCurrentContextPath()` (line 27), which reads the same holder. The same kind of detour the chat navigation had until `ChatHistoryNavigation`; older than next. `AdminRequest` would take both from the `UiRequest`, as the layout takes the session.
   Found 2026-12-21 in feature/quarkus-admin-ui by the agent. Size: small. Rule: framework-free services (the request is passed, not looked up).
+- [ ] **workflow/mc-workflow-admin-ui-service** `RememberedRunInput` keeps what was last typed into a run form under the workflow's name alone (`lastRunInputs`), one map for the whole application: an admin of another namespace opens the run form of a workflow of the same name — the seeded ones are called the same everywhere — and finds those values filled in. Older than the move out of `WorkflowAdminUiController`. The key needs the namespace of the bound scope.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: namespace isolation.
+- [ ] **workflow/mc-workflow-admin-ui-service** `LiveRunRegistry.find` hands out a streamed run by its run id alone, whatever namespace and workflow the address names: an admin of another namespace who has the address of a run (`/workflow-admin/{wf}/run/live/{runId}`) sees its progress and its trace with the variables' values. The id is random, twelve hex digits, so it has to leak first. Older than the move out of `WorkflowAdminUiController`. A `LiveRun` should keep the namespace it was parked in and `find` compare it, and the workflow of the path, with the request's.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: namespace isolation.
 
 ## Closed
 
