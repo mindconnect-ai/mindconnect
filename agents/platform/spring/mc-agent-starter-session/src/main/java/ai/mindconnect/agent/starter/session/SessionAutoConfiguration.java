@@ -16,12 +16,13 @@ import org.springframework.core.env.Environment;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import ai.mindconnect.agent.management.builder.ManagementRuntimeBuilder;
+import ai.mindconnect.agent.host.runtime.HostRuntime;
+import ai.mindconnect.agent.host.runtime.ModelBundlePlugin;
+import ai.mindconnect.agent.host.runtime.NamespaceScopePlugin;
+import ai.mindconnect.agent.host.runtime.SignInOffAccess;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import ai.mindconnect.agent.session.setting.InstallationSetting;
 import ai.mindconnect.agent.starter.session.setting.ConditionalOnPersistence;
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.jackson.JsonMapperFactory;
@@ -33,7 +34,6 @@ import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.Persistence;
 import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.SettingService;
-import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * Builds the one {@link LocalManagementRuntime} of the application from its settings and hands the application
@@ -76,7 +76,7 @@ public class SessionAutoConfiguration {
         if (strict.getIfAvailable() != null) {
             return ScopeSupplier.strict();
         }
-        return ScopeSupplier.withHome(new Namespace(PropertySetting.read(environment, SharedSetting.NAMESPACE)));
+        return HostRuntime.homeScope(PropertySetting.source(environment));
     }
 
     /**
@@ -95,11 +95,8 @@ public class SessionAutoConfiguration {
                     + "strict, but the application's ScopeSupplier bean has a home namespace: declare it strict, "
                     + "ScopeSupplier.strict(), or leave it to the starter");
         }
-        var builder = new ManagementRuntimeBuilder().scope(scope)
-                // A plugin's setting is the application's property of that name under mindconnect.
-                .settingSource(PropertySetting.source(environment))
-                .dataDirectory(PropertySetting.read(environment, InstallationSetting.DATA_DIRECTORY))
-                .userHomes()
+        // A plugin's setting is the application's property of that name under mindconnect.
+        var builder = HostRuntime.builder(scope, PropertySetting.source(environment))
                 .plugin(Plugin.of("spring-json-mapper-customizers", registry -> json.orderedStream()
                                 .forEach(customizer -> registry.contribute(JsonMapperCustomizer.class, customizer))),
                         new SpringPropertyLlmConfigPlugin(environment),
@@ -108,7 +105,7 @@ public class SessionAutoConfiguration {
                         new NamespaceScopePlugin(),
                         // The tools, rules, skills and agents the application declares as beans.
                         new SpringAgentBeanPlugin(context));
-        SignInOffAccess.addTo(builder, environment);
+        SignInOffAccess.addTo(builder, PropertySetting.source(environment));
         more.orderedStream().forEach(builder::plugin);
         LlmConfigPropertyReader.defaultConfig(environment, LlmConfigPropertyReader.names(environment)).ifPresent(builder::defaultModel);
         customizers.orderedStream().forEach(customizer -> customizer.customize(builder));

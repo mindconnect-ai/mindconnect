@@ -21,6 +21,7 @@ import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.extension.port.in.ExtensionService;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 import ai.mindconnect.namespace.domain.NamespaceDefinition;
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.user.port.in.NotificationService;
@@ -47,8 +48,8 @@ public class AdminLayoutFactory {
         this.namespaceOffer = namespaceOffer;
     }
 
-    public UiPage wrap(UiPage page) {
-        return isScreen(page) ? current().withLayout(page) : page;
+    public UiPage wrap(UiPage page, UiSession uiSession) {
+        return isScreen(page) ? current(uiSession).withLayout(page) : page;
     }
 
     public static boolean isScreen(UiPage page) {
@@ -56,7 +57,7 @@ public class AdminLayoutFactory {
         return root != null && !LAYOUT_ID.equals(root.getId());
     }
 
-    public AdminLayout current() {
+    public AdminLayout current(UiSession uiSession) {
         AdminLayout layout = new AdminLayout(request.signedInUserName(), input.host().signInRequired(),
                 input.host().buildInfo().label(),
                 TaskMonitorComponent.badge(taskMonitor.taskCount(namespaceOffer.current())),
@@ -68,7 +69,7 @@ public class AdminLayoutFactory {
         layout.contributions(menuEntries(input.extensionInput().menuContributions().stream()
                 .flatMap(contribution -> contribution.entries(admin).stream())
                 .toList(), admin));
-        layout.chats(input.extensionInput().chatNavigation());
+        layout.chats(input.extensionInput().chatNavigation(), uiSession);
         notificationBell().ifPresent(layout::notifications);
         namespaceSwitch().ifPresent(layout::namespaces);
         return layout;

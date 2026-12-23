@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiPage;
@@ -25,7 +26,7 @@ class AdminLayoutChatNavTest {
         }
 
         @Override
-        public List<UiMenuItem> rows(String navigate) {
+        public List<UiMenuItem> rows(String navigate, UiSession uiSession) {
             return List.of(UiMenuItem.link("chat-s1", "a talk", "/chat/sessions/s1")
                             .selected("/chat/sessions/s1".equals(navigate)),
                     UiMenuItem.link("chat-s2", "another talk", "/chat/sessions/s2"));
@@ -47,7 +48,7 @@ class AdminLayoutChatNavTest {
 
     @Test
     void chat_folds_the_new_chat_and_the_chats_under_it_above_settings() {
-        List<UiMenuItem> menu = menu(layout().chats(TWO_CHATS), "/admin/profile");
+        List<UiMenuItem> menu = menu(layout().chats(TWO_CHATS, UiSession.inMemory()), "/admin/profile");
 
         assertThat(menu).extracting(UiMenuItem::getId).containsExactly("nav-chat", "nav-settings");
         assertThat(chat(menu).getChildren()).extracting(UiMenuItem::getId)
@@ -57,7 +58,7 @@ class AdminLayoutChatNavTest {
 
     @Test
     void chat_arrives_shut_on_a_page_another_entry_of_the_menu_leads_to() {
-        AdminLayout layout = layout().chats(TWO_CHATS)
+        AdminLayout layout = layout().chats(TWO_CHATS, UiSession.inMemory())
                 .contributions(List.of(AdminMenuContribution.Entry.group("nav-office", "Office", "mail",
                         List.of(AdminMenuContribution.Entry.of("nav-mail", "Mail", "/office/mail", "mail")))));
 
@@ -69,14 +70,14 @@ class AdminLayoutChatNavTest {
 
     @Test
     void a_page_under_settings_lists_the_settings_and_the_way_back_without_the_chats() {
-        assertThat(menu(layout().chats(TWO_CHATS), "/admin/agents")).extracting(UiMenuItem::getId)
+        assertThat(menu(layout().chats(TWO_CHATS, UiSession.inMemory()), "/admin/agents")).extracting(UiMenuItem::getId)
                 .containsExactly("nav-back", "nav-group-ai", "nav-group-tools", "nav-group-data", "nav-install",
                         "nav-api", "nav-version");
     }
 
     @Test
     void a_user_of_the_namespace_gets_the_chats_as_well() {
-        assertThat(chat(menu(layout().chatOnly(true).chats(TWO_CHATS), "/chat/sessions/s1")).getChildren())
+        assertThat(chat(menu(layout().chatOnly(true).chats(TWO_CHATS, UiSession.inMemory()), "/chat/sessions/s1")).getChildren())
                 .extracting(UiMenuItem::getId, UiMenuItem::isSelected)
                 .contains(tuple("chat-s1", true),
                         tuple("chat-s2", false));

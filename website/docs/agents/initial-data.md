@@ -7,9 +7,11 @@ sidebar_position: 11
 
 Agents, LLM configs, skills and workflows are seeded from files on the
 classpath, in this layout. What the Admin UI and the CLI both ship lives once,
-in the resources-only module `agents/platform/mc-agent-seeds`; the Admin UI
-adds its own (workflows, registries, a few more agents and LLM configs) in
-its `src/main/resources/initial-data/`:
+in the resources-only module `agents/platform/mc-agent-seeds`; the example
+workflows of the Admin UI, on Spring and on Quarkus, in
+`agents/platform/mc-agent-seeds-workflow`; the Spring Admin UI adds its own
+(registries, a few more agents and LLM configs) in its
+`src/main/resources/initial-data/`:
 
 ```
 src/main/resources/initial-data/

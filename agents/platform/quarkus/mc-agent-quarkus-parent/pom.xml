@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-agents-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../../../mc-agents-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-agent-quarkus-parent</artifactId>
+    <name>mc-agent-quarkus-parent</name>
+    <packaging>pom</packaging>
+    <description>
+        Parent POM of the modules under agents/platform/quarkus: the Quarkus BOM in front of
+        the Spring Boot one the other areas build with, so a Quarkus module gets the library
+        versions Quarkus was tested with.
+    </description>
+
+    <properties>
+        <quarkus.version>4.0.2</quarkus.version>
+        <!-- What quarkus-bom manages; pinned again because mc-agents-parent pins an older one by name,
+             and a version named in a parent wins over an imported BOM. -->
+        <jackson.version>2.21.9</jackson.version>
+        <!-- The JUnit quarkus-bom manages, for the same reason; a @QuarkusTest does not run on an older one. -->
+        <junit.version>6.1.3</junit.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>io.quarkus</groupId>
+                <artifactId>quarkus-bom</artifactId>
+                <version>${quarkus.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>io.quarkus</groupId>
+                    <artifactId>quarkus-maven-plugin</artifactId>
+                    <version>${quarkus.version}</version>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+</project>

@@ -149,7 +149,9 @@ its cause.
   `mc-task-queue`) import neither Spring nor Jackson databind nor JDBC (rule D1 recognises
   them by the `-api` suffix and the two engine names). Spring
   wiring lives in a starter, an `-app`, `-rest` or `-ui` module; in `agents/`,
-  Spring lives under `agents/platform/spring/` and nowhere else (the known
+  Spring lives under `agents/platform/spring/` and nowhere else, Quarkus, Vert.x and CDI
+  under `agents/platform/quarkus/`; what both need lies beside the two folders, without
+  either (the known
   exceptions, each with its reason, are listed in `LevelDependencyTest`).
 - **Controllers are thin**: routing, request mapping, rendering. A controller
   never injects another controller.

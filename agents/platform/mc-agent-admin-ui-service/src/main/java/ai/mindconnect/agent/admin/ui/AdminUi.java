@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.admin.branding.BrandedDocuments;
 import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
@@ -37,7 +38,8 @@ import java.util.function.Function;
 public final class AdminUi implements AutoCloseable {
 
     public static final List<String> SCREENS = List.of(AdminUi.class.getPackageName(),
-            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui");
+            "ai.mindconnect.mcp.gateway.admin.ui", "ai.mindconnect.agent.registry.admin.ui", "ai.mindconnect.agent.chat.ui",
+            "ai.mindconnect.workflow.admin.ui");
 
     private final BrandedDocuments brandedDocuments;
     private final NamespaceOnboarding namespaceOnboarding;
@@ -137,6 +139,7 @@ public final class AdminUi implements AutoCloseable {
     }
 
     public static UiRouter answerRefusals(UiRouter router) {
+        router.onError(AccessDeniedException.class, denied -> UiResponse.forbidden(denied.getMessage()));
         return router.onError(DomainException.class, refused -> switch (refused.code()) {
             case "NOT_FOUND" -> UiResponse.notFound();
             case "INVALID" -> UiResponse.invalid(null);
@@ -149,7 +152,7 @@ public final class AdminUi implements AutoCloseable {
     private static UiFilter layoutAroundPages(AdminLayoutFactory layoutFactory) {
         return (request, next) -> {
             UiResponse response = next.handle(request);
-            return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page())) : response;
+            return response instanceof UiResponse.Page page ? UiResponse.page(layoutFactory.wrap(page.page(), request.session())) : response;
         };
     }
 

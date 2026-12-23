@@ -6,7 +6,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-import ai.mindconnect.agent.admin.ui.rest.web.ServletChatNavigation;
+import ai.mindconnect.agent.admin.ui.shell.ChatHistoryNavigation;
 import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.ui.shared.ChatHistorySource;
@@ -20,6 +20,6 @@ public class ChatNavigationConfig {
 
     @Bean
     ChatNavigation chatNavigation(ObjectProvider<ChatHistorySource> chatHistorySource, ScopeSupplier scope) {
-        return new ServletChatNavigation(() -> Optional.ofNullable(chatHistorySource.getIfAvailable()), scope);
+        return new ChatHistoryNavigation(() -> Optional.ofNullable(chatHistorySource.getIfAvailable()), scope);
     }
 }

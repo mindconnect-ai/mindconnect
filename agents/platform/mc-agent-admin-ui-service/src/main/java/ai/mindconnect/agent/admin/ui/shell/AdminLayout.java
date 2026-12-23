@@ -12,6 +12,7 @@ import ai.mindconnect.agent.admin.ui.namespace.NamespaceListPage;
 import ai.mindconnect.agent.admin.ui.route.AboutRoutes;
 import ai.mindconnect.agent.admin.ui.route.NamespaceRoutes;
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.ui.endpoint.UiSession;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiHeader;
 import ai.mindconnect.ui.model.UiLink;
@@ -51,6 +52,7 @@ public final class AdminLayout {
     private Brand brand = Brand.DEFAULT;
     private List<AdminMenuContribution.Entry> contributed = List.of();
     private ChatNavigation chatNavigation = ChatNavigation.NONE;
+    private UiSession uiSession = UiSession.inMemory();
 
     public record Brand(String title, String logo, String href) {
         public static final Brand DEFAULT = new Brand(BrandingProperties.DEFAULT_TITLE,
@@ -162,8 +164,9 @@ public final class AdminLayout {
         return this;
     }
 
-    public AdminLayout chats(ChatNavigation chatNavigation) {
+    public AdminLayout chats(ChatNavigation chatNavigation, UiSession uiSession) {
         this.chatNavigation = chatNavigation;
+        this.uiSession = uiSession;
         return this;
     }
 
@@ -213,7 +216,7 @@ public final class AdminLayout {
     private UiMenuItem chat(AdminMenuContribution.Entry entry, String navigate, boolean open) {
         List<UiMenuItem> children = new ArrayList<>();
         chatNavigation.newChat().ifPresent(children::add);
-        children.addAll(chatNavigation.rows(navigate));
+        children.addAll(chatNavigation.rows(navigate, uiSession));
         if (children.isEmpty()) return item(entry, navigate);
         UiMenuItem group = UiMenuItem.group(entry.id(), entry.label(), children.toArray(UiMenuItem[]::new));
         if (entry.icon() != null) group.icon(entry.icon());

@@ -50,6 +50,7 @@ const sidebars = {
             'agents/coding-harness',
             'agents/virtual-env',
             'agents/spring-starter',
+            'agents/quarkus',
             'agents/agent-loop',
             'agents/extensions',
           ],

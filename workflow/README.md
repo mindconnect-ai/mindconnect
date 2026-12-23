@@ -45,7 +45,9 @@ This area stands on its own — it does not depend on `agents/` or
 | `mc-workflow-spi-lookup` | Service-provider lookup for pluggable steps |
 | `mc-workflow-ui-diagram` | Diagram rendering of a workflow |
 | `mc-workflow-step-form` | A halt step that carries a semantic-ui form; the filled fields become the resume params |
-| `mc-workflow-admin-rest` | The embeddable web admin: edit, save and run workflows |
+| `mc-workflow-admin-service` | What the web admin and the REST API do to workflows and runs, without a web framework |
+| `mc-workflow-admin-ui-service` | The web admin's screens — edit, save and run workflows — without a web framework (`WorkflowAdminUi`) |
+| `mc-workflow-admin-rest` | The web admin on a Spring Boot host: the beans, and the REST API under `/api/workflows` |
 | `mc-workflow-admin-app` | The web admin as a Spring Boot app of its own, on a file-based store |
 | `mc-workflow-test` | Integration tests over the whole stack |
 

@@ -111,8 +111,39 @@ class LevelDependencyTest {
                 "modules outside " + PLATFORM_SPRING + " that depend on Spring");
     }
 
+    /**
+     * The two web frameworks of the platform stand side by side: a module of agents/platform/quarkus
+     * knows no module of agents/platform/spring and the other way round, in any scope. What both serve
+     * lies directly under agents/platform.
+     */
+    @Test
+    void the_spring_and_the_quarkus_modules_of_the_platform_do_not_declare_each_other_as_dependency() {
+        assertEquals(List.of(), new PomDependencyRule(root, Set.of(PLATFORM_QUARKUS), Set.of(PLATFORM_SPRING)).offences(),
+                "modules of " + PLATFORM_QUARKUS + " that depend on a module of " + PLATFORM_SPRING);
+        assertEquals(List.of(), new PomDependencyRule(root, Set.of(PLATFORM_SPRING), Set.of(PLATFORM_QUARKUS)).offences(),
+                "modules of " + PLATFORM_SPRING + " that depend on a module of " + PLATFORM_QUARKUS);
+    }
+
+    /**
+     * Quarkus lives in one folder, as Spring does: no module under agents/ outside
+     * agents/platform/quarkus declares a Quarkus or Vert.x artifact as a direct dependency, test
+     * scope aside. There are no exceptions.
+     */
+    @Test
+    void no_module_outside_platform_quarkus_declares_a_quarkus_or_vertx_dependency() {
+        for (String group : List.of("io.quarkus", "io.vertx")) {
+            PomGroupDependencyRule rule = new PomGroupDependencyRule(root, Set.of("agents"),
+                    Set.of(PLATFORM_QUARKUS, DoNotIncludeDemos.DIRECTORY), group);
+            assertEquals(List.of(), rule.violations(Map.of()),
+                    "modules outside " + PLATFORM_QUARKUS + " that depend on " + group);
+        }
+    }
+
     /** The one folder under agents/ whose modules may use Spring. */
     static final String PLATFORM_SPRING = "agents/platform/spring";
+
+    /** The one folder under agents/ whose modules may use Quarkus, Vert.x and CDI. */
+    static final String PLATFORM_QUARKUS = "agents/platform/quarkus";
 
     /**
      * The modules outside agents/platform/spring and the demos that declare a

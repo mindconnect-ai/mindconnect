@@ -27,6 +27,23 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 - [ ] **agents/management/mc-agent-management-initialdata** `InitialDataUpdateService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
 
+### The Admin UI on Quarkus, first cut
+
+`agents/platform/quarkus/` serves the Admin UI and the chat for one trusted user. What the Spring application does and this one does not yet:
+
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-security** Only the development user: no OIDC sign-in, no CSRF protection, no API tokens; `DevUserInterceptor` refuses to start with `mindconnect.auth.enabled=true`. The rules are in `mc-agent-security` (Spring Security) and need a framework-free half first.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: –.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `UiRouterVertxAdapter.mountOn` sets the session cookie `HttpOnly` and `SameSite=Lax` but not `Secure`, so behind TLS a single plain-HTTP request sends it in the clear; harmless while only the development user exists, to be set (by the request's scheme or a setting) before a sign-in comes.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: secrets go only where they belong.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-ui-endpoint** `SuiAssetRoutes`, `BrandingAssetRoute` and the screens' static files are served before the interceptors, so the guards do not see them; harmless while only the development user exists.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: –.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui** No REST and Responses API (the menu's "API" entry leads nowhere; the workflow REST API `/api/workflows`, `WorkflowApiController` of `mc-workflow-admin-rest`, is Spring-only too), no voice, no in-process MCP gateway screens, no provider OAuth sign-in: their wiring is in `mc-agent-rest`, `mc-agent-starter-mcp` and the `OAuthCallbackController` of `mc-agent-admin-ui-rest`, the last with logic that belongs in a service.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: large. Rule: Controllers are thin.
+- [ ] **agents/platform/spring/mc-agent-starter-namespace** `NamespaceToolPaths` (tool path confinement, `mindconnect.tools.namespace-confined`) is a plain plugin inside a Spring starter, so the Quarkus host runs tools unconfined; it belongs in `mc-agent-host`.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: small. Rule: namespace isolation.
+- [ ] **agents/platform/quarkus/mc-agent-quarkus-admin-ui-app** In Postgres none of the in-process MCP gateway's stores (`PostgresMcpStoreConfig` of `mc-agent-starter-postgres`), no LLM configs from properties, no host variants of the branding (`mindconnect.branding.switch.*`), no initial registry sources, and of the seeds only `mc-agent-seeds` and the workflows of `mc-agent-seeds-workflow`: the registries and the voice and embedding configs are resources of the Spring application. `InitialDataLoader` does not report what an update of the seeds skipped.
+  Found 2026-12-21 in claude/beautiful-newton-bk5sey by the agent. Size: one wave. Rule: –.
+
 ### Other
 
 - [ ] **agents/platform/mc-agent-chat-ui-service** `ChatTurnDrawingTest.a_message_sent_while_a_turn_runs_is_drawn_as_the_next_turn_after_the_first_ended` depends on timing: it fails in most runs on a loaded machine, either in `eventually` (two `done` frames within ten seconds) or because the queued message is drawn one frame before the first turn's `done`, so the order it asserts is a race between the two stream writes.
@@ -46,8 +63,6 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-10-14 by the ArchUnit baseline, recounted 2026-10-15 in chore/refactor-ns by the maintainer. Size: one wave. Rule: D1.
 - [ ] **agents/platform/spring/mc-agent-chat-ui-rest** `ChatUiController` has 2494 lines (2026-10-15), 83 methods, 20 fields: routing, page building, four dialogs, session-agent management and helpers in one class.
   Found 2026-10-14 by the baseline (classes over 300 lines). Size: large. Rule: D3, one responsibility.
-- [ ] **workflow/mc-workflow-admin-rest** `WorkflowAdminUiController` has 2100 lines; same shape as the chat controller.
-  Found 2026-10-14 by the baseline. Size: large. Rule: D3, one responsibility.
 - [ ] **agents/platform/spring/mc-agent-cli** `CliRunner` has 1456 lines; one class per command would do.
   Found 2026-10-14 by the baseline. Size: large. Rule: D3, one responsibility.
 - [ ] **agents/runtime/mc-agent-runtime-core** `AgentChatService` has 770 lines and 11 constructor dependencies plus three concurrent maps of turn state; turn start, turn watching, approvals, attachments and title generation are separate responsibilities.
@@ -169,6 +184,15 @@ Namespace admins are trusted by the operator: an installation that hosts parties
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: namespace isolation.
 - [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `UserToolAccount` (the My tools catalogue) builds its own `UserToolPolicy` from the tool settings instead of asking the registry's `UserToolPolicy` service, so a program that provides another policy sees the runtime and the catalogue disagree.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: one source of truth.
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `ExtensionPageLayoutAdvice` (line 44) wraps the Spring MVC pages of an extension with `UiSession.inMemory()`, because the request's session is only wrapped inside the framework: `HttpUiSession` is a private record in `UiEndpointRouterFunction` (`mc-semantic-ui-endpoint-spring` 0.6.0, line 232). The chats in the menu of such a page therefore never carry the "unseen" mark; the pages of the router do. Clean once `mc-semantic-ui-endpoint-spring` offers the `UiSession` of a servlet request publicly.
+  Found 2026-12-21 in feature/quarkus-admin-ui by the agent. Size: small. Rule: framework gaps go into mc-semantic-ui.
+
+- [ ] **agents/platform/spring/mc-agent-admin-ui-rest** `ServletAdminRequest` still reads the request being answered from the thread instead of being handed it: `addressBarHostOrNull` through `RequestContextHolder` (line 20) and `baseUrl` through `ServletUriComponentsBuilder.fromCurrentContextPath()` (line 27), which reads the same holder. The same kind of detour the chat navigation had until `ChatHistoryNavigation`; older than next. `AdminRequest` would take both from the `UiRequest`, as the layout takes the session.
+  Found 2026-12-21 in feature/quarkus-admin-ui by the agent. Size: small. Rule: framework-free services (the request is passed, not looked up).
+- [ ] **workflow/mc-workflow-admin-ui-service** `RememberedRunInput` keeps what was last typed into a run form under the workflow's name alone (`lastRunInputs`), one map for the whole application: an admin of another namespace opens the run form of a workflow of the same name — the seeded ones are called the same everywhere — and finds those values filled in. Older than the move out of `WorkflowAdminUiController`. The key needs the namespace of the bound scope.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: namespace isolation.
+- [ ] **workflow/mc-workflow-admin-ui-service** `LiveRunRegistry.find` hands out a streamed run by its run id alone, whatever namespace and workflow the address names: an admin of another namespace who has the address of a run (`/workflow-admin/{wf}/run/live/{runId}`) sees its progress and its trace with the variables' values. The id is random, twelve hex digits, so it has to leak first. Older than the move out of `WorkflowAdminUiController`. A `LiveRun` should keep the namespace it was parked in and `find` compare it, and the workflow of the path, with the request's.
+  Found 2026-12-23 in feature/quarkus-admin-ui by the agent (review of PR 245). Size: small. Rule: namespace isolation.
 
 ## Closed
 

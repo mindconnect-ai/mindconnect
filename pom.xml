@@ -101,6 +101,8 @@
         <module>workflow/mc-workflow-ui-diagram</module>
         <module>workflow/mc-workflow-spi-lookup</module>
         <module>workflow/mc-workflow-test</module>
+        <module>workflow/mc-workflow-admin-service</module>
+        <module>workflow/mc-workflow-admin-ui-service</module>
         <module>workflow/mc-workflow-admin-rest</module>
         <module>workflow/mc-workflow-admin-app</module>
 
@@ -212,6 +214,8 @@
         <module>agents/management/mc-agent-migration-pg</module>
         <module>agents/session/mc-agent-session-builder</module>
         <module>agents/management/mc-agent-management-builder</module>
+        <module>agents/platform/mc-agent-host</module>
+        <module>agents/platform/mc-agent-workflow-host</module>
         <module>agents/platform/mc-agent-command-app</module>
         <module>agents/platform/spring/mc-agent-cli</module>
         <module>agents/platform/spring/mc-agent-starter-session</module>
@@ -242,6 +246,7 @@
         <module>agents/management/mc-agent-registry-initialdata</module>
         <module>agents/management/mc-agent-management-initialdata</module>
         <module>agents/platform/mc-agent-seeds</module>
+        <module>agents/platform/mc-agent-seeds-workflow</module>
         <module>agents/management/mc-agent-registry-workflow</module>
         <module>agents/tools/mcp/mc-mcp-proxy</module>
         <module>agents/tools/mcp/mc-mcp-gateway-api</module>
@@ -267,6 +272,15 @@
         <module>agents/platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-rest</module>
         <module>agents/platform/spring/mc-agent-admin-ui-app</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-parent</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-ui-endpoint</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-session</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-security</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-namespace</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-chat-ui</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-workflow</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-admin-ui</module>
+        <module>agents/platform/quarkus/mc-agent-quarkus-admin-ui-app</module>
         <module>agents/platform/spring/mc-agent-starter-scripted-model</module>
         <module>agents/platform/spring/mc-agent-smoke-tests</module>
         <module>agents/platform/spring/mc-agent-browser-tests</module>
