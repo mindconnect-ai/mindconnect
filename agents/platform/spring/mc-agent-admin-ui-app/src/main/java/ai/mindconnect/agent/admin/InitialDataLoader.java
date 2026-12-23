@@ -6,6 +6,7 @@ import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
+import ai.mindconnect.namespace.port.out.NamespacePurge;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.setting.SharedSetting;
 import org.slf4j.Logger;
@@ -38,6 +39,8 @@ public class InitialDataLoader implements ApplicationRunner {
         this.initialDataUpdateService = adminUi.installationAdminUi().initialDataUpdateService();
         this.scope = scope;
         this.startupNamespace = new Namespace(registry.getSetting(SharedSetting.NAMESPACE));
+        // Whoever deletes a namespace, over the UI or the API: one created under its name later is seeded anew.
+        registry.contribute(NamespacePurge.class, seeding::deleted);
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */

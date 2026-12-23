@@ -978,6 +978,7 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/namespaces`, `GET /api/namespaces/{id}` | the namespaces the caller is in: `id`, `name`, the caller's `role` (`creator`, `admin`, `user`, or `everyone` for the open default namespace), `members`, `createdAt`, `current` (this request works in it), `selected` (a request that names none works in it); one the caller is not in is a 404 |
 | `POST /api/namespaces` | create one, `{id, displayName?}`; 403 (`forbidden`) where the installation does not let the caller create namespaces |
 | `POST /api/namespaces/{id}/select`, `POST …/{id}/leave` | make it the namespace of the caller's requests that name none; leave it |
+| `DELETE /api/namespaces/{id}` | remove it with everything in it — agents, sessions, files, workflows, vector stores, MCP servers; only its creator may, and the default namespace stays (400 `invalid`) |
 | `GET /api/namespaces/{id}/variables`; `PUT`, `DELETE …/variables/{name}` | the namespace's variables, for its admins — names only, a value (`{value}`) goes in and never comes back |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |

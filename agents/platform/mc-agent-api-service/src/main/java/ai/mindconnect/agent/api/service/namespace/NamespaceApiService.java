@@ -16,7 +16,7 @@ import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
 
 /**
- * The namespaces a caller works in: listed, made, selected as the one a request works in that names none, left,
+ * The namespaces a caller works in: listed, made, selected as the one a request works in that names none, left, deleted,
  * and the variables of one, which its admins set and nobody reads back. A namespace the caller is not in is
  * answered like one that does not exist. Members, groups and grants of a namespace are the access API's.
  */
@@ -48,11 +48,22 @@ public final class NamespaceApiService {
         return view(chosen);
     }
 
-    /** Who leaves the namespace they had selected works in the default one from then on. */
     public void leave(String id) {
         NamespaceDefinition left = own(id);
         namespaces().leave(left.id(), caller());
-        if (selected().filter(left.id()::equals).isPresent()) {
+        selectDefaultInsteadOf(left.id());
+    }
+
+    /** Removes the namespace with everything every store keeps for it; only its creator may. */
+    public void delete(String id) {
+        NamespaceDefinition deleted = own(id);
+        namespaces().delete(deleted.id(), caller());
+        selectDefaultInsteadOf(deleted.id());
+    }
+
+    /** Who had selected a namespace they are no longer in works in the default one from then on. */
+    private void selectDefaultInsteadOf(Namespace gone) {
+        if (selected().filter(gone::equals).isPresent()) {
             runtime.userService().selectNamespace(caller(), namespaces().defaultNamespace());
         }
     }

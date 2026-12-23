@@ -17,4 +17,5 @@
   secret go in and are never answered again.
 - **agents:** **namespaces over REST.** `/api/namespaces` lists the namespaces a caller is in with their role,
   creates one where the installation lets them, selects the one their requests work in when they name none,
-  and lets them leave one; `/api/namespaces/{id}/variables` sets a namespace's variables for its admins.
+  and lets them leave one or, as its creator, delete it with everything in it; `/api/namespaces/{id}/variables`
+  sets a namespace's variables for its admins.

@@ -75,6 +75,17 @@ public class NamespaceApiController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Delete a namespace",
+            description = "Removes the namespace with everything in it: agents, sessions, files, workflows, "
+                    + "vector stores, MCP servers. This cannot be undone. Only its creator may, and the default "
+                    + "namespace stays: 400 (invalid) otherwise; 500 (failed) when a store could not remove its "
+                    + "data, and the namespace is then still there." + REFUSALS)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> delete(@PathVariable String id) {
+        namespaceApiService.delete(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @Operation(summary = "List a namespace's variables",
             description = "The names a config in the namespace may refer to as ${NAME}, for its admins; a value "
                     + "is never answered." + REFUSALS)

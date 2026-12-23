@@ -97,6 +97,24 @@ class NamespaceApiControllerTest {
     }
 
     @Test
+    void onlyItsCreatorDeletesANamespaceAndItIsGoneForEveryMember() throws Exception {
+        api.actAs(ALICE);
+        mvc.perform(delete("/api/namespaces/{id}", "acme")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid"));
+        mvc.perform(delete("/api/namespaces/{id}", "elsewhere")).andExpect(status().isNotFound());
+        assertThat(api.runtime.namespaceService().findNamespace(new Namespace("acme"))).isPresent();
+
+        api.actAs(CAROL);
+        mvc.perform(post("/api/namespaces/{id}/select", "acme")).andExpect(status().isOk());
+        mvc.perform(delete("/api/namespaces/{id}", "acme")).andExpect(status().isNoContent());
+
+        assertThat(api.runtime.namespaceService().findNamespace(new Namespace("acme"))).isEmpty();
+        assertThat(api.runtime.userService().activeNamespace(CAROL))
+                .contains(api.runtime.namespaceService().defaultNamespace());
+        mvc.perform(delete("/api/namespaces/{id}", "acme")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void whomTheInstallationDoesNotLetCreateNamespacesIsRefused() throws Exception {
         api.actAs(ALICE);
 
