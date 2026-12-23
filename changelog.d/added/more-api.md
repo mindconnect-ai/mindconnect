@@ -10,3 +10,8 @@
   one, and `POST /api/tools/{name}/test` runs it once — both for the namespace's managers. `/api/user-tools`
   lists, adds, replaces and removes the tools a caller added to their own chats, `/api/user-tools/offers` what
   they may add.
+- **agents:** **the profile, API tokens and connections over REST.** `GET /api/me` says who the caller is and
+  whether they manage the namespace; `/api/me/time-zone` and `/api/me/variables` set their time zone and
+  variables. `/api/api-tokens` lists, makes and revokes their API tokens, `/api/connections` their accounts at
+  the services their tools work with, with a test and a default. A variable's value, a password and a token's
+  secret go in and are never answered again.

@@ -968,6 +968,13 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/tools/{name}/test` | runs the tool once as the caller, outside of any chat, with the body's JSON object as arguments — for real; answers `{ok, text, error, durationMillis}`; for the namespace's managers |
 | `GET /api/user-tools/offers` | what a user may add to their own chats: `{toolName, label, set, tools, connectionProvider}`, a set standing for all of its `tools` |
 | `GET`, `POST /api/user-tools`; `GET`, `PUT`, `DELETE /api/user-tools/{id}` | the caller's own tools — `{toolName, alias?, description?, params?, enabled?, needsApproval?, members?}`; `PUT` replaces everything but `toolName`; another user's tool is a 404 |
+| `GET /api/me` | who the caller is: `userId`, `displayName`, `email`, the `namespace` of the request and `managesNamespace`, the chosen `timeZone` and the `effectiveTimeZone` their agents read times in |
+| `PUT /api/me/time-zone` | `{timeZone}`, an id such as `Europe/Zurich`; answers the profile |
+| `GET /api/me/variables`; `PUT`, `DELETE /api/me/variables/{name}` | the caller's variables, which a config refers to as `${NAME}` — names only, a value (`{value}`) goes in and never comes back |
+| `GET`, `POST /api/api-tokens`; `DELETE /api/api-tokens/{id}` | the caller's API tokens; `POST {name, expiresAt?}` answers `{token, secret}`, the secret this once |
+| `GET /api/connections/providers` | the services the installed tools ask an account for: `form` is the JSON schema an account is added with (a `password` field is a secret), null where `signIn` in a browser is the only way; `multiple`, `testable` |
+| `GET`, `POST /api/connections`; `GET`, `PUT`, `DELETE /api/connections/{id}` | the caller's accounts — `{provider, label?, values}`; answered with `key`, `state`, `settings`, `isDefault`, `signedIn`, never a password or token; a secret left out of a `PUT` keeps the stored one |
+| `POST /api/connections/{id}/test`, `POST …/{id}/default` | test an account (`{ok, message, connection}`); make it the one a tool uses when a call names none |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |
