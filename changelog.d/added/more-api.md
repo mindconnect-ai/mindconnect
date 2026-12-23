@@ -19,3 +19,7 @@
   creates one where the installation lets them, selects the one their requests work in when they name none,
   and lets them leave one or, as its creator, delete it with everything in it; `/api/namespaces/{id}/variables`
   sets a namespace's variables for its admins.
+- **agents:** **MCP servers over REST.** `/api/mcp-servers` lists, registers, replaces and removes the MCP
+  servers of a namespace, probes one before it is stored, lists and refreshes its tools, and searches the
+  catalog. The values of a target's `env` and `headers` are answered as `***`; sent back so, they keep the
+  stored value.

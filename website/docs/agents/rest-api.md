@@ -980,6 +980,11 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/namespaces/{id}/select`, `POST …/{id}/leave` | make it the namespace of the caller's requests that name none; leave it |
 | `DELETE /api/namespaces/{id}` | remove it with everything in it — agents, sessions, files, workflows, vector stores, MCP servers; only its creator may, and the default namespace stays (400 `invalid`) |
 | `GET /api/namespaces/{id}/variables`; `PUT`, `DELETE …/variables/{name}` | the namespace's variables, for its admins — names only, a value (`{value}`) goes in and never comes back |
+| `GET /api/mcp-servers`, `GET /api/mcp-servers/{id}` | the MCP servers of the namespace: `{id, displayName, description, enabled, toolNamePrefix, target, updatedAt}`; `target` has a `type` — `docker` (`image`, `mounts`, `env`, `runFlags`, `command`), `process` (`command`, `env`) or `http` (`url`, `headers`) — and the values of `env` and `headers` are answered as `***` |
+| `PUT`, `DELETE /api/mcp-servers/{id}` | register or replace a server, remove it; `toolNamePrefix` is fixed once the server is registered, and a value of `env` or `headers` sent as `***` keeps the stored one |
+| `POST /api/mcp-servers/{id}/probe` | connect to a server as the body describes it, storing nothing: `{ok, message, tools, durationMillis}` |
+| `GET /api/mcp-servers/{id}/tools`, `POST …/tools/refresh` | the tools the server offered when last asked, `{fetchedAt, tools}`; ask it anew |
+| `GET /api/mcp-servers/catalog?q=` | servers a public catalog lists, each with the `target` to register it with and the `requiredEnv` to fill in; 503 (`not_configured`) without a catalog |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |

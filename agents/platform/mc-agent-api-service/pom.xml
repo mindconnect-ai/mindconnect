@@ -80,6 +80,10 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tool-api</artifactId>
         </dependency>
         <!-- ToolPathConfinement: a tool's path overrides stay in the namespace's directory. -->
