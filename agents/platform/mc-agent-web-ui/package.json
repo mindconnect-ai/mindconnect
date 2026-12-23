@@ -1,0 +1,22 @@
+{
+  "name": "mc-agent-web-ui",
+  "private": true,
+  "version": "0.0.0",
+  "description": "mindconnect chat and administration as a client-side single-page app: semantic-ui nodes built in the browser over the REST API and its event streams.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@mindconnect-ai/mc-semantic-ui-core": "0.7.0",
+    "@mindconnect-ai/mc-semantic-ui-ext-markdown": "0.7.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}
