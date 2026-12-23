@@ -963,6 +963,11 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET`, `POST /api/vector-stores/stores`; `GET`, `DELETE …/stores/{name}` | the stores; create one with `{name, template}` |
 | `GET /api/vector-stores/indexes`; `PUT`, `DELETE …/indexes/{name}` | the indexes the chunks are kept in; `PUT` creates or replaces the one of that name |
 | `POST /api/vector-stores/stores/{name}/ingest` | ingest a stored file, `{"fileId": …}`; answers `{fileId, summary}`; 404 (`not_found`) for a file there is none of, 400 (`invalid`) for any other bad argument |
+| `GET /api/tools`, `GET /api/tools/{name}` | the tool catalog of the namespace, by group, subgroup and name: `description` and `parametersSchema` as a model is told, `overridesSchema` what an agent's binding may set, `enabled` false where the namespace switched the tool off, `unavailableBecause`, `connectionProvider` |
+| `GET`, `PUT`, `DELETE /api/tools/{name}/settings` | what the namespace changed about a tool — `{enabled, description, parameterDescriptions, usersMayAdd}`, null where the tool's default holds; `PUT` replaces them, `DELETE` resets them; changing is for the namespace's managers (403 `forbidden` otherwise) |
+| `POST /api/tools/{name}/test` | runs the tool once as the caller, outside of any chat, with the body's JSON object as arguments — for real; answers `{ok, text, error, durationMillis}`; for the namespace's managers |
+| `GET /api/user-tools/offers` | what a user may add to their own chats: `{toolName, label, set, tools, connectionProvider}`, a set standing for all of its `tools` |
+| `GET`, `POST /api/user-tools`; `GET`, `PUT`, `DELETE /api/user-tools/{id}` | the caller's own tools — `{toolName, alias?, description?, params?, enabled?, needsApproval?, members?}`; `PUT` replaces everything but `toolName`; another user's tool is a 404 |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |

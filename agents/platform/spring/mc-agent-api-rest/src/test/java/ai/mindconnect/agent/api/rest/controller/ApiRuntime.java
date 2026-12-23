@@ -31,19 +31,19 @@ import java.util.List;
  * behind what the host puts in front of them: the caller's scope bound, the sign-in required, the error advices.
  * Carol administers acme; alice and bob are its users and share the agent helper.
  */
-final class ApiRuntime implements AutoCloseable {
+public final class ApiRuntime implements AutoCloseable {
 
-    static final Namespace ACME = new Namespace("acme");
-    static final UserId CAROL = UserId.of("carol@acme.example");
-    static final UserId ALICE = UserId.of("alice@acme.example");
-    static final UserId BOB = UserId.of("bob@acme.example");
+    public static final Namespace ACME = new Namespace("acme");
+    public static final UserId CAROL = UserId.of("carol@acme.example");
+    public static final UserId ALICE = UserId.of("alice@acme.example");
+    public static final UserId BOB = UserId.of("bob@acme.example");
 
     final TestCallers callers = new TestCallers();
-    final PluginRegistry registry = new DefaultPluginRegistry();
-    final LocalManagementRuntime runtime;
+    public final PluginRegistry registry = new DefaultPluginRegistry();
+    public final LocalManagementRuntime runtime;
     final ManagedAgent helper;
 
-    ApiRuntime(Path dir, Plugin... plugins) {
+    public ApiRuntime(Path dir, Plugin... plugins) {
         runtime = new ManagementRuntimeBuilder().registry(registry).dataDirectory(dir.resolve("data"))
                 .modelGateway(org.mockito.Mockito.mock(ModelGateway.class))
                 .plugin(new FileStorePlugin(), new SessionAttachmentPlugin())
@@ -57,7 +57,7 @@ final class ApiRuntime implements AutoCloseable {
                 AgentDefinition.of("helper", "any").withDescription("An agent.").withInstructions("Work.")));
     }
 
-    void actAs(UserId user) {
+    public void actAs(UserId user) {
         callers.actAs(user == null ? null : user.value());
     }
 
@@ -74,7 +74,7 @@ final class ApiRuntime implements AutoCloseable {
         return runtime.scopeSupplier().callIn(Scope.of(ACME, user), body);
     }
 
-    MockMvc mvc(Object... controllers) {
+    public MockMvc mvc(Object... controllers) {
         return MockMvcBuilders.standaloneSetup(controllers)
                 .addFilters(callers.binding(runtime.scopeSupplier(), ACME))
                 .addInterceptors(callers.signedIn())

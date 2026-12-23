@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.api.rest.controller;
+package ai.mindconnect.agent.api.rest.task;
 
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.task.TaskView;
