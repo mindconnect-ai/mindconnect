@@ -135,6 +135,12 @@
             <type>test-jar</type>
             <scope>test</scope>
         </dependency>
+        <!-- The gateway itself, so the MCP controller test runs against its access checks. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-gateway</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- In-memory conversations, so controller tests run on the real session service. -->
     </dependencies>
 

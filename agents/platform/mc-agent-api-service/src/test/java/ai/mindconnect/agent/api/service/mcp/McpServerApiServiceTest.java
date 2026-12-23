@@ -80,7 +80,7 @@ class McpServerApiServiceTest {
 
     private static McpServerView github(String token, String prefix) {
         return new McpServerView(null, "GitHub", null, null, prefix, new McpTargetView("http", null, null, null,
-                null, null, "https://mcp.example.com/github", Map.of("Authorization", token)), null);
+                null, null, "https://mcp.example.com/github", Map.of("Authorization", token)), null, null);
     }
 
     @Test
@@ -89,10 +89,11 @@ class McpServerApiServiceTest {
 
         assertThat(saved.id()).isEqualTo("github");
         assertThat(saved.enabled()).isTrue();
+        assertThat(saved.toolCount()).isNull();
         assertThat(saved.target().headers()).containsEntry("Authorization", McpTargetView.MASK);
         assertThat(servers.getServers()).extracting(McpServerView::id).containsExactly("github");
 
-        servers.save("github", new McpServerView(null, "GitHub (work)", null, false, null, saved.target(), null));
+        servers.save("github", new McpServerView(null, "GitHub (work)", null, false, null, saved.target(), null, null));
 
         McpServerRegistration kept = stored.get(McpServerId.of("github"));
         assertThat(kept.displayName()).isEqualTo("GitHub (work)");
@@ -104,10 +105,10 @@ class McpServerApiServiceTest {
     void aMaskWithNothingStoredBehindItAndAMalformedTargetAreRefused() {
         assertThatThrownBy(() -> servers.save("github", github(McpTargetView.MASK, "gh")))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("masked");
-        assertThatThrownBy(() -> servers.save("github", new McpServerView(null, null, null, null, "gh", null, null)))
+        assertThatThrownBy(() -> servers.save("github", new McpServerView(null, null, null, null, "gh", null, null, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("target");
         assertThatThrownBy(() -> servers.save("github", new McpServerView(null, null, null, null, "gh",
-                new McpTargetView("ftp", null, null, null, null, null, null, null), null)))
+                new McpTargetView("ftp", null, null, null, null, null, null, null), null, null)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("docker, process or http");
         assertThat(stored).isEmpty();
     }
@@ -149,11 +150,11 @@ class McpServerApiServiceTest {
     }
 
     @Test
-    void theCatalogAnswersItsEntriesWithMaskedTargetsAndIsNotConfiguredWithoutOne() {
+    void theCatalogAnswersItsEntriesAsTheyAreAndIsNotConfiguredWithoutOne() {
         assertThatThrownBy(() -> servers.searchCatalog("git")).isInstanceOf(NotConfiguredException.class);
 
         McpCatalogEntry entry = new McpCatalogEntry("github", "GitHub", "Repositories.", null, null,
-                new McpTarget.Docker("mcp/github", null, Map.of("GITHUB_TOKEN", ""), null, null), List.of("search"),
+                new McpTarget.Docker("mcp/github", null, Map.of("GITHUB_TOOLSETS", "repos"), null, null), List.of("github_search", "github_read"),
                 List.of(new McpCatalogEntry.RequiredValue("GITHUB_TOKEN", "A token.", true)));
         registry.provide(McpCatalog.class, () -> new McpCatalog() {
             @Override
@@ -171,6 +172,8 @@ class McpServerApiServiceTest {
 
         assertThat(found).extracting(McpCatalogEntryView::id).containsExactly("github");
         assertThat(found.get(0).target().image()).isEqualTo("mcp/github");
+        assertThat(found.get(0).target().env()).containsEntry("GITHUB_TOOLSETS", "repos");
+        assertThat(found.get(0).suggestedToolNamePrefix()).isEqualTo("github");
         assertThat(found.get(0).requiredEnv()).extracting(McpCatalogEntry.RequiredValue::envName)
                 .containsExactly("GITHUB_TOKEN");
     }

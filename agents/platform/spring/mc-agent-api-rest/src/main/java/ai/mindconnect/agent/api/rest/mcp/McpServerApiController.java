@@ -39,7 +39,8 @@ public class McpServerApiController {
 
     @Operation(summary = "List the MCP servers",
             description = "Each with its `target`: `type` docker, process or http and what that type needs. The "
-                    + "values of `env` and `headers` are answered as ***.")
+                    + "values of `env` and `headers` are answered as ***. `toolCount` is how many tools the gateway "
+                    + "offers of the server now.")
     @GetMapping
     public ApiList<McpServerView> getServers() {
         return ApiList.of(mcpServerApiService.getServers());
@@ -47,7 +48,7 @@ public class McpServerApiController {
 
     @Operation(summary = "Search the catalog",
             description = "Servers a public catalog lists, matching `q`; each with the `target` to register it "
-                    + "with and the `requiredEnv` values to fill in. 503 (not_configured) without a catalog.")
+                    + "with, the `requiredEnv` values to fill in and a `suggestedToolNamePrefix`. 503 (not_configured) without a catalog.")
     @GetMapping("/catalog")
     public ApiList<McpCatalogEntryView> searchCatalog(@RequestParam(required = false) String q) {
         return ApiList.of(mcpServerApiService.searchCatalog(q));

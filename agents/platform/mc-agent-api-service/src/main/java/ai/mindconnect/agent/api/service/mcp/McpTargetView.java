@@ -21,14 +21,24 @@ public record McpTargetView(String type, String image, List<McpTarget.Mount> mou
 
     public static final String MASK = "***";
 
+    /** A stored target, its secrets masked. */
     static McpTargetView of(McpTarget target) {
+        return of(target, true);
+    }
+
+    /** A target a public catalog proposes: nothing in it is anybody's secret, so its values show. */
+    static McpTargetView ofCatalog(McpTarget target) {
+        return of(target, false);
+    }
+
+    private static McpTargetView of(McpTarget target, boolean masking) {
         return switch (target) {
             case McpTarget.Docker docker -> new McpTargetView("docker", docker.image(), docker.mounts(),
-                    masked(docker.env()), docker.runFlags(), docker.command(), null, null);
-            case McpTarget.Process process -> new McpTargetView("process", null, null, masked(process.env()), null,
-                    process.command(), null, null);
+                    masking ? masked(docker.env()) : docker.env(), docker.runFlags(), docker.command(), null, null);
+            case McpTarget.Process process -> new McpTargetView("process", null, null,
+                    masking ? masked(process.env()) : process.env(), null, process.command(), null, null);
             case McpTarget.Http http -> new McpTargetView("http", null, null, null, null, null,
-                    http.url().toString(), masked(http.headers()));
+                    http.url().toString(), masking ? masked(http.headers()) : http.headers());
         };
     }
 

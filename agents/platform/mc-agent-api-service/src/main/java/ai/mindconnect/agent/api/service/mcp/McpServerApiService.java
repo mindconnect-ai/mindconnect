@@ -10,6 +10,7 @@ import ai.mindconnect.mcp.gateway.domain.McpDiscovery;
 import ai.mindconnect.mcp.gateway.domain.McpServerId;
 import ai.mindconnect.mcp.gateway.domain.McpServerRegistration;
 import ai.mindconnect.mcp.gateway.port.in.McpCatalog;
+import ai.mindconnect.mcp.gateway.port.in.McpGateway;
 import ai.mindconnect.mcp.gateway.port.in.McpRegistryAdmin;
 
 /**
@@ -28,11 +29,11 @@ public final class McpServerApiService {
     }
 
     public List<McpServerView> getServers() {
-        return admin().all().stream().map(McpServerView::of).toList();
+        return admin().all().stream().map(this::view).toList();
     }
 
     public McpServerView getServer(String id) {
-        return McpServerView.of(stored(id));
+        return view(stored(id));
     }
 
     /** Registers the server under {@code id}, or replaces the one that is there. */
@@ -65,6 +66,11 @@ public final class McpServerApiService {
         McpCatalog catalog = runtime.find(McpCatalog.class)
                 .orElseThrow(() -> new NotConfiguredException("An MCP catalog"));
         return catalog.search(query, CATALOG_LIMIT).stream().map(McpCatalogEntryView::of).toList();
+    }
+
+    private McpServerView view(McpServerRegistration registration) {
+        return McpServerView.of(registration, runtime.find(McpGateway.class)
+                .map(gateway -> gateway.tools(registration.id()).size()).orElse(null));
     }
 
     private McpServerRegistration registration(String id, McpServerView server) {
