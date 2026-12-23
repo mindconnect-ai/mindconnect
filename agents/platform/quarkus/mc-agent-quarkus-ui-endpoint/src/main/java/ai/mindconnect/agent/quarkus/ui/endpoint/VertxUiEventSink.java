@@ -33,11 +33,12 @@ final class VertxUiEventSink implements UiEventSink {
     }
 
     private void write(String frame) {
+        // Written under the lock, so that closing cannot end the response between the check and the write.
         synchronized (this) {
             if (closed) return;
+            // The client going away is told by the response's close handler, not by this write.
+            response.write(frame);
         }
-        // The client going away is told by the response's close handler, not by this write.
-        response.write(frame);
     }
 
     @Override

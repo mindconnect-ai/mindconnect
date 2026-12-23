@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.admin.ui;
 
+import ai.mindconnect.agent.access.domain.AccessDeniedException;
 import ai.mindconnect.agent.admin.branding.BrandedDocuments;
 import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
@@ -138,6 +139,7 @@ public final class AdminUi implements AutoCloseable {
     }
 
     public static UiRouter answerRefusals(UiRouter router) {
+        router.onError(AccessDeniedException.class, denied -> UiResponse.forbidden(denied.getMessage()));
         return router.onError(DomainException.class, refused -> switch (refused.code()) {
             case "NOT_FOUND" -> UiResponse.notFound();
             case "INVALID" -> UiResponse.invalid(null);
