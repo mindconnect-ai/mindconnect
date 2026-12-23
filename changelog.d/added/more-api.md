@@ -23,3 +23,7 @@
   servers of a namespace, probes one before it is stored, lists and refreshes its tools, and searches the
   catalog. The values of a target's `env` and `headers` are answered as `***`; sent back so, they keep the
   stored value.
+- **agents:** **The rest of an LLM config over REST.** `/api/llm-configs/{id}/prices` lists, adds, replaces
+  and removes its prices; `/api/llm-configs/{id}/models` and `POST /api/llm-configs/models` list the models a
+  provider serves, for a stored config or one still being filled in; `…/test-transcription` and
+  `…/test-speech` test a speech config with a recording or a message.

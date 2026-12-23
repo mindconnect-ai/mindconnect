@@ -112,6 +112,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-management-api</artifactId>
         </dependency>
+        <!-- Asks a provider which models it serves. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-llm-model-catalog</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-model-api</artifactId>

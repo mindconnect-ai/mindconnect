@@ -81,6 +81,20 @@ public class LlmConfigApiService {
         return LlmConfigTestResult.of(runtime.get(LlmConfigTestService.class).test(stored(id), message));
     }
 
+    /** Has a speech-to-text config transcribe {@code audio}; the transcript is the result's {@code text}. */
+    public LlmConfigTestResult testTranscription(LlmConfigId id, byte[] audio, String filename, String contentType) {
+        if (audio == null || audio.length == 0) throw DomainException.invalid("A transcription test needs audio");
+        return LlmConfigTestResult.of(runtime.get(LlmConfigTestService.class).testTranscription(stored(id), audio,
+                filename == null || filename.isBlank() ? "recording.webm" : filename, contentType));
+    }
+
+    /** Has a text-to-speech config speak {@code text}. */
+    public LlmSpeechTestResult testSpeech(LlmConfigId id, String text) {
+        if (text == null || text.isBlank()) throw DomainException.invalid("A speech test needs a message");
+        LlmConfigTestService.SpeechTest test = runtime.get(LlmConfigTestService.class).testSpeech(stored(id), text);
+        return new LlmSpeechTestResult(LlmConfigTestResult.of(test.result()), test.audio(), test.contentType());
+    }
+
     /** Saves the config, refusing a name another config has, and answers it as now stored. */
     private LlmConfig save(LlmConfig config) {
         if (config.name() == null || config.name().isBlank()) throw DomainException.invalid("An LLM config needs a name");

@@ -5,6 +5,8 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,7 +14,9 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -25,6 +29,7 @@ import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.llm.LlmConfigApiService;
 import ai.mindconnect.agent.api.service.llm.LlmConfigTestResult;
+import ai.mindconnect.agent.api.service.llm.LlmSpeechTestResult;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -131,4 +136,26 @@ public class LlmConfigApiController {
         return llmConfigApiService.test(LlmConfigId.of(id), request.message());
     }
 
+    @Operation(summary = "Test a speech-to-text config",
+            description = "The request body is the recording itself, its Content-Type the audio's; `filename` "
+                    + "names it for the provider. Answers the test result with the transcript as `text`.")
+    @PostMapping("/{id}/test-transcription")
+    public LlmConfigTestResult testTranscription(@PathVariable String id,
+                                                 @RequestParam(required = false) String filename,
+                                                 @RequestHeader(HttpHeaders.CONTENT_TYPE) String contentType,
+                                                 @RequestBody byte[] audio) {
+        return llmConfigApiService.testTranscription(LlmConfigId.of(id), audio, filename, contentType);
+    }
+
+    @Operation(summary = "Test a text-to-speech config",
+            description = "Speaks the message. Answers the audio, with its Content-Type; a config that failed "
+                    + "answers 422 with the test result {ok: false, error, durationMillis} instead.")
+    @PostMapping("/{id}/test-speech")
+    public ResponseEntity<?> testSpeech(@PathVariable String id, @RequestBody TestRequest request) {
+        LlmSpeechTestResult speech = llmConfigApiService.testSpeech(LlmConfigId.of(id), request.message());
+        if (!speech.result().ok()) {
+            return ResponseEntity.unprocessableEntity().contentType(MediaType.APPLICATION_JSON).body(speech.result());
+        }
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType(speech.contentType())).body(speech.audio());
+    }
 }

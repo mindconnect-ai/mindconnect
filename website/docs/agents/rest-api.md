@@ -955,6 +955,12 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `DELETE /api/llm-configs/{id}` | delete it, its prices too; 204, or 404 |
 | `GET /api/llm-configs/providers` | the providers a config can name — `provider` is the id a config names it by, such as `openai`; a stored config keeps `OPENAI`, and a provider of the application keeps its own id — each with its `additionalParams` |
 | `POST /api/llm-configs/{id}/test` | send `{"message": …}` through the config as one user turn; answers `{ok, text, error, inputTokens, outputTokens, durationMillis, finishReason}` — `finishReason` as the model ended it (`stop`, `tool_calls`, `length`), left out where there is none |
+| `POST /api/llm-configs/{id}/test-transcription` | test a speech-to-text config: the request body is the recording, its `Content-Type` the audio's, `?filename=` its name; answers the test result with the transcript as `text` |
+| `POST /api/llm-configs/{id}/test-speech` | test a text-to-speech config with `{"message": …}`; answers the audio with its `Content-Type`, or 422 with the test result `{ok: false, error, …}` |
+| `GET /api/llm-configs/{id}/models` | the models the config's provider serves, asked with the stored key: `{baseUrl, available, error, models}`, each model `{id, label, type?, contextWindowTokens?, loaded?}`; a provider that could not be asked is `available: false` with the `error` |
+| `POST /api/llm-configs/models` | the same before a config is saved, from `{provider, baseUrl?, apiKey?, configId?}`; `apiKey` sent as `***` means the key of the stored config `configId`, which is only sent to that config's own base URL |
+| `GET`, `POST /api/llm-configs/{id}/prices` | the prices of a config, add one: `{id, model, validFrom, validTo, currency, inputPerMillion, outputPerMillion, cachedInputPerMillion}`, per million tokens, valid from `validFrom` up to but not including `validTo`; `currency` is `USD` when left out |
+| `GET`, `PUT`, `DELETE /api/llm-configs/{id}/prices/{priceId}` | one price, replace it, remove it; a price of another config is 404 |
 | `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one; `directory`, where a caller's own `SKILL.md` lies on the server, is always `null` |
 | `GET /api/skills/{id}/markdown` | the skill as `SKILL.md`, `text/markdown` |
 | `GET /api/memories?agentId=` | the caller's memory entries; `agentId` an agent id or `shared` (lower case; `SHARED` is a 400 `invalid`), all without it |
