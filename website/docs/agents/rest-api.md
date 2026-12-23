@@ -975,6 +975,10 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/connections/providers` | the services the installed tools ask an account for: `form` is the JSON schema an account is added with (a `password` field is a secret), null where `signIn` in a browser is the only way; `multiple`, `testable` |
 | `GET`, `POST /api/connections`; `GET`, `PUT`, `DELETE /api/connections/{id}` | the caller's accounts — `{provider, label?, values}`; answered with `key`, `state`, `settings`, `isDefault`, `signedIn`, never a password or token; a secret left out of a `PUT` keeps the stored one |
 | `POST /api/connections/{id}/test`, `POST …/{id}/default` | test an account (`{ok, message, connection}`); make it the one a tool uses when a call names none |
+| `GET /api/namespaces`, `GET /api/namespaces/{id}` | the namespaces the caller is in: `id`, `name`, the caller's `role` (`creator`, `admin`, `user`, or `everyone` for the open default namespace), `members`, `createdAt`, `current` (this request works in it), `selected` (a request that names none works in it); one the caller is not in is a 404 |
+| `POST /api/namespaces` | create one, `{id, displayName?}`; 403 (`forbidden`) where the installation does not let the caller create namespaces |
+| `POST /api/namespaces/{id}/select`, `POST …/{id}/leave` | make it the namespace of the caller's requests that name none; leave it |
+| `GET /api/namespaces/{id}/variables`; `PUT`, `DELETE …/variables/{name}` | the namespace's variables, for its admins — names only, a value (`{value}`) goes in and never comes back |
 | `GET /api/access/members`, `PUT /api/access/members/{email}` | the namespace's members and their roles (above) |
 | `GET /api/access/groups`; `GET`, `PUT`, `DELETE /api/access/groups/{group}` | the groups, one group with its members |
 | `GET`, `PUT`, `DELETE /api/access/grants/{kind}/{name}` | the grants on a definition — see [Permissions](./permissions.md#groups-and-grants) |
