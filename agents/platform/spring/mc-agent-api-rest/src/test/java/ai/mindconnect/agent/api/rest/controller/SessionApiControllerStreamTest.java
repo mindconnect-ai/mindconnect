@@ -135,7 +135,7 @@ class SessionApiControllerStreamTest {
         ManagementRuntime scoped = sessionsOf(runtime, management);
         when(scoped.scope()).thenReturn(Scope.of(new Namespace("test"), UserId.of("alice")));
         SessionApiController controller = new SessionApiController(scoped,
-                new SessionSse(scoped, new TurnFrameStream(registry), HostJson.MAPPER));
+                new SessionSse(scoped, new TurnFrameStream(registry), org.mockito.Mockito.mock(ai.mindconnect.agent.api.service.task.UserTaskService.class), HostJson.MAPPER));
         mvc = MockMvcBuilders.standaloneSetup(controller).setCustomArgumentResolvers(callers.resolver())
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new ApiErrorAdvice()).build();

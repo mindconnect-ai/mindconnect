@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.rest.controller;
 
+import ai.mindconnect.agent.api.service.task.UserTaskService;
 import ai.mindconnect.agent.plugin.filestore.FileStorePlugin;
 import ai.mindconnect.agent.management.attachment.SessionAttachmentPlugin;
 import ai.mindconnect.agent.UserId;
@@ -88,7 +89,7 @@ final class ApiRuntime implements AutoCloseable {
     }
 
     SessionApiController sessionController() {
-        return new SessionApiController(runtime, new SessionSse(runtime, new TurnFrameStream(registry), HostJson.MAPPER));
+        return new SessionApiController(runtime, new SessionSse(runtime, new TurnFrameStream(registry), new UserTaskService(runtime), HostJson.MAPPER));
     }
 
     RunningTurnApiController runningTurnController() {

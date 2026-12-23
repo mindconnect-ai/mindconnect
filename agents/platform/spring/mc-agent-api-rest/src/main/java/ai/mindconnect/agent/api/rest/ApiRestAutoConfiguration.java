@@ -36,6 +36,8 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import io.swagger.v3.oas.models.media.ObjectSchema;
 import io.swagger.v3.oas.models.media.StringSchema;
 
+import ai.mindconnect.agent.api.service.task.UserTaskService;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.api.rest.auth.CurrentUser;
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.api.rest.controller.ApiErrorResolver;
@@ -86,6 +88,12 @@ public class ApiRestAutoConfiguration implements WebMvcConfigurer {
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .toList();
+    }
+
+    /** One per runtime: it listens to the task queue, and the task endpoints and the user stream share it. */
+    @Bean
+    public UserTaskService userTaskService(ManagementRuntime runtime) {
+        return new UserTaskService(runtime);
     }
 
     @Bean

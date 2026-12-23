@@ -10,6 +10,7 @@ import ai.mindconnect.agent.api.service.stream.IncompleteFrame;
 import ai.mindconnect.agent.api.service.stream.StreamFrame;
 import ai.mindconnect.agent.api.service.stream.TurnFrame;
 import ai.mindconnect.agent.api.service.stream.UserAttachedFrame;
+import ai.mindconnect.agent.api.service.task.UserTaskService;
 import ai.mindconnect.agent.management.domain.ManagedSessionEvent;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.session.domain.SessionLifecycleEvent;
@@ -26,6 +27,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.concurrent.CountDownLatch;
+import java.util.function.Consumer;
 
 /**
  * The Server-Sent Events of {@link SessionApiController}: a turn as it runs, a session's events with their replay,
@@ -40,13 +42,15 @@ final class SessionSse implements AutoCloseable {
 
     private final ManagementRuntime runtime;
     private final TurnFrameStream frameStream;
+    private final UserTaskService userTaskService;
     private final ObjectMapper compactMapper;
     private final StreamHeartbeat heartbeat = new StreamHeartbeat(StreamHeartbeat.EVERY);
 
-    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream,
+    SessionSse(ManagementRuntime runtime, TurnFrameStream frameStream, UserTaskService userTaskService,
                @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper objectMapper) {
         this.runtime = runtime;
         this.frameStream = frameStream;
+        this.userTaskService = userTaskService;
         this.compactMapper = frames(objectMapper);
     }
 
@@ -72,28 +76,37 @@ final class SessionSse implements AutoCloseable {
         return emitter;
     }
 
-    /** What changes about {@code user}'s sessions, as the calling thread's scope hears it, after an {@code attached} frame. */
-    SseEmitter userEvents(UserId user) {
+    /**
+     * What changes about {@code user}'s sessions, as the calling thread's scope hears it, after an {@code attached}
+     * frame; with {@code tasks} also what happens to the tasks the queue runs for them.
+     */
+    SseEmitter userEvents(UserId user, boolean tasks) {
         SseEmitter emitter = new SseEmitter(0L);
         var attachedSent = new CountDownLatch(1);
-        var subscription = runtime.sessionManagement().listen(user, event -> {
+        Consumer<Object> afterAttached = event -> {
             try {
                 attachedSent.await();
-                send(emitter, StreamFrame.unnumbered(null, ManagedSessionEvent.of(event)));
+                send(emitter, StreamFrame.unnumbered(null, event));
             } catch (Exception e) {
                 emitter.completeWithError(e);
             }
-        });
+        };
+        var sessionSubscription = runtime.sessionManagement().listen(user, event -> afterAttached.accept(ManagedSessionEvent.of(event)));
+        var taskSubscription = tasks ? userTaskService.follow(afterAttached::accept) : null;
+        Runnable release = () -> {
+            sessionSubscription.close();
+            if (taskSubscription != null) taskSubscription.close();
+        };
         try {
             send(emitter, StreamFrame.unnumbered(null, UserAttachedFrame.now()));
         } catch (Exception e) {
-            subscription.close();
+            release.run();
             emitter.completeWithError(e);
             return emitter;
         } finally {
             attachedSent.countDown();
         }
-        heartbeat.keep(emitter, subscription::close);
+        heartbeat.keep(emitter, release);
         return emitter;
     }
 

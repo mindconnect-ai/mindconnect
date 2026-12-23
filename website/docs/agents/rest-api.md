@@ -101,7 +101,7 @@ request is a `400` (`invalid`).
 | `POST /api/sessions` | start a session for the caller — body `{agentId, workingDirectory?, additionalDirectories?}`; without `workingDirectory` the session works in its own directory under the user's home |
 | `PUT /api/sessions/{id}/directories` | change them — body `{workingDirectory, additionalDirectories?}`; a null or blank `workingDirectory` clears it, an absent `additionalDirectories` keeps the current ones, an empty list clears them; 400 where users may not choose directories |
 | `GET /api/directories?path=` | one level of the tree the caller may work in: `{root, current, parent, subdirs, truncated}` — the root without `path` |
-| `GET /api/sessions?agentId=` | the caller's sessions for one agent; each with `turnId` and `turnStatus` of the turn underway (`queued`, `running`, `waiting`: busy; `interrupted`: waits for an answer), both `null` when idle |
+| `GET /api/sessions?agentId=` | the caller's sessions, newest first — on every agent without `agentId`, for one agent with it; each with `turnId` and `turnStatus` of the turn underway (`queued`, `running`, `waiting`: busy; `interrupted`: waits for an answer), both `null` when idle |
 | `GET /api/sessions/{id}` | one of the caller's sessions, as the list shows it, read anew; `agentOutdated` says whether the stored agent changed since the session began (`agent_changed`, `agent_deleted`, `null` while it is as the session took it), `agentChangedInSession` whether the session changed its own copy |
 | `PATCH /api/sessions/{id}` | change it — body `{title?, agentId?}`: `title` renames the session, `agentId` has it run on that stored agent from now on, as the agent stands now (the session's own changes to its copy are dropped); answers the session; another key or a value that is no text is a 400 (`invalid`), an `agentId` there is no agent of a 404 (`not_found`) |
 | `POST /api/sessions/{id}/fork` | a new session that starts where this one stands, with everything said so far, under the same parent, owner, agent and directories; answers the new session |
@@ -575,6 +575,35 @@ from then on each `event` has a `type` and the `sessionId` it is about:
 | `session_status` | `status` — what goes on in the session and every session beneath it now: `busy` (something works, also beside a call that asks already), `needs_approval` (nothing works and a tool call waits for an approval), `needs_input` (nothing works and a question waits for the user's answer) or `idle`; for a question a sub-agent raises, also one in the background after the session's own turn ended, it is the session you see that waits |
 | `session_deleted` | — |
 
+With `tasks=true` the stream also tells what the task queue does for the caller — their turns
+and the tool calls of those turns, in the namespace of the request:
+
+```bash
+curl -N "http://localhost:8080/api/users/me/stream?tasks=true"
+```
+
+| type | the task |
+|---|---|
+| `task_submitted` | was queued |
+| `task_started` | was taken up by a worker — on every attempt, a resumed one included |
+| `task_suspended` | waits for other tasks, a turn for its tool calls |
+| `task_woken` | is back in line |
+| `task_state_changed` | got on: its worker noted progress |
+| `task_terminal` | ended — `status` says how |
+
+Each carries `taskId`, `status` (`queued`, `running`, `suspended`, `completed`, `failed`,
+`cancelled`), the `sessionId` it works for and, for a tool call, the `parentTaskId` of its turn.
+The task itself is read over REST:
+
+| | |
+|---|---|
+| `GET /api/tasks` | the caller's tasks under way, oldest first; `active=false` adds the ended ones the queue still keeps |
+| `GET /api/tasks/{id}` | one task: `id`, `type`, `kind` (`turn`, `tool_call`), `status`, `sessionId`, `parentTaskId`, `agentName`, `toolName`, `attempt`, `cancelRequested`, `submittedAt`, `startedAt`, `endedAt`, `error`; another user's task is a 404 |
+| `POST /api/tasks/{id}/cancel` | asks a task under way to stop; answers the task as it stands — an ended one stays as it is |
+
+A tool call is a task of its own, so a busy turn frames many of these; a client that only lists
+sessions leaves the flag out.
+
 What a turn says is not here, and neither is what it asks. A client that
 sees a session turn `busy` attaches to that session's stream if it shows it,
 and updates a badge if not; one that sees `needs_approval` or `needs_input` reads the question from
@@ -582,7 +611,7 @@ and updates a badge if not; one that sees `needs_approval` or `needs_input` read
 
 The stream tells what changes from the moment it is attached; nothing is
 replayed. A client that was away reads `GET /api/sessions` anew — every
-session carries its `status` — and attaches again.
+session carries its `status` —, `GET /api/tasks` if it follows the tasks, and attaches again.
 
 :::caution One node
 Streams are told live by the server process that runs the turn. Behind a load

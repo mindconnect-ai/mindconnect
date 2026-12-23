@@ -90,14 +90,16 @@ public class SessionApiController {
         return sessionApiService.getSession(SessionId.of(sessionId));
     }
 
-    @Operation(tags = "Sessions", summary = "List the caller's sessions for an agent",
-            description = "With all=true an admin of the namespace gets every user's sessions of the "
-                    + "agent; anyone else gets their own, all or not.")
+    @Operation(tags = "Sessions", summary = "List the caller's sessions",
+            description = "Newest first; with agentId only those on that agent. With agentId and all=true an "
+                    + "admin of the namespace gets every user's sessions of the agent; anyone else gets their "
+                    + "own, all or not.")
     @GetMapping("/sessions")
-    public ApiList<SessionSummary> getSessions(@RequestParam String agentId,
+    public ApiList<SessionSummary> getSessions(@RequestParam(required = false) String agentId,
                                               @RequestParam(defaultValue = "false") boolean all) {
         log.info("GET /api/sessions agentId={} all={}", agentId, all);
-        List<SessionSummary> sessions = all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId))
+        List<SessionSummary> sessions = agentId == null ? sessionApiService.getOwnSessions()
+                : all ? sessionApiService.getEveryUsersSessions(AgentId.of(agentId))
                 : sessionApiService.getOwnSessions(AgentId.of(agentId));
         log.info("Found {} session(s)", sessions.size());
         return ApiList.of(sessions);
@@ -129,12 +131,16 @@ public class SessionApiController {
                     + "session list or a notification needs, without attaching to any session. The "
                     + "first frame is {type:'attached'}; the stream tells what changes from then on, "
                     + "and a client that was away reads the list of sessions anew. What a turn says "
-                    + "is not here — attach to the session's own stream for that.")
+                    + "is not here — attach to the session's own stream for that. With tasks=true also "
+                    + "what happens to the caller's tasks on the queue: task_submitted, task_started, "
+                    + "task_suspended, task_woken, task_state_changed and task_terminal, each with taskId, "
+                    + "status, sessionId and parentTaskId; GET /api/tasks reads them.")
     @GetMapping(value = "/users/{userId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter userStream(@PathVariable String userId) {
+    public SseEmitter userStream(@PathVariable String userId,
+                                 @RequestParam(defaultValue = "false") boolean tasks) {
         UserId user = sessionApiService.userOfPath(userId);
-        log.info("GET /api/users/{}/stream", user);
-        return sse.userEvents(user);
+        log.info("GET /api/users/{}/stream tasks={}", user, tasks);
+        return sse.userEvents(user, tasks);
     }
 
     @Operation(tags = "Sessions", summary = "Cancel the running chat turn",

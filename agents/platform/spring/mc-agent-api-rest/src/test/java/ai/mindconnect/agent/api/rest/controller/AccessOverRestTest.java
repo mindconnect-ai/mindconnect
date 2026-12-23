@@ -94,7 +94,7 @@ class AccessOverRestTest {
                 Set.of(AccessGrant.user(namespaces.actor(ALICE).address().orElseThrow())), AccessAction.USE);
 
         SessionApiController controller = new SessionApiController(runtime,
-                new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), new ObjectMapper()));
+                new SessionSse(runtime, org.mockito.Mockito.mock(TurnFrameStream.class), org.mockito.Mockito.mock(ai.mindconnect.agent.api.service.task.UserTaskService.class), new ObjectMapper()));
         mvc = MockMvcBuilders.standaloneSetup(controller, new AgentApiController(
                         runtime, AgentApiControllerAgentTest.JSON))
                 .setCustomArgumentResolvers(callers.resolver())

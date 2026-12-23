@@ -37,6 +37,8 @@ import ai.mindconnect.agent.loop.domain.ContentPart;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.TurnId;
 import ai.mindconnect.agent.loop.domain.TurnMessage;
+import ai.mindconnect.agent.management.domain.ManagedAgent;
+import ai.mindconnect.agent.loop.domain.AgentDefinition;
 import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.scope.Scope;
@@ -120,6 +122,22 @@ class SessionApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder(alices, bobs)));
         mvc.perform(get("/api/sessions").param("agentId", agent))
                 .andExpect(jsonPath("$.data.length()").value(0));
+    }
+
+    @Test
+    void withoutAnAgentTheSessionListHoldsTheCallersSessionsOnEveryAgent() throws Exception {
+        ManagedAgent other = api.runtime.in(Scope.of(ApiRuntime.ACME, CAROL)).agentManagement().create(ManagedAgent.of(
+                AgentDefinition.of("other", "any").withDescription("Another agent.").withInstructions("Work.")));
+        String onHelper = api.sessionOf(ALICE).id().value();
+        String onOther = api.sessionOf(ALICE, other).id().value();
+        api.sessionOf(BOB);
+
+        api.actAs(ALICE);
+        mvc.perform(get("/api/sessions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder(onHelper, onOther)));
+        mvc.perform(get("/api/sessions").param("all", "true"))
+                .andExpect(jsonPath("$.data[*].id", Matchers.containsInAnyOrder(onHelper, onOther)));
     }
 
     @Test
@@ -236,7 +254,7 @@ class SessionApiControllerOwnershipTest {
                 });
         withoutFileStore(sessions);
         MockMvc fixture = MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
-                        new SessionSse(sessions.runtime(), frameStream, HostJson.MAPPER)))
+                        new SessionSse(sessions.runtime(), frameStream, org.mockito.Mockito.mock(ai.mindconnect.agent.api.service.task.UserTaskService.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
 
@@ -249,7 +267,7 @@ class SessionApiControllerOwnershipTest {
         org.mockito.Mockito.when(sessions.runtime().turnService()).thenReturn(org.mockito.Mockito.mock(TurnService.class));
         withoutFileStore(sessions);
         return MockMvcBuilders.standaloneSetup(new SessionApiController(sessions.runtime(),
-                        new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), HostJson.MAPPER)))
+                        new SessionSse(sessions.runtime(), org.mockito.Mockito.mock(TurnFrameStream.class), org.mockito.Mockito.mock(ai.mindconnect.agent.api.service.task.UserTaskService.class), HostJson.MAPPER)))
                 .setMessageConverters(HostJson.converters())
                 .setControllerAdvice(new RequestRefusedAdvice(), new ApiErrorAdvice()).build();
     }

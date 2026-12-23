@@ -48,6 +48,10 @@ public class SessionApiService {
                 runtime.turnService().findUnfinishedTurn(sessionId));
     }
 
+    public List<SessionSummary> getOwnSessions() {
+        return listing.ownSessions(runtime.scope().user());
+    }
+
     public List<SessionSummary> getOwnSessions(AgentId agentId) {
         return listing.ownSessions(agentId, runtime.scope().user());
     }
