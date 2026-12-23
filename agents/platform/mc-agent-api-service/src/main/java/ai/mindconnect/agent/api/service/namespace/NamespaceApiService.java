@@ -78,8 +78,9 @@ public final class NamespaceApiService {
     }
 
     private NamespaceView view(NamespaceDefinition namespace) {
-        NamespaceService namespaces = namespaces();
-        boolean openDefault = namespace.id().equals(namespaces.defaultNamespace()) && namespaces.defaultIsOpen();
+        NamespaceService namespaceService = namespaces();
+        boolean openDefault = namespace.id().equals(namespaceService.defaultNamespace())
+                && namespaceService.defaultIsOpen();
         return new NamespaceView(namespace.id().value(), namespace.label(),
                 openDefault ? "everyone" : roleIn(namespace),
                 openDefault ? null : namespace.admins().size() + namespace.users().size(), namespace.createdAt(),
