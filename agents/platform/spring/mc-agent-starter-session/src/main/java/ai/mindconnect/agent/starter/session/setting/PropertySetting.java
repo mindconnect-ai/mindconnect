@@ -8,12 +8,9 @@ import java.util.WeakHashMap;
 import org.springframework.core.env.Environment;
 import org.springframework.util.ClassUtils;
 
-import ai.mindconnect.plugin.DefaultPluginRegistry;
-import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.agent.host.runtime.HostSetting;
 import ai.mindconnect.plugin.setting.Persistence;
-import ai.mindconnect.plugin.setting.PersistenceSetting;
 import ai.mindconnect.plugin.setting.Setting;
-import ai.mindconnect.plugin.setting.SettingService;
 import ai.mindconnect.plugin.setting.SettingSource;
 
 /**
@@ -40,7 +37,7 @@ public final class PropertySetting {
 
     /** What the properties say for {@code setting}, else its default. */
     public static <T> T read(Environment environment, Setting<T> setting) {
-        return registry(environment).getSetting(setting);
+        return HostSetting.read(source(environment), setting);
     }
 
     /**
@@ -48,8 +45,7 @@ public final class PropertySetting {
      * {@code mindconnect.persistence}, by default {@code file}.
      */
     public static Persistence persistence(Environment environment) {
-        return PERSISTENCE.computeIfAbsent(environment, read -> registry(read).get(SettingService.class)
-                .get(PersistenceSetting.class).kind());
+        return PERSISTENCE.computeIfAbsent(environment, read -> HostSetting.persistence(source(read)));
     }
 
     /**
@@ -65,11 +61,5 @@ public final class PropertySetting {
             case POSTGRES -> ClassUtils.isPresent(POSTGRES_STARTER, classLoader);
             case MEMORY -> false;
         };
-    }
-
-    private static PluginRegistry registry(Environment environment) {
-        PluginRegistry registry = new DefaultPluginRegistry();
-        registry.provide(SettingSource.class, () -> source(environment));
-        return registry;
     }
 }

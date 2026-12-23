@@ -2,19 +2,17 @@ package ai.mindconnect.agent.starter.namespace;
 
 import ai.mindconnect.agent.starter.session.setting.PropertySetting;
 import ai.mindconnect.namespace.port.in.HostNamespaceResolver;
+import ai.mindconnect.agent.host.namespace.NamespaceHostPlugin;
+import ai.mindconnect.agent.host.namespace.StoredUserEmailResolver;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.starter.session.StrictScope;
-import ai.mindconnect.namespace.domain.Email;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.security.TokenGroupClaim;
 import ai.mindconnect.namespace.plugin.NamespacePlugin;
 import ai.mindconnect.namespace.port.out.NamespacePurge;
-import ai.mindconnect.vectorstore.port.in.VectorStoreService;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
-import java.util.Optional;
 import ai.mindconnect.namespace.port.out.UserEmailResolver;
-import ai.mindconnect.user.domain.User;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -26,7 +24,6 @@ import org.springframework.core.Ordered;
 import org.springframework.core.env.Environment;
 
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * Namespaces for a server: where the namespace of a request comes from, who
@@ -63,24 +60,7 @@ public class NamespaceAutoConfiguration {
      */
     @Bean
     Plugin namespaceHost(UserEmailResolver userEmailResolver, ObjectProvider<NamespacePurge> purges) {
-        return new Plugin() {
-            @Override
-            public String name() {
-                return "namespace-host";
-            }
-
-            @Override
-            public void install(PluginRegistry registry) {
-                registry.provide(UserEmailResolver.class, () -> userEmailResolver);
-                registry.contribute(NamespacePurge.class,
-                        namespace -> purges.orderedStream().forEach(purge -> purge.purge(namespace)));
-                registry.contribute(NamespacePurge.class, namespace -> registry.find(VectorStoreService.class)
-                        .ifPresent(stores -> {
-                            Runnable purge = () -> stores.purge(namespace);
-                            registry.find(ScopeSupplier.class).ifPresentOrElse(scope -> scope.runAsSystem(purge), purge);
-                        }));
-            }
-        };
+        return new NamespaceHostPlugin(userEmailResolver, () -> purges.orderedStream().toList());
     }
 
     /**
@@ -91,10 +71,7 @@ public class NamespaceAutoConfiguration {
     @ConditionalOnMissingBean
     UserEmailResolver userEmailResolver(ObjectProvider<LocalManagementRuntime> runtime, Environment environment) {
         boolean users = PropertySetting.hasUserStore(environment, getClass().getClassLoader());
-        return id -> Optional.ofNullable(users ? runtime.getIfAvailable() : null)
-                .flatMap(found -> found.userService().findUser(id))
-                .map(User::email)
-                .flatMap(Email::parse);
+        return new StoredUserEmailResolver(() -> users ? runtime.getIfAvailable() : null);
     }
 
     /** Before Spring Security ({@code -100}): matchers must see the path without the prefix. */

@@ -68,13 +68,14 @@ their dependencies.
   - `mc-workflow-persistence`: pause / resume workflow instances
   - `mc-workflow-step-form`: a halt step that carries a semantic-ui form
   - `mc-workflow-dsl-puml`: build workflows from PlantUML
-  - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: embeddable workflow admin UI + standalone app
+  - `mc-workflow-admin-service`, `mc-workflow-admin-ui-service`: the workflow admin's operations and its screens, framework-free
+  - `mc-workflow-admin-rest`, `mc-workflow-admin-app`: the workflow admin on Spring (beans + REST API) + standalone app
   - `mc-workflow-ui-diagram`: diagram view of a workflow
   - `mc-workflow-spi-lookup`, `mc-workflow-test`: pluggable-step lookup, test fixtures
 
 - **`agents/`** — the agentic runtime (the centerpiece), split along a
   directory per level — `shared/`, `loop/`, `session/`, `tools/`, `management/`, `platform/`
-  (Spring only in `platform/spring/`), `demo/`, and `vectorstore/` beside them; `-api` modules
+  (Spring only in `platform/spring/`, Quarkus only in `platform/quarkus/`), `demo/`, and `vectorstore/` beside them; `-api` modules
   carry domain + ports, a module's `-file` and `-pg` adapters lie beside it. Every module, one
   line each: `website/docs/agents/modules.md`
   - `mc-agents-parent/` — the area parent POM
@@ -212,11 +213,20 @@ their dependencies.
     and the apps; no tools, session, loop or shared module knows it. Spring lives in
     `platform/spring/` and nowhere else under `agents/` (held by `LevelDependencyTest` on the
     POMs and `AgentsArchitectureTest` on the bytecode; the list of exceptions there is empty,
-    the demos are left out). Directly under `platform/` lie the
-    Spring-free modules: `mc-agent-protocol`, `mc-agent-protocol-openai`,
-    `mc-agent-protocol-runtime`, `mc-agent-seeds` (the bundled initial data)
+    the demos are left out). Quarkus, Vert.x and CDI live in `platform/quarkus/` the same way,
+    and neither folder declares a module of the other. Directly under `platform/` lie the
+    framework-free modules both use: `mc-agent-host` (what a host does to the runtime and to a
+    request whatever serves it: the runtime's builder, the namespace of a request, recording the
+    signed-in user), the screens (`mc-agent-admin-ui-service`, `mc-agent-chat-ui-service`,
+    `mc-agent-registry-admin-ui-service`), `mc-agent-protocol`, `mc-agent-protocol-openai`,
+    `mc-agent-protocol-runtime`, `mc-agent-workflow-host` (the workflow admin of a host),
+    `mc-agent-seeds` and `mc-agent-seeds-workflow` (the bundled initial data)
     and `mc-agent-command-app` (`mc`, the runtime
     as a shell command on `ManagementRuntimeBuilder`)
+    - `quarkus/`, one flat folder per module, named after its Spring counterpart
+      (`mc-agent-quarkus-session`, `-security`, `-namespace`, `-chat-ui`, `-admin-ui`,
+      `-admin-ui-app`): CDI producers and Vert.x routes only, every rule in the modules above.
+      `mc-agent-quarkus-ui-endpoint` serves a `UiRouter` on Vert.x Web
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
         (admin UI, port 9090)

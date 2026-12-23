@@ -198,6 +198,17 @@ class AgentsArchitectureTest {
             .as("Levels: no platform module outside agents/platform/spring depends on Spring, servlets or a module"
                     + " of agents/platform/spring");
 
+    /**
+     * Quarkus, the Vert.x router it serves HTTP with and the CDI annotations its beans carry are used in
+     * agents/platform/quarkus and nowhere else under agents/: what a Quarkus module wires is plain Java that
+     * the Spring modules wire too.
+     */
+    @ArchTest
+    static final ArchRule quarkusLivesInPlatformQuarkus = noClasses()
+            .that(DescribedPredicate.not(inModuleDirectory(LevelDependencyTest.PLATFORM_QUARKUS + "/")))
+            .should().dependOnClassesThat().resideInAnyPackage("io.quarkus..", "io.vertx..", "jakarta.enterprise..")
+            .as("Levels: no module outside agents/platform/quarkus depends on Quarkus, Vert.x or CDI");
+
     /** The exception list only shrinks: a listed module that no longer uses Spring must leave it. */
     @ArchTest
     static void springExceptionsStillUseSpring(JavaClasses classes) {

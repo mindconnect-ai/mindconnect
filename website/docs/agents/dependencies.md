@@ -80,7 +80,7 @@ a version and without `<type>pom</type>`:
 | A headless browser | `mc-agent-tools-web-browser` | any bundle |
 | Stored workflows as tools ([workflow engine](/workflow/overview)) | `mc-agent-tools-workflow`; in Spring Boot `mc-agent-starter-workflow` | any bundle |
 | Todo lists, a user's memory | `mc-agent-tools-todo`, `mc-agent-tools-usermemory` | any bundle |
-| Mail and calendar | `mc-agent-tools-mail` with `mc-mail-imap`; `mc-agent-tools-calendar` with `mc-calendar-caldav` | any bundle; the accounts are a user's |
+| Mail and calendar | `mc-agent-tools-mail` with `mc-mail-imap`; `mc-agent-tools-calendar` with `mc-calendar-caldav` | any bundle; the accounts are a user's. Both Admin UI applications bring them |
 | Tests without a model ([guide](./testing.md)) | `mc-agent-loop-scripted-model`, `<scope>test</scope>` | any bundle |
 | Postgres in Spring Boot ([guide](./persistence/index.md#what-the-class-path-must-contain)) | `mc-agent-starter-postgres` (brings `mc-agent-postgres-bundle`) | `mc-agent-starter-bundle` |
 | Voice conversations over a WebSocket ([guide](./voice.md)) | `mc-agent-starter-voice` (brings `mc-agent-voice-websocket`) | `mc-agent-starter-bundle` with the REST API |

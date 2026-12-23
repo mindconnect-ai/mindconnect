@@ -65,8 +65,7 @@ mindconnect:
     namespace-confined: ${MC_TOOLS_NAMESPACE_CONFINED:false}
 
 springdoc:
-  # The REST API only: the workflow admin's UI routes return recursive UiNode
-  # trees whose schemas freeze Swagger UI's example renderer.
+  # The REST API only.
   paths-to-match: /api/**
 
 logging:

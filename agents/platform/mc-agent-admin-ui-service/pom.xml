@@ -22,6 +22,11 @@
     </description>
 
     <dependencies>
+        <!-- ReadCheckedLlmConfigService, ReadCheckedWorkflowRepository: what a host hands the screens, as the caller may read it. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-namespace-access</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-domain</artifactId>

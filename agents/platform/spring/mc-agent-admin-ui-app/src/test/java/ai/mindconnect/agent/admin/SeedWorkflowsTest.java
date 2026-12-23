@@ -33,7 +33,7 @@ class SeedWorkflowsTest {
 
     @Test
     void everyBundledSeedDeserializes() throws IOException {
-        Path dir = Path.of("src/main/resources/initial-data/workflows");
+        Path dir = Path.of("../../mc-agent-seeds-workflow/src/main/resources/initial-data/workflows");
         try (Stream<Path> files = Files.list(dir)) {
             files.filter(p -> p.toString().endsWith(".json")).forEach(p -> {
                 WorkflowData wf = SERIALIZER.read(p);

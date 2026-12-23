@@ -65,6 +65,8 @@
         <module>management/mc-extension-pg</module>
         <module>management/mc-extension</module>
         <module>management/mc-extension-file</module>
+        <module>platform/mc-agent-host</module>
+        <module>platform/mc-agent-workflow-host</module>
         <module>platform/spring/mc-agent-starter-file</module>
         <module>platform/spring/mc-agent-starter-postgres</module>
         <module>platform/spring/mc-agent-starter-namespace</module>
@@ -163,6 +165,7 @@
         <module>management/mc-agent-registry-initialdata</module>
         <module>management/mc-agent-management-initialdata</module>
         <module>platform/mc-agent-seeds</module>
+        <module>platform/mc-agent-seeds-workflow</module>
         <module>management/mc-agent-registry-workflow</module>
         <module>tools/mcp/mc-mcp-proxy</module>
         <module>tools/mcp/mc-mcp-gateway-api</module>
@@ -188,6 +191,15 @@
         <module>platform/spring/mc-agent-registry-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-rest</module>
         <module>platform/spring/mc-agent-admin-ui-app</module>
+        <module>platform/quarkus/mc-agent-quarkus-parent</module>
+        <module>platform/quarkus/mc-agent-quarkus-ui-endpoint</module>
+        <module>platform/quarkus/mc-agent-quarkus-session</module>
+        <module>platform/quarkus/mc-agent-quarkus-security</module>
+        <module>platform/quarkus/mc-agent-quarkus-namespace</module>
+        <module>platform/quarkus/mc-agent-quarkus-chat-ui</module>
+        <module>platform/quarkus/mc-agent-quarkus-workflow</module>
+        <module>platform/quarkus/mc-agent-quarkus-admin-ui</module>
+        <module>platform/quarkus/mc-agent-quarkus-admin-ui-app</module>
         <module>platform/spring/mc-agent-starter-scripted-model</module>
         <module>platform/spring/mc-agent-smoke-tests</module>
         <module>platform/spring/mc-agent-browser-tests</module>

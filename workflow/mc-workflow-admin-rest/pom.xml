@@ -16,17 +16,34 @@
     <packaging>jar</packaging>
 
     <description>
-        Embeddable workflow admin UI built on semantic-ui. Renders a
-        WorkflowData tree as nested horizontal stacks, lets you add / edit /
-        save (JSON) and run workflows, and shows a run as a list of step
-        instances that point back to the original StepData. Host apps @Import
-        WorkflowAdminAutoConfiguration; designed to drop into the agent UI.
+        The workflow admin on a Spring Boot host: wires the admin service
+        (mc-workflow-admin-service) to the host's stores, makes the screens
+        (WorkflowAdminUi of mc-workflow-admin-ui-service) for the host to mount on
+        its UiRouter, and serves the REST API under /api/workflows.
     </description>
 
     <dependencies>
+        <!-- The operations the screens and the REST API share -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-service</artifactId>
+        </dependency>
+        <!-- The screens, without a web framework -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-workflow-admin-ui-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-jackson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
         </dependency>
         <!-- Workflow domain + execution -->
         <dependency>
@@ -38,29 +55,9 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-jackson</artifactId>
         </dependency>
-        <!-- SPI lookup: auto-discovers every WorkflowConfigurer on the classpath
-             (json:, javascript:, … resolvers) so runs resolve them. -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-workflow-step-form</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-workflow-ui-diagram</artifactId>
-        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-workflow-persistence</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-workflow-spi-lookup</artifactId>
-        </dependency>
-        <!-- The UiNode model + renderer this admin renders into -->
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-core</artifactId>
         </dependency>
 
         <!-- Versions inherited from the parent (spring-boot-starter-parent BOM) -->

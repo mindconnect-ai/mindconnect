@@ -247,7 +247,8 @@ else a distribution plugs in through the `MailProvider` SPI. Nothing is configur
 installation: a mailbox is a user's [connection](./tools-per-user.md#running-on-the-users-own-account-connectionspec)
 (host, port, protocol, user, password), and a user without one has no mailbox to choose. A call
 names its mailbox as `account`, in the form `provider.key` (`email.work`); it is optional when the
-user has only one, and `all` where a listing spans them.
+user has only one, and `all` where a listing spans them. Both Admin UI applications bring the
+mail and the calendar tools with IMAP and CalDAV: the cards are on the profile's **Connections**.
 
 | Tool | Description | Asks first |
 |------|-------------|------------|

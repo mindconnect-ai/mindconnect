@@ -11,6 +11,7 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import lombok.extern.slf4j.Slf4j;
 
 import ai.mindconnect.agent.admin.branding.BrandingProperties;
+import ai.mindconnect.agent.admin.ui.extension.ExtensionRouteGuard;
 import ai.mindconnect.agent.api.rest.controller.ApiVersionController;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
@@ -63,11 +64,7 @@ public class AdminWebConfig implements WebMvcConfigurer {
     }
 
     private boolean opensToUsers(String path) {
-        try {
-            return extensionService().opensToUsers(path);
-        } catch (IllegalStateException noScope) {
-            return false;
-        }
+        return new ExtensionRouteGuard(extensionService()).opensToUsers(path);
     }
 
     private ExtensionService extensionService() {

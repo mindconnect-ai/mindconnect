@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.starter.namespace;
 
+import ai.mindconnect.agent.host.namespace.NamespaceChoice;
 import ai.mindconnect.agent.scope.Namespace;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
@@ -13,7 +14,7 @@ import java.util.Optional;
  */
 public final class NamespaceSelection {
 
-    public static final String SESSION_KEY = "mindconnect.namespace";
+    public static final String SESSION_KEY = NamespaceChoice.SESSION_KEY;
 
     private NamespaceSelection() {
     }
