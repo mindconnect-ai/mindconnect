@@ -1,9 +1,5 @@
 package ai.mindconnect.agent.admin.service;
 
-import ai.mindconnect.agent.admin.ui.shell.TaskBoardLiveParticipant;
-import ai.mindconnect.agent.chat.ui.session.SessionEventLiveParticipant;
-import ai.mindconnect.agent.ui.shared.LiveParticipant;
-import ai.mindconnect.agent.ui.shared.LiveRequest;
 import ai.mindconnect.agent.admin.task.TaskMonitor;
 import ai.mindconnect.agent.admin.ui.shell.UserStream;
 import ai.mindconnect.agent.admin.LifecycleWithoutRuntime;
@@ -111,44 +107,7 @@ class UserStreamTest {
                 new ai.mindconnect.agent.management.adapter.memory.InMemoryAgentRepository(ScopeSupplier.local()),
                 ai.mindconnect.agent.management.port.out.SessionDirectoryPolicy.unrestricted(),
                 LifecycleWithoutRuntime.over(stored), ScopeSupplier.local());
-        stream = stream(monitor, user -> Optional.empty());
-    }
-
-    /** The stream as the admin UI assembles it: it knows its participants and nothing of what they tell. */
-    private UserStream stream(TaskMonitor board,
-                              java.util.function.Function<UserId, Optional<ai.mindconnect.agent.scope.Namespace>> lastChosen) {
-        return new UserStream(() -> List.of(new TaskBoardLiveParticipant(board, lastChosen),
-                new SessionEventLiveParticipant(sessions)), new ObjectMapper());
-    }
-
-    private static LiveRequest viewing(String user, ai.mindconnect.agent.scope.Namespace namespace) {
-        return new LiveRequest(UserId.of(user), ai.mindconnect.agent.scope.Scope.of(namespace, UserId.of(user)));
-    }
-
-    @Test
-    void theStreamAttachesEveryParticipantWhenAPageOpensItAndLetsEachGoWhenThePageCloses() {
-        var attached = new java.util.ArrayList<String>();
-        LiveParticipant first = (request, page) -> {
-            attached.add("first for " + request.user().value());
-            page.send("greeting", Map.of("from", "first"));
-            return () -> attached.add("first let go");
-        };
-        LiveParticipant second = (request, page) -> {
-            attached.add("second for " + request.user().value());
-            return () -> attached.add("second let go");
-        };
-        try (var plain = new UserStream(() -> List.of(first, second), new ObjectMapper())) {
-            var emitter = new CapturingEmitter();
-            plain.attach(emitter, viewing("alice", ai.mindconnect.agent.scope.Namespace.DEFAULT));
-
-            assertThat(attached).containsExactly("first for alice", "second for alice");
-            assertThat(emitter.frames).anyMatch(frame -> frame.contains("event: greeting")
-                    && frame.contains("{\"from\":\"first\"}"));
-
-            emitter.close();
-            assertThat(attached).contains("first let go", "second let go");
-            assertThat(plain.subscriberCount()).isZero();
-        }
+        stream = new UserStream(monitor, sessions, new ObjectMapper(), user -> Optional.empty());
     }
 
     @AfterEach
@@ -162,7 +121,7 @@ class UserStreamTest {
     @Test
     void theConnectionIsCommittedBeforeAnythingHappens() {
         var emitter = new CapturingEmitter();
-        stream.attach(emitter, viewing("alice", new ai.mindconnect.agent.scope.Namespace("test")));
+        stream.attach(emitter, "alice");
 
         assertThat(emitter.frames).hasSize(1);
         assertThat(emitter.frames.get(0)).isEqualTo(UiEventSink.HEARTBEAT_FRAME);
@@ -175,7 +134,7 @@ class UserStreamTest {
     @Test
     void aTaskTransitionBecomesAPatchFrameRenderedForTheAttachedUser() throws Exception {
         var emitter = new CapturingEmitter();
-        stream.attach(emitter, viewing("alice", new ai.mindconnect.agent.scope.Namespace("test")));
+        stream.attach(emitter, "alice");
 
         String id = queue.submit(TaskSubmission.of("turn",
                 Map.of("sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"))));
@@ -193,10 +152,10 @@ class UserStreamTest {
     void theBoardFollowsTheNamespaceTheViewerMayStillWorkIn() throws Exception {
         var remembered = new java.util.concurrent.atomic.AtomicReference<>(Optional.of(new ai.mindconnect.agent.scope.Namespace(
                 "acme")));
-        var namespaced = stream(monitor, user -> remembered.get());
+        var namespaced = new UserStream(monitor, sessions, new ObjectMapper(), user -> remembered.get());
         try {
             var emitter = new CapturingEmitter();
-            namespaced.attach(emitter, viewing("alice", ai.mindconnect.agent.scope.Namespace.DEFAULT));
+            namespaced.attach(emitter, "alice", ai.mindconnect.agent.scope.Namespace.DEFAULT);
 
             String acme = queue.submit(TaskSubmission.of("turn", Map.of(
                     "sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"),
@@ -234,11 +193,11 @@ class UserStreamTest {
         var namespace = new ai.mindconnect.agent.scope.Namespace("test");
         TaskMonitor strictMonitor = new TaskMonitor(queue, TaskMonitorTest.runtime(TaskMonitorTest.alicesSession(ALICE_SESSION,
                 ScopeSupplier.withHome(namespace)), registry -> registry.provide(ScopeSupplier.class, () -> scope)));
-        var strictStream = stream(strictMonitor, user -> Optional.empty());
+        var strictStream = new UserStream(strictMonitor, sessions, new ObjectMapper(), user -> Optional.empty());
         try {
             var emitter = new CapturingEmitter();
             scope.runIn(ai.mindconnect.agent.scope.Scope.of(namespace, UserId.of("alice")),
-                    () -> strictStream.attach(emitter, viewing("alice", namespace)));
+                    () -> strictStream.attach(emitter, "alice", namespace));
 
             String id = queue.submit(TaskSubmission.of("turn",
                     Map.of("sessionId", ALICE_SESSION.value(), "agent", Map.of("name", "Scout"))));
@@ -261,12 +220,12 @@ class UserStreamTest {
 
     @Test
     void aFailureWhileTellingThePageEndsItsStreamSoTheBrowserReconnects() throws Exception {
-        var failing = stream(monitor, user -> {
+        var failing = new UserStream(monitor, sessions, new ObjectMapper(), user -> {
             throw new IllegalStateException("broken");
         });
         try {
             var emitter = new CapturingEmitter();
-            failing.attach(emitter, viewing("alice", new ai.mindconnect.agent.scope.Namespace("test")));
+            failing.attach(emitter, "alice");
             var ended = new CountDownLatch(1);
             emitter.onClose(ended::countDown);
 
@@ -284,8 +243,8 @@ class UserStreamTest {
     void aUserEventBecomesAUserFrameOnThatUsersConnectionOnly() throws Exception {
         var alice = new CapturingEmitter();
         var bob = new CapturingEmitter();
-        stream.attach(alice, viewing("alice", new ai.mindconnect.agent.scope.Namespace("test")));
-        stream.attach(bob, viewing("bob", new ai.mindconnect.agent.scope.Namespace("test")));
+        stream.attach(alice, "alice");
+        stream.attach(bob, "bob");
 
         ai.mindconnect.agent.loop.domain.AgentDefinition helper =
                 ai.mindconnect.agent.loop.domain.AgentDefinition.of("helper", "any")

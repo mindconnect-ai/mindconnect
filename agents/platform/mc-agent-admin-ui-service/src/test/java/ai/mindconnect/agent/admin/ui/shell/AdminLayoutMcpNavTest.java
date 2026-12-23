@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import java.util.List;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,8 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class AdminLayoutMcpNavTest {
 
     private static String menuJson(boolean mcpGateway) throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, mcpGateway, false, "0.6.1", List.of()));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.6.1", null, null, mcpGateway, false);
         UiPage page = UiPage.of("/admin/agents", UiStack.of("body"));
         return new ObjectMapper().writeValueAsString(layout.withLayout(page));
     }

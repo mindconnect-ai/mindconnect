@@ -19,8 +19,7 @@ class AdminLayoutGroupsNavTest {
 
     @Test
     void the_admin_entries_sit_in_ai_tools_and_data_in_that_order() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, true, true, "0.8.3", List.of()));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, true, true);
 
         List<UiMenuItem> items = menu(layout, "/admin/agents");
 
@@ -37,8 +36,7 @@ class AdminLayoutGroupsNavTest {
 
     @Test
     void without_a_gateway_tools_holds_tools_and_workflows_alone() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.8.3", List.of()));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false);
 
         assertThat(group(menu(layout, "/admin/agents"), "nav-group-tools").getChildren())
                 .extracting(UiMenuItem::getId).containsExactly("nav-tools", "nav-workflows");
@@ -46,8 +44,7 @@ class AdminLayoutGroupsNavTest {
 
     @Test
     void a_group_opens_on_its_own_pages_and_stays_closed_elsewhere() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, true, false, "0.8.3", List.of()));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, true, false);
 
         assertThat(group(menu(layout, "/admin/agents"), "nav-group-ai").isOpen()).isTrue();
         assertThat(group(menu(layout, "/admin/sessions/42"), "nav-group-ai").isOpen()).isTrue();

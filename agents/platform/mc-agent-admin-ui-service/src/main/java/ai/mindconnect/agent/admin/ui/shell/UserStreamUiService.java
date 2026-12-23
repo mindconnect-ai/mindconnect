@@ -1,8 +1,8 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
 import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
-import ai.mindconnect.agent.ui.shared.LiveRequest;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiResponse;
@@ -13,17 +13,17 @@ import ai.mindconnect.ui.endpoint.UiValue;
 public class UserStreamUiService {
 
     private final UserStream userStream;
-    private final LocalManagementRuntime runtime;
+    private final ManagementRuntime runtime;
 
-    public UserStreamUiService(UserStream userStream, LocalManagementRuntime runtime) {
+    public UserStreamUiService(UserStream userStream, ManagementRuntime runtime) {
         this.userStream = userStream;
         this.runtime = runtime;
     }
 
     @UiGet(stream = true)
     public UiResponse stream(@UiValue UserId user) {
-        LiveRequest request = new LiveRequest(user, runtime.scope());
+        Namespace attachedIn = runtime.scope().namespace();
         return UiResponse.stream(UserStream.CHANNEL_ID, "Live updates", null,
-                page -> runtime.scopeSupplier().runIn(request.scope(), () -> userStream.attach(page, request)));
+                page -> userStream.attach(page, user.value(), attachedIn));
     }
 }

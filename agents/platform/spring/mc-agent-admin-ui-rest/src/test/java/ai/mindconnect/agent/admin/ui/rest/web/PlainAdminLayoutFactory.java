@@ -1,10 +1,9 @@
 package ai.mindconnect.agent.admin.ui.rest.web;
 
-import java.util.List;
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
-import ai.mindconnect.agent.admin.ui.shell.AdminMenu;
+import ai.mindconnect.ui.endpoint.UiSession;
 
 /**
  * The admin layout factory for a test of what gets wrapped: it wraps as the app's does, in a layout of a signed-out
@@ -17,8 +16,7 @@ final class PlainAdminLayoutFactory extends AdminLayoutFactory {
     }
 
     @Override
-    public AdminLayout current() {
-        return new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.0.0", List.of()));
+    public AdminLayout current(UiSession uiSession) {
+        return new AdminLayout("mc_user", false, "0.0.0", null, null, false, false);
     }
 }

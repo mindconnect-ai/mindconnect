@@ -6,13 +6,11 @@ import ai.mindconnect.agent.api.rest.controller.UploadLimitAdvice;
 import ai.mindconnect.agent.api.rest.voice.BrowserVoiceEndpoint;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
-import ai.mindconnect.agent.chat.ui.session.SessionEventLiveParticipant;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
-import ai.mindconnect.agent.ui.shared.LiveParticipant;
-import ai.mindconnect.agent.ui.shared.MenuContribution;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
 import ai.mindconnect.namespace.access.check.ReadCheckedLlmConfigService;
@@ -51,13 +49,8 @@ public class ChatUiAutoConfiguration {
     }
 
     @Bean
-    MenuContribution chatMenuContribution(ChatUi chatUi) {
-        return chatUi.chatSessionUiService().menuContribution();
-    }
-
-    @Bean
-    LiveParticipant chatLiveParticipant(LocalManagementRuntime runtime) {
-        return SessionEventLiveParticipant.of(runtime);
+    ChatHistorySource chatHistorySource(ChatUi chatUi) {
+        return chatUi.chatSessionUiService().chatHistory();
     }
 
     @Bean

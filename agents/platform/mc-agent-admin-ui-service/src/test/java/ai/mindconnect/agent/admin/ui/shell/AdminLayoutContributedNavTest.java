@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +10,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * A module's screen gets into the sidebar through a {@code MenuContribution}.
+ * A module's screen gets into the sidebar through {@link AdminMenuContribution}.
  * The layout only places what it is handed: after the chat and before Settings,
  * or inside the shipped group it names, which waits behind Settings.
  * Whether a viewer may open an entry is the contribution's call, made before
@@ -19,13 +18,14 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AdminLayoutContributedNavTest {
 
-    private static final UiMenuItem USAGE =
-            UiMenuItem.link("nav-usage", "Usage", "/admin/usage").icon("chart");
+    private static final AdminMenuContribution.Entry USAGE =
+            AdminMenuContribution.Entry.of("nav-usage", "Usage", "/admin/usage", "chart");
 
-    private static String menuJson(boolean chatOnly, String navigate, List<UiMenuItem> entries)
+    private static String menuJson(boolean chatOnly, String navigate, List<AdminMenuContribution.Entry> entries)
             throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(chatOnly, false, false, "0.8.3", entries));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)
+                .chatOnly(chatOnly)
+                .contributions(entries);
         UiPage page = UiPage.of(navigate, UiStack.of("body"));
         return new ObjectMapper().writeValueAsString(layout.withLayout(page));
     }
@@ -58,7 +58,7 @@ class AdminLayoutContributedNavTest {
     @Test
     void a_chat_only_viewer_sees_what_the_contribution_gave_for_them() throws Exception {
         String json = menuJson(true, "/chat", List.of(
-                UiMenuItem.link("nav-my-usage", "My usage", "/admin/profile/usage").icon("chart")));
+                AdminMenuContribution.Entry.of("nav-my-usage", "My usage", "/admin/profile/usage", "chart")));
 
         assertThat(json).contains("nav-chat").contains("nav-my-usage");
         assertThat(json).doesNotContain("nav-agents").doesNotContain("nav-install");
@@ -67,7 +67,7 @@ class AdminLayoutContributedNavTest {
 
     @Test
     void a_group_holds_its_links_and_opens_while_one_of_them_is_current() throws Exception {
-        var reports = group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
+        var reports = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
         String elsewhere = menuJson(false, "/chat", List.of(reports));
         String inside = menuJson(false, "/admin/usage?days=7", List.of(reports));
 
@@ -86,9 +86,9 @@ class AdminLayoutContributedNavTest {
 
     @Test
     void two_contributions_to_one_group_share_it() throws Exception {
-        var mine = group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
-        var theirs = group("nav-reports", "Reports", null, List.of(
-                UiMenuItem.link("nav-audit", "Audit", "/admin/audit").icon("shield")));
+        var mine = AdminMenuContribution.Entry.group("nav-reports", "Reports", "bar-chart", List.of(USAGE));
+        var theirs = AdminMenuContribution.Entry.group("nav-reports", "Reports", null, List.of(
+                AdminMenuContribution.Entry.of("nav-audit", "Audit", "/admin/audit", "shield")));
         String json = menuJson(false, "/chat", List.of(mine, theirs));
 
         var groups = new ObjectMapper().readTree(json).findParents("id").stream()
@@ -100,7 +100,7 @@ class AdminLayoutContributedNavTest {
 
     @Test
     void a_contribution_to_a_shipped_group_joins_it_instead_of_standing_beside_it() throws Exception {
-        var data = group("nav-group-data", "Data", "database", List.of(USAGE));
+        var data = AdminMenuContribution.Entry.group("nav-group-data", "Data", "database", List.of(USAGE));
         String json = menuJson(false, "/admin/usage?days=7", List.of(data));
 
         var groups = new ObjectMapper().readTree(json).findParents("id").stream()
@@ -119,8 +119,5 @@ class AdminLayoutContributedNavTest {
             if (node.path("selected").asBoolean() && node.has("id")) out.add(node.get("id").asText());
         });
         return out;
-    }
-    private static UiMenuItem group(String id, String label, String icon, List<UiMenuItem> children) {
-        return UiMenuItem.group(id, label, children.toArray(UiMenuItem[]::new)).icon(icon);
     }
 }

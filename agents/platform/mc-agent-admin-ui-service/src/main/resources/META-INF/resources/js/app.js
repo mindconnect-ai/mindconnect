@@ -329,59 +329,6 @@ function workflowFromUrl() {
     return segments[0] === "workflow-admin" ? segments[1] : null;
 }
 
-/*
- * The menu's active row follows the address. The server marks it when it draws
- * a page; an entry of the menu that is replaced live (the chats) is drawn for
- * no page in particular, so the mark is put back here, by the server's rule:
- * a row is active when the address starts with its link. Where no row matches,
- * the server's marks stand.
- */
-const MENU_ID = "app-menu";
-
-function leadsTo(href, path) {
-    if (!href || href === "#") return false;
-    if (href === "/admin/agents" && path.startsWith("/admin/sessions")) return true;
-    return path.startsWith(href);
-}
-
-function markActiveMenuRow() {
-    const menu = document.getElementById(MENU_ID);
-    if (!menu) return;
-    const path = window.location.pathname;
-    const links = Array.from(menu.querySelectorAll("li.sui-menu-item > a.sui-menu-link[data-href]"));
-    if (!links.some((link) => leadsTo(link.dataset.href, path))) return;
-    for (const link of links) {
-        const active = leadsTo(link.dataset.href, path);
-        if (link.parentNode.classList.contains("is-active") !== active) {
-            link.parentNode.classList.toggle("is-active", active);
-        }
-        if (active && link.getAttribute("aria-current") !== "page") link.setAttribute("aria-current", "page");
-        if (!active && link.hasAttribute("aria-current")) link.removeAttribute("aria-current");
-    }
-}
-
-let menuMarkScheduled = false;
-function scheduleMenuMark() {
-    if (menuMarkScheduled) return;
-    menuMarkScheduled = true;
-    // After the address has followed the page: the bus pushes it once the page is drawn.
-    setTimeout(() => {
-        menuMarkScheduled = false;
-        markActiveMenuRow();
-    }, 0);
-}
-
-new MutationObserver((mutations) => {
-    if (mutations.some((m) => m.target instanceof Element && m.target.closest("#" + MENU_ID))) scheduleMenuMark();
-}).observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    // A patch morphs a row in place: the mark goes with its class, and no node is added.
-    attributes: true,
-    attributeFilter: ["class"],
-});
-window.addEventListener("popstate", scheduleMenuMark);
-
 // Keep the query string: a reload or deep link must land on that page, not the defaults.
 
 bus.start(window.location.pathname === "/"

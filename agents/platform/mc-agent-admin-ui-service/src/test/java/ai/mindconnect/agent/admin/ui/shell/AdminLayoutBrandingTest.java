@@ -1,6 +1,5 @@
 package ai.mindconnect.agent.admin.ui.shell;
 
-import java.util.List;
 import ai.mindconnect.ui.model.UiAppShell;
 import ai.mindconnect.ui.model.UiPage;
 import ai.mindconnect.ui.model.UiStack;
@@ -21,8 +20,7 @@ class AdminLayoutBrandingTest {
 
     @Test
     void without_branding_the_header_is_the_one_that_shipped() {
-        var header = shell(new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.8.3", List.of()))).getHeader();
+        var header = shell(new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)).getHeader();
 
         assertThat(header.getBrand()).isEqualTo("Mindconnect Agent Runtime");
         assertThat(header.getBrandLogo()).isEqualTo("/img/logo.svg");
@@ -31,8 +29,7 @@ class AdminLayoutBrandingTest {
 
     @Test
     void a_brand_reaches_heading_logo_and_link() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.8.3", List.of()))
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)
                 .brand(new AdminLayout.Brand("ACME Assistants", "/branding/acme.svg", "/chat"));
 
         var header = shell(layout).getHeader();
@@ -44,8 +41,7 @@ class AdminLayoutBrandingTest {
 
     @Test
     void a_brand_without_a_logo_leaves_the_header_with_the_name_alone() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.8.3", List.of()))
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)
                 .brand(new AdminLayout.Brand("ACME Assistants", null, "/admin/agents"));
 
         var header = shell(layout).getHeader();
@@ -56,8 +52,7 @@ class AdminLayoutBrandingTest {
 
     @Test
     void the_rest_of_the_shell_is_untouched_by_branding() {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(false, false, false, "0.8.3", List.of()))
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, false, false)
                 .brand(new AdminLayout.Brand("ACME Assistants", null, "/admin/agents"));
 
         UiAppShell shell = shell(layout);

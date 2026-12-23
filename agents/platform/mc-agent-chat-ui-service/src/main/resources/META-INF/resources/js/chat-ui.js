@@ -17,6 +17,16 @@
         return id.startsWith("chat-") && id !== "chat-new";
     }
 
+    /** The history rows of the host's navigation, or else of the chat's own drawer. */
+    function historyRows() {
+        for (const menuId of [HOST_MENU_ID, MENU_ID]) {
+            const menu = document.getElementById(menuId);
+            const rows = menu ? Array.from(menu.querySelectorAll("li.sui-menu-item")).filter(isHistoryRow) : [];
+            if (rows.length > 0) return rows;
+        }
+        return [];
+    }
+
     function apply(menu, state) {
         STATES.forEach((s) => menu.classList.toggle("sui-menu--" + s, s === state));
         menu.dataset.menuState = state;
@@ -127,14 +137,49 @@
     }
 
     /*
-     * One event of the user's stream, applied to the row it concerns in the
-     * chat's own drawer. The rows of a host's navigation are the server's: it
-     * replaces them itself when a session changes.
+     * A chat started elsewhere has no row until the next render; it gets one
+     * now, cloned from a server-rendered row so the markup is the framework's.
      */
+    function addNewRow(sessionId) {
+        const rows = historyRows().filter((r) => r.querySelector("a.sui-menu-link"));
+        if (rows.length === 0) return null; // nothing to model the row on; the next render shows it
+        const row = rows[0].cloneNode(true);
+        row.id = "chat-" + sessionId;
+        row.dataset.id = "chat-" + sessionId;
+        row.classList.remove("is-running", "needs-input", "is-new", "chat-row");
+        Array.from(row.classList).filter((c) => /active|selected/.test(c)).forEach((c) => row.classList.remove(c));
+        row.querySelector(".chat-row-menu")?.remove();
+        const link = row.querySelector("a.sui-menu-link");
+        const href = "/chat/sessions/" + sessionId;
+        link.setAttribute("href", href);
+        if (link.hasAttribute("data-href")) link.setAttribute("data-href", href);
+        link.removeAttribute("aria-current");
+        const label = row.querySelector(".sui-menu-label");
+        if (label) label.textContent = "New chat";
+        const tip = row.querySelector(".sui-menu-tip");
+        if (tip) tip.textContent = "New chat";
+        // Among the recent chats, never inside a section: nobody filed it yet.
+        const recent = rows.find((r) => !r.closest(".sui-menu-sublist"));
+        if (recent) {
+            recent.parentNode.insertBefore(row, recent);
+        } else {
+            const sections = document.querySelectorAll(SECTION_SELECTOR);
+            sections[sections.length - 1].after(row);
+        }
+        setBadge(row, BADGE_NEW);
+        return row;
+    }
+
+    /** One event of the user's stream, applied to the row it concerns. */
     function applyUserEvent(event) {
         if (!event || !event.sessionId) return;
         const row = document.getElementById("chat-" + event.sessionId);
-        if (!row || row.closest("#" + HOST_MENU_ID)) return;
+        if (!row) {
+            // A session a feature opened for itself has a type of its own.
+            if (event.type === "session_started"
+                && (!event.sessionType || event.sessionType === "chat")) addNewRow(event.sessionId);
+            return;
+        }
         switch (event.type) {
             case "session_status":
                 if (event.status === "needs_approval") setBadge(row, BADGE_NEEDS_APPROVAL);

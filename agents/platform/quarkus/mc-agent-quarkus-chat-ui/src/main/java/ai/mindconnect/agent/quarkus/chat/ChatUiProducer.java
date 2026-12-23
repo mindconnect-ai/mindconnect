@@ -3,15 +3,13 @@ package ai.mindconnect.agent.quarkus.chat;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
-import ai.mindconnect.agent.chat.ui.session.SessionEventLiveParticipant;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.quarkus.ui.endpoint.UiEndpointFilterSelection;
 import ai.mindconnect.agent.quarkus.ui.endpoint.UiRouterCustomizer;
 import ai.mindconnect.agent.quarkus.ui.endpoint.VertxUiRequestCustomizer;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.PluginTool;
-import ai.mindconnect.agent.ui.shared.LiveParticipant;
-import ai.mindconnect.agent.ui.shared.MenuContribution;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.agent.ui.shared.ChatConnectionSource;
 import ai.mindconnect.agent.ui.shared.ChatHost;
 import ai.mindconnect.common.env.EnvVarResolver;
@@ -40,14 +38,8 @@ public class ChatUiProducer {
 
     @Produces
     @Singleton
-    MenuContribution chatMenuContribution(ChatUi chatUi) {
-        return chatUi.chatSessionUiService().menuContribution();
-    }
-
-    @Produces
-    @Singleton
-    LiveParticipant chatLiveParticipant(LocalManagementRuntime runtime) {
-        return SessionEventLiveParticipant.of(runtime);
+    ChatHistorySource chatHistorySource(ChatUi chatUi) {
+        return chatUi.chatSessionUiService().chatHistory();
     }
 
     void close(@Disposes ChatUi chatUi) {

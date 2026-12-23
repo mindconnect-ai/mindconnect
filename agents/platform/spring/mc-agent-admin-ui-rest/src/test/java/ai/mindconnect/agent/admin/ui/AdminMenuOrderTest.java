@@ -1,8 +1,7 @@
 package ai.mindconnect.agent.admin.ui;
 
-import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
-import ai.mindconnect.agent.admin.ui.shell.AdminMenu;
+import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.extension.domain.Extension;
 import ai.mindconnect.extension.domain.ExtensionId;
 import ai.mindconnect.extension.domain.ExtensionManifest;
@@ -25,10 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class AdminMenuOrderTest {
 
-    private static final List<UiMenuItem> FROM_BEANS = List.of(
-            UiMenuItem.link("nav-usage", "Usage", "/admin/usage").icon("chart"),
-            group("nav-group-data", "Data again", null, List.of(
-                    UiMenuItem.link("nav-archive", "Archive", "/admin/archive").icon("box"))));
+    private static final List<AdminMenuContribution.Entry> FROM_BEANS = List.of(
+            AdminMenuContribution.Entry.of("nav-usage", "Usage", "/admin/usage", "chart"),
+            AdminMenuContribution.Entry.group("nav-group-data", "Data again", null, List.of(
+                    AdminMenuContribution.Entry.of("nav-archive", "Archive", "/admin/archive", "box"))));
 
     private static ExtensionService.Status office() {
         var email = new ExtensionManifest.Ui.MenuEntry("nav-office-email", "Email", "/admin/office/email", "mail",
@@ -44,18 +43,19 @@ class AdminMenuOrderTest {
         return new ExtensionService.Status(new Extension(manifest, "office.jar"), true, Optional.empty());
     }
 
-    private static List<UiMenuItem> contributions() {
-        return AdminMenuFactory.menuEntries(FROM_BEANS, List.of(office()), true);
+    private static List<AdminMenuContribution.Entry> contributions() {
+        return AdminLayoutFactory.menuEntries(FROM_BEANS, List.of(office()), true);
     }
 
     private static List<String> menu(boolean chatOnly, String navigate) throws Exception {
         return menu(chatOnly, navigate, contributions());
     }
 
-    private static List<String> menu(boolean chatOnly, String navigate, List<UiMenuItem> entries)
+    private static List<String> menu(boolean chatOnly, String navigate, List<AdminMenuContribution.Entry> entries)
             throws Exception {
-        AdminLayout layout = new AdminLayout("mc_user", false, null, null,
-                new AdminMenu(chatOnly, true, true, "0.8.3", entries));
+        AdminLayout layout = new AdminLayout("mc_user", false, "0.8.3", null, null, true, true)
+                .chatOnly(chatOnly)
+                .contributions(entries);
         JsonNode root = new ObjectMapper().valueToTree(layout.withLayout(UiPage.of(navigate, UiStack.of("body"))));
         JsonNode menu = root.findParents("id").stream()
                 .filter(n -> "app-menu".equals(n.path("id").asText())).findFirst().orElseThrow();
@@ -124,8 +124,8 @@ class AdminMenuOrderTest {
 
     @Test
     void a_contribution_to_install_joins_the_shipped_group_in_its_place() throws Exception {
-        var setup = group("nav-install", "Not this label", "not-this-icon", List.of(
-                UiMenuItem.link("nav-office-setup", "Office setup", "/admin/office/setup").icon("wrench")));
+        var setup = AdminMenuContribution.Entry.group("nav-install", "Not this label", "not-this-icon", List.of(
+                AdminMenuContribution.Entry.of("nav-office-setup", "Office setup", "/admin/office/setup", "wrench")));
 
         assertThat(menu(false, "/admin/office/setup", List.of(setup))).endsWith(
                 "nav-install | Install | download | open",
@@ -135,8 +135,5 @@ class AdminMenuOrderTest {
                 "  nav-office-setup | Office setup | wrench | *",
                 "nav-api | API | code",
                 "nav-version | 0.8.3 | info");
-    }
-    private static UiMenuItem group(String id, String label, String icon, List<UiMenuItem> children) {
-        return UiMenuItem.group(id, label, children.toArray(UiMenuItem[]::new)).icon(icon);
     }
 }

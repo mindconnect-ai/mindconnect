@@ -7,14 +7,17 @@ import ai.mindconnect.agent.admin.ui.AdminExtensionInput;
 import ai.mindconnect.agent.admin.ui.AdminHost;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.AdminUiInput;
+import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
+import ai.mindconnect.agent.admin.ui.shell.ChatHistoryNavigation;
+import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.admin.ui.RegistryAdminUi;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
+import ai.mindconnect.agent.scope.ScopeSupplier;
+import ai.mindconnect.agent.ui.shared.ChatHistorySource;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.Plugin;
-import ai.mindconnect.agent.ui.shared.LiveParticipant;
-import ai.mindconnect.agent.ui.shared.MenuContribution;
 import ai.mindconnect.plugin.PluginRegistry;
 import ai.mindconnect.plugin.RegistryHook;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
@@ -59,15 +62,21 @@ public class AdminUiProducer {
                 httpClient);
     }
 
-    /** The menu entries and the stream's participants are resolved on each page: the chat that brings some is built after the admin UI. */
+    /** The chats the side navigation lists; the chat's source is resolved on each page, the chat is built after the admin UI. */
     @Produces
     @Singleton
-    AdminExtensionInput adminExtensionInput(PluginRegistry registry, Instance<MenuContribution> everyMenuContribution,
-                                            Instance<LiveParticipant> everyLiveParticipant,
-                                            @All List<AdminEndpointContribution> endpointContributions) {
-        return AdminExtensionInput.of(registry, Optional.of(SuiAssetRegistry.fromClasspath()),
-                () -> everyMenuContribution.stream().toList(), () -> everyLiveParticipant.stream().toList(),
-                endpointContributions);
+    ChatNavigation chatNavigation(Instance<ChatHistorySource> chatHistorySource, ScopeSupplier scope) {
+        return new ChatHistoryNavigation(
+                () -> chatHistorySource.isResolvable() ? Optional.of(chatHistorySource.get()) : Optional.empty(), scope);
+    }
+
+    @Produces
+    @Singleton
+    AdminExtensionInput adminExtensionInput(PluginRegistry registry, @All List<AdminMenuContribution> menuContributions,
+                                            @All List<AdminEndpointContribution> endpointContributions,
+                                            ChatNavigation chatNavigation) {
+        return AdminExtensionInput.of(registry, Optional.of(SuiAssetRegistry.fromClasspath()), menuContributions,
+                endpointContributions, chatNavigation);
     }
 
     @Produces

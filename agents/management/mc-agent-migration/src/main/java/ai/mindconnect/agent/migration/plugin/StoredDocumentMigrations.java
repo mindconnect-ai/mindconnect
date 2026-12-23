@@ -3,9 +3,6 @@ package ai.mindconnect.agent.migration.plugin;
 import java.util.List;
 
 import ai.mindconnect.agent.migration.Migration;
-import java.time.Clock;
-
-import ai.mindconnect.agent.migration.chat.ChatMarkMigration;
 import ai.mindconnect.agent.migration.keys.InlineMediaKeysMigration;
 import ai.mindconnect.agent.migration.keys.RememberSessionMigration;
 import ai.mindconnect.agent.migration.keys.StoredDocuments;
@@ -35,7 +32,6 @@ final class StoredDocumentMigrations {
                 new InlineMediaKeysMigration(stored),
                 new TurnTaskInlineMediaMigration(stored),
                 new SteeringContentMigration(stored),
-                new TurnTaskOutcomeMigration(stored),
-                new ChatMarkMigration(stored, Clock.systemUTC()));
+                new TurnTaskOutcomeMigration(stored));
     }
 }
