@@ -27,6 +27,11 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 - [ ] **agents/management/mc-agent-management-initialdata** `InitialDataUpdateService` still resolves placeholders with the full process environment (`EnvVarResolver.system()`), not the allowed variables.
   Found 2026-12-11 in fix/tool-hardening. Size: small. Rule: secrets go only where they belong.
 
+- [ ] **agents/platform/mc-agent-admin-ui-service, mc-agent-chat-ui-service, mc-agent-api-service** The UI services hold logic the REST API needs and cannot reach, since neither UI module depends on `mc-agent-api-service`: `SessionCostService.costOfCalls` (cost per traced call), `SubAgentTest` (run a sub-agent once), the tool catalog and test of `ToolCatalogUiService`, and `SessionFileUiService.owned` (which files a session has), the last two now written a second time in `ToolApiService` and `SessionWorkspaceApiService`. One home for them, below both, or the UI modules on top of the API service.
+  Found 2026-12-24 in feature/more-api by the agent. Size: one wave. Rule: Classes and methods (no copy between siblings).
+- [ ] **agents/platform/mc-agent-api-service** `SessionApiService.RUNTIME_KEYS` lists the metadata keys the runtime keeps for itself (`ManagedSession`, `Session`) so the metadata API neither answers nor sets them; a key added to the runtime later is open until it is added there too. The session should say which entries are its own.
+  Found 2026-12-24 in feature/more-api by the agent. Size: small. Rule: one rule, enforced once where it is stored.
+
 ### The Admin UI on Quarkus, first cut
 
 `agents/platform/quarkus/` serves the Admin UI and the chat for one trusted user. What the Spring application does and this one does not yet:

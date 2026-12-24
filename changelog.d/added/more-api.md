@@ -35,3 +35,6 @@
   `/api/sessions/{id}/agent` reads and patches the copy of the agent a session runs on (model, instructions,
   tools, sub-agents) without touching the stored agent, `/api/sessions/{id}/metadata` keeps a client's own
   entries such as the chat section, and `POST /api/directories` creates a directory to work in.
+- **agents:** **The files of a session over REST.** `/api/sessions/{id}/workspace` lists the directories a
+  session works in, downloads a file, replaces its text, deletes a file or folder and downloads a directory as
+  a zip, within the session's directories and for who may write to the session.

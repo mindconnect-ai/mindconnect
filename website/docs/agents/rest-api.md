@@ -988,8 +988,12 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/namespaces/{id}/variables`; `PUT`, `DELETE …/variables/{name}` | the namespace's variables, for its admins — names only, a value (`{value}`) goes in and never comes back |
 | `GET /api/sessions/{id}/agent` | the agent the session runs on: its own copy of a definition, in the shape of an agent's `definition` |
 | `PATCH /api/sessions/{id}/agent` | change that copy by [merge patch](#changing-by-merge-patch) — `modelSettings.model`, `instructions`, `tools`, `subAgents`; only this session changes, the stored agent stays, and the session answers `agentChangedInSession` from then on |
-| `GET /api/sessions/{id}/metadata`, `PUT /api/sessions/{id}/metadata/{key}` | what clients keep about a session under keys of their own; `PUT` takes `{value}` and answers the metadata. The chat files a session in a section as `chatSection` |
+| `GET /api/sessions/{id}/metadata`, `PUT /api/sessions/{id}/metadata/{key}` | what clients keep about a session under keys of their own; `PUT` takes `{value}` and answers the metadata. The chat files a session in a section as `chatSection`. The entries the runtime keeps there itself (title, agent, attachments, status, directories) are neither answered nor set: 400 |
 | `POST /api/directories` | create a directory to work in from `{parent?, name}`; answers it as `GET /api/directories` lists one |
+| `GET /api/sessions/{id}/workspace/roots` | the directories the session's files lie under: its working directory, its additional directories and its own directory, or the workspace an environment server keeps for it |
+| `GET /api/sessions/{id}/workspace/files?root=&path=` | one directory: `{root, path, entries, truncated}`, each entry `{name, path, directory, size, modified}`; `path` is relative to the root, the root itself without one |
+| `GET`, `PUT`, `DELETE /api/sessions/{id}/workspace/content?root=&path=` | download a file, replace its text (the body, `text/plain`), delete a file or a folder with everything in it; a path that leaves the session's roots is 404 |
+| `GET /api/sessions/{id}/workspace/zip?root=&path=` | a directory as a zip; 413 when it holds more than an archive may |
 | `GET /api/sessions/{id}/children` | the sessions directly under a session, as a list shows them: its forks as a child and the sessions of its sub-agents |
 | `GET /api/sessions/{id}/usage` | what the session used and cost, its sub-agent sessions included: `{usage, cost, costByModel}` — `usage` the tokens in `total` and `byModel`, `cost` the `amountByCurrency` and the `unpriced` usage no price covers, `costByModel` one cost per entry of `usage.byModel` |
 | `GET /api/agents/{id}/usage` | the same over the caller's own sessions of an agent |
