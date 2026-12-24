@@ -74,7 +74,9 @@ class ShellLayoutTest {
         }
     };
 
-    private final ShellLayout layout = new ShellLayout(new ShellBranding("Acme", null), List.of(SHOP, NOTES));
+    private static final ShellBranding ACME = new ShellBranding("Acme", null);
+
+    private final ShellLayout layout = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.NONE), List.of(SHOP, NOTES));
 
     @Test
     void theNavigationIsThatOfTheApplicationTheScreenBelongsTo() {
@@ -110,6 +112,19 @@ class ShellLayoutTest {
 
         assertThat(page.getActiveStreams()).extracting(UiPage.ActiveStream::getChannelId)
                 .containsExactly(ShellStream.CHANNEL_ID);
+    }
+
+    @Test
+    void signingOutIsOfferedOnlyWherePeopleSignIn() {
+        ShellLayout signedIn = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.REQUIRED), List.of(SHOP));
+        UiPage page = UiPage.of("/shop/orders", UiText.of("screen", "the screen"));
+
+        assertThat(headerIds(signedIn.withLayout(page, VIEWER))).contains(ShellLayout.SIGN_OUT_ID);
+        assertThat(headerIds(layout.withLayout(page, VIEWER))).doesNotContain(ShellLayout.SIGN_OUT_ID);
+    }
+
+    private static List<String> headerIds(UiPage framed) {
+        return ((UiAppShell) framed.getNode()).getHeader().getExtras().stream().map(UiNode::getId).toList();
     }
 
     private List<String> navigationOf(String path) {

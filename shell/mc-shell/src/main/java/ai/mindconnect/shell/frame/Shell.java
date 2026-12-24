@@ -20,21 +20,24 @@ import java.util.ServiceLoader;
 /**
  * The app shell of one host, made of the modules it is handed: mounts their screens on the host's router inside
  * the frame, answers a browser with the document, attaches their stream sources to the one live stream and
- * installs the data they bundle. The host puts a {@link ShellViewer} on every request.
+ * installs the data they bundle. The host signs people in and puts the {@link ShellViewer} on every request.
  */
 public final class Shell implements AutoCloseable {
 
     public static final String HOME = "/";
+
+    /** Where a signed-in viewer signs out; the host ends the session there. */
+    public static final String SIGN_OUT = "/shell/sign-out";
 
     private final List<ShellModule> modules;
     private final ShellLayout layout;
     private final ShellDocument document;
     private final ShellStream stream;
 
-    public Shell(ShellBranding branding, List<ShellModule> modules) {
+    public Shell(ShellHost host, List<ShellModule> modules) {
         this.modules = List.copyOf(modules);
-        this.layout = new ShellLayout(branding, modules);
-        this.document = new ShellDocument(branding, home());
+        this.layout = new ShellLayout(host, modules);
+        this.document = new ShellDocument(host.branding(), home());
         this.stream = new ShellStream(sources());
     }
 

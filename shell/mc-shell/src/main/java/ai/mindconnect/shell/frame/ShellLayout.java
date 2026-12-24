@@ -37,12 +37,13 @@ public final class ShellLayout {
     public static final String NAVIGATION_ID = "shell-navigation";
     public static final String SIDE_ID = "shell-side";
     public static final String STATUS_ID = "shell-status";
+    public static final String SIGN_OUT_ID = "shell-sign-out";
 
-    private final ShellBranding branding;
+    private final ShellHost host;
     private final List<ShellModule> modules;
 
-    public ShellLayout(ShellBranding branding, List<ShellModule> modules) {
-        this.branding = branding;
+    public ShellLayout(ShellHost host, List<ShellModule> modules) {
+        this.host = host;
         this.modules = List.copyOf(modules);
     }
 
@@ -77,6 +78,7 @@ public final class ShellLayout {
     }
 
     private UiHeader header(List<ShellApp> apps, String activeApp, ShellViewer viewer) {
+        ShellBranding branding = host.branding();
         UiHeader header = UiHeader.of(branding.title()).brandHref(Shell.HOME)
                 .extrasOverflow(UiHeader.ExtrasOverflow.MENU);
         if (branding.logo() != null) header.brandLogo(branding.logo());
@@ -89,6 +91,9 @@ public final class ShellLayout {
         contributed(module -> module.headerItems(viewer)).forEach(header::extra);
         // The browser hands a stream's events to a page only while a node with the channel's id is on it.
         header.extra(UiStack.of(ShellStream.CHANNEL_ID).gap(0));
+        if (host.signInRequired()) {
+            header.extra(UiLink.of(SIGN_OUT_ID, Shell.SIGN_OUT, "Sign out"));
+        }
         header.user(UiHeader.User.of(viewer.name(), viewer.name().substring(0, 1).toUpperCase(), null));
         return header;
     }

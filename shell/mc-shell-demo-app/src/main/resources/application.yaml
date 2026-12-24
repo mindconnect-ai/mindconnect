@@ -1,4 +1,6 @@
-# App shell demo: no sign-in, the modules on the class path, data in memory.
+# App shell demo: the modules on the class path, data in memory. Sign-in is off; to turn it on, set
+# shell.auth.enabled and give the host its one OpenID Connect registration
+# (spring.security.oauth2.client.registration.<id> and .provider.<id>).
 #
 # Runs on 9095 (agent admin 9090, workflow admin 9093).
 
@@ -12,5 +14,6 @@ spring:
 shell:
   branding:
     title: Acme Workspace
-  demo:
-    user: demo-user
+  auth:
+    enabled: ${SHELL_AUTH_ENABLED:false}
+    dev-user: demo-user

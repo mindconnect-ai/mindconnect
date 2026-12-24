@@ -22,6 +22,15 @@ final class ShellDocument {
                 import { SuiRenderer, installDefaultHandlers } from "/sui/renderer.js";
                 import { SuiEventBus } from "/sui/eventbus.js";
 
+                // Signing out leaves the page: the answer is a redirect to another origin, which a fetch cannot follow.
+                document.addEventListener("click", (event) => {
+                  const link = event.target instanceof Element ? event.target.closest('a[href="%s"]') : null;
+                  if (!link) return;
+                  event.preventDefault();
+                  event.stopImmediatePropagation();
+                  window.location.assign(link.getAttribute("href"));
+                }, true);
+
                 const host = document.getElementById("app");
                 const bus = new SuiEventBus(installDefaultHandlers(new SuiRenderer().attach(host)), host);
                 const path = window.location.pathname + window.location.search;
@@ -34,7 +43,7 @@ final class ShellDocument {
     private final String html;
 
     ShellDocument(ShellBranding branding, String home) {
-        this.html = TEMPLATE.formatted(escaped(branding.title()), home);
+        this.html = TEMPLATE.formatted(escaped(branding.title()), Shell.SIGN_OUT, home);
     }
 
     String html() {

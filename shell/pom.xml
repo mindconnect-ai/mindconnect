@@ -27,6 +27,7 @@
         <module>../common/mc-initial-data</module>
         <module>mc-shell-api</module>
         <module>mc-shell</module>
+        <module>mc-shell-starter</module>
         <module>mc-shell-demo-crm</module>
         <module>mc-shell-demo-issues</module>
         <module>mc-shell-demo-app</module>

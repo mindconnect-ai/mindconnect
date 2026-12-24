@@ -16,7 +16,7 @@
     <packaging>jar</packaging>
     <description>
         Spring Boot host of the app shell with the two demo modules found on the class path: what a
-        host has to supply is who is signed in, the branding and the router.
+        host has to supply is its configuration; the starter does the rest.
     </description>
 
     <properties>
@@ -28,7 +28,7 @@
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-shell</artifactId>
+            <artifactId>mc-shell-starter</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
@@ -44,24 +44,13 @@
             <scope>runtime</scope>
         </dependency>
         <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-core</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-endpoint</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>ai.mindconnect</groupId>
-            <artifactId>mc-semantic-ui-endpoint-spring</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-        </dependency>
-        <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
     </dependencies>

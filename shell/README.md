@@ -12,9 +12,10 @@ root build, `mc-bom` or the admin UI.
 |--------|------------|
 | `mc-shell-api` | the contribution API: `ShellModule` and the records of its slots. A module depends on this only |
 | `mc-shell` | the shell: `Shell` (facade), `ShellLayout` (the frame per request), `ShellStream` (the live stream), the HTML document |
+| `mc-shell-starter` | Spring Boot starter: builds the shell from configuration and the class path, mounts it, seeds, and signs people in |
 | `mc-shell-demo-crm` | contacts as a module: an application, its navigation, a status item, bundled contacts; names a contact as a subject |
 | `mc-shell-demo-issues` | issues as a module: an application, a header badge, a stream source, and a panel and an action on any other module's subject |
-| `mc-shell-demo-app` | Spring Boot host: supplies branding, the viewer and the router; finds the modules with `ServiceLoader` |
+| `mc-shell-demo-app` | Spring Boot host: a main class and `application.yaml`; everything else is the starter's |
 
 ## Slots
 
@@ -45,11 +46,29 @@ mvn -f shell/mc-shell-demo-app/pom.xml spring-boot:run   # http://localhost:9095
 
 Open a contact, create an issue from its side panel, and watch the badge in a second tab.
 
+## Sign-in
+
+Sign-in is the shell's, so no module brings its own. The starter has two modes, the same two the
+admin UI has:
+
+- `shell.auth.enabled=false` (default): nothing is asked for, everybody is `shell.auth.dev-user`.
+- `shell.auth.enabled=true`: OpenID Connect with the one registration the host configures
+  (`spring.security.oauth2.client.registration.<id>` and `.provider.<id>`). The flow runs on the
+  server and the browser rides a session, so tokens never reach it. A navigation without a session
+  goes to the provider, a fetch of the renderer gets 401, forms need the session's CSRF token, and
+  "Sign out" in the header (`Shell.SIGN_OUT`) ends the session here and at the provider.
+
+A screen takes the signed-in user as a `@UiValue ShellViewer` parameter.
+
 ## What the spike leaves open
 
-- **Sign-in.** The host puts a `ShellViewer` on the request; the demo uses one configured user.
-  The login, API tokens and the user store are in `agents/platform/spring/mc-agent-security` and
-  `agents/management/mc-user*` and would have to move below the shell.
+- **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
+  OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
+- **Users and API tokens.** Nobody records who signed in, and `/api/**` takes no bearer token. The
+  user store, the recorder and the token authentication are in `agents/management/mc-user*`,
+  `mc-agent-host` and `agents/platform/spring/mc-agent-security`, and would have to move below the
+  shell. `SecurityConfig` of the admin app and `ShellSecurityAutoConfiguration` are then one.
+- **An expired session.** The renderer is answered 401 and does nothing with it yet.
 - **Namespaces and roles.** `ShellViewer` carries neither; contributions are not filtered.
 - **Declared contributions.** Modules contribute in code. `ExtensionManifest` (`mc-extension-api`)
   already declares menu entries and routes per namespace; the two are to be one mechanism.
