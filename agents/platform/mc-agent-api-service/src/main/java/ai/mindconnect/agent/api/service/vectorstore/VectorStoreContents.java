@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.vectorstore;
+package ai.mindconnect.agent.api.service.vectorstore;
 
 import java.util.LinkedHashMap;
 import java.util.List;

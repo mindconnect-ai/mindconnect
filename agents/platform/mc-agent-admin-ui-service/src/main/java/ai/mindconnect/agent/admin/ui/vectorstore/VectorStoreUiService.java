@@ -12,7 +12,7 @@ import ai.mindconnect.ui.endpoint.UiPost;
 import ai.mindconnect.ui.endpoint.UiGet;
 import ai.mindconnect.ui.endpoint.UiEndpoint;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
-import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContents;
 import ai.mindconnect.agent.ui.shared.FormBody;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;

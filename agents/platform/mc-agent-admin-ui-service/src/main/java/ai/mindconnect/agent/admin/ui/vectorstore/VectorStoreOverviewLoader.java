@@ -5,7 +5,7 @@ import java.util.Optional;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
-import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContents;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
 import ai.mindconnect.filestore.domain.StoredFile;

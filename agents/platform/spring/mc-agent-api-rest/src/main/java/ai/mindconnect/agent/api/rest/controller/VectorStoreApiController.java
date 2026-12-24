@@ -14,6 +14,8 @@ import ai.mindconnect.agent.api.rest.controller.VectorStoreApiBodies.StoreView;
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreApiService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContentService;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContents;
+import ai.mindconnect.common.Page;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.common.NotFoundException;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -58,12 +61,16 @@ import java.util.List;
 @RequestMapping("/api/vector-stores")
 public class VectorStoreApiController {
 
+    private static final int MOST_CHUNKS = 200;
+
     private final VectorStoreApiService service;
+    private final VectorStoreContents contents;
     private final ObjectMapper wire;
 
     public VectorStoreApiController(ManagementRuntime runtime,
                                     @Qualifier(SessionAutoConfiguration.OBJECT_MAPPER) ObjectMapper json) {
         this.service = new VectorStoreApiService(runtime, new VectorStoreContentService(runtime));
+        this.contents = new VectorStoreContents(runtime);
         this.wire = WireJson.of(json);
     }
 
@@ -204,6 +211,20 @@ public class VectorStoreApiController {
     @GetMapping("/stores/{name}/entries")
     public ApiList<VectorStoreContentService.Entry> entries(@PathVariable String name) {
         return ApiList.of(service.entries(name));
+    }
+
+    @Operation(summary = "List the chunks",
+            description = "One page of the chunks the index holds of the store's entries, counted from 0: "
+                    + "{items, page, size, total}, each item {entityType, entityId, entryName, chunkId, ordinal, "
+                    + "text, metadata}. `entry` narrows to one entry, `q` to chunks whose text contains it; a page "
+                    + "past the last is the last, and `size` is at most " + MOST_CHUNKS + ".")
+    @GetMapping("/stores/{name}/chunks")
+    public Page<VectorStoreContents.Chunk> chunks(@PathVariable String name,
+                                                  @RequestParam(required = false) String entry,
+                                                  @RequestParam(required = false) String q,
+                                                  @RequestParam(defaultValue = "0") int page,
+                                                  @RequestParam(defaultValue = "50") int size) {
+        return contents.chunks(name, entry, q, Math.max(page, 0), Math.min(Math.max(size, 1), MOST_CHUNKS));
     }
 
     @Operation(summary = "Remove an entry",

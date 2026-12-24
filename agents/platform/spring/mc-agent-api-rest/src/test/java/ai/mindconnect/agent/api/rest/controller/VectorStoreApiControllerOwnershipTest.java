@@ -143,6 +143,7 @@ class VectorStoreApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.data[*].name", Matchers.contains("handbook")));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isNotFound());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isNotFound());
+        mvc.perform(get("/api/vector-stores/stores/{name}/chunks", "payroll")).andExpect(status().isNotFound());
         mvc.perform(json(post("/api/vector-stores/stores/{name}/search", "payroll"), "{\"query\":\"salary\"}"))
                 .andExpect(status().isNotFound());
 
@@ -151,6 +152,7 @@ class VectorStoreApiControllerOwnershipTest {
                 .andExpect(jsonPath("$.data[*].name", Matchers.containsInAnyOrder("handbook", "payroll", alicesStore)));
         mvc.perform(get("/api/vector-stores/stores/{name}", "payroll")).andExpect(status().isOk());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", "payroll")).andExpect(status().isOk());
+        mvc.perform(get("/api/vector-stores/stores/{name}/chunks", "payroll")).andExpect(status().isOk());
     }
 
     @Test
@@ -159,6 +161,7 @@ class VectorStoreApiControllerOwnershipTest {
 
         mvc.perform(get("/api/vector-stores/stores/{name}", alicesStore)).andExpect(status().isNotFound());
         mvc.perform(get("/api/vector-stores/stores/{name}/entries", alicesStore)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/vector-stores/stores/{name}/chunks", alicesStore)).andExpect(status().isNotFound());
         mvc.perform(json(post("/api/vector-stores/stores/{name}/search", alicesStore), "{\"query\":\"salary\"}"))
                 .andExpect(status().isNotFound());
         mvc.perform(json(put("/api/vector-stores/stores/{name}/documents/{id}", alicesStore, "notes"),

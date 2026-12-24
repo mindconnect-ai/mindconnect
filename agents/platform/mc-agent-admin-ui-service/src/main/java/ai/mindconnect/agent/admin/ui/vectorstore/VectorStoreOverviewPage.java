@@ -4,7 +4,7 @@ import ai.mindconnect.agent.admin.ui.route.VectorIndexRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreTemplateRoutes;
 import ai.mindconnect.agent.admin.ui.route.VectorStoreRoutes;
 import ai.mindconnect.agent.admin.vectorstore.FileUsageService.FileUsage;
-import ai.mindconnect.agent.admin.vectorstore.VectorStoreContents.StoreSummary;
+import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContents.StoreSummary;
 import ai.mindconnect.filestore.domain.StoredFile;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiList;
