@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.session;
+package ai.mindconnect.agent.api.service.usage;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -21,12 +21,11 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What sessions and their LLM calls cost, as the screens show it. A session's cost includes
+ * What sessions and their LLM calls cost, as the screens and the API show it. A session's cost includes
  * that of its child sessions: a sub-agent's calls are paid for by whoever started the session.
  *
- * <p>Counting a session reads all its messages and those of every session under it, so the
- * screens ask for it on demand — one session's dialog, one agent's total on a click — and never
- * for every row of a list.
+ * <p>Counting a session reads all its messages and those of every session under it, so a
+ * caller asks for it on demand — one session, one agent's total — and never for every row of a list.
  */
 public class SessionCostService {
 

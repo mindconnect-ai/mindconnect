@@ -3,7 +3,7 @@ package ai.mindconnect.agent.api.rest.usage;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.usage.UsageApiService;
-import ai.mindconnect.agent.api.service.usage.UsageView;
+import ai.mindconnect.agent.api.service.usage.SessionCost;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,13 +31,13 @@ public class UsageApiController {
     @Operation(summary = "Get the usage and cost of a session",
             description = "Counted with the sub-agent sessions under it." + ANSWER)
     @GetMapping("/sessions/{sessionId}/usage")
-    public UsageView getSessionUsage(@PathVariable String sessionId) {
+    public SessionCost getSessionUsage(@PathVariable String sessionId) {
         return usageApiService.getSessionUsage(SessionId.of(sessionId));
     }
 
     @Operation(summary = "Get the usage and cost of the caller's sessions of an agent", description = ANSWER)
     @GetMapping("/agents/{agentId}/usage")
-    public UsageView getAgentUsage(@PathVariable String agentId) {
+    public SessionCost getAgentUsage(@PathVariable String agentId) {
         return usageApiService.getAgentUsage(AgentId.of(agentId));
     }
 }

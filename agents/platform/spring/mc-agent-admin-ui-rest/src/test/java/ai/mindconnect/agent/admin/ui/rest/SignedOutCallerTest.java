@@ -18,7 +18,7 @@ import ai.mindconnect.agent.admin.ui.common.TestAccess;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
 import ai.mindconnect.agent.admin.service.NoSessionManagement;
-import ai.mindconnect.agent.admin.session.SessionCostService;
+import ai.mindconnect.agent.api.service.usage.SessionCostService;
 import ai.mindconnect.agent.admin.service.SessionServiceStub;
 import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;

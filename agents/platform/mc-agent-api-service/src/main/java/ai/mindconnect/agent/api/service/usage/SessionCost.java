@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.session;
+package ai.mindconnect.agent.api.service.usage;
 
 import ai.mindconnect.agent.session.domain.SessionUsage;
 import ai.mindconnect.llm.management.domain.LlmCost;

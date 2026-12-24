@@ -95,6 +95,7 @@ class SessionInsightApiTest {
                 .andExpect(jsonPath("$.data[*].id", Matchers.contains(call.id().value())))
                 .andExpect(jsonPath("$.data[0].modelName").value("gpt"))
                 .andExpect(jsonPath("$.data[0].promptTokens").value(12))
+                .andExpect(jsonPath("$.data[0].cost").exists())
                 .andExpect(jsonPath("$.data[0].requestJson").doesNotExist());
         mvc.perform(get("/api/sessions/{id}/traces/{trace}", session.id().value(), call.id().value()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.requestJson").value("{\"q\":1}"))

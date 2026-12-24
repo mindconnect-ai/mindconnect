@@ -2,13 +2,19 @@ package ai.mindconnect.agent.api.service.trace;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.api.service.usage.SessionCostService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.plugin.llmtrace.domain.LlmCallTraceHeader;
 import ai.mindconnect.agent.plugin.llmtrace.domain.TraceId;
 import ai.mindconnect.agent.plugin.llmtrace.port.out.LlmCallTraceRepository;
+import ai.mindconnect.agent.session.port.in.SessionService;
+import ai.mindconnect.llm.management.domain.LlmCost;
+import ai.mindconnect.llm.management.port.in.LlmCostService;
 
 /**
  * The traced model calls of a session and of the sub-agent sessions under it. A call is reached through a session
@@ -24,11 +30,15 @@ public final class SessionTraceApiService {
 
     public List<TraceView> getTraces(SessionId sessionId) {
         LlmCallTraceRepository repository = repository();
-        List<TraceView> calls = new ArrayList<>();
+        List<LlmCallTraceHeader> calls = new ArrayList<>();
         for (SessionId inTree : tree(sessionId)) {
-            repository.findHeadersBySession(inTree).forEach(call -> calls.add(TraceView.header(call)));
+            calls.addAll(repository.findHeadersBySession(inTree));
         }
-        return calls;
+        Map<TraceId, LlmCost> costs = runtime.find(LlmCostService.class)
+                .map(llmCostService -> new SessionCostService(runtime.get(SessionService.class), llmCostService)
+                        .costOfCalls(calls))
+                .orElse(Map.of());
+        return calls.stream().map(call -> TraceView.header(call, costs.get(call.id()))).toList();
     }
 
     public TraceView getTrace(SessionId sessionId, String traceId) {

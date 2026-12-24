@@ -23,6 +23,11 @@
 
     <dependencies>
         <!-- ReadCheckedLlmConfigService, ReadCheckedWorkflowRepository: what a host hands the screens, as the caller may read it. -->
+        <!-- What the REST API does, the screens do through the same services. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-namespace-access</artifactId>

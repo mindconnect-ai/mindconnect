@@ -1,6 +1,6 @@
 package ai.mindconnect.agent.admin.ui.session;
 
-import ai.mindconnect.agent.admin.session.SessionCostService;
+import ai.mindconnect.agent.api.service.usage.SessionCostService;
 import ai.mindconnect.agent.admin.service.SessionServiceStub;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.TurnId;

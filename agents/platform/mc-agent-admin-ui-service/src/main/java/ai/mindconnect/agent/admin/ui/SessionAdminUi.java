@@ -1,7 +1,7 @@
 package ai.mindconnect.agent.admin.ui;
 
 import ai.mindconnect.agent.admin.session.CallerSessionAccess;
-import ai.mindconnect.agent.admin.session.SessionCostService;
+import ai.mindconnect.agent.api.service.usage.SessionCostService;
 import ai.mindconnect.agent.admin.ui.session.SessionFileUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionTraceUiService;
 import ai.mindconnect.agent.admin.ui.session.SessionUiService;
