@@ -94,6 +94,10 @@
         <!-- FileTextReader: an upload is read as vector_ingest_file reads a file. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-extension-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-tools-todo</artifactId>
         </dependency>
         <dependency>

@@ -38,3 +38,6 @@
 - **agents:** **The files of a session over REST.** `/api/sessions/{id}/workspace` lists the directories a
   session works in, downloads a file, replaces its text, deletes a file or folder and downloads a directory as
   a zip, within the session's directories and for who may write to the session.
+- **agents:** **Notifications and extensions over REST.** `/api/notifications` lists the caller's open
+  notifications with the unread count, marks them read and dismisses them; `/api/extensions` lists the
+  extensions as the namespace sees them and switches one on or off for the namespace or its brand.
