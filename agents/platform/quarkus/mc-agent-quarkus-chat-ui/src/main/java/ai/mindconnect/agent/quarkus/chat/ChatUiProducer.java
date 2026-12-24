@@ -3,6 +3,7 @@ package ai.mindconnect.agent.quarkus.chat;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.ChatUi;
 import ai.mindconnect.agent.chat.ui.ChatUiInput;
+import ai.mindconnect.agent.chat.ui.command.ChatCommand;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.quarkus.ui.endpoint.UiEndpointFilterSelection;
 import ai.mindconnect.agent.quarkus.ui.endpoint.UiRouterCustomizer;
@@ -31,7 +32,8 @@ public class ChatUiProducer {
     ChatUi chatUi(LocalManagementRuntime runtime, PluginRegistry registry, Instance<ChatHost> chatHost,
                   Instance<ChatConnectionSource> connectionSource) {
         return new ChatUi(new ChatUiInput(runtime, ReadCheckedLlmConfigService.of(registry),
-                () -> PluginTool.offeredNames(registry), registry.get(EnvVarResolver.class),
+                () -> PluginTool.offeredNames(registry), () -> registry.all(ChatCommand.class),
+                registry.get(EnvVarResolver.class),
                 chatHost.isResolvable() ? chatHost.get() : null,
                 connectionSource.isResolvable() ? connectionSource.get() : null, null));
     }
