@@ -3,7 +3,6 @@ package ai.mindconnect.agent.api.service.workspace;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -83,23 +82,23 @@ public final class SessionWorkspaceApiService {
                 .filter(found -> runtime.accessGuard().allows(caller, AccessAction.WRITE,
                         AccessResource.Session.of(found.id(), found.userId())))
                 .orElseThrow(RequestRefusedException::noSuchSession);
+        return browserOf(session, runtime.find(UserHome.class).orElseGet(UserHome::none));
+    }
+
+    /**
+     * The files of a session its caller may write to: the workspace an environment server keeps for it where
+     * there is one, else its directories on this host, its own under {@code userHome} among them.
+     */
+    public SessionFileBrowser browserOf(ManagedSession session, UserHome userHome) {
         Optional<WorkspaceProvider> elsewhere = runtime.find(WorkspaceProvider.class);
         if (elsewhere.isEmpty()) {
-            return runtime.find(UserHome.class).map(home -> SessionFileBrowser.of(session, home))
-                    .orElseGet(() -> new SessionFileBrowser(directoriesOf(session), Map.of()));
+            return SessionFileBrowser.of(session, userHome);
         }
+        SessionId sessionId = session.id();
         var files = elsewhere.get().files(new ToolCallScope(Optional.ofNullable(session.userId()),
                 Optional.of(sessionId), session.agentId(), Optional.of(session.parentId().orElse(sessionId)),
                 session.directories()), ToolBinding.of("file_read"));
         return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
-    }
-
-    /** Where users have no homes, a session has no directory of its own beside the ones it was given. */
-    private static List<Path> directoriesOf(ManagedSession session) {
-        List<Path> directories = new ArrayList<>();
-        session.directories().workingDirectory().ifPresent(directories::add);
-        directories.addAll(session.directories().additionalDirectories());
-        return directories;
     }
 
     private static RequestRefusedException notFound(String what, String path) {

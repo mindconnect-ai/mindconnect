@@ -8,16 +8,13 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
+import ai.mindconnect.agent.api.service.workspace.SessionWorkspaceApiService;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.ContentPart;
-import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
 import ai.mindconnect.agent.management.directory.UserHome;
-import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
-import ai.mindconnect.agent.tool.domain.ToolCallScope;
-import ai.mindconnect.agent.tool.port.out.WorkspaceProvider;
 import ai.mindconnect.agent.ui.shared.DirectoryLabel;
 import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.common.NotFoundException;
@@ -163,27 +160,11 @@ public class SessionFileUiService {
         UserId asking = runtime.scope().user();
         if (asking == null) return Optional.empty();
         return ownership.findForWriting(sessionId, asking)
-                .map(session -> {
-                    WorkspaceProvider provider = environmentServerWorkspaces().orElse(null);
-                    if (provider == null) return SessionFileBrowser.of(session, userHome);
-                    var files = provider.files(scope(session), ToolBinding.of("file_read"));
-                    return new SessionFileBrowser(List.of(), Map.of(files.roots().base().toString(), files));
-                });
-    }
-
-    private static ToolCallScope scope(ManagedSession session) {
-        SessionId id = session.id();
-        return new ToolCallScope(Optional.ofNullable(session.userId()), Optional.of(id), session.agentId(),
-                Optional.of(session.parentId().orElse(id)),
-                session.directories());
+                .map(session -> new SessionWorkspaceApiService(runtime).browserOf(session, userHome));
     }
 
     private static String extension(String name) {
         int dot = name.lastIndexOf('.');
         return dot < 0 ? "" : name.substring(dot + 1).toLowerCase(Locale.ROOT);
-    }
-
-    private Optional<WorkspaceProvider> environmentServerWorkspaces() {
-        return runtime.find(WorkspaceProvider.class);
     }
 }
