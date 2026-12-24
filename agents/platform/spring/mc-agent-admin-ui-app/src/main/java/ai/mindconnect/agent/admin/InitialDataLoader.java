@@ -41,6 +41,8 @@ public class InitialDataLoader implements ApplicationRunner {
         this.startupNamespace = new Namespace(registry.getSetting(SharedSetting.NAMESPACE));
         // Whoever deletes a namespace, over the UI or the API: one created under its name later is seeded anew.
         registry.contribute(NamespacePurge.class, seeding::deleted);
+        // The API reviews and applies the same updates the screen does.
+        registry.provide(InitialDataUpdateService.class, () -> initialDataUpdateService);
     }
 
     /** Seeds run in the default namespace: the main thread binds no scope of its own. */

@@ -44,3 +44,6 @@
 - **agents:** **Registries over REST.** `/api/registries` manages the repositories a namespace installs from,
   lists what one offers with whether it is installed already, and installs or removes an entry, answering the
   import report item by item.
+- **agents:** **Initial data updates over REST.** `/api/initial-data-updates` lists what this version ships
+  that the namespace lacks or holds differently and applies an update, one field of it, or all of them.
+  Registries, extensions and initial data updates answer only an admin of the namespace.

@@ -4,6 +4,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -16,8 +18,8 @@ import ai.mindconnect.agent.registry.port.in.RegistryService;
 
 /**
  * The registries of the caller's namespace: the repositories it installs from, what they offer and installing
- * or removing an entry. The registry service decides who may; an import that fails in part is answered as its
- * report, item by item, not as a fault.
+ * or removing an entry, for who manages the namespace: the registry service asks nobody who calls. An import that
+ * fails in part is answered as its report, item by item, not as a fault.
  */
 public final class RegistryApiService {
 
@@ -90,6 +92,8 @@ public final class RegistryApiService {
     }
 
     private RegistryService registryService() {
+        runtime.accessGuard().require(AccessAction.MANAGE,
+                AccessResource.Namespace.of(runtime.scope().namespace().value()));
         return runtime.find(RegistryService.class).orElseThrow(() -> new NotConfiguredException("A registry"));
     }
 }

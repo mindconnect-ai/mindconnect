@@ -1003,15 +1003,18 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/notifications` | the caller's open notifications: `{data, unreadCount, actionRequired}`, each `{id, key, level, title, body, actionLabel, actionHref, createdAt, readAt}`; reading the list marks nothing read |
 | `POST /api/notifications/read` | mark them read; answers the list |
 | `DELETE /api/notifications/{id}`, `DELETE /api/notifications` | dismiss one, dismiss all (`{dismissed}`) |
-| `GET /api/extensions`, `GET /api/extensions/{id}` | the extensions as the namespace sees them: `{id, name, version, description, vendor, enabledByDefault, enabled, origin, canDecideHere, brand}`; `origin` says whose decision `enabled` is — `operator`, `brand_locked`, `namespace`, `brand` or `default` |
+| `GET /api/extensions`, `GET /api/extensions/{id}` | the extensions as the namespace sees them, for an admin of the namespace: `{id, name, version, description, vendor, enabledByDefault, enabled, origin, canDecideHere, brand}`; `origin` says whose decision `enabled` is — `operator`, `brand_locked`, `namespace`, `brand` or `default` |
 | `PUT`, `DELETE /api/extensions/{id}/activation` | switch an extension on or off in the namespace with `{enabled}`, take that decision back; 400 where the operator or a locked brand has decided |
 | `PUT`, `DELETE /api/extensions/{id}/brand-activation` | the same for the namespace's brand, with `{enabled, locked}`; `locked` keeps the brand's namespaces from deciding otherwise |
-| `GET /api/registries`, `GET /api/registries/{id}` | the repositories agents, skills, workflows and LLM configs are installed from: `{id, name, owner, repo, ref, indexPath, tokenEnvVar, baseUrl, enabled}`; `tokenEnvVar` names the variable a token is read from, never the token |
+| `GET /api/registries`, `GET /api/registries/{id}` | the repositories agents, skills, workflows and LLM configs are installed from, for an admin of the namespace: `{id, name, owner, repo, ref, indexPath, tokenEnvVar, baseUrl, enabled}`; `tokenEnvVar` names the variable a token is read from, never the token |
 | `PUT`, `DELETE /api/registries/{id}` | add or replace a registry, remove it (what was installed from it stays) |
 | `POST /api/registries/{id}/refresh` | read the registry's index anew |
 | `GET /api/registries/{id}/entries?q=&type=` | what the registry offers, each `{entry, installable, present}`; `type` is `llm-config`, `agent`, `workflow`, `skill` or `package` |
-| `POST /api/registries/{id}/entries/{entryId}/install?overwrite=` | install an entry, a package with everything in it; answers the report `{sourceId, entryId, items}`, an item that failed is in the report |
+| `POST /api/registries/{id}/entries/{entryId}/install?overwrite=` | install an entry, a package with everything in it, as an admin of the namespace; answers the report `{sourceId, entryId, items}`, an item that failed is in the report |
 | `DELETE /api/registries/{id}/entries/{entryId}` | remove what the entry installed; answers the same report |
+| `GET /api/initial-data-updates` | what this version ships that the namespace lacks or holds differently: `{id, type, name, status, diffs}`, each diff `{field, before, after}`; a key's value is never in a diff |
+| `POST /api/initial-data-updates/apply?id=&field=` | save the shipped record over the stored one, or only one field of it |
+| `POST /api/initial-data-updates/apply-all` | apply every pending update; answers `{applied}` |
 | `GET /api/mcp-servers`, `GET /api/mcp-servers/{id}` | the MCP servers of the namespace: `{id, displayName, description, enabled, toolNamePrefix, target, updatedAt, toolCount}`, `toolCount` the tools the gateway offers of it now; `target` has a `type` — `docker` (`image`, `mounts`, `env`, `runFlags`, `command`), `process` (`command`, `env`) or `http` (`url`, `headers`) — and the values of `env` and `headers` are answered as `***` |
 | `PUT`, `DELETE /api/mcp-servers/{id}` | register or replace a server, remove it; `toolNamePrefix` is fixed once the server is registered, and a value of `env` or `headers` sent as `***` keeps the stored one |
 | `POST /api/mcp-servers/{id}/probe` | connect to a server as the body describes it, storing nothing: `{ok, message, tools, durationMillis}` |

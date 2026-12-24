@@ -2,6 +2,8 @@ package ai.mindconnect.agent.api.service.extension;
 
 import java.util.List;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.api.service.NotConfiguredException;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
@@ -10,8 +12,8 @@ import ai.mindconnect.extension.port.in.ExtensionService;
 
 /**
  * The extensions of the installation as the caller's namespace sees them, switched on and off there or for the
- * namespace's brand. The extension service decides who may and what a decision of the operator or a locked brand
- * rules out; such a decision is the caller's mistake, not a fault.
+ * namespace's brand, by who manages the namespace: the extension service asks nobody who calls. What a decision of
+ * the operator or a locked brand rules out is the caller's mistake, not a fault.
  */
 public final class ExtensionApiService {
 
@@ -76,6 +78,8 @@ public final class ExtensionApiService {
     }
 
     private ExtensionService extensionService() {
+        runtime.accessGuard().require(AccessAction.MANAGE,
+                AccessResource.Namespace.of(runtime.scope().namespace().value()));
         return runtime.find(ExtensionService.class).orElseThrow(() -> new NotConfiguredException("Extensions"));
     }
 }
