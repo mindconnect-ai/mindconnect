@@ -364,6 +364,21 @@
             <!-- agents/ -->
             <dependency>
                 <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-shell-api</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-shell</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
+                <artifactId>mc-shell-starter</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>ai.mindconnect</groupId>
                 <artifactId>mc-agent-admin-ui-rest</artifactId>
                 <version>${project.version}</version>
             </dependency>

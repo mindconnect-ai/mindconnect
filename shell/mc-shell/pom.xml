@@ -20,12 +20,6 @@
         what the modules bundle. Knows no application; it is made of the modules it is handed.
     </description>
 
-    <properties>
-        <!-- A spike: stays out of Maven Central. -->
-        <skipPublishing>true</skipPublishing>
-        <maven.deploy.skip>true</maven.deploy.skip>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>

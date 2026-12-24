@@ -179,6 +179,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-llm-gateway</artifactId>
         </dependency>
+        <!-- The app shell: frames the admin UI and signs people in where shell.enabled is set. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-shell-starter</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-admin-ui-rest</artifactId>
@@ -203,6 +208,11 @@
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-test</artifactId>
             <scope>test</scope>
         </dependency>
         <dependency>

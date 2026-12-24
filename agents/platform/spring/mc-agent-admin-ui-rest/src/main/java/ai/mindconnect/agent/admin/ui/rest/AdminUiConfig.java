@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
@@ -50,6 +51,13 @@ import ai.mindconnect.workflow.admin.ui.WorkflowAdminUi;
  */
 @Configuration(proxyBeanMethods = false)
 public class AdminUiConfig {
+
+    /**
+     * Set by a host whose app shell frames the screens: the admin layout, the document and the mounting of the
+     * screens are then that host's, and the three beans that do it here stay away.
+     */
+    public static final String FRAMED_BY_A_SHELL = "shell.enabled";
+
 
     @Bean
     @ConfigurationProperties(prefix = "mindconnect.branding")
@@ -100,11 +108,13 @@ public class AdminUiConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(name = FRAMED_BY_A_SHELL, havingValue = "false", matchIfMissing = true)
     UiRouterCustomizer adminEndpoints(AdminUi adminUi, ObjectProvider<UiEndpointFilter> endpointFilters) {
         return router -> adminUi.mountOn(router, UiEndpointFilterSelection.filtersAround(endpointFilters));
     }
 
     @Bean
+    @ConditionalOnProperty(name = FRAMED_BY_A_SHELL, havingValue = "false", matchIfMissing = true)
     UiAppShell spaShell(AdminUi adminUi) {
         return adminUi.appShell();
     }
@@ -122,6 +132,7 @@ public class AdminUiConfig {
     }
 
     @Bean
+    @ConditionalOnProperty(name = FRAMED_BY_A_SHELL, havingValue = "false", matchIfMissing = true)
     AdminChatHost adminChatHost(AdminUi adminUi) {
         return adminUi.profileAdminUi().adminChatHost();
     }

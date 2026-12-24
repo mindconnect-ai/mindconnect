@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.security.ApiAuthentication;
 import ai.mindconnect.agent.admin.ui.AdminUi;
+import ai.mindconnect.agent.admin.ui.rest.AdminUiConfig;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceOnboardingFilter;
 import ai.mindconnect.agent.security.UserRecorder;
 import ai.mindconnect.agent.security.DevUserFilter;
@@ -50,6 +51,7 @@ import java.util.LinkedHashMap;
  */
 @Configuration
 @EnableWebSecurity
+@ConditionalOnProperty(name = AdminUiConfig.FRAMED_BY_A_SHELL, havingValue = "false", matchIfMissing = true)
 public class SecurityConfig {
 
     @Bean

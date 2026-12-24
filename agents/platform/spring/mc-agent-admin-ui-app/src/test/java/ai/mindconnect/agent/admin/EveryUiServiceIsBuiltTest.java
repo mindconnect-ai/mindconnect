@@ -52,6 +52,9 @@ class EveryUiServiceIsBuiltTest {
         }
     }
 
+    /** The app shell's own screens are on the classpath too; the shell builds them, where it is switched on. */
+    private static final String APP_SHELL = "ai.mindconnect.shell";
+
     @Autowired
     ApplicationContext context;
 
@@ -61,6 +64,7 @@ class EveryUiServiceIsBuiltTest {
         List<String> missing = new ArrayList<>();
         int bound = 0;
         for (UiEndpointBinding binding : ServiceLoader.load(UiEndpointBinding.class)) {
+            if (binding.type().getPackageName().startsWith(APP_SHELL)) continue;
             bound++;
             if (endpointsOf(binding.type()).size() != 1) {
                 missing.add(binding.type().getName() + ": " + endpointsOf(binding.type()).size() + " built");
@@ -100,6 +104,7 @@ class EveryUiServiceIsBuiltTest {
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         int chat = 0;
         for (UiEndpointBinding binding : ServiceLoader.load(UiEndpointBinding.class)) {
+            if (binding.type().getPackageName().startsWith(APP_SHELL)) continue;
             chat += binding.type().getPackageName().startsWith("ai.mindconnect.agent.chat.ui") ? 1 : 0;
             collectHolders(endpointOf(binding.type()), binding.type().getSimpleName(), unfiltered, seen, holding);
         }

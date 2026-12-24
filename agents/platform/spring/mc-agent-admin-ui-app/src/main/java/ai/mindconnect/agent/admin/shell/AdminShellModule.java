@@ -1,4 +1,4 @@
-package ai.mindconnect.shell.mindconnect;
+package ai.mindconnect.agent.admin.shell;
 
 import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
@@ -25,7 +25,7 @@ import java.util.function.Supplier;
  * screens need in the document. The screens themselves are mounted by the chat's and the admin's own
  * facades, inside the shell's frame.
  */
-final class MindconnectShellModule implements ShellModule {
+final class AdminShellModule implements ShellModule {
 
     private static final String CHAT = "chat";
     private static final String AGENTS = "agents";
@@ -38,7 +38,7 @@ final class MindconnectShellModule implements ShellModule {
     private final Supplier<AdminLayoutFactory> adminLayout;
 
     /** A supplier, because the admin UI is built after the shell that this module is part of. */
-    MindconnectShellModule(Supplier<AdminLayoutFactory> adminLayout) {
+    AdminShellModule(Supplier<AdminLayoutFactory> adminLayout) {
         this.adminLayout = adminLayout;
     }
 

@@ -1,4 +1,4 @@
-package ai.mindconnect.shell.mindconnect;
+package ai.mindconnect.agent.admin.shell;
 
 import ai.mindconnect.agent.admin.namespace.NamespaceOnboarding;
 import ai.mindconnect.agent.admin.ui.rest.web.NamespaceOnboardingFilter;
@@ -15,14 +15,14 @@ import org.springframework.security.web.access.intercept.AuthorizationFilter;
  * provider's identity and the browser's time zone, nobody past the door without a namespace, its pages framed
  * by its own origin only, and the two addresses that are asked for without a session.
  */
-final class MindconnectShellSecurity implements ShellSecurityCustomizer {
+final class AdminShellSecurity implements ShellSecurityCustomizer {
 
     private static final String VIRTUAL_ENVIRONMENT_KEYS = "/.well-known/mc-virtual-env/jwks.json";
 
     private final UserRecorder recorder;
     private final NamespaceOnboarding onboarding;
 
-    MindconnectShellSecurity(UserRecorder recorder, NamespaceOnboarding onboarding) {
+    AdminShellSecurity(UserRecorder recorder, NamespaceOnboarding onboarding) {
         this.recorder = recorder;
         this.onboarding = onboarding;
     }

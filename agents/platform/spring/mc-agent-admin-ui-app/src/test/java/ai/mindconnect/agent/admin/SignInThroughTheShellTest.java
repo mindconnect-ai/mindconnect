@@ -1,4 +1,4 @@
-package ai.mindconnect.shell.mindconnect;
+package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
@@ -19,10 +19,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "shell.enabled=true",
         "mindconnect.encryption.secret-key=0123456789abcdef0123456789abcdef",
         "mindconnect.data.base-dir=./target/test-data-sign-in",
         "mindconnect.namespace-admins=ada@acme.example",
-        "shell.auth.enabled=true",
+        "mindconnect.auth.enabled=true",
         "spring.security.oauth2.client.registration.acme.client-id=shell",
         "spring.security.oauth2.client.registration.acme.authorization-grant-type=authorization_code",
         "spring.security.oauth2.client.registration.acme.scope=openid",
@@ -33,7 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.security.oauth2.client.provider.acme.user-info-uri=https://id.example.com/userinfo",
         "spring.security.oauth2.client.provider.acme.user-name-attribute=sub"})
 @AutoConfigureMockMvc
-class MindconnectSignInThroughTheShellTest {
+class SignInThroughTheShellTest {
 
     private static final RequestPostProcessor ADA = oidcLogin().idToken(token -> token
             .claim("preferred_username", "ada").claim("name", "Ada Lovelace")

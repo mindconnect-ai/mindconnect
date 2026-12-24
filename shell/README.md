@@ -13,7 +13,6 @@ root build, `mc-bom` or the admin UI.
 | `mc-shell-api` | the contribution API: `ShellModule` and the records of its slots. A module depends on this only |
 | `mc-shell` | the shell: `Shell` (facade), `ShellLayout` (the frame per request), `ShellStream` (the live stream), the HTML document |
 | `mc-shell-starter` | Spring Boot starter: builds the shell from configuration and the class path, mounts it, seeds, and signs people in |
-| `mc-shell-mindconnect-app` | mindconnect in the shell: chat, agents and LLM configs as its applications (not in the aggregator, see below) |
 | `mc-shell-demo-crm` | contacts as a module: an application, its navigation, a status item, bundled contacts; names a contact as a subject |
 | `mc-shell-demo-issues` | issues as a module: an application, a header badge, a stream source, and a panel and an action on any other module's subject |
 | `mc-shell-demo-app` | Spring Boot host: a main class and `application.yaml`; everything else is the starter's |
@@ -76,14 +75,24 @@ issued it (`GET /api/shell/viewer` says who that is).
 
 ## mindconnect in the shell
 
-`mc-shell-mindconnect-app` is the admin application's runtime with the shell around it instead of
-the admin layout: Chat, Agents and LLM configs sit in the app bar, the other admin screens are
-reachable by their links. It needs the repository built first, so it is not in `shell/pom.xml`:
+The admin application (`agents/platform/spring/mc-agent-admin-ui-app`) runs in the shell where
+`shell.enabled` is set: Chat, Agents, LLM configs and Settings sit in the app bar, the admin's menu
+is the navigation, and sign-in is the shell's. Without the switch nothing changes: the admin layout
+frames the screens and `SecurityConfig` signs people in.
 
 ```bash
-mvn install -DskipTests
-MINDCONNECT_ENCRYPTION_SECRET_KEY=<32 chars> mvn -f shell/mc-shell-mindconnect-app/pom.xml spring-boot:run   # port 9096
+MC_SHELL_ENABLED=true MINDCONNECT_ENCRYPTION_SECRET_KEY=<32 chars> \
+  mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run   # port 9090
 ```
+
+The switch decides between two sets of beans. On: the shell's starter, and `AdminShellConfig` in
+the application (package `ai.mindconnect.agent.admin.shell`), which mounts the screens in the
+shell's frame and backs the shell's ports. Off: `AdminUiConfig`'s three beans that mount the
+screens in the admin layout (`AdminUiConfig.FRAMED_BY_A_SHELL`), and `SecurityConfig`. The shell's
+settings are taken from mindconnect's (`shell.auth.*` from `mindconnect.auth.*`, the title from
+`mindconnect.branding.title`), so one set of environment variables serves both. `mc-shell-api`,
+`mc-shell` and `mc-shell-starter` are in the root build and in `mc-bom`; the demo modules are
+built by `shell/pom.xml` alone.
 
 How it hangs in, and what each seam showed:
 
@@ -98,7 +107,7 @@ How it hangs in, and what each seam showed:
 - **People and tokens.** The two ports are backed by mindconnect's `UserService` and
   `ApiTokenService`, so "People" lists mindconnect's users and a token from "My account" is an
   `mct_` token.
-- **Security.** The host has no filter chain of its own. `MindconnectShellSecurity`, a
+- **Security.** The host has no filter chain of its own. `AdminShellSecurity`, a
   `ShellSecurityCustomizer`, adds to the shell's chains what `SecurityConfig` of the admin
   application adds to its own: the user recording, the namespace onboarding, CORS, frame options
   and the two open addresses. `ShellApiAuthentication` is mindconnect's `ApiAuthentication`, so
@@ -127,19 +136,21 @@ How it hangs in, and what each seam showed:
 
 - **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
-- **The admin application's own security.** `SecurityConfig` of `mc-agent-admin-ui-app` is
-  untouched and retires when that application runs in the shell; until then its request cache,
-  CSRF handling, sign-out and entry points exist twice, and `ConfiguredUserFilter` repeats
-  `DevUserFilter`. Not carried over: the `/login` page that signs in on a click, and the cookie
-  that sends a turned-away user back to the provider. The onboarding guard lets `/admin/logout`
-  through, not the shell's `/shell/sign-out`.
+- **Two ways to run the admin application.** The shell is off by default, because three things
+  the admin's own way does are missing in the shell's: the `/login` page that signs in on a click,
+  the cookie that sends a turned-away user back to the provider, and the onboarding guard letting
+  the shell's `/shell/sign-out` through (it knows `/admin/logout`). Until they are there and the
+  default flips, `SecurityConfig` and the shell's security both exist, `ConfiguredUserFilter`
+  repeats `DevUserFilter`, and the admin layout stays as the second frame. The Quarkus host has no
+  shell.
+- **The direction of the dependency.** The admin application now depends on the shell area; that
+  is a decision for `doc/decisions/`, not yet written down.
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks
   `/chat/streams` whether the server lives and puts its badge above the chat composer. A shell
   without mindconnect has no such notice; the generic half would be the shell's.
 - **The admin's menu, borrowed.** The module asks the admin layout for a whole layout per slot and
   takes a part of it, three times a page (header, stream, menu), and without the request's UI
-  session, so what the chat list remembers per session is not kept. `MindconnectShellConfig`
-  repeats the assembly of `AdminUiConfig`.
+  session, so what the chat list remembers per session is not kept.
 - **Themes.** The theme is applied when the picker's script runs, not before first paint as the
   admin's document does, and `mindconnect.branding.theme` and `style-picker` are not passed on.
   Namespace and themes are mindconnect's here; a shell-wide workspace switch and theming would be

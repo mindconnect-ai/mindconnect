@@ -1,4 +1,4 @@
-package ai.mindconnect.shell.mindconnect;
+package ai.mindconnect.agent.admin;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -18,11 +18,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
+        "shell.enabled=true",
         "mindconnect.encryption.secret-key=0123456789abcdef0123456789abcdef",
         "mindconnect.data.base-dir=./target/test-data",
-        "shell.auth.dev-user=ada"})
+        "mindconnect.auth.dev-user=ada"})
 @AutoConfigureMockMvc
-class MindconnectInTheShellTest {
+class AdminUiInTheShellTest {
 
     @Autowired
     private MockMvc mvc;
@@ -49,7 +50,7 @@ class MindconnectInTheShellTest {
     void theDocumentIsTheShellsAndInstallsWhatMindconnectsScreensNeed() throws Exception {
         mvc.perform(get("/").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("<title>Acme Workspace</title>")))
+                .andExpect(content().string(containsString("<title>Mindconnect Agent Runtime</title>")))
                 .andExpect(content().string(containsString("\"/js/mindconnect-installer.js\"")))
                 .andExpect(content().string(containsString("href=\"/css/chat-ui.css\"")))
                 .andExpect(content().string(not(containsString("/js/app.js"))));

@@ -24,6 +24,18 @@ logging:
     ai.mindconnect.agent.tool: DEBUG
     org.springframework: INFO
 
+# The app shell. Off: the admin UI frames itself and signs people in itself. On: the shell does both, with
+# the settings below taken from mindconnect's own.
+shell:
+  enabled: ${MC_SHELL_ENABLED:false}
+  branding:
+    title: ${mindconnect.branding.title}
+  api:
+    paths: /api/**, /v1/**
+  auth:
+    enabled: ${mindconnect.auth.enabled}
+    dev-user: ${mindconnect.auth.dev-user}
+
 mindconnect:
   # Where everything is stored: "file" under data.base-dir (default), or
   # "postgres" — every repository in the database, tables created on start.

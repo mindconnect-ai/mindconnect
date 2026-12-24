@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.context.SecurityContextHolder;
 
@@ -30,6 +31,7 @@ import java.util.stream.Stream;
  *
  * <pre>
  * shell:
+ *   enabled: true                # false: an application that can run without the shell keeps its own frame
  *   branding:
  *     title: Acme Workspace
  *     logo: /img/logo.svg        # optional
@@ -38,6 +40,7 @@ import java.util.stream.Stream;
  *     dev-user: demo-user        # who everybody is while sign-in is off
  * </pre>
  */
+@ConditionalOnProperty(name = "shell.enabled", havingValue = "true", matchIfMissing = true)
 @AutoConfiguration
 public class ShellAutoConfiguration {
 

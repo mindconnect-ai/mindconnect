@@ -20,12 +20,6 @@
         live stream source and its initial data. A module depends on this and on nothing else of the shell.
     </description>
 
-    <properties>
-        <!-- A spike: stays out of Maven Central. -->
-        <skipPublishing>true</skipPublishing>
-        <maven.deploy.skip>true</maven.deploy.skip>
-    </properties>
-
     <dependencies>
         <dependency>
             <groupId>ai.mindconnect</groupId>

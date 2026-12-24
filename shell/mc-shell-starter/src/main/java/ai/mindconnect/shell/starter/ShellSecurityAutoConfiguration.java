@@ -39,6 +39,7 @@ import java.time.Duration;
  * accepts; without it nothing is asked for and everybody is the configured user. What an application needs on
  * top it adds as a {@link ShellSecurityCustomizer}.
  */
+@ConditionalOnProperty(name = "shell.enabled", havingValue = "true", matchIfMissing = true)
 @AutoConfiguration(beforeName = {
         "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
         "org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientWebSecurityAutoConfiguration"})

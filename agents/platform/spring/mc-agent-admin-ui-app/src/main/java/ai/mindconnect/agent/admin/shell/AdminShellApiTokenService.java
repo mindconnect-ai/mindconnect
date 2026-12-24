@@ -1,4 +1,4 @@
-package ai.mindconnect.shell.mindconnect;
+package ai.mindconnect.agent.admin.shell;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.shell.contribution.ShellViewer;
@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.Optional;
 
 /** The shell's API tokens are mindconnect's, so a token issued on the account page is one the REST API takes. */
-final class MindconnectShellApiTokenService implements ShellApiTokenService {
+final class AdminShellApiTokenService implements ShellApiTokenService {
 
     private final ApiTokenService tokens;
-    private final UserService users;
+    private final UserService userService;
 
-    MindconnectShellApiTokenService(ApiTokenService tokens, UserService users) {
+    AdminShellApiTokenService(ApiTokenService tokens, UserService userService) {
         this.tokens = tokens;
-        this.users = users;
+        this.userService = userService;
     }
 
     @Override
@@ -31,7 +31,7 @@ final class MindconnectShellApiTokenService implements ShellApiTokenService {
 
     @Override
     public List<ShellApiToken> list(ShellViewer owner) {
-        return tokens.list(UserId.of(owner.id())).stream().map(MindconnectShellApiTokenService::shellToken).toList();
+        return tokens.list(UserId.of(owner.id())).stream().map(AdminShellApiTokenService::shellToken).toList();
     }
 
     @Override
@@ -42,7 +42,7 @@ final class MindconnectShellApiTokenService implements ShellApiTokenService {
     @Override
     public Optional<ShellViewer> authenticate(String secret) {
         return tokens.authenticate(secret).map(ApiToken::userId).map(owner -> new ShellViewer(owner.value(),
-                users.findUser(owner).map(user -> user.label()).orElse(owner.value())));
+                userService.findUser(owner).map(user -> user.label()).orElse(owner.value())));
     }
 
     private static ShellApiToken shellToken(ApiToken token) {
