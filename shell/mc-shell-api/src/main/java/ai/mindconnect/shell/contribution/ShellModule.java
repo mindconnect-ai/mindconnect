@@ -57,6 +57,16 @@ public interface ShellModule {
         return List.of();
     }
 
+    /** Style sheets the module's screens need in the document, by address. */
+    default List<String> stylesheets() {
+        return List.of();
+    }
+
+    /** Scripts the module's screens need in the document, by address; each is loaded once, deferred. */
+    default List<String> scripts() {
+        return List.of();
+    }
+
     default List<InitialDataSet> initialData() {
         return List.of();
     }

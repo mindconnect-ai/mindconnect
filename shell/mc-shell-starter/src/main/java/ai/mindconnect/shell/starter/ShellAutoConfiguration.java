@@ -1,5 +1,6 @@
 package ai.mindconnect.shell.starter;
 
+import ai.mindconnect.shell.contribution.ShellModule;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.frame.Shell;
 import ai.mindconnect.shell.frame.ShellBranding;
@@ -10,6 +11,7 @@ import ai.mindconnect.shell.identity.ShellApiTokenService;
 import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -18,9 +20,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Clock;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
- * The shell of a Spring Boot host, from its configuration and the modules on the class path: mounted on the
+ * The shell of a Spring Boot host, from its configuration, its {@link ShellModule} beans and the modules on the
+ * class path: mounted on the
  * router, seeded at start, told on every request who is looking, and with the users and API tokens of the
  * installation, in memory unless the host brings its own {@link ShellUserService} and {@link ShellApiTokenService}.
  *
@@ -29,6 +34,8 @@ import java.time.Clock;
  *   branding:
  *     title: Acme Workspace
  *     logo: /img/logo.svg        # optional
+ *   document:
+ *     boot-module: /js/app.js    # optional: the host's own start of the renderer
  *   auth:
  *     enabled: false             # true: sign in with the one OpenID Connect registration of the host
  *     dev-user: demo-user        # who everybody is while sign-in is off
@@ -52,10 +59,13 @@ public class ShellAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     Shell shell(@Value("${shell.branding.title}") String title, @Value("${shell.branding.logo:#{null}}") String logo,
-                @Value("${shell.auth.enabled:false}") boolean signIn, ShellUserService users,
-                ShellApiTokenService tokens) {
+                @Value("${shell.auth.enabled:false}") boolean signIn,
+                @Value("${shell.document.boot-module:#{null}}") String bootModule, ShellUserService users,
+                ShellApiTokenService tokens, ObjectProvider<ShellModule> modulesOfTheHost) {
         return new Shell(new ShellHost(new ShellBranding(title, logo),
-                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE), users, tokens, Shell.modulesOnClasspath());
+                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE, Optional.ofNullable(bootModule)),
+                users, tokens,
+                Stream.concat(modulesOfTheHost.orderedStream(), Shell.modulesOnClasspath().stream()).toList());
     }
 
     @Bean
@@ -73,14 +83,11 @@ public class ShellAutoConfiguration {
         return shell::mountOn;
     }
 
-    /** The signed-in user where people sign in, the configured one otherwise; no viewer for a request of nobody. */
+    /** Whoever the security context says is calling; no viewer for a request of nobody. */
     @Bean
-    UiRequestCustomizer shellViewer(@Value("${shell.auth.enabled:false}") boolean signIn,
-                                    @Value("${shell.auth.dev-user:shell_user}") String devUser) {
-        ShellViewer everybody = new ShellViewer(devUser, devUser);
-        return (http, request) -> request.value(ShellViewer.class, () -> signIn
-                ? ShellViewerResolver.viewerOf(SecurityContextHolder.getContext().getAuthentication()).orElse(null)
-                : everybody);
+    UiRequestCustomizer shellViewer() {
+        return (http, request) -> request.value(ShellViewer.class, () -> ShellViewerResolver
+                .viewerOf(SecurityContextHolder.getContext().getAuthentication()).orElse(null));
     }
 
     /** Seeds what the modules bundle; while sign-in is off, the one user everybody is counts as signed in. */

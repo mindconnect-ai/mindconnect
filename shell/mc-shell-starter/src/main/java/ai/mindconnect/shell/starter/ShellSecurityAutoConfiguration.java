@@ -2,6 +2,7 @@ package ai.mindconnect.shell.starter;
 
 import ai.mindconnect.shell.frame.Shell;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -28,7 +29,7 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * Sign-in for every host of the shell, so no application brings its own. With {@code shell.auth.enabled} the
  * OpenID Connect flow runs here and the browser rides a server-side session, so tokens never reach it; without
- * it nothing is asked for. A script calls {@code /api/**} with a personal API token. An application that wants other chains declares them ahead of these.
+ * it nothing is asked for and everybody is the configured user. A script calls {@code /api/**} with a personal API token. An application that wants other chains declares them ahead of these.
  */
 @AutoConfiguration(beforeName = {
         "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
@@ -84,9 +85,12 @@ public class ShellSecurityAutoConfiguration {
 
     @Bean
     @ConditionalOnProperty(name = "shell.auth.enabled", havingValue = "false", matchIfMissing = true)
-    SecurityFilterChain shellOpenFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain shellOpenFilterChain(HttpSecurity http,
+                                             @Value("${shell.auth.dev-user:shell_user}") String devUser)
+            throws Exception {
         return http
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
+                .addFilterBefore(new ConfiguredUserFilter(devUser), AuthorizationFilter.class)
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();
     }

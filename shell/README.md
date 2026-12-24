@@ -13,6 +13,7 @@ root build, `mc-bom` or the admin UI.
 | `mc-shell-api` | the contribution API: `ShellModule` and the records of its slots. A module depends on this only |
 | `mc-shell` | the shell: `Shell` (facade), `ShellLayout` (the frame per request), `ShellStream` (the live stream), the HTML document |
 | `mc-shell-starter` | Spring Boot starter: builds the shell from configuration and the class path, mounts it, seeds, and signs people in |
+| `mc-shell-mindconnect-app` | mindconnect in the shell: chat, agents and LLM configs as its applications (not in the aggregator, see below) |
 | `mc-shell-demo-crm` | contacts as a module: an application, its navigation, a status item, bundled contacts; names a contact as a subject |
 | `mc-shell-demo-issues` | issues as a module: an application, a header badge, a stream source, and a panel and an action on any other module's subject |
 | `mc-shell-demo-app` | Spring Boot host: a main class and `application.yaml`; everything else is the starter's |
@@ -60,14 +61,58 @@ admin UI has:
 
 A screen takes the signed-in user as a `@UiValue ShellViewer` parameter.
 
+## Users and API tokens
+
+The shell records who signs in (`ShellUserService`) and issues personal API tokens
+(`ShellApiTokenService`); its own screens, "My account" and "People" behind the user in the header,
+are a module like any application's. Both services are ports: the starter keeps them in memory
+unless the host has beans of its own. With sign-in on, `/api/**` takes a token as the person who
+issued it (`GET /api/shell/viewer` says who that is).
+
+## mindconnect in the shell
+
+`mc-shell-mindconnect-app` is the admin application's runtime with the shell around it instead of
+the admin layout: Chat, Agents and LLM configs sit in the app bar, the other admin screens are
+reachable by their links. It needs the repository built first, so it is not in `shell/pom.xml`:
+
+```bash
+mvn install -DskipTests
+MINDCONNECT_ENCRYPTION_SECRET_KEY=<32 chars> mvn -f shell/mc-shell-mindconnect-app/pom.xml spring-boot:run   # port 9096
+```
+
+How it hangs in, and what each seam showed:
+
+- **Screens.** The chat is mounted by its own auto-configuration; `ChatHost.filtersAroundChatScreens`
+  takes `Shell.frame()`. The admin's endpoints are bound with the same filter in place of
+  `AdminUi.mountOn`, which hard-wires the admin layout. The admin's entry screen (`/`) stays out.
+- **Document.** A module names the style sheets and scripts its screens need. The renderer is
+  started by mindconnect's `js/app.js` (`shell.document.boot-module`), because that file is both
+  the start and the installer of mindconnect's components.
+- **People and tokens.** The two ports are backed by mindconnect's `UserService` and
+  `ApiTokenService`, so "People" lists mindconnect's users and a token from "My account" is an
+  `mct_` token.
+- **Who is calling.** mindconnect reads the user from the security context; while sign-in is off
+  the starter signs every request in as the configured user, in the shape of a browser login.
+- **Model.** The scripted model is on the class path, so a chat answers without a provider's key:
+  pick the config `scripted` in the chat and send `#script` / `answer Hello.`.
+
+![mindconnect's chat in the shell](doc/spike-mindconnect-chat.png)
+
 ## What the spike leaves open
 
 - **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
-- **Users and API tokens.** Nobody records who signed in, and `/api/**` takes no bearer token. The
-  user store, the recorder and the token authentication are in `agents/management/mc-user*`,
-  `mc-agent-host` and `agents/platform/spring/mc-agent-security`, and would have to move below the
-  shell. `SecurityConfig` of the admin app and `ShellSecurityAutoConfiguration` are then one.
+- **One security configuration.** mindconnect's REST API does not know the shell's token
+  authentication, and the shell's chains lack what `SecurityConfig` of the admin app adds (CORS,
+  frame options, namespace onboarding, JWTs of the provider). `ConfiguredUserFilter` repeats
+  `DevUserFilter` of `mc-agent-security`. The two configurations have to become one, below the shell.
+- **mindconnect's browser side.** `js/app.js` would have to split into the shell's start and
+  installers a module contributes; until then a host with mindconnect starts with mindconnect's
+  file, which also sends an expired session to `/login` and lands on the agents at `/`.
+- **The admin's own frame.** The namespace switch, notifications, the task monitor and the style
+  picker live in the admin layout and are not slots of the shell yet. `MindconnectShellConfig`
+  repeats the assembly of `AdminUiConfig`.
+- **Stores.** Users and tokens of a host without stores of its own are gone with the process.
 - **An expired session.** The renderer is answered 401 and does nothing with it yet.
 - **Namespaces and roles.** `ShellViewer` carries neither; contributions are not filtered.
 - **Declared contributions.** Modules contribute in code. `ExtensionManifest` (`mc-extension-api`)

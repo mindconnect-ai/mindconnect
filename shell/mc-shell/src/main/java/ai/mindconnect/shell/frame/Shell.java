@@ -41,7 +41,7 @@ public final class Shell implements AutoCloseable {
     public Shell(ShellHost host, ShellUserService users, ShellApiTokenService tokens, List<ShellModule> applications) {
         this.modules = Stream.concat(applications.stream(), Stream.of(new AccountShellModule(users, tokens))).toList();
         this.layout = new ShellLayout(host, modules);
-        this.document = new ShellDocument(host.branding(), home());
+        this.document = new ShellDocument(host, modules, home());
         this.stream = new ShellStream(sources());
     }
 
@@ -53,18 +53,25 @@ public final class Shell implements AutoCloseable {
     public void mountOn(UiRouter router) {
         router.shell((request, page) -> UiResponse.html(document.html()));
         router.handle(UiRoute.get(HOME), request -> UiResponse.html(document.html()));
-        UiFilter frame = (request, next) -> {
+        for (ShellModule module : modules) {
+            for (UiEndpoints screens : module.screens()) {
+                router.add(screens, frame());
+            }
+        }
+        router.add(ShellStreamBinding.bind(new ShellStreamUiService(stream)));
+    }
+
+    /**
+     * Puts the shell around a page. A module whose screens are mounted by a facade of their own hands that facade
+     * this filter in place of returning the screens from {@link ShellModule#screens()}.
+     */
+    public UiFilter frame() {
+        return (request, next) -> {
             UiResponse response = next.handle(request);
             return response instanceof UiResponse.Page page
                     ? UiResponse.page(layout.withLayout(page.page(), viewer(request.value(ShellViewer.class))))
                     : response;
         };
-        for (ShellModule module : modules) {
-            for (UiEndpoints screens : module.screens()) {
-                router.add(screens, frame);
-            }
-        }
-        router.add(ShellStreamBinding.bind(new ShellStreamUiService(stream)));
     }
 
     /** Installs what the modules bundle and the store does not have yet. */
