@@ -15,7 +15,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -39,10 +42,25 @@ class ShellSignInTest {
     private ShellApiTokenService tokens;
 
     @Test
-    void aBrowserThatNobodySignedInWithIsSentToTheProvider() throws Exception {
+    void aBrowserThatNobodySignedInWithLandsOnTheSignInPage() throws Exception {
         mvc.perform(get("/crm/contacts").accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/oauth2/authorization/acme"));
+                .andExpect(redirectedUrl("/shell/sign-in"));
+    }
+
+    @Test
+    void theSignInPageOffersTheProviderToWhoeverAsks() throws Exception {
+        mvc.perform(get("/shell/sign-in").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/oauth2/authorization/acme\"")))
+                .andExpect(content().string(not(containsString("did not work"))));
+    }
+
+    @Test
+    void aSignInTheProviderRefusedEndsOnThePageWithANote() throws Exception {
+        mvc.perform(get("/shell/sign-in?error=sign-in").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Signing in did not work")));
     }
 
     @Test

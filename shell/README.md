@@ -65,6 +65,20 @@ bean (filters, headers, open addresses, for the browser chain and the API chain)
 APIs take more than the shell's tokens replaces the `ShellApiAuthentication` bean. `shell.api.paths`
 names the REST APIs, `/api/**` unless set.
 
+### The sign-in page
+
+A navigation of nobody lands on `/shell/sign-in`, with the host's title and logo and a link per
+provider. Signing in takes a click, so a sign-in the provider keeps refusing ends on that page with a
+note and not in a loop of redirects. A fetch of the renderer gets a 401 as before.
+
+An application adds two things through `ShellSecurityCustomizer`: `signOutAddresses()`, further
+addresses that sign out (mindconnect's `/admin/logout`, which its "no access" page links to), and
+`changeOfAccountCookie()`, the cookie by which it notes that its user signs out to come back as
+somebody else. A browser with that cookie skips the page once and goes straight to the provider,
+where there is exactly one.
+
+![The shell's sign-in page](doc/spike-sign-in.png)
+
 ## Users and API tokens
 
 The shell records who signs in (`ShellUserService`) and issues personal API tokens
@@ -136,13 +150,12 @@ How it hangs in, and what each seam showed:
 
 - **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
-- **Two ways to run the admin application.** The shell is off by default, because three things
-  the admin's own way does are missing in the shell's: the `/login` page that signs in on a click,
-  the cookie that sends a turned-away user back to the provider, and the onboarding guard letting
-  the shell's `/shell/sign-out` through (it knows `/admin/logout`). Until they are there and the
-  default flips, `SecurityConfig` and the shell's security both exist, `ConfiguredUserFilter`
-  repeats `DevUserFilter`, and the admin layout stays as the second frame. The Quarkus host has no
-  shell.
+- **Two ways to run the admin application.** The shell is off by default. Until the default flips,
+  `SecurityConfig` and the shell's security both exist, `ConfiguredUserFilter` repeats
+  `DevUserFilter`, and the admin layout stays as the second frame; the tests of the admin
+  application that look at the admin layout are written against that frame. The shell's sign-in
+  page wears the shell's one title and logo, where the admin's `/login` is branded per host
+  (`mindconnect.branding.hosts`) with the installation's style sheet. The Quarkus host has no shell.
 - **The direction of the dependency.** The admin application now depends on the shell area; that
   is a decision for `doc/decisions/`, not yet written down.
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks

@@ -1,5 +1,8 @@
 package ai.mindconnect.shell.starter;
 
+import java.util.List;
+import java.util.Optional;
+
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 
 /**
@@ -15,5 +18,18 @@ public interface ShellSecurityCustomizer {
 
     /** The chain of the REST APIs; there is one only where people sign in. */
     default void api(HttpSecurity http) throws Exception {
+    }
+
+    /** Addresses that sign out besides the shell's own, for pages of the application that link to one. */
+    default List<String> signOutAddresses() {
+        return List.of();
+    }
+
+    /**
+     * The cookie by which the application notes that its user signs out to come back as somebody else; the
+     * shell then skips its sign-in page once and clears the cookie.
+     */
+    default Optional<String> changeOfAccountCookie() {
+        return Optional.empty();
     }
 }

@@ -1,6 +1,14 @@
 package ai.mindconnect.shell.starter;
 
 import ai.mindconnect.shell.frame.Shell;
+import ai.mindconnect.shell.frame.ShellBranding;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.http.HttpMethod;
+import java.util.stream.Stream;
+import java.util.Map;
+import java.util.List;
+import java.util.LinkedHashMap;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,7 +19,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -86,20 +93,30 @@ public class ShellSecurityAutoConfiguration {
         // The renderer reads the token from the cookie and sends it back as a header, which needs it plain.
         var plainToken = new CsrfTokenRequestAttributeHandler();
         plainToken.setCsrfRequestAttributeName(null);
-        for (ShellSecurityCustomizer application : applications.orderedStream().toList()) {
+        List<ShellSecurityCustomizer> customizers = applications.orderedStream().toList();
+        for (ShellSecurityCustomizer application : customizers) {
             application.browser(http);
         }
+        var pathPattern = PathPatternRequestMatcher.withDefaults();
+        RequestMatcher signOut = new OrRequestMatcher(Stream.concat(Stream.of(Shell.SIGN_OUT),
+                        customizers.stream().flatMap(application -> application.signOutAddresses().stream()))
+                .map(address -> (RequestMatcher) pathPattern.matcher(HttpMethod.GET, address)).toList());
+        var signIn = new SignInEntryPoint(providerNameById(registrations).keySet().stream().toList(),
+                customizers.stream().flatMap(application -> application.changeOfAccountCookie().stream()).toList());
         return http
                 .authorizeHttpRequests(requests -> requests
-                        .requestMatchers("/sui/**", "/sui-ext/**", "/shell/*.css", "/favicon.ico", "/error").permitAll()
+                        .requestMatchers("/sui/**", "/sui-ext/**", "/shell/*.css", "/favicon.ico", "/error",
+                                ShellSignInController.PATH).permitAll()
                         .anyRequest().authenticated())
                 .requestCache(cache -> cache.requestCache(navigationsOnly))
-                .oauth2Login(Customizer.withDefaults())
-                // A fetch of the renderer is told that nobody is signed in; only a navigation is sent to the provider.
-                .exceptionHandling(handling -> handling.defaultAuthenticationEntryPointFor(
-                        new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), new NegatedRequestMatcher(browserNavigation)))
+                .oauth2Login(login -> login.loginPage(ShellSignInController.PATH).failureUrl(ShellSignInController.FAILED))
+                // A fetch of the renderer is told that nobody is signed in; only a navigation is sent on to sign in.
+                .exceptionHandling(handling -> handling
+                        .defaultAuthenticationEntryPointFor(signIn, browserNavigation)
+                        .defaultAuthenticationEntryPointFor(
+                                new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED), new NegatedRequestMatcher(browserNavigation)))
                 .logout(logout -> logout
-                        .logoutRequestMatcher(PathPatternRequestMatcher.withDefaults().matcher(Shell.SIGN_OUT))
+                        .logoutRequestMatcher(signOut)
                         .logoutSuccessHandler(signedOutAtTheProvider))
                 .csrf(csrf -> csrf.csrfTokenRepository(CookieCsrfTokenRepository.withHttpOnlyFalse())
                         .csrfTokenRequestHandler(plainToken))
@@ -130,6 +147,27 @@ public class ShellSecurityAutoConfiguration {
                 .authorizeHttpRequests(requests -> requests.anyRequest().permitAll())
                 .csrf(AbstractHttpConfigurer::disable)
                 .build();
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "shell.auth.enabled", havingValue = "true")
+    ShellSignInController shellSignInController(@Value("${shell.branding.title}") String title,
+                                                @Value("${shell.branding.logo:#{null}}") String logo,
+                                                ClientRegistrationRepository registrations) {
+        return new ShellSignInController(new ShellBranding(title, logo), providerNameById(registrations));
+    }
+
+    /** The providers a person can pick; a repository that cannot be listed offers none. */
+    private static Map<String, String> providerNameById(ClientRegistrationRepository registrations) {
+        Map<String, String> providers = new LinkedHashMap<>();
+        if (registrations instanceof Iterable<?> listed) {
+            for (Object registration : listed) {
+                if (registration instanceof ClientRegistration provider) {
+                    providers.put(provider.getRegistrationId(), provider.getClientName());
+                }
+            }
+        }
+        return providers;
     }
 
     private static RequestMatcher browserNavigation() {

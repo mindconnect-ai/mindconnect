@@ -30,6 +30,7 @@ shell:
   enabled: ${MC_SHELL_ENABLED:false}
   branding:
     title: ${mindconnect.branding.title}
+    logo: ${mindconnect.branding.logo}
   api:
     paths: /api/**, /v1/**
   auth:

@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -10,12 +11,17 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.List;
+
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(properties = {
@@ -40,6 +46,10 @@ class SignInThroughTheShellTest {
             .claim("preferred_username", "ada").claim("name", "Ada Lovelace")
             .claim("email", "ada@acme.example").claim("email_verified", true));
 
+    private static final RequestPostProcessor STRANGER = oidcLogin().idToken(token -> token
+            .claim("preferred_username", "stranger").claim("name", "A Stranger")
+            .claim("email", "stranger@elsewhere.example").claim("email_verified", true));
+
     @Autowired
     private MockMvc mvc;
 
@@ -47,10 +57,30 @@ class SignInThroughTheShellTest {
     private ShellApiTokenService tokens;
 
     @Test
-    void aBrowserThatNobodySignedInWithIsSentToTheProviderByTheShell() throws Exception {
+    void aBrowserThatNobodySignedInWithLandsOnTheShellsSignInPage() throws Exception {
         mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrlPattern("**/oauth2/authorization/acme"));
+                .andExpect(redirectedUrl("/shell/sign-in"));
+        mvc.perform(get("/shell/sign-in").accept(MediaType.TEXT_HTML))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("href=\"/oauth2/authorization/acme\"")));
+    }
+
+    @Test
+    void whoSignedOutToComeBackAsSomebodyElseGoesStraightToTheProviderOnce() throws Exception {
+        mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML).cookie(new Cookie("mc-relogin", "1")))
+                .andExpect(redirectedUrl("/oauth2/authorization/acme"))
+                .andExpect(cookie().maxAge("mc-relogin", 0));
+    }
+
+    @Test
+    void whoIsInNoNamespaceIsTurnedAwayAndCanStillSignOutByEitherAddress() throws Exception {
+        mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML).with(STRANGER))
+                .andExpect(redirectedUrl("/no-access"));
+        for (String signOut : List.of("/shell/sign-out", "/admin/logout")) {
+            mvc.perform(get(signOut).accept(MediaType.TEXT_HTML).with(STRANGER))
+                    .andExpect(redirectedUrl("/"));
+        }
     }
 
     @Test
