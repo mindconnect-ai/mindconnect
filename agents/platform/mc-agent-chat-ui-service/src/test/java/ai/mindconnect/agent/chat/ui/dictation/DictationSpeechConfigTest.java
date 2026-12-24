@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.chat.ui.dictation;
 
+import ai.mindconnect.agent.chat.ui.common.ChatComposer;
+import ai.mindconnect.agent.chat.ui.component.ChatMessageField;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
@@ -24,6 +26,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -74,8 +77,10 @@ class DictationSpeechConfigTest {
             transcribedWith.add(request.configName());
             return LlmTranscriptionResult.of("Hallo");
         };
+        ChatComposer composer = mock(ChatComposer.class);
+        when(composer.messageField(any())).thenReturn(new ChatMessageField(List.of()));
         var dictation = new DictationUiService(Optional.of(transcription), ownership,
-                new RunningTurnStreamRegistry(), configs);
+                new RunningTurnStreamRegistry(), configs, composer);
 
         dictation.transcribe(CHAT.value(), new UiUploadedFile("audio", "speech.webm", "audio/webm", 3,
                 () -> new ByteArrayInputStream(new byte[]{1, 2, 3})), null, ANN);

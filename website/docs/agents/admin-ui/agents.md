@@ -115,7 +115,29 @@ motion the dots stay still). While a turn runs the message field stays open:
 **Send** — and Enter — says the message into the running turn, which takes it up
 before the model is asked again; **Send after this turn** (Alt+Enter) sends it as
 the next turn. What waits is listed, each with **Take back**
-([Steering and follow-ups](../steering.md)). The chat view also offers:
+([Steering and follow-ups](../steering.md)).
+
+A message that begins with a slash and a known name is a command line. Five
+commands act on the chat itself, without the model being asked:
+
+| Command | What it does |
+|---|---|
+| `/new` | starts a new chat |
+| `/fork-as-child` | branches the chat off into a chat under it, as **Branch off** does |
+| `/compress` | summarises the earlier messages now, to make room in the model's context |
+| `/cd <path>` | makes the path the chat's working directory, under the same rules as the directory dialog; `/cd` alone opens that dialog |
+| `/model` | opens *Agent, model & prompt* |
+
+`/<skill> <request>` names one of the [skills](../skills.md) the chat's agent
+may load: the message is sent as typed, with a line under it that tells the
+agent to load that skill first. A command wins a name over a skill. Anything
+else that begins with a slash — a path, say — is sent as an ordinary message.
+While a turn runs, a skill line is sent like any other message; a command is
+not run then, and a note says it is available once the turn has ended. A module adds a command
+of its own by contributing a `ChatCommand` to the plugin registry
+(`registry.contribute(ChatCommand.class, …)`).
+
+The chat view also offers:
 
 - **file attachments** on a turn, and a **Stop** button for a running stream
   (streams survive a page reload — you can re-attach);

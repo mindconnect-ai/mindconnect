@@ -1,6 +1,10 @@
 package ai.mindconnect.agent.chat.ui.turn;
 
+import ai.mindconnect.agent.chat.ui.command.ChatCommandCatalog;
+import ai.mindconnect.agent.chat.ui.command.ChatCommandRequest;
+import ai.mindconnect.agent.chat.ui.command.ChatInput;
 import ai.mindconnect.agent.chat.ui.common.OwnedChat;
+import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.chat.ui.common.NotAppliedToast;
 import ai.mindconnect.agent.ui.shared.FormBody;
@@ -17,8 +21,8 @@ import ai.mindconnect.ui.model.UiPatch;
 import java.util.Map;
 
 /**
- * Chat UI conversation: sends the caller's message as a turn, answers a turn's questions, regenerates an answer and
- * deletes messages, in the caller's own chat only.
+ * Chat UI conversation: sends the caller's message as a turn or runs the command it names, answers a turn's
+ * questions, regenerates an answer and deletes messages, in the caller's own chat only.
  */
 @UiEndpoint(name = "Turn", value = TurnUiService.API, routes = "ai.mindconnect.agent.chat.ui.route")
 public class TurnUiService {
@@ -27,10 +31,12 @@ public class TurnUiService {
 
     private final SessionOwnership ownership;
     private final ChatTurnControl turnControl;
+    private final ChatCommandCatalog commandCatalog;
 
-    public TurnUiService(SessionOwnership ownership, ChatTurnControl turnControl) {
+    public TurnUiService(SessionOwnership ownership, ChatTurnControl turnControl, ChatCommandCatalog commandCatalog) {
         this.ownership = ownership;
         this.turnControl = turnControl;
+        this.commandCatalog = commandCatalog;
     }
 
     @UiPost("/messages")
@@ -40,9 +46,18 @@ public class TurnUiService {
             if (text == null || text.isBlank()) {
                 return UiResponse.invalid(null);
             }
-            turnControl.submit(chat, text);
-            return UiResponse.patch(UiPatch.of());
+            return switch (commandCatalog.resolve(chat, text)) {
+                case ChatInput.Command typed ->
+                        typed.command().run(new ChatCommandRequest(chat, typed.argument(), user));
+                case ChatInput.Skill named -> submitted(chat, named.message());
+                case ChatInput.Message message -> submitted(chat, message.text());
+            };
         });
+    }
+
+    private UiResponse submitted(ManagedSessionHandle chat, String text) {
+        turnControl.submit(chat, text);
+        return UiResponse.patch(UiPatch.of());
     }
 
     @UiPost("/interruptions/answer")

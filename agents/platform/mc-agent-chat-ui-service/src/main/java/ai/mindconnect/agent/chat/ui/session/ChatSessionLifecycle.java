@@ -58,6 +58,12 @@ public final class ChatSessionLifecycle {
         return session;
     }
 
+    public ManagedSession forkAsChild(SessionId parent) {
+        ManagedSession child = sessionManagement.forkAsChild(parent);
+        log.info("Chat {} branched off into {}", parent.value(), child.id().value());
+        return child;
+    }
+
     public Optional<ManagedSession> start(AgentId agentId, UserId user, String type) {
         return defaultChat.open(agentId, user, type);
     }

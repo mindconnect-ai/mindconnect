@@ -13,7 +13,6 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
 import ai.mindconnect.agent.ui.shared.UiComponent;
 import ai.mindconnect.ui.model.UiAction;
 
-import ai.mindconnect.ui.model.UiField;
 import ai.mindconnect.ui.model.UiForm;
 import ai.mindconnect.ui.model.UiPatch;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,6 +21,8 @@ import ai.mindconnect.agent.AgentId;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.SessionAttachment;
 import ai.mindconnect.agent.SessionId;
+
+import java.util.List;
 
 /**
  * The chat composer at the bottom of a {@code ChatConversationComponent}: a textarea that stays
@@ -111,6 +112,13 @@ public final class ChatFormComponent implements UiComponent {
         return this;
     }
 
+    private ChatMessageField messageField = new ChatMessageField(List.of());
+
+    public ChatFormComponent withMessageField(ChatMessageField messageField) {
+        this.messageField = messageField;
+        return this;
+    }
+
     private String voicePath;
 
     public ChatFormComponent withVoice(String webSocketPath) {
@@ -155,16 +163,9 @@ public final class ChatFormComponent implements UiComponent {
                 .toList();
     }
 
-    public static UiField messageField(String value) {
-        return UiField.textarea("message", "Message", value)
-                .asEditable().asRequired()
-                .placeholder("Ask anything \u2026")
-                .submitOnEnter();
-    }
-
     private UiForm idleForm() {
         UiForm form = UiForm.of(id(), null)
-                .field(messageField(null))
+                .field(messageField.render(null))
                 .content(plusMenu())
                 .action(recordAction());
         if (voicePath != null) {
@@ -215,7 +216,7 @@ public final class ChatFormComponent implements UiComponent {
     private UiForm streamingForm() {
         String channelId = SessionOwnership.channelOf(sessionId);
         UiForm form = UiForm.of(id(), null)
-                .field(messageField(null));
+                .field(messageField.render(null));
         if (voicePath != null) {
             form = form.action(voiceAction());
         }

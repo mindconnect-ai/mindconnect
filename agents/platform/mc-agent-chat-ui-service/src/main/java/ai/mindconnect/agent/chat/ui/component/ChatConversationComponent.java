@@ -57,19 +57,8 @@ public final class ChatConversationComponent {
                 .withWorkingDir(session.directories().workingDirectory().map(String::valueOf).orElse(null));
     }
 
-    public ChatConversationComponent withOfferedTools(java.util.Collection<String> offeredTools) {
-        this.chatForm.withAgentCounts(agent, offeredTools);
-        return this;
-    }
-
-    public ChatConversationComponent withDirChoice(boolean allowed) {
-        this.chatForm.withDirChoice(allowed);
-        return this;
-    }
-
-    public ChatConversationComponent withVoice(String webSocketPath) {
-        this.chatForm.withVoice(webSocketPath);
-        return this;
+    public ChatFormComponent composer() {
+        return chatForm;
     }
 
     public ChatConversationComponent withChatHost(ChatHost chatHost) {
@@ -89,11 +78,6 @@ public final class ChatConversationComponent {
     public ChatConversationComponent withAttachments(java.util.List<ai.mindconnect.agent.management.domain.SessionAttachment> attachments) {
         this.chatForm.withAttachments(attachments)
                 .withPendingImages(ChatImagePreviewComponent.pending(attachments, history));
-        return this;
-    }
-
-    public ChatConversationComponent withModelLabel(String label) {
-        chatForm.withModelLabel(label);
         return this;
     }
 
