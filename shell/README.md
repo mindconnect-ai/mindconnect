@@ -85,9 +85,11 @@ How it hangs in, and what each seam showed:
 - **Screens.** The chat is mounted by its own auto-configuration; `ChatHost.filtersAroundChatScreens`
   takes `Shell.frame()`. The admin's endpoints are bound with the same filter in place of
   `AdminUi.mountOn`, which hard-wires the admin layout. The admin's entry screen (`/`) stays out.
-- **Document.** A module names the style sheets and scripts its screens need. The renderer is
-  started by mindconnect's `js/app.js` (`shell.document.boot-module`), because that file is both
-  the start and the installer of mindconnect's components.
+- **Document.** A module names the style sheets, the scripts and the installers its screens need.
+  An installer is a browser module exporting `install(renderer, bus, main)`; the shell's start
+  creates the renderer and the bus, awaits the installers, then asks for the first screen.
+  mindconnect's is `js/mindconnect-installer.js`, which the admin application's `js/app.js` now
+  calls as well: `app.js` is that application's start and nothing else.
 - **People and tokens.** The two ports are backed by mindconnect's `UserService` and
   `ApiTokenService`, so "People" lists mindconnect's users and a token from "My account" is an
   `mct_` token.
@@ -106,14 +108,15 @@ How it hangs in, and what each seam showed:
   authentication, and the shell's chains lack what `SecurityConfig` of the admin app adds (CORS,
   frame options, namespace onboarding, JWTs of the provider). `ConfiguredUserFilter` repeats
   `DevUserFilter` of `mc-agent-security`. The two configurations have to become one, below the shell.
-- **mindconnect's browser side.** `js/app.js` would have to split into the shell's start and
-  installers a module contributes; until then a host with mindconnect starts with mindconnect's
-  file, which also sends an expired session to `/login` and lands on the agents at `/`.
+- **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks
+  `/chat/streams` whether the server lives and puts its badge above the chat composer. A shell
+  without mindconnect has no such notice; the generic half would be the shell's.
 - **The admin's own frame.** The namespace switch, notifications, the task monitor and the style
   picker live in the admin layout and are not slots of the shell yet. `MindconnectShellConfig`
   repeats the assembly of `AdminUiConfig`.
 - **Stores.** Users and tokens of a host without stores of its own are gone with the process.
-- **An expired session.** The renderer is answered 401 and does nothing with it yet.
+- **An expired session.** The shell's start loads the document again on a 401, which the host
+  sends to sign-in; not tried against a session that really expired.
 - **Namespaces and roles.** `ShellViewer` carries neither; contributions are not filtered.
 - **Declared contributions.** Modules contribute in code. `ExtensionManifest` (`mc-extension-api`)
   already declares menu entries and routes per namespace; the two are to be one mechanism.

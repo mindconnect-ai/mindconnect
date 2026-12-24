@@ -6,9 +6,6 @@ server:
 shell:
   branding:
     title: Acme Workspace
-  document:
-    # mindconnect's own start of the renderer: its components, the chat's among them.
-    boot-module: /js/app.js
   auth:
     enabled: false
     dev-user: ${MC_DEV_USER:mc_user}

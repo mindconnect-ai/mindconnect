@@ -39,13 +39,24 @@ final class ShellDocument {
             </html>
             """;
 
-    private static final String OWN_START = """
+    private static final String START = """
               <script type="module">
                 import { SuiRenderer, installDefaultHandlers } from "/sui/renderer.js";
                 import { SuiEventBus } from "/sui/eventbus.js";
+                import { bffFetch } from "/sui/bff.js";
+                import { installAll } from "/sui/assets.js";
 
-                const host = document.getElementById("main");
-                const bus = new SuiEventBus(installDefaultHandlers(new SuiRenderer().attach(host)), host);
+                const main = document.getElementById("main");
+                const renderer = installDefaultHandlers(new SuiRenderer(main));
+                const bus = new SuiEventBus(renderer, main);
+                // A session that ended: loading the document again is a navigation, which the host sends to sign-in.
+                bus.setFetcher(bffFetch).setOnUnauthenticated(() => { window.location.reload(); return true; });
+
+                await installAll(renderer, bus);
+                for (const installer of [%s]) {
+                  await (await import(installer)).install(renderer, bus, main);
+                }
+
                 const path = window.location.pathname + window.location.search;
                 bus.start(path === "/" ? "%s" : path);
               </script>
@@ -54,9 +65,8 @@ final class ShellDocument {
     private final String html;
 
     ShellDocument(ShellHost host, List<ShellModule> modules, String home) {
-        String start = host.bootModule()
-                .map(module -> "  <script type=\"module\" src=\"%s\"></script>\n".formatted(escaped(module)))
-                .orElseGet(() -> OWN_START.formatted(home));
+        String start = START.formatted(modules.stream().flatMap(module -> module.installers().stream()).distinct()
+                .map(ShellDocument::quoted).collect(Collectors.joining(", ")), home);
         this.html = TEMPLATE.formatted(escaped(host.branding().title()),
                 tags(modules, ShellModule::stylesheets, "  <link rel=\"stylesheet\" href=\"%s\">\n"), Shell.SIGN_OUT,
                 start, tags(modules, ShellModule::scripts, "  <script src=\"%s\" defer></script>\n"));
@@ -70,6 +80,13 @@ final class ShellDocument {
                                String tag) {
         return modules.stream().flatMap(module -> addresses.apply(module).stream()).distinct()
                 .map(address -> tag.formatted(escaped(address))).collect(Collectors.joining());
+    }
+
+    private static String quoted(String address) {
+        if (!address.matches("[A-Za-z0-9/._-]+")) {
+            throw new IllegalArgumentException("Not the address of a browser module: " + address);
+        }
+        return '"' + address + '"';
     }
 
     private static String escaped(String text) {

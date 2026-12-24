@@ -45,12 +45,12 @@ class MindconnectInTheShellTest {
     }
 
     @Test
-    void theDocumentIsTheShellsAndStartsMindconnectsRenderer() throws Exception {
+    void theDocumentIsTheShellsAndInstallsWhatMindconnectsScreensNeed() throws Exception {
         mvc.perform(get("/").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("<title>Acme Workspace</title>")))
-                .andExpect(content().string(containsString("src=\"/js/app.js\"")))
+                .andExpect(content().string(containsString("\"/js/mindconnect-installer.js\"")))
                 .andExpect(content().string(containsString("href=\"/css/chat-ui.css\"")))
-                .andExpect(content().string(not(containsString("Mindconnect Agent Runtime"))));
+                .andExpect(content().string(not(containsString("/js/app.js"))));
     }
 }

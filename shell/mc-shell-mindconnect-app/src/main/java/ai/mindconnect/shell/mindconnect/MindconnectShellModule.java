@@ -49,6 +49,11 @@ final class MindconnectShellModule implements ShellModule {
     }
 
     @Override
+    public List<String> installers() {
+        return List.of("/js/mindconnect-installer.js");
+    }
+
+    @Override
     public List<String> scripts() {
         return List.of("/js/chat-ui.js", "/js/icon-picker.js", "/js/group-picker.js", "/js/json-viewer-theme.js");
     }

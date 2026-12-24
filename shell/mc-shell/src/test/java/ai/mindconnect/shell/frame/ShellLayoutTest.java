@@ -76,7 +76,7 @@ class ShellLayoutTest {
 
     private static final ShellBranding ACME = new ShellBranding("Acme", null);
 
-    private final ShellLayout layout = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.NONE, Optional.empty()), List.of(SHOP, NOTES));
+    private final ShellLayout layout = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.NONE), List.of(SHOP, NOTES));
 
     @Test
     void theNavigationIsThatOfTheApplicationTheScreenBelongsTo() {
@@ -116,7 +116,7 @@ class ShellLayoutTest {
 
     @Test
     void signingOutIsOfferedOnlyWherePeopleSignIn() {
-        ShellLayout signedIn = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.REQUIRED, Optional.empty()), List.of(SHOP));
+        ShellLayout signedIn = new ShellLayout(new ShellHost(ACME, ShellHost.SignIn.REQUIRED), List.of(SHOP));
         UiPage page = UiPage.of("/shop/orders", UiText.of("screen", "the screen"));
 
         assertThat(headerIds(signedIn.withLayout(page, VIEWER))).contains(ShellLayout.SIGN_OUT_ID);

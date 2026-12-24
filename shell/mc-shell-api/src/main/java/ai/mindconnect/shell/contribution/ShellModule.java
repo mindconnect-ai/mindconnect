@@ -62,6 +62,15 @@ public interface ShellModule {
         return List.of();
     }
 
+    /**
+     * Browser modules that prepare the renderer for the module's screens, by address. Each exports
+     * {@code install(renderer, bus, main)}; the shell awaits them in turn before the first screen is rendered,
+     * and one that fails stops the start, since a screen may rely on what it installs.
+     */
+    default List<String> installers() {
+        return List.of();
+    }
+
     /** Scripts the module's screens need in the document, by address; each is loaded once, deferred. */
     default List<String> scripts() {
         return List.of();

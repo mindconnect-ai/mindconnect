@@ -20,7 +20,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Clock;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -34,8 +33,6 @@ import java.util.stream.Stream;
  *   branding:
  *     title: Acme Workspace
  *     logo: /img/logo.svg        # optional
- *   document:
- *     boot-module: /js/app.js    # optional: the host's own start of the renderer
  *   auth:
  *     enabled: false             # true: sign in with the one OpenID Connect registration of the host
  *     dev-user: demo-user        # who everybody is while sign-in is off
@@ -60,10 +57,9 @@ public class ShellAutoConfiguration {
     @ConditionalOnMissingBean
     Shell shell(@Value("${shell.branding.title}") String title, @Value("${shell.branding.logo:#{null}}") String logo,
                 @Value("${shell.auth.enabled:false}") boolean signIn,
-                @Value("${shell.document.boot-module:#{null}}") String bootModule, ShellUserService users,
-                ShellApiTokenService tokens, ObjectProvider<ShellModule> modulesOfTheHost) {
+                ShellUserService users, ShellApiTokenService tokens, ObjectProvider<ShellModule> modulesOfTheHost) {
         return new Shell(new ShellHost(new ShellBranding(title, logo),
-                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE, Optional.ofNullable(bootModule)),
+                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE),
                 users, tokens,
                 Stream.concat(modulesOfTheHost.orderedStream(), Shell.modulesOnClasspath().stream()).toList());
     }
