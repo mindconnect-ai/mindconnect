@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.component;
 
+import ai.mindconnect.agent.api.service.subagent.SubAgentTestResult;
 import ai.mindconnect.agent.chat.ui.route.SubAgentRoutes;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.loop.domain.Interruption;
@@ -22,6 +23,15 @@ import java.util.stream.Collectors;
 public class ChatSubAgentTestComponent {
 
     public record Result(boolean ok, String outcome, String text, long durationMs) {
+
+        /** What a test run ended with, in the words the dialog shows. */
+        public static Result of(SubAgentTestResult result) {
+            return switch (result.outcome()) {
+                case ANSWERED -> answered(result.text(), result.durationMillis());
+                case ASKED -> asked(result.questions(), result.durationMillis());
+                case FAILED -> failed(result.text(), result.durationMillis());
+            };
+        }
 
         public static Result answered(String text, long durationMs) {
             return new Result(true, "✓ Answered", text, durationMs);

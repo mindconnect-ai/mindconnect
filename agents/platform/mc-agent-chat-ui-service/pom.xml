@@ -63,6 +63,11 @@
             <artifactId>mc-agent-management-api</artifactId>
         </dependency>
         <!-- WorkingDirBrowser and WorkingDirPolicy: the directory picker reads the implementation's browser. -->
+        <!-- What the REST API does, the screens do through the same services. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-api-service</artifactId>
+        </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-management</artifactId>

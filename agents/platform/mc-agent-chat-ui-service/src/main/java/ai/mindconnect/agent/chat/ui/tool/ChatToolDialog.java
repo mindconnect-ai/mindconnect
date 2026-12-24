@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.chat.ui.tool;
 
+import ai.mindconnect.agent.api.service.subagent.SubAgentTestRunner;
 import ai.mindconnect.agent.chat.ui.common.ChatComposer;
 import ai.mindconnect.agent.chat.ui.common.ChatSetup;
 import ai.mindconnect.agent.chat.ui.session.ChatAgentCopyEditor;
@@ -34,15 +35,15 @@ public final class ChatToolDialog {
     private final ChatComposer composer;
     private final ChatSetup setup;
     private final AgentManagement agentManagement;
-    private final SubAgentTest subAgentTest;
+    private final SubAgentTestRunner subAgentTestRunner;
 
     public ChatToolDialog(ChatAgentCopyEditor agentCopyEditor, ChatComposer composer, ChatSetup setup,
-                          AgentManagement agentManagement, SubAgentTest subAgentTest) {
+                          AgentManagement agentManagement, SubAgentTestRunner subAgentTestRunner) {
         this.agentCopyEditor = agentCopyEditor;
         this.composer = composer;
         this.setup = setup;
         this.agentManagement = agentManagement;
-        this.subAgentTest = subAgentTest;
+        this.subAgentTestRunner = subAgentTestRunner;
     }
 
     public UiPatch toolsDialog(ManagedSession session) {
@@ -89,7 +90,7 @@ public final class ChatToolDialog {
         return agentManagement.findAgentByName(agent).map(def -> {
             var result = message == null || message.isBlank()
                     ? ChatSubAgentTestComponent.Result.failed("Type a message first.", 0)
-                    : subAgentTest.run(session, def, message.strip());
+                    : ChatSubAgentTestComponent.Result.of(subAgentTestRunner.run(session, def, message.strip()));
             return UiPatch.of().patch(UiPatch.Operation.replace(ChatSubAgentTestComponent.BODY_ID,
                     ChatSubAgentTestComponent.node(session.id(), def, message, result)));
         });

@@ -38,7 +38,7 @@ import ai.mindconnect.agent.chat.ui.stream.ChatStreamUiService;
 import ai.mindconnect.agent.chat.ui.stream.RunningTurnStreamRegistry;
 import ai.mindconnect.agent.chat.ui.tool.ChatToolDialog;
 import ai.mindconnect.agent.chat.ui.tool.ChatToolUiService;
-import ai.mindconnect.agent.chat.ui.tool.SubAgentTest;
+import ai.mindconnect.agent.api.service.subagent.SubAgentTestRunner;
 import ai.mindconnect.agent.chat.ui.tool.SubAgentUiService;
 import ai.mindconnect.agent.chat.ui.tool.ToolConnectionUiService;
 import ai.mindconnect.agent.chat.ui.turn.ChatConversationLoader;
@@ -130,8 +130,8 @@ public final class ChatUi implements AutoCloseable {
                 input.chatHost());
         ChatComposer composer = new ChatComposer(sessionManagement, agentManagement, attachmentService,
                 runningTurnStreamRegistry, setup);
-        SubAgentTest subAgentTest = new SubAgentTest(chatRuntime.management());
-        ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement, subAgentTest);
+        ChatToolDialog toolDialog = new ChatToolDialog(agentCopyEditor, composer, setup, agentManagement,
+                new SubAgentTestRunner(chatRuntime.management()));
         ChatDirectoryDialog directoryDialog = new ChatDirectoryDialog(runtime, composer);
 
         this.chatSessionUiService = new ChatSessionUiService(ownership, shellPage, lifecycle, agentCopyEditor,

@@ -53,3 +53,4 @@
 - **agents:** `/api/user-memories` lists, reads and deletes what agents remember about the users of a namespace,
   for who oversees it; `GET /api/about` answers the build the server runs with its changelog section.
 - **agents:** `GET /api/tools` lists the tools that start sub-agents too, in the group `agents`.
+- **agents:** `POST /api/sessions/{id}/sub-agents/{agentName}/test` tries an agent as a sub-agent of a chat.
