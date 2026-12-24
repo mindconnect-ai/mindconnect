@@ -20,6 +20,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 
 import ai.mindconnect.agent.api.service.ApiList;
 import ai.mindconnect.agent.api.service.file.FileApiService;
+import ai.mindconnect.agent.api.service.file.FileUsageView;
 import ai.mindconnect.agent.api.service.file.FileView;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.common.NotFoundException;
@@ -80,6 +81,15 @@ public class FileApiController {
     @GetMapping("/{id}")
     public FileView getFile(@PathVariable String id) {
         return fileApiService.findFile(id).map(FileView::of).orElseThrow(() -> notFound(id));
+    }
+
+    @Operation(summary = "Where a file is used",
+            description = "{chats, stores}: the caller's chats that have the file attached or indexed, each "
+                    + "{id, title}, and the names of the vector stores the caller may read that list it. Ask "
+                    + "before deleting a file: a chat or store that lists it loses it.")
+    @GetMapping("/{id}/usage")
+    public FileUsageView usage(@PathVariable String id) {
+        return fileApiService.usage(id).orElseThrow(() -> notFound(id));
     }
 
     @Operation(summary = "Download the file content")

@@ -49,3 +49,4 @@
   Registries, extensions and initial data updates answer only an admin of the namespace.
 - **agents:** `GET /api/sessions/{id}/traces` answers what each call cost.
 - **agents:** `GET /api/vector-stores/stores/{name}/chunks` pages through the chunks a store's index holds.
+- **agents:** `GET /api/files/{id}/usage` says which of the caller's chats and which vector stores use a file.

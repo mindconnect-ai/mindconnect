@@ -841,7 +841,9 @@ A config can turn the asking off with the provider parameter `stream: off`,
 for an endpoint that rejects fields it does not know.
 
 **The recording stays.** It is an upload in the file store like any other:
-`GET /api/files/{id}` for its metadata, `…/content` for the bytes, and
+`GET /api/files/{id}` for its metadata, `…/content` for the bytes,
+`…/usage` for where it is used — `{chats, stores}`: your chats that have it attached or indexed, each
+`{id, title}`, and the names of the vector stores you may read that list it —, and
 `DELETE /api/files/{id}` when it has served its purpose. Nothing deletes it
 for you — a transcript is worth little without the audio behind it, and only
 the caller knows when that stops being true. The job's `fileId` and `fileUrl`

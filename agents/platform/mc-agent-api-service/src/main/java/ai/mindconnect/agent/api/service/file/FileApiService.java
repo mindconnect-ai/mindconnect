@@ -38,6 +38,12 @@ public class FileApiService {
         return fileIdOf(id).flatMap(fileStore::find);
     }
 
+    /** Where the caller's file is used; empty for a file the caller cannot read. */
+    public Optional<FileUsageView> usage(String id) {
+        return findFile(id).map(file -> FileUsageView.of(file.id().value(),
+                new FileUsageService(runtime).of(runtime.scope().user())));
+    }
+
     public record FileContent(StoredFile file, InputStream content) {}
 
     public Optional<FileContent> content(String id) throws IOException {

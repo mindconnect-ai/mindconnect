@@ -83,10 +83,13 @@ class FileApiControllerOwnershipTest {
         api.actAs(ALICE);
         mvc.perform(get("/api/files/{id}", id)).andExpect(status().isNotFound());
         mvc.perform(get("/api/files/{id}/content", id)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/files/{id}/usage", id)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/files/{id}", id)).andExpect(status().isNotFound());
         assertThat(found(bobs)).isPresent();
 
         api.actAs(BOB);
+        mvc.perform(get("/api/files/{id}/usage", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.chats").isEmpty()).andExpect(jsonPath("$.stores").isEmpty());
         mvc.perform(get("/api/files/{id}/content", id))
                 .andExpect(status().isOk())
                 .andExpect(content().string("b"));

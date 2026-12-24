@@ -5,7 +5,7 @@ import ai.mindconnect.agent.admin.ui.vectorstore.VectorIndexUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreOverviewLoader;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreTemplateUiService;
 import ai.mindconnect.agent.admin.ui.vectorstore.VectorStoreUiService;
-import ai.mindconnect.agent.admin.vectorstore.FileUsageService;
+import ai.mindconnect.agent.api.service.file.FileUsageService;
 import ai.mindconnect.agent.api.service.vectorstore.VectorStoreContents;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.management.vectorstore.VectorStoreEditingService;
