@@ -62,7 +62,7 @@ public final class ApiRuntime implements AutoCloseable {
     }
 
     /** A session of {@code user} on the helper, opened by the system. */
-    ManagedSession sessionOf(UserId user) {
+    public ManagedSession sessionOf(UserId user) {
         return sessionOf(user, helper);
     }
 

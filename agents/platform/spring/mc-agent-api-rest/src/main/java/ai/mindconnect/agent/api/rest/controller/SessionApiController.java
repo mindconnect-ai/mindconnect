@@ -90,6 +90,15 @@ public class SessionApiController {
         return sessionApiService.getSession(SessionId.of(sessionId));
     }
 
+    @Operation(tags = "Sessions", summary = "List the sessions under a session",
+            description = "The sessions directly under it, as a list shows them: its forks as a child and the "
+                    + "sessions of its sub-agents; each names this session as parentId. 404 when the session "
+                    + "is not the caller's.")
+    @GetMapping("/sessions/{sessionId}/children")
+    public ApiList<SessionSummary> getChildSessions(@PathVariable String sessionId) {
+        return ApiList.of(sessionApiService.getChildSessions(SessionId.of(sessionId)));
+    }
+
     @Operation(tags = "Sessions", summary = "List the caller's sessions",
             description = "Newest first; with agentId only those on that agent. With agentId and all=true an "
                     + "admin of the namespace gets every user's sessions of the agent; anyone else gets their "

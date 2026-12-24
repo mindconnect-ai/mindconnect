@@ -27,3 +27,7 @@
   and removes its prices; `/api/llm-configs/{id}/models` and `POST /api/llm-configs/models` list the models a
   provider serves, for a stored config or one still being filled in; `…/test-transcription` and
   `…/test-speech` test a speech config with a recording or a message.
+- **agents:** **What a session shows beside its messages, over REST.** `/api/sessions/{id}/usage` and
+  `/api/agents/{id}/usage` answer tokens and cost, `/api/sessions/{id}/traces` the traced model calls,
+  `/api/sessions/{id}/todos` the agent's todo list, and `/api/sessions/{id}/children` the sessions under a
+  session.

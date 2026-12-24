@@ -1,0 +1,34 @@
+package ai.mindconnect.agent.api.service.todo;
+
+import ai.mindconnect.agent.SessionId;
+import ai.mindconnect.agent.api.service.NotConfiguredException;
+import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
+import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.tools.todo.TodoListService;
+
+/** The todo list of a session the caller may see: read, and cleared when the agent's plan is no longer wanted. */
+public final class SessionTodoApiService {
+
+    private final ManagementRuntime runtime;
+
+    public SessionTodoApiService(ManagementRuntime runtime) {
+        this.runtime = runtime;
+    }
+
+    public TodoListView getTodos(SessionId sessionId) {
+        return TodoListView.of(todoListService().load(existing(sessionId)));
+    }
+
+    public void clear(SessionId sessionId) {
+        todoListService().clear(existing(sessionId));
+    }
+
+    private SessionId existing(SessionId sessionId) {
+        runtime.sessionManagement().findSession(sessionId).orElseThrow(RequestRefusedException::noSuchSession);
+        return sessionId;
+    }
+
+    private TodoListService todoListService() {
+        return runtime.find(TodoListService.class).orElseThrow(() -> new NotConfiguredException("The todo tools"));
+    }
+}

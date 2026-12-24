@@ -94,6 +94,22 @@ class SessionApiControllerOwnershipTest {
     }
 
     @Test
+    void theSessionsUnderASessionAreListedForItsOwnerOnly() throws Exception {
+        String alices = api.sessionOf(ALICE).id().value();
+        api.actAs(ALICE);
+        mvc.perform(get("/api/sessions/{id}/children", alices)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(0));
+
+        mvc.perform(post("/api/sessions/{id}/fork-as-child", alices)).andExpect(status().isOk());
+
+        mvc.perform(get("/api/sessions/{id}/children", alices))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].parentId").value(alices));
+        api.actAs(BOB);
+        mvc.perform(get("/api/sessions/{id}/children", alices)).andExpect(status().isNotFound());
+    }
+
+    @Test
     void nobodySignedInIsRefusedBeforeAnythingHappens() throws Exception {
         api.actAs(null);
 

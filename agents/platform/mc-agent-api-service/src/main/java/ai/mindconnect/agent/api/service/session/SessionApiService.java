@@ -48,6 +48,13 @@ public class SessionApiService {
                 runtime.turnService().findUnfinishedTurn(sessionId));
     }
 
+    /** The sessions directly under this one: its forks as a child and the sessions of its sub-agents. */
+    public List<SessionSummary> getChildSessions(SessionId sessionId) {
+        return runtime.sessionManagement().getChildSessions(existing(sessionId)).stream()
+                .map(child -> SessionSummary.of(child, runtime.turnService().findUnfinishedTurn(child.id())))
+                .toList();
+    }
+
     public List<SessionSummary> getOwnSessions() {
         return listing.ownSessions(runtime.scope().user());
     }
