@@ -170,6 +170,9 @@ export interface TurnEvent {
     roundCap?: number;
     sessionId?: string;
     title?: string;
+    /** Of a `plugin_event`: the kind its plugin gave it, and what the plugin tells with it. */
+    kind?: string;
+    details?: Record<string, unknown>;
 }
 
 export interface StreamFrame {

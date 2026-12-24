@@ -188,7 +188,18 @@ class TurnEventViewMapperTest {
         assertThat(view(own(new SessionStreamEvent.ApprovalResolved("b1", SESSION, TURN,
                 SessionStreamEvent.ApprovalResolved.Resolution.APPROVED)))).isEmpty();
         assertThat(view(own(new TurnStreamEvent.MessageWritten(TurnMessage.assistant("Hi").inTurn(TURN))))).isEmpty();
-        assertThat(view(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), Map.of()))).isEmpty();
+    }
+
+    @Test
+    void an_event_of_a_plugins_kind_is_passed_on_with_its_details_under_its_task_when_a_sub_agent_tells_it() {
+        Map<String, Object> details = Map.of("reviewer", "critic");
+
+        assertThat(view(new TurnEvent("review.started", SESSION, Optional.of(TURN), Optional.empty(), details)))
+                .contains(new TurnEventView.PluginEvent("review.started", details));
+        assertThat(view(new TurnEvent("review.started", SESSION, Optional.of(TurnId.of("sub-turn")), Optional.empty(),
+                details))).get().isInstanceOfSatisfying(TurnEventView.SubAgentEvent.class,
+                        wrapped -> assertThat(wrapped.inner())
+                                .isEqualTo(new TurnEventView.PluginEvent("review.started", details)));
     }
 
     private Optional<TurnEventView> view(TurnEvent event) {

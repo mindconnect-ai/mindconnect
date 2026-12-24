@@ -30,7 +30,7 @@ error t2: -
 sub_agent_done t1: -
 sub_agent_done t2: {"type":"sub_agent_done","text":"Main.java holds it.","status":"completed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"explorer","subSessionId":"child"}
 sub_agent_done t2: {"type":"sub_agent_done","status":"failed","taskId":"0f826a89-cf68-3399-85f4-cf320c1a5842","agentName":"critic","error":"The model is unreachable.","subSessionId":"child"}
-review.started t1: -
+review.started t1: {"type":"plugin_event","kind":"review.started","details":{"reviewer":"critic"}}
 steered t1: {"type":"steered","text":"Skip vendor C.","messageId":"m1"}
 cancelled t1: {"type":"done","status":"cancelled"}
 turn_usage t1: {"type":"turn_usage","inputTokens":120,"outputTokens":45}

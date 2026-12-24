@@ -1,6 +1,8 @@
 import type { UiAction, UiListItem, UiNode, UiPatchOperation } from "@mindconnect-ai/mc-semantic-ui-core/model";
 import { fenced, safe } from "./markdown";
-import { type Entry, REFUSAL_START, type SaidEntry, type SubAgentEntry, type ThinkingEntry, type ToolEntry } from "./transcript";
+import {
+    type Entry, type PluginEntry, REFUSAL_START, type SaidEntry, type SubAgentEntry, type ThinkingEntry, type ToolEntry,
+} from "./transcript";
 
 /** A node of the markdown extension, which the core model does not list. */
 type AnyNode = UiNode | { type: string; [field: string]: unknown };
@@ -38,6 +40,8 @@ export class EntryRenderer {
                 return card(entry.id, toolHeader(entry), toolBody(entry));
             case "subAgent":
                 return card(entry.id, subAgentHeader(entry), this.subAgentBody(entry));
+            case "plugin":
+                return card(entry.id, entry.header, pluginBody(entry));
         }
     }
 
@@ -50,6 +54,8 @@ export class EntryRenderer {
                 return [summary(entry.id, toolHeader(entry)), replace(toolBody(entry))];
             case "subAgent":
                 return [summary(entry.id, subAgentHeader(entry)), replace(this.subAgentBody(entry))];
+            case "plugin":
+                return [summary(entry.id, entry.header), replace(pluginBody(entry))];
             default:
                 return [replace(this.item(entry).content as AnyNode)];
         }
@@ -193,6 +199,10 @@ function toolBody(entry: ToolEntry): AnyNode {
         });
     }
     return { type: "stack", id: `${entry.id}-body`, children };
+}
+
+function pluginBody(entry: PluginEntry): AnyNode {
+    return markdown(`${entry.id}-md`, entry.body ?? "", "task-card-body");
 }
 
 function subAgentHeader(entry: SubAgentEntry): string {

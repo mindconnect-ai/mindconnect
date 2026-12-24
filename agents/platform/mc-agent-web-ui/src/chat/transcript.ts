@@ -1,7 +1,8 @@
 import type { ContentPart, ManagedMessage, ToolCall, TurnEvent } from "../api/types";
+import { PluginCardRegistry } from "./plugin-card";
 
 /** One thing a conversation shows: what was said, what the model thought, a tool call, a sub-agent's run. */
-export type Entry = SaidEntry | ThinkingEntry | ToolEntry | SubAgentEntry | NoticeEntry;
+export type Entry = SaidEntry | ThinkingEntry | ToolEntry | SubAgentEntry | NoticeEntry | PluginEntry;
 
 export interface SaidEntry {
     kind: "user" | "assistant";
@@ -65,6 +66,14 @@ export interface NoticeEntry {
     failed?: boolean;
 }
 
+/** The card an extension draws for an event of its plugin. */
+export interface PluginEntry {
+    kind: "plugin";
+    id: string;
+    header: string;
+    body?: string;
+}
+
 /** What a session holds when it is read: its messages and the sessions its sub-agent calls started. */
 export interface StoredConversation {
     messages: ManagedMessage[];
@@ -92,6 +101,9 @@ interface Scope {
     thinking?: ThinkingEntry;
 }
 
+/** Counted over all transcripts: a card kept on the page when the session is read again keeps its id to itself. */
+let pluginCards = 0;
+
 const SUB_AGENT_TOOLS = new Set(["run_agent", "run_agents"]);
 const FROM_SUB_AGENT = /^\[(?:sub-agent session|Message from sub-session) ([^\]\n]+)]\n+/;
 /** How the result of a call begins that the user did not approve. */
@@ -110,10 +122,15 @@ export class Transcript {
     /** A sub-agent's card by the task its frames name; filled when its start is told. */
     private readonly tasks = new Map<string, SubAgentEntry>();
     private readonly scopes = new Map<string, Scope>();
+    private readonly plugins = new Map<string, PluginEntry>();
     private live = 0;
 
-    static of(conversation: StoredConversation): Transcript {
-        const transcript = new Transcript();
+    /** @param pluginCardRegistry what draws the events of plugins; an event nobody draws is passed by */
+    constructor(private readonly pluginCardRegistry: PluginCardRegistry) {
+    }
+
+    static of(conversation: StoredConversation, pluginCardRegistry: PluginCardRegistry): Transcript {
+        const transcript = new Transcript(pluginCardRegistry);
         transcript.read(conversation, transcript.entries, false);
         return transcript;
     }
@@ -252,6 +269,8 @@ export class Transcript {
                 this.entries.push(said);
                 return [{ op: "append", entry: said }];
             }
+            case "plugin_event":
+                return this.pluginEvent(event, scopeKey, scope);
             case "sub_agent_started":
                 return this.started(event, replayed);
             case "sub_agent_event":
@@ -289,6 +308,23 @@ export class Transcript {
         this.subAgents.set(subAgent.subSessionId, subAgent);
         this.entries.push(subAgent);
         return [{ op: "append", entry: subAgent }];
+    }
+
+    /** Draws the card its extension registered for the event, or redraws the one an earlier event drew. */
+    private pluginEvent(event: TurnEvent, scopeKey: string, scope: Scope): Change[] {
+        const card = this.pluginCardRegistry.card(event.kind ?? "", event.details ?? {});
+        if (!card) return [];
+        const key = `${scopeKey}/${card.key}`;
+        const drawn = this.plugins.get(key);
+        if (drawn) {
+            drawn.header = card.header;
+            drawn.body = card.body;
+            return [{ op: "update", entry: drawn }];
+        }
+        const entry: PluginEntry = { kind: "plugin", id: `plugin-${++pluginCards}`, header: card.header, body: card.body };
+        this.plugins.set(key, entry);
+        (scope.into?.children ?? this.entries).push(entry);
+        return [{ op: "append", entry, into: scope.into }];
     }
 
     private scope(key: string): Scope {

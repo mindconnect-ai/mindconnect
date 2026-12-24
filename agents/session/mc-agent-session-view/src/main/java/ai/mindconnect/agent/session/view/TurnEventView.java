@@ -21,7 +21,7 @@ public sealed interface TurnEventView
                 TurnEventView.InterruptionRequested, TurnEventView.InterruptionResolved, TurnEventView.TurnUsage,
                 TurnEventView.Done, TurnEventView.Failed, TurnEventView.Cancelled, TurnEventView.Steered,
                 TurnEventView.SubAgentStarted,
-                TurnEventView.SubAgentDone, TurnEventView.SubAgentEvent {
+                TurnEventView.SubAgentDone, TurnEventView.SubAgentEvent, TurnEventView.PluginEvent {
 
     /** The model is asked. */
     record AskingLlm() implements TurnEventView {}
@@ -156,4 +156,10 @@ public sealed interface TurnEventView
 
     /** What a sub-agent's turn reports, under the task it runs as, however deep it is nested. */
     record SubAgentEvent(String taskId, TurnEventView inner) implements TurnEventView {}
+
+    /**
+     * An event of a kind a plugin defines, with the details the plugin gave it. The runtime does not know
+     * what it means; a client that knows the {@code kind} shows it, every other client passes it by.
+     */
+    record PluginEvent(String kind, Map<String, Object> details) implements TurnEventView {}
 }

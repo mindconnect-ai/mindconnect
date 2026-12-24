@@ -12,6 +12,7 @@ import {
 } from "./composer-node";
 import { ConversationReader } from "./conversation-reader";
 import { childListId, DELETE_HANDLER, DOWNLOAD_HANDLER, EntryRenderer, REGENERATE_HANDLER } from "./entry-node";
+import { PluginCardRegistry } from "./plugin-card";
 import { ANSWER_HANDLER, answerOf, cardId, interruptionCard } from "./interruption-node";
 import { type Change, type Entry, type SaidEntry, Transcript } from "./transcript";
 
@@ -27,7 +28,7 @@ const QUEUED_AFTER_MILLIS = 400;
 export class ChatView {
 
     private readonly conversationReader: ConversationReader;
-    private transcript = new Transcript();
+    private transcript: Transcript;
     private entryRenderer = new EntryRenderer("Assistant");
     private readonly questions = new Map<string, Interruption>();
     private session?: SessionSummary;
@@ -44,8 +45,11 @@ export class ChatView {
     private busy = false;
     private drawn = 0;
 
-    constructor(private readonly api: Api, private readonly bus: SuiEventBus, private readonly sessionId: string) {
+    /** @param pluginCardRegistry the cards extensions contribute for the events of their plugins */
+    constructor(private readonly api: Api, private readonly bus: SuiEventBus, private readonly sessionId: string,
+                private readonly pluginCardRegistry: PluginCardRegistry) {
         this.conversationReader = new ConversationReader(api);
+        this.transcript = new Transcript(pluginCardRegistry);
         const text = (ctx: BehaviorContext) => String(ctx.payload?.["message"] ?? "");
         const handlers: Record<string, (ctx: BehaviorContext) => Promise<unknown>> = {
             [SEND_HANDLER]: ctx => this.send(text(ctx), this.busy ? "steer" : "turn"),
@@ -115,7 +119,10 @@ export class ChatView {
             case "done":
             case "error":
                 if (replayed) return;
+                // What a plugin told of the turn is in no stored message: its cards stay until the next reading.
+                const told = this.transcript.entries.filter(entry => entry.kind === "plugin");
                 await this.reload();
+                this.patch(told.map(entry => this.appended(entry, MESSAGES)));
                 if (event.type === "error") {
                     this.notice("Error", `⚠️ **The turn failed:** ${event.error ?? ""}`, true);
                 } else if (event.status === "cancelled") {
@@ -149,7 +156,7 @@ export class ChatView {
         this.memory = memory;
         this.waiting = waiting;
         this.attachments = attachments;
-        this.transcript = Transcript.of(conversation);
+        this.transcript = Transcript.of(conversation, this.pluginCardRegistry);
         this.patch([
             { op: "REPLACE", targetId: MESSAGES, node: this.messages() },
             { op: "REPLACE", targetId: QUESTIONS, node: this.questionList() },

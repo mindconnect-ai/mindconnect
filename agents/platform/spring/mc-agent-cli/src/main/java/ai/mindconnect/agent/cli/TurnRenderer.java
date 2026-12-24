@@ -87,6 +87,8 @@ final class TurnRenderer {
                     line(GREY + "  " + resolved.kind() + ": " + resolved.resolution() + RESET);
             // A message of the user's that entered the running turn: shown as what the user said.
             case TurnEventView.Steered steered -> line(BOLD + "> " + steered.text() + RESET);
+            // The REPL knows no plugin's events.
+            case TurnEventView.PluginEvent told -> { }
         }
     }
 

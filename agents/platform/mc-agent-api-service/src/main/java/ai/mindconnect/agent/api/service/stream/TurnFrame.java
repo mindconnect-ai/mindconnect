@@ -24,7 +24,8 @@ public record TurnFrame(String type, String text,
                         String error, String code, String subSessionId,
                         TurnFrame event,
                         Long inputTokens, Long outputTokens,
-                        Integer roundCap, Interruption interruption, String interruptionId) implements StreamEvent {
+                        Integer roundCap, Interruption interruption, String interruptionId,
+                        String kind, Map<String, Object> details) implements StreamEvent {
 
     /** The code of an {@code error} frame, as the REST API's refusals name a failure of the server. */
     public static final String FAILED = "failed";
@@ -49,6 +50,7 @@ public record TurnFrame(String type, String text,
             case TurnEventView.SubAgentStarted started -> subAgentStarted(started);
             case TurnEventView.SubAgentDone ended -> subAgentDone(ended);
             case TurnEventView.SubAgentEvent wrapped -> subAgentEvent(wrapped.taskId(), from(wrapped.inner()));
+            case TurnEventView.PluginEvent told -> pluginEvent(told);
         };
     }
 
@@ -169,6 +171,17 @@ public record TurnFrame(String type, String text,
         return fields.frame();
     }
 
+    /**
+     * An event a plugin defines. Its kind is a field and not the frame's type, so no plugin's event reads as
+     * one of the runtime's.
+     */
+    private static TurnFrame pluginEvent(TurnEventView.PluginEvent told) {
+        Fields fields = new Fields("plugin_event");
+        fields.kind = told.kind();
+        fields.details = told.details();
+        return fields.frame();
+    }
+
     /** What a sub-agent's turn reports, under the task it runs as. */
     private static TurnFrame subAgentEvent(String taskId, TurnFrame event) {
         Fields fields = new Fields("sub_agent_event");
@@ -220,6 +233,8 @@ public record TurnFrame(String type, String text,
         private Integer roundCap;
         private Interruption interruption;
         private String interruptionId;
+        private String kind;
+        private Map<String, Object> details;
 
         Fields(String type) {
             this.type = type;
@@ -233,7 +248,7 @@ public record TurnFrame(String type, String text,
         TurnFrame frame() {
             return new TurnFrame(type, text, callId, toolName, arguments, result, durationMillis, status,
                     incompleteReason, taskId, agentName, messageId, error, code, subSessionId, event, inputTokens,
-                    outputTokens, roundCap, interruption, interruptionId);
+                    outputTokens, roundCap, interruption, interruptionId, kind, details);
         }
     }
 }

@@ -447,6 +447,7 @@ session has no `sequence` (the `attached` frame, the `incomplete` frame) and is 
 | `tool_call_failed` | `callId`, `toolName`, `error`, told like a result; `durationMillis` as there, absent also for a call that never ran |
 | `sub_agent_started` / `sub_agent_done` | `agentName`, `taskId`, `subSessionId`; `sub_agent_started` also an empty `text`; `sub_agent_done` is sent for every sub-agent that is over, however it ended: `status` says how — `completed`, `incomplete`, `cancelled` or `failed` —, `text` is its answer, `error` why a failed one broke off |
 | `sub_agent_event` | `taskId`; `event` is the sub-agent's own event |
+| `plugin_event` | `kind`, `details`: an event a plugin defines, such as `review.started` (`reviewer`) and `review.finished` (`reviewer`, `verdict`) of the response reviewers; the runtime passes it on as the plugin told it, and a client that does not know the `kind` passes it by |
 | `turn_usage` | `inputTokens`, `outputTokens` — what the turn's own model calls cost, without its sub-agents' |
 | `steered` | `text`, `messageId` — a message of the user entered the running turn; show it as the user's |
 | `interruption_requested` | a tool call asks a person and waits — whether it may run, a question to the user: `interruption` is the question as [`GET …/interruptions`](#interruptions) lists it, with its `id`, `kind` and `details` and the session and turn that wait — see below |

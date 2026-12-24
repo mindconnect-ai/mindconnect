@@ -63,8 +63,9 @@ public final class TurnEventViewMapper {
             case SessionStreamEvent.SubAgentDone ended -> own ? Optional.empty()
                     : Optional.of(new TurnEventView.SubAgentDone(task, ended.agentName(), event.sessionId(),
                             ended.status(), ended.text(), ended.error()));
-            // The rest — the events that tell of a question beside its message, a plugin's event —
-            // is nothing a client shows.
+            case SessionStreamEvent.Other told -> shown(own, task,
+                    new TurnEventView.PluginEvent(told.kind(), told.toDetails()));
+            // The rest — the events that tell of a question beside its message — is nothing a client shows.
             default -> Optional.empty();
         };
     }

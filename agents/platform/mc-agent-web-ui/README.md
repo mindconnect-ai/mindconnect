@@ -31,9 +31,24 @@ by default the admin UI app on port 9090.
 
 A second browser on the same session shows the same: nothing is kept on the server for a page.
 
+## Cards of extensions
+
+A plugin's own events arrive as `plugin_event` frames. An extension draws them by registering a card for
+the kind of event; events that answer the same `key` tell of the same card:
+
+```ts
+window.mindconnect.chat.pluginCards.register("review.finished", details => ({
+    key: `review-${details.reviewer}`, header: `✓ ${details.reviewer}  (${details.verdict})`,
+}));
+```
+
+The reviewers' cards (`src/chat/review-card.ts`) are registered this way. An event nobody registered a
+card for is not shown. What a plugin told of a turn is in no stored message, so its cards stand until the
+session is read the next time. Loading an extension's script into the page belongs to the client shell,
+which is not built yet.
+
 ## What it leaves out
 
-- **Reviewer cards.** The session stream of the API carries no reviewer events.
 - **That a past turn was cancelled or failed.** The note stands while the page is open; the stored
   messages do not say it, so a page opened later shows the turn without it.
 - **A sub-agent inside a sub-agent, while it runs.** Its frames arrive beside its parent's, so its card
