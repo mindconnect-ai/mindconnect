@@ -82,6 +82,20 @@ class SessionAgentAndMetadataApiTest {
     }
 
     @Test
+    void whatTheRuntimeKeepsInTheMetadataIsNeitherAnsweredNorSet() throws Exception {
+        String id = session.id().value();
+
+        mvc.perform(get("/api/sessions/{id}/metadata", id)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.agentId").doesNotExist())
+                .andExpect(jsonPath("$.agentDigest").doesNotExist());
+        for (String key : new String[] {"title", "agentId", "status", "attachments", "workingDirectory"}) {
+            mvc.perform(put("/api/sessions/{id}/metadata/{key}", id, key)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"value\":\"x\"}"))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void anotherUsersSessionIsNotFound() throws Exception {
         String bobs = api.sessionOf(BOB).id().value();
 

@@ -1,6 +1,8 @@
 package ai.mindconnect.agent.api.service.session;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 
@@ -12,7 +14,9 @@ import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedMessage;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
+import ai.mindconnect.agent.management.domain.ManagedSession;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionTurnRequest;
 import ai.mindconnect.agent.session.domain.WorkingMemory;
 import ai.mindconnect.filestore.port.out.FileStore;
@@ -25,6 +29,12 @@ import ai.mindconnect.filestore.port.out.FileStore;
 public class SessionApiService {
 
     public record TurnToRun(ManagedSessionHandle session, SessionTurnRequest request) {}
+
+    /** The metadata entries the runtime keeps itself; a client that set one would change the session behind its methods. */
+    private static final Set<String> RUNTIME_KEYS = Set.of(ManagedSession.TITLE, ManagedSession.TYPE,
+            ManagedSession.AGENT_ID, ManagedSession.AGENT_DIGEST, ManagedSession.AGENT, ManagedSession.ATTACHMENTS,
+            ManagedSession.STATUS, Session.PARENT_TOOL_CALL_ID, Session.SUB_AGENT_SESSION_NAME,
+            Session.SUB_AGENT_SESSION_NAMES, Session.WORKING_DIRECTORY, Session.ADDITIONAL_DIRECTORIES);
 
     private final ManagementRuntime runtime;
     private final MessagePartService messagePartService;
@@ -56,14 +66,26 @@ public class SessionApiService {
                 .toList();
     }
 
-    /** What clients keep about the session under keys of their own, such as the section a chat is filed in. */
+    /**
+     * What clients keep about the session under keys of their own, such as the section a chat is filed in. The
+     * entries the runtime keeps there itself are left out: they have endpoints of their own.
+     */
     public Map<String, Object> getMetadata(SessionId sessionId) {
-        return runtime.sessionManagement().findSession(sessionId)
-                .orElseThrow(RequestRefusedException::noSuchSession).metadata();
+        return clientEntries(runtime.sessionManagement().findSession(sessionId)
+                .orElseThrow(RequestRefusedException::noSuchSession));
     }
 
     public Map<String, Object> setMetadata(SessionId sessionId, String key, Object value) {
-        return runtime.sessionManagement().setMetadata(existing(sessionId), key, value).metadata();
+        if (RUNTIME_KEYS.contains(key)) {
+            throw new IllegalArgumentException("\"" + key + "\" is the session's own and not set as metadata");
+        }
+        return clientEntries(runtime.sessionManagement().setMetadata(existing(sessionId), key, value));
+    }
+
+    private static Map<String, Object> clientEntries(ManagedSession session) {
+        Map<String, Object> entries = new LinkedHashMap<>(session.metadata());
+        entries.keySet().removeAll(RUNTIME_KEYS);
+        return entries;
     }
 
     public List<SessionSummary> getOwnSessions() {
