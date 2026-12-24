@@ -66,8 +66,8 @@ import java.util.Optional;
 class MindconnectShellConfig {
 
     @Bean
-    ShellModule mindconnectShellModule() {
-        return new MindconnectShellModule();
+    ShellModule mindconnectShellModule(ObjectProvider<AdminUi> adminUi) {
+        return new MindconnectShellModule(() -> adminUi.getObject().shellAdminUi().adminLayoutFactory());
     }
 
     @Bean

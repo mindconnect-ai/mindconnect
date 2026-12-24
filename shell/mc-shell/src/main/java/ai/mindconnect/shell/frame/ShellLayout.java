@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * The frame around a screen, built per request from what the modules contribute: the app bar and the header items,
@@ -62,7 +63,7 @@ public final class ShellLayout {
         UiPage framed = UiPage.of(page.getNavigate(), frame);
         framed.setToasts(page.getToasts());
         framed.setDialogs(page.getDialogs());
-        framed.setActiveStreams(withShellStream(page.getActiveStreams()));
+        framed.setActiveStreams(withStreamsOfTheFrame(page.getActiveStreams(), viewer));
         return framed;
     }
 
@@ -147,9 +148,12 @@ public final class ShellLayout {
         return bar;
     }
 
-    private static List<UiPage.ActiveStream> withShellStream(List<UiPage.ActiveStream> streams) {
-        List<UiPage.ActiveStream> all = streams == null ? new ArrayList<>() : new ArrayList<>(streams);
-        all.add(UiPage.ActiveStream.of(ShellStream.CHANNEL_ID, ShellStream.STREAM_URL, "Live updates", Shell.HOME));
+    private List<UiPage.ActiveStream> withStreamsOfTheFrame(List<UiPage.ActiveStream> ofThePage, ShellViewer viewer) {
+        List<UiPage.ActiveStream> all = ofThePage == null ? new ArrayList<>() : new ArrayList<>(ofThePage);
+        Stream.concat(contributed(module -> module.pageStreams(viewer)).stream(), Stream.of(UiPage.ActiveStream.of(
+                        ShellStream.CHANNEL_ID, ShellStream.STREAM_URL, "Live updates", Shell.HOME)))
+                .filter(stream -> all.stream().noneMatch(listed -> listed.getChannelId().equals(stream.getChannelId())))
+                .forEach(all::add);
         return all;
     }
 

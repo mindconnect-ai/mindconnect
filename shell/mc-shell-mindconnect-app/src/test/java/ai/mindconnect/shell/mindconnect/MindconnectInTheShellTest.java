@@ -53,4 +53,14 @@ class MindconnectInTheShellTest {
                 .andExpect(content().string(containsString("href=\"/css/chat-ui.css\"")))
                 .andExpect(content().string(not(containsString("/js/app.js"))));
     }
+
+    @Test
+    void theShellsHeaderShowsWhatTheAdminsHeaderShows() throws Exception {
+        mvc.perform(get("/admin/agents").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.node.header.extras[*].id", hasItem("user-stream")))
+                .andExpect(jsonPath("$.node.header.extras[*].id", hasItem("namespace-switch")))
+                .andExpect(jsonPath("$.activeStreams[*].channelId", hasItem("user-stream")))
+                .andExpect(jsonPath("$.activeStreams[*].channelId", hasItem("shell-stream")));
+    }
 }

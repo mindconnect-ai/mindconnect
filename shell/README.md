@@ -104,10 +104,17 @@ How it hangs in, and what each seam showed:
   and the two open addresses. `ShellApiAuthentication` is mindconnect's `ApiAuthentication`, so
   `/api/**` and `/v1/**` take `mct_` tokens and the provider's access tokens. mindconnect reads the
   user from the security context, which the shell fills in both modes.
+- **Header.** Live tasks, the notification bell and the namespace switch are the admin layout's
+  own nodes (`AdminLayout.headerItems()`), contributed as header items; the user's stream they
+  listen to is a page stream of the module (`ShellModule.pageStreams`). The style picker is a
+  script that puts itself into any header, so it is one of the module's scripts, with the themes
+  as its style sheets.
 - **Model.** The scripted model is on the class path, so a chat answers without a provider's key:
   pick the config `scripted` in the chat and send `#script` / `answer Hello.`.
 
 ![mindconnect's chat in the shell](doc/spike-mindconnect-chat.png)
+
+![The admin's header items in the shell, in the theme Amethyst](doc/spike-mindconnect-frame.png)
 
 ## What the spike leaves open
 
@@ -122,9 +129,14 @@ How it hangs in, and what each seam showed:
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks
   `/chat/streams` whether the server lives and puts its badge above the chat composer. A shell
   without mindconnect has no such notice; the generic half would be the shell's.
-- **The admin's own frame.** The namespace switch, notifications, the task monitor and the style
-  picker live in the admin layout and are not slots of the shell yet. `MindconnectShellConfig`
-  repeats the assembly of `AdminUiConfig`.
+- **The admin's menu.** The shell's navigation shows the three applications; the admin's groups
+  (tools, data, install, the entries extensions contribute, the chat history) are not in it, so
+  those screens are reached by links only. `MindconnectShellConfig` repeats the assembly of
+  `AdminUiConfig`.
+- **Themes.** The theme is applied when the picker's script runs, not before first paint as the
+  admin's document does, and `mindconnect.branding.theme` and `style-picker` are not passed on.
+  Namespace and themes are mindconnect's here; a shell-wide workspace switch and theming would be
+  slots of their own.
 - **Stores.** Users and tokens of a host without stores of its own are gone with the process.
 - **An expired session.** The shell's start loads the document again on a 401, which the host
   sends to sign-in; not tried against a session that really expired.

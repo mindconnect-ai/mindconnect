@@ -3,6 +3,7 @@ package ai.mindconnect.shell.contribution;
 import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiNode;
+import ai.mindconnect.ui.model.UiPage;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,6 +51,15 @@ public interface ShellModule {
 
     /** What this module knows about a subject, shown beside the screen of the module that owns it. */
     default List<SidePanel> sidePanels(ShellSubject subject, ShellViewer viewer) {
+        return List.of();
+    }
+
+    /**
+     * Streams of the module's own that every page listens to, beside the shell's. The browser hands a stream's
+     * events to a page only while a node with the channel's id is on it, so one of the module's
+     * {@link #headerItems} or {@link #statusItems} carries that id.
+     */
+    default List<UiPage.ActiveStream> pageStreams(ShellViewer viewer) {
         return List.of();
     }
 

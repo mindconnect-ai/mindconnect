@@ -25,6 +25,7 @@ import ai.mindconnect.ui.model.UiStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -118,17 +119,32 @@ public final class AdminLayout {
             header.brandLogo(brand.logo());
         }
 
+        headerItems().forEach(header::extra);
+        if (authEnabled) {
+            header.extra(UiLink.of("logout", "/admin/logout", "Logout"));
+        }
+
+        header.user(UiHeader.User.of(userName, initials(userName), PROFILE_URL));
+        return header;
+    }
+
+    /**
+     * What the header shows beside the brand and the user: live tasks, the notification bell, the namespace switch.
+     * A host that frames the screens in a layout of its own shows these in its header.
+     */
+    public List<UiNode> headerItems() {
+        List<UiNode> items = new ArrayList<>();
         if (taskStream != null) {
             UiStack live = UiStack.of(taskStream.getChannelId())
                     .direction(UiStack.Direction.HORIZONTAL).gap(0);
             live.withCssClass("user-stream-anchor");
             if (taskBadge != null) live.child(taskBadge);
-            header.extra(live);
+            items.add(live);
         } else if (taskBadge != null) {
-            header.extra(taskBadge);
+            items.add(taskBadge);
         }
         if (notificationBell != null) {
-            header.extra(notificationBell);
+            items.add(notificationBell);
         }
         if (namespaceSwitch != null) {
             UiMenuButton switcher = UiMenuButton.of("namespace-switch")
@@ -144,14 +160,14 @@ public final class AdminLayout {
             switcher.item(UiMenuItem.of("namespace-new", "New namespace…").icon("add")
                     .onClick(NamespaceRoutes.newNamespace()));
             switcher.item(UiMenuItem.link("namespace-manage", "Namespaces & members", NamespaceListPage.NAVIGATE).icon("users"));
-            header.extra(switcher);
+            items.add(switcher);
         }
-        if (authEnabled) {
-            header.extra(UiLink.of("logout", "/admin/logout", "Logout"));
-        }
+        return items;
+    }
 
-        header.user(UiHeader.User.of(userName, initials(userName), PROFILE_URL));
-        return header;
+    /** The user's stream every page listens to; its events land in the first of the {@link #headerItems()}. */
+    public Optional<UiPage.ActiveStream> liveStream() {
+        return Optional.ofNullable(taskStream);
     }
 
     public AdminLayout chatOnly(boolean chatOnly) {
