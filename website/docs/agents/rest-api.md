@@ -958,7 +958,7 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/llm-configs/{id}/test-transcription` | test a speech-to-text config: the request body is the recording, its `Content-Type` the audio's, `?filename=` its name; answers the test result with the transcript as `text` |
 | `POST /api/llm-configs/{id}/test-speech` | test a text-to-speech config with `{"message": …}`; answers the audio with its `Content-Type`, or 422 with the test result `{ok: false, error, …}` |
 | `GET /api/llm-configs/{id}/models` | the models the config's provider serves, asked with the stored key: `{baseUrl, available, error, models}`, each model `{id, label, type?, contextWindowTokens?, loaded?}`; a provider that could not be asked is `available: false` with the `error` |
-| `POST /api/llm-configs/models` | the same before a config is saved, from `{provider, baseUrl?, apiKey?, configId?}`; `apiKey` sent as `***` means the key of the stored config `configId`, which is only sent to that config's own base URL |
+| `POST /api/llm-configs/models` | the same before a config is saved, from `{provider, baseUrl?, apiKey?, configId?}`; `apiKey` sent as `***` means the key of the stored config `configId`, which is only sent to that config's own base URL; for an admin of the namespace |
 | `GET`, `POST /api/llm-configs/{id}/prices` | the prices of a config, add one: `{id, model, validFrom, validTo, currency, inputPerMillion, outputPerMillion, cachedInputPerMillion}`, per million tokens, valid from `validFrom` up to but not including `validTo`; `currency` is `USD` when left out |
 | `GET`, `PUT`, `DELETE /api/llm-configs/{id}/prices/{priceId}` | one price, replace it, remove it; a price of another config is 404 |
 | `GET`, `POST /api/skills`; `GET`, `PATCH`, `DELETE /api/skills/{id}` | the skills; a [merge patch](#changing-by-merge-patch) changes one; `directory`, where a caller's own `SKILL.md` lies on the server, is always `null` |
@@ -999,7 +999,7 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `GET /api/agents/{id}/usage` | the same over the caller's own sessions of an agent |
 | `GET /api/sessions/{id}/traces` | the traced model calls of the session and the sub-agent sessions under it, without bodies: `{id, sessionId, turnId, parentTurnId, depth, agentName, startedAt, durationMillis, llmConfigName, modelName, promptTokens, completionTokens, cachedPromptTokens, reasoningTokens, finishReason, errorStatus}`; 503 (`not_configured`) where calls are not traced |
 | `GET /api/sessions/{id}/traces/{traceId}` | one call, also with the `requestJson` sent, the `responseEvents` received and the `errorBody` of a failed call; a call of another session is 404 |
-| `GET`, `DELETE /api/sessions/{id}/todos` | the todo list the agent keeps for the session, `{items, updatedAt}` with items `{id, content, activeForm, status, order}`; clear it |
+| `GET`, `DELETE /api/sessions/{id}/todos` | the todo list the agent keeps for the session, `{items, updatedAt}` with items `{id, content, activeForm, status, order}`; clear it, for who may write to the session |
 | `GET /api/notifications` | the caller's open notifications: `{data, unreadCount, actionRequired}`, each `{id, key, level, title, body, actionLabel, actionHref, createdAt, readAt}`; reading the list marks nothing read |
 | `POST /api/notifications/read` | mark them read; answers the list |
 | `DELETE /api/notifications/{id}`, `DELETE /api/notifications` | dismiss one, dismiss all (`{dismissed}`) |
@@ -1016,7 +1016,7 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/initial-data-updates/apply?id=&field=` | save the shipped record over the stored one, or only one field of it |
 | `POST /api/initial-data-updates/apply-all` | apply every pending update; answers `{applied}` |
 | `GET /api/mcp-servers`, `GET /api/mcp-servers/{id}` | the MCP servers of the namespace: `{id, displayName, description, enabled, toolNamePrefix, target, updatedAt, toolCount}`, `toolCount` the tools the gateway offers of it now; `target` has a `type` — `docker` (`image`, `mounts`, `env`, `runFlags`, `command`), `process` (`command`, `env`) or `http` (`url`, `headers`) — and the values of `env` and `headers` are answered as `***` |
-| `PUT`, `DELETE /api/mcp-servers/{id}` | register or replace a server, remove it; `toolNamePrefix` is fixed once the server is registered, and a value of `env` or `headers` sent as `***` keeps the stored one |
+| `PUT`, `DELETE /api/mcp-servers/{id}` | register or replace a server, remove it; `toolNamePrefix` is fixed once the server is registered, and a value of `env` or `headers` sent as `***` keeps the stored one, as long as the target still names the stored image, command or URL |
 | `POST /api/mcp-servers/{id}/probe` | connect to a server as the body describes it, storing nothing: `{ok, message, tools, durationMillis}` |
 | `GET /api/mcp-servers/{id}/tools`, `POST …/tools/refresh` | the tools the server offered when last asked, `{fetchedAt, tools}`; ask it anew |
 | `GET /api/mcp-servers/catalog?q=` | servers a public catalog lists, each with the `target` to register it with (its values as the catalog gives them, not masked), the `requiredEnv` to fill in and a `suggestedToolNamePrefix`; 503 (`not_configured`) without a catalog |
