@@ -16,6 +16,7 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.port.in.AgentManagement;
+import ai.mindconnect.agent.api.service.memory.UserMemoryApiService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.tools.usermemory.MemoryEntry;
 import ai.mindconnect.agent.tools.usermemory.MemoryReach;
@@ -49,12 +50,14 @@ public class UserMemoryAdminUiService {
 
     static final String SEARCH_FORM_ID = "memory-search";
 
-    static final String SHARED_MEMORY_FILTER = "shared";
+    static final String SHARED_MEMORY_FILTER = UserMemoryApiService.SHARED;
 
     private final ManagementRuntime runtime;
+    private final UserMemoryApiService userMemoryApiService;
 
     public UserMemoryAdminUiService(ManagementRuntime runtime) {
         this.runtime = runtime;
+        this.userMemoryApiService = new UserMemoryApiService(runtime);
     }
 
     @UiGet
@@ -66,7 +69,7 @@ public class UserMemoryAdminUiService {
                         + "memory tools sees; an agent's memory only that agent sees. Users see and delete "
                         + "their own entries on their profile; an agent's page shows what it keeps."))
                 .child(searchForm(user, agent));
-        if (!runtime.scope().userIfAny().map(this::maySeeOtherUsersData).orElse(false)) {
+        if (!userMemoryApiService.seesOtherUsers()) {
             body.child(UiText.of("admin-memory-own",
                     "You see only your own entries: until this namespace names its admins, nobody sees "
                     + "what agents remember about other users."));
@@ -89,8 +92,7 @@ public class UserMemoryAdminUiService {
         Optional<UserMemoryService> store = userMemoryService();
         if (store.isEmpty()) return notFound();
         return Row.parse(row)
-                .filter(r -> visible(r.userId()))
-                .flatMap(r -> store.get().read(r.userId(), r.agentId(), r.name()))
+                .flatMap(r -> userMemoryApiService.findEntry(r.userId(), r.agentId(), r.name()))
                 .map(entry -> DialogPatch.open(UserMemoryComponent.DIALOG_ID, entry.name(),
                         UserMemoryComponent.detail(entry, agentNames())))
                 .orElseGet(UserMemoryAdminUiService::notFound);
@@ -100,8 +102,8 @@ public class UserMemoryAdminUiService {
     public UiPatch delete(String row, @UiQuery String agent) {
         Optional<UserMemoryService> store = userMemoryService();
         if (store.isEmpty()) return notFound();
-        boolean deleted = Row.parse(row).filter(r -> visible(r.userId()))
-                .map(r -> store.get().delete(r.userId(), r.agentId(), r.name())).orElse(false);
+        boolean deleted = Row.parse(row)
+                .map(r -> userMemoryApiService.delete(r.userId(), r.agentId(), r.name())).orElse(false);
         boolean onAgent = agent != null && !agent.isBlank();
         UiNode table = onAgent ? agentTable(AgentId.of(agent)) : adminTable(null, null);
         UiPatch patch = UiPatch.of().patch(UiPatch.Operation.replace(
@@ -127,19 +129,8 @@ public class UserMemoryAdminUiService {
     }
 
     private UiNode adminTable(String user, String agent) {
-        List<MemoryEntry> entries = userMemoryService().isEmpty() ? List.of() : visibleEntries();
-        if (user != null && !user.isBlank()) {
-            String needle = user.strip().toLowerCase(Locale.ROOT);
-            entries = entries.stream()
-                    .filter(e -> e.userId().value().toLowerCase(Locale.ROOT).contains(needle))
-                    .toList();
-        }
-        if (agent != null && !agent.isBlank()) {
-            entries = entries.stream()
-                    .filter(e -> SHARED_MEMORY_FILTER.equals(agent)
-                            ? e.shared() : !e.shared() && e.agentId().value().equals(agent))
-                    .toList();
-        }
+        List<MemoryEntry> entries = userMemoryService().isEmpty() ? List.of()
+                : userMemoryApiService.getEntries(user, agent);
         return UserMemoryComponent.table(UserMemoryComponent.ADMIN_TABLE_ID, API, entries,
                 agentNames(), true);
     }
@@ -158,20 +149,7 @@ public class UserMemoryAdminUiService {
     }
 
     private List<MemoryEntry> visibleEntries() {
-        Optional<UserId> asking = runtime.scope().userIfAny();
-        List<MemoryEntry> all = userMemoryService().orElseThrow().listAll();
-        if (asking.isPresent() && maySeeOtherUsersData(asking.get())) return all;
-        return all.stream().filter(e -> asking.map(e.userId()::equals).orElse(false)).toList();
-    }
-
-    private boolean visible(UserId owner) {
-        return runtime.scope().userIfAny().map(asking -> maySeeOtherUsersData(asking)
-                || runtime.accessGuard().allows(asking, AccessAction.READ, new AccessResource.Session(null, owner)))
-                .orElse(false);
-    }
-
-    private boolean maySeeOtherUsersData(UserId asking) {
-        return runtime.accessGuard().allows(asking, AccessAction.READ, AccessResource.Session.any());
+        return userMemoryApiService.getEntries(null, null);
     }
 
     private static Optional<MemoryReach> memoryReachOfWriteTool(List<ToolBinding> tools) {

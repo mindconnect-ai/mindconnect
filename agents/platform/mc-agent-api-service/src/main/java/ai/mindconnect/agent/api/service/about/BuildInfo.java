@@ -1,4 +1,4 @@
-package ai.mindconnect.agent.admin.ui.shell;
+package ai.mindconnect.agent.api.service.about;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 
-/** Admin shell: what this server build is, for the sidebar's version label and the About dialog. */
+/** What this server build is, for a version label and an About dialog, on the screens and over the API. */
 public class BuildInfo {
 
     private static final DateTimeFormatter MINUTE_UTC =

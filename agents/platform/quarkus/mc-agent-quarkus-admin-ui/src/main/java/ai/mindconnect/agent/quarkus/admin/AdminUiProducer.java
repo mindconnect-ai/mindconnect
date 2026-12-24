@@ -10,7 +10,7 @@ import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
 import ai.mindconnect.agent.admin.ui.shell.ChatHistoryNavigation;
 import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.api.service.about.BuildInfo;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.admin.ui.RegistryAdminUi;
 import ai.mindconnect.agent.registry.port.in.RegistryService;

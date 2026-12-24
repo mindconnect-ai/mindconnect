@@ -2,9 +2,9 @@ package ai.mindconnect.agent.admin.ui.rest;
 
 import java.util.Optional;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.info.BuildProperties;
 import org.springframework.boot.info.GitProperties;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.core.env.Environment;
 
 import okhttp3.OkHttpClient;
@@ -18,7 +18,8 @@ import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
-import ai.mindconnect.agent.admin.ui.shell.BuildInfo;
+import ai.mindconnect.agent.api.rest.about.BuildInfoFactory;
+import ai.mindconnect.agent.api.service.about.BuildInfo;
 import ai.mindconnect.agent.admin.ui.shell.ChatNavigation;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
@@ -64,9 +65,6 @@ final class SpringAdminHost {
     }
 
     static BuildInfo buildInfo(Optional<BuildProperties> build, Optional<GitProperties> git) {
-        return new BuildInfo(build.map(BuildProperties::getVersion).orElse(null),
-                build.map(BuildProperties::getTime).orElse(null),
-                git.map(GitProperties::getShortCommitId).orElse(null),
-                git.map(GitProperties::getBranch).orElse(null));
+        return BuildInfoFactory.of(build, git);
     }
 }
