@@ -2,6 +2,7 @@ package ai.mindconnect.shell.contribution;
 
 import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.model.UiAction;
+import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 
@@ -29,6 +30,19 @@ public interface ShellModule {
     /** The screens the shell mounts inside its frame. */
     default List<UiEndpoints> screens() {
         return List.of();
+    }
+
+    /**
+     * Navigation the module builds itself for one of its applications, shown beneath the entries of
+     * {@link #navigation}: groups, folds and entries that depend on the page, which a list of links cannot say.
+     */
+    default List<UiMenuItem> navigationItems(String app, String path, ShellViewer viewer) {
+        return List.of();
+    }
+
+    /** The application a path belongs to, where neither a home nor a navigation link says so. */
+    default Optional<String> appOf(String path) {
+        return Optional.empty();
     }
 
     default List<UiNode> headerItems(ShellViewer viewer) {

@@ -53,11 +53,12 @@ public final class ShellLayout {
         String path = page.getNavigate() == null ? "" : page.getNavigate();
         List<ShellApp> apps = contributed(ShellModule::apps);
         List<NavigationEntry> navigation = contributed(module -> module.navigation(viewer));
-        String activeApp = activeApp(apps, navigation, path);
+        String activeApp = modules.stream().map(module -> module.appOf(path)).flatMap(Optional::stream).findFirst()
+                .orElseGet(() -> activeApp(apps, navigation, path));
 
         UiAppShell frame = UiAppShell.of(LAYOUT_ID)
                 .header(header(apps, activeApp, viewer))
-                .menu(menu(navigation, activeApp, path))
+                .menu(menu(navigation, activeApp, path, viewer))
                 .content(content(page.getNode(), path, viewer))
                 .footer(statusBar(viewer));
         UiPage framed = UiPage.of(page.getNavigate(), frame);
@@ -101,7 +102,7 @@ public final class ShellLayout {
         return header;
     }
 
-    private static UiMenu menu(List<NavigationEntry> navigation, String activeApp, String path) {
+    private UiMenu menu(List<NavigationEntry> navigation, String activeApp, String path, ShellViewer viewer) {
         UiMenu menu = UiMenu.of(NAVIGATION_ID, null).mode(UiMenu.Mode.RESPONSIVE);
         navigation.stream().filter(entry -> entry.app().equals(activeApp)).forEach(entry -> {
             UiMenuItem item = UiMenuItem.link("shell-nav-" + entry.id(), entry.label(), entry.href())
@@ -109,6 +110,9 @@ public final class ShellLayout {
             if (entry.icon() != null) item.icon(entry.icon());
             menu.item(item);
         });
+        if (activeApp != null) {
+            contributed(module -> module.navigationItems(activeApp, path, viewer)).forEach(menu::item);
+        }
         return menu;
     }
 

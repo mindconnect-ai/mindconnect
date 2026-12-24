@@ -4,21 +4,25 @@ import ai.mindconnect.agent.admin.ui.AdminLayoutFactory;
 import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
 import ai.mindconnect.agent.admin.ui.llm.LlmConfigListPage;
 import ai.mindconnect.agent.admin.ui.shell.AdminLayout;
+import ai.mindconnect.agent.admin.ui.tool.ToolListPage;
 import ai.mindconnect.agent.chat.ui.session.ChatSessionUiService;
-import ai.mindconnect.shell.contribution.NavigationEntry;
 import ai.mindconnect.shell.contribution.ShellApp;
 import ai.mindconnect.shell.contribution.ShellModule;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.ui.endpoint.UiSession;
+import ai.mindconnect.ui.model.UiMenuItem;
 import ai.mindconnect.ui.model.UiNode;
 import ai.mindconnect.ui.model.UiPage;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
- * mindconnect as applications of the shell: the chat, the agents and the LLM configs in the app bar, what the
- * admin's own header shows in the shell's, and what the screens need in the document. The screens themselves are mounted by the chat's and the admin's own
+ * mindconnect as applications of the shell: the chat, the agents, the LLM configs and the settings in the app
+ * bar, the admin's own menu as their navigation, what the admin's own header shows in the shell's, and what the
+ * screens need in the document. The screens themselves are mounted by the chat's and the admin's own
  * facades, inside the shell's frame.
  */
 final class MindconnectShellModule implements ShellModule {
@@ -26,6 +30,10 @@ final class MindconnectShellModule implements ShellModule {
     private static final String CHAT = "chat";
     private static final String AGENTS = "agents";
     private static final String LLM_CONFIGS = "llm-configs";
+    private static final String SETTINGS = "settings";
+    private static final Set<String> APPS = Set.of(CHAT, AGENTS, LLM_CONFIGS, SETTINGS);
+    private static final Set<String> FACE_SWITCHES = Set.of("nav-back", "nav-settings");
+    private static final List<String> ADMIN_ROOTS = List.of("/admin", "/workflow-admin", "/mcp-gateway", "/registry");
 
     private final Supplier<AdminLayoutFactory> adminLayout;
 
@@ -43,17 +51,29 @@ final class MindconnectShellModule implements ShellModule {
     public List<ShellApp> apps() {
         return List.of(new ShellApp(CHAT, "Chat", "chat", ChatSessionUiService.API),
                 new ShellApp(AGENTS, "Agents", "bot", AgentListPage.NAVIGATE),
-                new ShellApp(LLM_CONFIGS, "LLM configs", "ai", LlmConfigListPage.NAVIGATE));
+                new ShellApp(LLM_CONFIGS, "LLM configs", "ai", LlmConfigListPage.NAVIGATE),
+                new ShellApp(SETTINGS, "Settings", "settings", ToolListPage.NAVIGATE));
+    }
+
+    /**
+     * The admin's own menu for the page: the chats under Chat, and what shapes the namespace under the other
+     * three. Its two links between those faces stay out, since the app bar is that switch here.
+     */
+    @Override
+    public List<UiMenuItem> navigationItems(String app, String path, ShellViewer viewer) {
+        if (!APPS.contains(app)) {
+            return List.of();
+        }
+        return adminLayoutOfTheRequest().menuItems(path).stream()
+                .filter(item -> !FACE_SWITCHES.contains(item.getId())).toList();
     }
 
     @Override
-    public List<NavigationEntry> navigation(ShellViewer viewer) {
-        return List.of(new NavigationEntry(CHAT, "chat", "Chat", ChatSessionUiService.API, "chat"),
-                new NavigationEntry(AGENTS, "agents", "All agents", AgentListPage.NAVIGATE, "bot"),
-                new NavigationEntry(AGENTS, "new-agent", "New agent", AgentListPage.NAVIGATE + "/new", "plus"),
-                new NavigationEntry(LLM_CONFIGS, "llm-configs", "All LLM configs", LlmConfigListPage.NAVIGATE, "ai"),
-                new NavigationEntry(LLM_CONFIGS, "new-llm-config", "New LLM config",
-                        LlmConfigListPage.NAVIGATE + "/new", "plus"));
+    public Optional<String> appOf(String path) {
+        if (path.startsWith(ChatSessionUiService.API)) return Optional.of(CHAT);
+        if (path.startsWith(LlmConfigListPage.NAVIGATE)) return Optional.of(LLM_CONFIGS);
+        if (path.startsWith(AgentListPage.NAVIGATE) || path.startsWith("/admin/sessions")) return Optional.of(AGENTS);
+        return ADMIN_ROOTS.stream().anyMatch(path::startsWith) ? Optional.of(SETTINGS) : Optional.empty();
     }
 
     /** Live tasks, the notification bell and the namespace switch, as the admin's own header shows them. */

@@ -186,6 +186,11 @@ public final class AdminLayout {
         return this;
     }
 
+    /** The entries of the menu for a page, for a host that shows them in a navigation of its own. */
+    public List<UiMenuItem> menuItems(String navigate) {
+        return buildMenu(navigate).getItems();
+    }
+
     /**
      * One menu, two faces: the work an everyday user does (chat with its chats folded under it, then what
      * extensions open), and behind Settings what an admin shapes the namespace with. A page under Settings shows the settings alone, with the

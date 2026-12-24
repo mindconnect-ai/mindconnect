@@ -104,6 +104,11 @@ How it hangs in, and what each seam showed:
   and the two open addresses. `ShellApiAuthentication` is mindconnect's `ApiAuthentication`, so
   `/api/**` and `/v1/**` take `mct_` tokens and the provider's access tokens. mindconnect reads the
   user from the security context, which the shell fills in both modes.
+- **Navigation.** The app bar has Chat, Agents, LLM configs and Settings. The navigation beneath
+  is the admin layout's own menu for the page (`AdminLayout.menuItems`), through two slots:
+  `ShellModule.navigationItems` for a navigation a list of links cannot say (the chats folded
+  under Chat, the groups AI, Tools, Data, Install, what extensions add) and `ShellModule.appOf`
+  for the application a path belongs to. The menu's own links between its two faces stay out.
 - **Header.** Live tasks, the notification bell and the namespace switch are the admin layout's
   own nodes (`AdminLayout.headerItems()`), contributed as header items; the user's stream they
   listen to is a page stream of the module (`ShellModule.pageStreams`). The style picker is a
@@ -115,6 +120,8 @@ How it hangs in, and what each seam showed:
 ![mindconnect's chat in the shell](doc/spike-mindconnect-chat.png)
 
 ![The admin's header items in the shell, in the theme Amethyst](doc/spike-mindconnect-frame.png)
+
+![The admin's menu as the shell's navigation](doc/spike-mindconnect-navigation.png)
 
 ## What the spike leaves open
 
@@ -129,10 +136,10 @@ How it hangs in, and what each seam showed:
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks
   `/chat/streams` whether the server lives and puts its badge above the chat composer. A shell
   without mindconnect has no such notice; the generic half would be the shell's.
-- **The admin's menu.** The shell's navigation shows the three applications; the admin's groups
-  (tools, data, install, the entries extensions contribute, the chat history) are not in it, so
-  those screens are reached by links only. `MindconnectShellConfig` repeats the assembly of
-  `AdminUiConfig`.
+- **The admin's menu, borrowed.** The module asks the admin layout for a whole layout per slot and
+  takes a part of it, three times a page (header, stream, menu), and without the request's UI
+  session, so what the chat list remembers per session is not kept. `MindconnectShellConfig`
+  repeats the assembly of `AdminUiConfig`.
 - **Themes.** The theme is applied when the picker's script runs, not before first paint as the
   admin's document does, and `mindconnect.branding.theme` and `style-picker` are not passed on.
   Namespace and themes are mindconnect's here; a shell-wide workspace switch and theming would be

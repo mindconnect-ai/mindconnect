@@ -28,7 +28,8 @@ class MindconnectInTheShellTest {
     private MockMvc mvc;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/chat", "/admin/agents", "/admin/llm-configs"})
+    @ValueSource(strings = {"/chat", "/admin/agents", "/admin/llm-configs", "/admin/tools", "/workflow-admin",
+            "/admin/extensions"})
     void aScreenOfMindconnectComesInTheShellsFrame(String screen) throws Exception {
         mvc.perform(get(screen).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
@@ -62,5 +63,18 @@ class MindconnectInTheShellTest {
                 .andExpect(jsonPath("$.node.header.extras[*].id", hasItem("namespace-switch")))
                 .andExpect(jsonPath("$.activeStreams[*].channelId", hasItem("user-stream")))
                 .andExpect(jsonPath("$.activeStreams[*].channelId", hasItem("shell-stream")));
+    }
+
+    @Test
+    void theShellsNavigationIsTheAdminsMenuForThePage() throws Exception {
+        mvc.perform(get("/admin/tools").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.node.header.extras[?(@.cssClass == 'shell-app active')].label").value("Settings"))
+                .andExpect(jsonPath("$.node.menu.items[*].id", hasItem("nav-group-tools")))
+                .andExpect(jsonPath("$.node.menu.items[*].id", hasItem("nav-install")))
+                .andExpect(jsonPath("$.node.menu.items[*].id", not(hasItem("nav-back"))));
+        mvc.perform(get("/chat").accept(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.node.menu.items[*].id", hasItem("nav-chat")))
+                .andExpect(jsonPath("$.node.menu.items[*].id", not(hasItem("nav-group-tools"))));
     }
 }

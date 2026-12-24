@@ -10,6 +10,7 @@ import ai.mindconnect.agent.admin.ui.AdminHost;
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.admin.ui.AdminUiInput;
 import ai.mindconnect.agent.admin.ui.common.CsrfFormToken;
+import ai.mindconnect.agent.admin.ui.namespace.AccessUiService;
 import ai.mindconnect.agent.admin.ui.rest.ChatNavigationConfig;
 import ai.mindconnect.agent.admin.ui.rest.web.ServletAdminRequest;
 import ai.mindconnect.agent.admin.ui.shell.AdminMenuContribution;
@@ -40,6 +41,8 @@ import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import ai.mindconnect.user.port.in.ApiTokenService;
+import ai.mindconnect.workflow.admin.ui.WorkflowAccessDialog;
+import ai.mindconnect.workflow.admin.ui.WorkflowAdminUi;
 import okhttp3.OkHttpClient;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -130,6 +133,17 @@ class MindconnectShellConfig {
                 AdminExtensionInput.of(registry, Optional.ofNullable(assetRegistry.getIfAvailable()),
                         menuContributions.orderedStream().toList(), endpointContributions.orderedStream().toList(),
                         chatNavigation)));
+    }
+
+    /** The workflow screens beside the admin's own, as in the admin application. */
+    @Bean
+    AdminEndpointContribution workflowScreens(ObjectProvider<WorkflowAdminUi> workflowAdminUi) {
+        return runtime -> workflowAdminUi.stream().findFirst().map(WorkflowAdminUi::endpoints).orElse(List.of());
+    }
+
+    @Bean
+    static WorkflowAccessDialog workflowAccessDialog() {
+        return new WorkflowAccessDialog(AccessUiService.API + "/workflows");
     }
 
     /**
