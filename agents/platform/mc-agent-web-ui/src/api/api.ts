@@ -103,9 +103,12 @@ export class Api {
         return this.http.post(`/api/sessions/${sessionId}/cancel`);
     }
 
+    /**
+     * The session's stream, always from the start of its buffer: a client reads the messages after each
+     * `attached` frame and draws a running turn from what is replayed, the same way on every attach.
+     */
     sessionStream(sessionId: string, listener: FrameStreamListener): FrameStream {
-        return new FrameStream(this.http,
-            lastSequence => `/api/sessions/${sessionId}/stream?lastSequence=${lastSequence}&deltas=true`, listener);
+        return new FrameStream(this.http, () => `/api/sessions/${sessionId}/stream?lastSequence=0&deltas=true`, listener);
     }
 
     userStream(listener: FrameStreamListener): FrameStream {

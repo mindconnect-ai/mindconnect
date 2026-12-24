@@ -30,6 +30,8 @@ export interface ToolCall {
     callId: string;
     toolName: string;
     arguments: unknown;
+    /** The tool behind the name the model called, where the two differ. */
+    tool?: string;
 }
 
 export interface TurnMessage {
