@@ -6,8 +6,11 @@ server:
 shell:
   branding:
     title: Acme Workspace
+  api:
+    # mindconnect's REST API and the OpenAI-compatible one beside it
+    paths: /api/**, /v1/**
   auth:
-    enabled: false
+    enabled: ${MC_AUTH_ENABLED:false}
     dev-user: ${MC_DEV_USER:mc_user}
 
 mindconnect:

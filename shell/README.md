@@ -61,6 +61,11 @@ admin UI has:
 
 A screen takes the signed-in user as a `@UiValue ShellViewer` parameter.
 
+An application brings no filter chain. What it needs on top it adds as a `ShellSecurityCustomizer`
+bean (filters, headers, open addresses, for the browser chain and the API chain); a host whose REST
+APIs take more than the shell's tokens replaces the `ShellApiAuthentication` bean. `shell.api.paths`
+names the REST APIs, `/api/**` unless set.
+
 ## Users and API tokens
 
 The shell records who signs in (`ShellUserService`) and issues personal API tokens
@@ -93,8 +98,12 @@ How it hangs in, and what each seam showed:
 - **People and tokens.** The two ports are backed by mindconnect's `UserService` and
   `ApiTokenService`, so "People" lists mindconnect's users and a token from "My account" is an
   `mct_` token.
-- **Who is calling.** mindconnect reads the user from the security context; while sign-in is off
-  the starter signs every request in as the configured user, in the shape of a browser login.
+- **Security.** The host has no filter chain of its own. `MindconnectShellSecurity`, a
+  `ShellSecurityCustomizer`, adds to the shell's chains what `SecurityConfig` of the admin
+  application adds to its own: the user recording, the namespace onboarding, CORS, frame options
+  and the two open addresses. `ShellApiAuthentication` is mindconnect's `ApiAuthentication`, so
+  `/api/**` and `/v1/**` take `mct_` tokens and the provider's access tokens. mindconnect reads the
+  user from the security context, which the shell fills in both modes.
 - **Model.** The scripted model is on the class path, so a chat answers without a provider's key:
   pick the config `scripted` in the chat and send `#script` / `answer Hello.`.
 
@@ -104,10 +113,12 @@ How it hangs in, and what each seam showed:
 
 - **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
-- **One security configuration.** mindconnect's REST API does not know the shell's token
-  authentication, and the shell's chains lack what `SecurityConfig` of the admin app adds (CORS,
-  frame options, namespace onboarding, JWTs of the provider). `ConfiguredUserFilter` repeats
-  `DevUserFilter` of `mc-agent-security`. The two configurations have to become one, below the shell.
+- **The admin application's own security.** `SecurityConfig` of `mc-agent-admin-ui-app` is
+  untouched and retires when that application runs in the shell; until then its request cache,
+  CSRF handling, sign-out and entry points exist twice, and `ConfiguredUserFilter` repeats
+  `DevUserFilter`. Not carried over: the `/login` page that signs in on a click, and the cookie
+  that sends a turned-away user back to the provider. The onboarding guard lets `/admin/logout`
+  through, not the shell's `/shell/sign-out`.
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks
   `/chat/streams` whether the server lives and puts its badge above the chat composer. A shell
   without mindconnect has no such notice; the generic half would be the shell's.

@@ -19,6 +19,8 @@ import ai.mindconnect.agent.admin.ui.shell.EntryUiService;
 import ai.mindconnect.agent.chat.UiEndpointFilterSelection;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.registry.port.in.RegistryService;
+import ai.mindconnect.agent.security.ApiAuthentication;
+import ai.mindconnect.agent.security.UserRecorder;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.StartupScope;
 import ai.mindconnect.agent.scope.ThreadBoundScopeSupplier;
@@ -30,6 +32,8 @@ import ai.mindconnect.shell.contribution.ShellModule;
 import ai.mindconnect.shell.frame.Shell;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
 import ai.mindconnect.shell.identity.ShellUserService;
+import ai.mindconnect.shell.starter.ShellApiAuthentication;
+import ai.mindconnect.shell.starter.ShellSecurityCustomizer;
 import ai.mindconnect.ui.assets.SuiAssetRegistry;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
@@ -53,8 +57,9 @@ import java.util.Optional;
 
 /**
  * mindconnect in the shell: the admin UI and the chat are built as the admin application builds them, but their
- * screens are mounted inside the shell's frame, and the shell's people and API tokens are mindconnect's. Sign-in,
- * the document and the frame are the shell's; nothing here knows how they are made.
+ * screens are mounted inside the shell's frame, the shell's people and API tokens are mindconnect's, and what
+ * mindconnect needs of security is added to the shell's chains. Sign-in, the document and the frame are the
+ * shell's; nothing here knows how they are made.
  */
 @Configuration(proxyBeanMethods = false)
 @Import(ChatNavigationConfig.class)
@@ -73,6 +78,17 @@ class MindconnectShellConfig {
     @Bean
     ShellApiTokenService shellApiTokenService(LocalManagementRuntime runtime) {
         return new MindconnectShellApiTokenService(runtime.get(ApiTokenService.class), runtime.userService());
+    }
+
+    @Bean
+    ShellSecurityCustomizer mindconnectShellSecurity(UserRecorder recorder, AdminUi adminUi) {
+        return new MindconnectShellSecurity(recorder, adminUi.namespaceOnboarding());
+    }
+
+    /** Personal API tokens and access tokens of the provider, as mindconnect's REST API takes them anywhere. */
+    @Bean
+    ShellApiAuthentication mindconnectApiAuthentication(ApiAuthentication authentication) {
+        return authentication::apply;
     }
 
     @Bean

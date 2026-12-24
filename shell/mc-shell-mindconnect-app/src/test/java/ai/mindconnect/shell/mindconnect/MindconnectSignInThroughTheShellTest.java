@@ -1,0 +1,78 @@
+package ai.mindconnect.shell.mindconnect;
+
+import ai.mindconnect.shell.contribution.ShellViewer;
+import ai.mindconnect.shell.identity.ShellApiTokenService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(properties = {
+        "mindconnect.encryption.secret-key=0123456789abcdef0123456789abcdef",
+        "mindconnect.data.base-dir=./target/test-data-sign-in",
+        "mindconnect.namespace-admins=ada@acme.example",
+        "shell.auth.enabled=true",
+        "spring.security.oauth2.client.registration.acme.client-id=shell",
+        "spring.security.oauth2.client.registration.acme.authorization-grant-type=authorization_code",
+        "spring.security.oauth2.client.registration.acme.scope=openid",
+        "spring.security.oauth2.client.registration.acme.redirect-uri={baseUrl}/login/oauth2/code/{registrationId}",
+        "spring.security.oauth2.client.provider.acme.authorization-uri=https://id.example.com/authorize",
+        "spring.security.oauth2.client.provider.acme.token-uri=https://id.example.com/token",
+        "spring.security.oauth2.client.provider.acme.jwk-set-uri=https://id.example.com/keys",
+        "spring.security.oauth2.client.provider.acme.user-info-uri=https://id.example.com/userinfo",
+        "spring.security.oauth2.client.provider.acme.user-name-attribute=sub"})
+@AutoConfigureMockMvc
+class MindconnectSignInThroughTheShellTest {
+
+    private static final RequestPostProcessor ADA = oidcLogin().idToken(token -> token
+            .claim("preferred_username", "ada").claim("name", "Ada Lovelace")
+            .claim("email", "ada@acme.example").claim("email_verified", true));
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ShellApiTokenService tokens;
+
+    @Test
+    void aBrowserThatNobodySignedInWithIsSentToTheProviderByTheShell() throws Exception {
+        mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrlPattern("**/oauth2/authorization/acme"));
+    }
+
+    @Test
+    void whoSignsInAtTheShellIsMindconnectsUserOnMindconnectsScreens() throws Exception {
+        mvc.perform(get("/admin/agents").accept(MediaType.APPLICATION_JSON).with(ADA))
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Frame-Options", "SAMEORIGIN"))
+                .andExpect(jsonPath("$.node.header.user.name").value("Ada Lovelace"))
+                .andExpect(jsonPath("$.node.header.extras[?(@.id == 'shell-sign-out')].href").value("/shell/sign-out"));
+        mvc.perform(get("/shell/users").accept(MediaType.APPLICATION_JSON).with(ADA))
+                .andExpect(jsonPath("$.node.content.rows[*].data.name", hasItem("Ada Lovelace")));
+    }
+
+    @Test
+    void aTokenFromTheShellsAccountIsTakenByTheRestApis() throws Exception {
+        mvc.perform(get("/shell/users").accept(MediaType.APPLICATION_JSON).with(ADA)).andExpect(status().isOk());
+        String secret = tokens.issue(new ShellViewer("ada", "Ada Lovelace"), "nightly export").secret();
+
+        mvc.perform(get("/api/shell/viewer").header("Authorization", "Bearer " + secret))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value("ada"));
+        mvc.perform(get("/api/shell/viewer").header("Authorization", "Bearer mct_unknown"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/v1/models")).andExpect(status().isUnauthorized());
+    }
+}

@@ -1,6 +1,5 @@
 package ai.mindconnect.shell.mindconnect;
 
-import ai.mindconnect.agent.UserId;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.identity.ShellUser;
 import ai.mindconnect.shell.identity.ShellUserService;
@@ -9,7 +8,7 @@ import ai.mindconnect.user.port.in.UserService;
 import java.time.Instant;
 import java.util.List;
 
-/** The shell's people are mindconnect's users, so both show the same ones and a sign-in is recorded once. */
+/** The shell's people are mindconnect's users, so both show the same ones. */
 final class MindconnectShellUserService implements ShellUserService {
 
     private final UserService users;
@@ -18,9 +17,9 @@ final class MindconnectShellUserService implements ShellUserService {
         this.users = users;
     }
 
+    /** Nothing to do: mindconnect records a sign-in itself, on the request, with the provider's identity. */
     @Override
     public void recordSignIn(ShellViewer viewer, String email) {
-        users.recordLogin(UserId.of(viewer.id()), viewer.id(), null, viewer.name(), email);
     }
 
     @Override
