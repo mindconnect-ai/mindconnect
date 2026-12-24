@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.nio.file.Path;
 
+import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.api.rest.controller.ApiRuntime;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.AfterEach;
@@ -52,7 +54,9 @@ class ToolApiControllerTest {
         mvc.perform(get("/api/tools")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].name", Matchers.hasItems(TOOL, "file_read")))
                 .andExpect(jsonPath("$.data[?(@.name=='" + TOOL + "')].group").value("utilities"))
-                .andExpect(jsonPath("$.data[?(@.name=='" + TOOL + "')].enabled").value(true));
+                .andExpect(jsonPath("$.data[?(@.name=='" + TOOL + "')].enabled").value(true))
+                .andExpect(jsonPath("$.data[?(@.group=='agents')].name", Matchers.hasItems(
+                        SubAgentPlugin.catalogued().stream().map(ToolDefinition::name).toArray())));
         mvc.perform(get("/api/tools/{name}", TOOL)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.description").isNotEmpty())
                 .andExpect(jsonPath("$.parametersSchema.type").value("object"));

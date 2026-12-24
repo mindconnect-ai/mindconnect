@@ -52,3 +52,4 @@
 - **agents:** `GET /api/files/{id}/usage` says which of the caller's chats and which vector stores use a file.
 - **agents:** `/api/user-memories` lists, reads and deletes what agents remember about the users of a namespace,
   for who oversees it; `GET /api/about` answers the build the server runs with its changelog section.
+- **agents:** `GET /api/tools` lists the tools that start sub-agents too, in the group `agents`.

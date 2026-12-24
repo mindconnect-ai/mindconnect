@@ -10,6 +10,8 @@ import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.api.service.tool.ToolTestResult;
+import ai.mindconnect.agent.api.service.tool.ToolTestRunner;
 import ai.mindconnect.jackson.JsonMapperFactory;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,8 +25,7 @@ import java.util.Map;
  * arguments, so an admin can verify a tool's wiring without going through an
  * agent.
  *
- * <p>Each test runs in a scratch session that is never reused, so a
- * session-scoped tool cannot pollute a real conversation.
+ * <p>The run itself is the API's {@link ToolTestRunner}; this adds the arguments an admin types as JSON.
  */
 public class ToolTestService {
 
@@ -50,43 +51,9 @@ public class ToolTestService {
                     System.currentTimeMillis() - t0);
         }
 
-        SessionId session = SessionId.random();
-        var resolved = toolRegistry.resolve(ToolRequest.of(binding).withCaller(ToolCallScope.ofSession(UserId.of(TEST_USER_ID), session)));
-        if (resolved.isEmpty()) {
-            return Result.error("Tool '" + binding.name()
-                    + "' could not be resolved (missing factory or unavailable)?",
-                    System.currentTimeMillis() - t0);
-        }
-
-        Tool tool = resolved.get();
-        try {
-            String text = text(tool.execute(ToolCall.of("test", binding.name(), args)));
-            long durMs = System.currentTimeMillis() - t0;
-            log.info("Tool test '{}' OK in {} ms ({} chars output)",
-                    binding.name(), durMs, text == null ? 0 : text.length());
-            return Result.ok(text == null ? "" : text, durMs);
-        } catch (Exception e) {
-            long durMs = System.currentTimeMillis() - t0;
-            log.warn("Tool test '{}' failed after {} ms: {}",
-                    binding.name(), durMs, e.getMessage());
-            return Result.error(e.getClass().getSimpleName() + ": " + e.getMessage(), durMs);
-        } finally {
-            // Nobody comes back to this session. What a tool holds for it — an
-            // MCP server's pooled connection, the container behind it — would
-            // otherwise stay until an idle timeout, once per click.
-            toolRegistry.releaseSession(session);
-        }
-    }
-
-    /** What the tool gave back, as the test panel shows it: a question or a hand-over is named, not run. */
-    private static String text(ToolOutput output) {
-        return switch (output) {
-            case ToolOutput.Completed completed -> completed.text();
-            case ToolOutput.Interrupted interrupted ->
-                    "The tool stops to ask (" + interrupted.kind() + "): " + interrupted.details();
-            case ToolOutput.Delegated delegated -> "The tool hands the call to "
-                    + delegated.agentTasks().stream().map(AgentTask::agentName).toList();
-        };
+        ToolTestResult result = new ToolTestRunner(toolRegistry).run(UserId.of(TEST_USER_ID), binding, args);
+        return result.ok() ? Result.ok(result.text(), result.durationMillis())
+                : Result.error(result.error(), result.durationMillis());
     }
 
     /**

@@ -15,6 +15,7 @@ import ai.mindconnect.agent.admin.tool.ToolTestService;
 import ai.mindconnect.agent.admin.ui.route.ToolCatalogRoutes;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
+import ai.mindconnect.agent.api.service.tool.ToolApiService;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.ToolRequest;
@@ -46,6 +47,7 @@ public class ToolCatalogUiService {
     private final ToolRegistry toolRegistry;
     private final ToolTestService toolTestService;
     private final ManagementRuntime runtime;
+    private final ToolApiService toolApiService;
     private final ToolRegistry sourceRegistry;
     private final ObjectMapper json;
 
@@ -55,6 +57,7 @@ public class ToolCatalogUiService {
         this.toolRegistry = toolRegistry;
         this.toolTestService = toolTestService;
         this.runtime = runtime;
+        this.toolApiService = new ToolApiService(runtime);
         this.json = json.create();
         this.sourceRegistry = toolRegistry instanceof OverlayToolRegistry overlay
                 ? overlay.source()
@@ -71,30 +74,15 @@ public class ToolCatalogUiService {
 
     @UiGet
     public UiPage list(@UiQuery String q) {
-        var byName = new LinkedHashMap<String, ToolListPage.Entry>();
-
-        Map<String, ToolSettings> stored = storedSettings();
-        sourceRegistry.toolNamesByGroup().forEach((group, names) -> {
-            for (String name : names) {
-                boolean enabled = stored.getOrDefault(name, ToolSettings.none()).enabledOrDefault();
-                byName.put(name, describe(group, name, enabled));
-            }
-        });
-
-        for (var def : SubAgentPlugin.catalogued()) {
-            byName.putIfAbsent(def.name(), entryFromDefinition(def));
-        }
-
-        List<ToolListPage.Entry> entries = new ArrayList<>(byName.values());
+        List<ToolListPage.Entry> entries = new ArrayList<>(toolApiService.getTools().stream()
+                .map(tool -> new ToolListPage.Entry(tool.group(), tool.subgroup(), tool.name(), tool.description(),
+                        tool.parametersSchema(), tool.overridesSchema(), tool.enabled()))
+                .toList());
         if (q != null && !q.isBlank()) {
             String needle = q.toLowerCase();
             entries.removeIf(e -> !(e.name().toLowerCase().contains(needle)
                     || (e.description() != null && e.description().toLowerCase().contains(needle))));
         }
-        entries.sort(Comparator.comparing(ToolListPage.Entry::group)
-                .thenComparing(ToolListPage.Entry::subgroup,
-                        Comparator.nullsFirst(Comparator.naturalOrder()))
-                .thenComparing(ToolListPage.Entry::name));
         return new ToolListPage(entries, q, registerActions()).render();
     }
 
@@ -193,33 +181,6 @@ public class ToolCatalogUiService {
         String formId = "tool-cat-test-" + name;
         return new ToolTestComponent(formId, ToolBinding.of(name), ToolCatalogRoutes.runTest(formId, name),
                 toolRegistry, previousJson, result, json).dialog();
-    }
-
-    private static ToolListPage.Entry entryFromDefinition(ToolDefinition def) {
-        return new ToolListPage.Entry("agents", null, def.name(), def.description(),
-                def.parametersSchema(), null, true);
-    }
-
-    private ToolListPage.Entry describe(String group, String name, boolean enabled) {
-        ToolBinding ref = ToolBinding.of(name);
-        Object overrides = toolRegistry.overridesSchema(name).map(Schema::toMap).orElse(Map.of());
-        String subgroup = toolRegistry.subgroup(name).orElse(null);
-        try {
-            ToolRegistry registry = enabled ? toolRegistry : sourceRegistry;
-            var resolved = registry.resolve(ToolRequest.of(ref));
-            if (resolved.isPresent()) {
-                ToolDefinition tool = resolved.get().definition();
-                return new ToolListPage.Entry(group, subgroup, name, tool.description(),
-                        tool.parametersSchema(), overrides, enabled);
-            }
-        } catch (Exception e) {
-            log.debug("Tool '{}' could not be resolved for catalog: {}", name, e.getMessage());
-        }
-        return new ToolListPage.Entry(group, subgroup, name, null, null, overrides, enabled);
-    }
-
-    private Map<String, ToolSettings> storedSettings() {
-        return toolSettingsService().map(ToolSettingsService::getAllToolSettings).orElse(Map.of());
     }
 
     private Optional<McpRegistryAdmin> mcpRegistryAdmin() {

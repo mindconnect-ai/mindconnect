@@ -13,6 +13,7 @@ import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
+import ai.mindconnect.agent.plugin.subagent.SubAgentPlugin;
 import ai.mindconnect.agent.tool.domain.ConnectionSpec;
 import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.domain.ToolSettings;
@@ -35,6 +36,9 @@ public final class ToolApiService {
             .thenComparing(ToolView::subgroup, Comparator.nullsFirst(Comparator.naturalOrder()))
             .thenComparing(ToolView::name);
 
+    /** Where the tools that start sub-agents are listed: the runtime adds them to an agent, no registry holds them. */
+    private static final String SUB_AGENT_GROUP = "agents";
+
     private final ManagementRuntime runtime;
 
     public ToolApiService(ManagementRuntime runtime) {
@@ -47,6 +51,12 @@ public final class ToolApiService {
         List<ToolView> tools = new ArrayList<>();
         registry.source().toolNamesByGroup().forEach((group, names) -> names.forEach(name -> tools.add(
                 view(registry, group, name, stored.getOrDefault(name, ToolSettings.none()).enabledOrDefault()))));
+        for (ToolDefinition subAgentTool : SubAgentPlugin.catalogued()) {
+            if (tools.stream().noneMatch(tool -> tool.name().equals(subAgentTool.name()))) {
+                tools.add(new ToolView(subAgentTool.name(), SUB_AGENT_GROUP, null, subAgentTool.description(),
+                        subAgentTool.parametersSchema(), null, true, null, null));
+            }
+        }
         tools.sort(CATALOG_ORDER);
         return tools;
     }

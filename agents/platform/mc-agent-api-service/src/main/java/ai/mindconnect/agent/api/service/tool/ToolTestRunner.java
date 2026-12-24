@@ -20,17 +20,17 @@ import org.slf4j.LoggerFactory;
  * Runs a tool once outside of any chat, for a user and in a session nobody comes back to. A failure of the tool
  * is a result, not an exception: whoever tests wants to read what went wrong.
  */
-final class ToolTestRunner {
+public final class ToolTestRunner {
 
     private static final Logger log = LoggerFactory.getLogger(ToolTestRunner.class);
 
     private final ToolRegistry toolRegistry;
 
-    ToolTestRunner(ToolRegistry toolRegistry) {
+    public ToolTestRunner(ToolRegistry toolRegistry) {
         this.toolRegistry = toolRegistry;
     }
 
-    ToolTestResult run(UserId user, ToolBinding binding, Map<String, Object> arguments) {
+    public ToolTestResult run(UserId user, ToolBinding binding, Map<String, Object> arguments) {
         long startedAt = System.currentTimeMillis();
         SessionId session = SessionId.random();
         try {
