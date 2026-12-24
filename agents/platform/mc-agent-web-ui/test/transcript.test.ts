@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { ManagedMessage, TurnEvent, TurnMessage } from "../src/api/types";
-import { type Change, type SubAgentEntry, type ToolEntry, Transcript } from "../src/chat/transcript";
+import {
+    type Change, type StoredConversation, type StoredSubAgent, type SubAgentEntry, type ToolEntry, Transcript,
+} from "../src/chat/transcript";
 
 let sequence = 0;
 
@@ -10,6 +12,10 @@ function stored(type: TurnMessage["type"], text: string, more: Partial<TurnMessa
         id, sequence, sentAt: "2026-01-01T10:00:00Z",
         message: { id, type, content: text ? [{ kind: "text", text }] : [], metadata: {}, ...more },
     };
+}
+
+function conversation(messages: ManagedMessage[], subAgents: StoredSubAgent[] = []): StoredConversation {
+    return { messages, subAgents };
 }
 
 function kinds(transcript: Transcript): string[] {
@@ -23,7 +29,7 @@ function ops(changes: Change[]): string[] {
 describe("a transcript read from stored messages", () => {
 
     it("pairs a tool call with its result and keeps what the model said before it", () => {
-        const transcript = Transcript.of([
+        const transcript = Transcript.of(conversation([
             stored("user", "Which files are there?"),
             stored("tool_call", "Let me look.", {
                 toolCalls: [{ callId: "c1", toolName: "file_list", arguments: { path: "." } }],
@@ -31,7 +37,7 @@ describe("a transcript read from stored messages", () => {
             }),
             stored("tool_result", "a.txt", { metadata: { callId: "c1", toolName: "file_list" } }),
             stored("assistant", "There is a.txt."),
-        ]);
+        ]));
 
         expect(kinds(transcript)).toEqual(["user", "thinking", "assistant", "tool", "assistant"]);
         const tool = transcript.entries[3] as ToolEntry;
@@ -39,20 +45,93 @@ describe("a transcript read from stored messages", () => {
     });
 
     it("shows a call without a result as running and a failed one as failed", () => {
-        const transcript = Transcript.of([
+        const transcript = Transcript.of(conversation([
             stored("tool_call", "", { toolCalls: [
                 { callId: "c1", toolName: "bash", arguments: {} }, { callId: "c2", toolName: "bash", arguments: {} }] }),
             stored("tool_result", "boom", { metadata: { callId: "c2", failed: true } }),
-        ]);
+        ]));
 
         expect(transcript.entries).toMatchObject([{ callId: "c1", running: true }, { callId: "c2", failed: true }]);
     });
 
     it("names a sub-agent call after the agents it runs", () => {
-        const transcript = Transcript.of([stored("tool_call", "", { toolCalls: [
-            { callId: "c1", toolName: "run_agents", arguments: { tasks: [{ name: "scout" }, { name: "writer" }] } }] })]);
+        const transcript = Transcript.of(conversation([stored("tool_call", "", { toolCalls: [
+            { callId: "c1", toolName: "run_agents", arguments: { tasks: [{ name: "scout" }, { name: "writer" }] } }] })]));
 
         expect((transcript.entries[0] as ToolEntry).toolName).toBe("↳ scout, writer");
+    });
+});
+
+describe("a transcript of a session whose calls started sub-agents", () => {
+
+    const child: StoredSubAgent = {
+        callId: "c1", sessionId: "s2", agentName: "scout", running: false,
+        conversation: conversation([
+            stored("user", "What time is it?"),
+            stored("tool_call", "", { toolCalls: [{ callId: "c9", toolName: "clock", arguments: {} }] }),
+            stored("tool_result", "noon", { metadata: { callId: "c9" } }),
+            stored("assistant", "It is noon."),
+        ]),
+    };
+    const delegating = stored("tool_call", "", {
+        toolCalls: [{ callId: "c1", toolName: "run_agent", arguments: { name: "scout" } }] });
+
+    it("draws the session a call started as its card, with what the sub-agent did and answered", () => {
+        const transcript = Transcript.of(conversation(
+            [delegating, stored("tool_result", "It is noon.", { metadata: { callId: "c1" } })], [child]));
+
+        expect(transcript.entries).toMatchObject([{
+            kind: "subAgent", agentName: "scout", subSessionId: "s2", running: false, failed: false,
+            input: "What time is it?", answer: "It is noon.", children: [{ kind: "tool", callId: "c9", result: "noon" }],
+        }]);
+        expect(transcript.find("tool-c9")).toMatchObject({ toolName: "clock" });
+    });
+
+    it("goes on in that card when the sub-agent's frames are replayed", () => {
+        const transcript = Transcript.of(conversation([delegating], [{ ...child, running: true }]));
+
+        const changes = [
+            { type: "sub_agent_started", taskId: "t1", agentName: "scout", subSessionId: "s2" },
+            { type: "sub_agent_event", taskId: "t1",
+                event: { type: "tool_call_started", callId: "c9", toolName: "clock", arguments: {} } },
+            { type: "sub_agent_event", taskId: "t1",
+                event: { type: "tool_call_started", callId: "c10", toolName: "clock", arguments: {} } },
+            { type: "sub_agent_done", taskId: "t1", status: "completed", text: "Noon." },
+        ].flatMap(event => transcript.apply(event, true));
+
+        expect(ops(changes)).toEqual(["append:tool", "update:subAgent"]);
+        expect(transcript.entries).toHaveLength(1);
+        expect(transcript.entries[0]).toMatchObject({ running: false, answer: "Noon.", children: [{}, { callId: "c10" }] });
+    });
+});
+
+describe("what a stored message says beside its text", () => {
+
+    it("names the files sent and announced with a user's message", () => {
+        const transcript = Transcript.of(conversation([stored("user", "Look.", {
+            content: [{ kind: "text", text: "Look." }, { kind: "image", name: "cat.png", source: { kind: "file", fileId: "file-1" } }],
+            metadata: { attachments: ["notes.pdf"], steering: true },
+        })]));
+
+        expect(transcript.entries[0]).toMatchObject({
+            text: "Look.", steering: true, attached: ["notes.pdf"], media: [{ image: true, name: "cat.png", fileId: "file-1" }],
+        });
+    });
+
+    it("shows a sub-agent that reported back as the speaker", () => {
+        const transcript = Transcript.of(conversation([stored("user", "[sub-agent session scout-1]\n\nDone.")]));
+
+        expect(transcript.entries[0]).toMatchObject({ speaker: "↳ scout-1", text: "Done." });
+    });
+
+    it("marks the call whose approval nobody answered", () => {
+        const transcript = Transcript.of(conversation([
+            stored("tool_call", "", { toolCalls: [{ callId: "c1", toolName: "bash", arguments: {} }] }),
+            stored("interruption", "", { metadata: { callId: "c1", timedOut: true } }),
+            stored("tool_result", "The user did not approve this call.", { metadata: { callId: "c1", failed: true } }),
+        ]));
+
+        expect(transcript.entries[0]).toMatchObject({ failed: true, approvalTimedOut: true });
     });
 });
 
@@ -82,8 +161,8 @@ describe("a transcript kept up by frames", () => {
     });
 
     it("finishes the card the stored messages left running instead of adding a second one", () => {
-        const transcript = Transcript.of([
-            stored("tool_call", "", { toolCalls: [{ callId: "c1", toolName: "bash", arguments: {} }] })]);
+        const transcript = Transcript.of(conversation([
+            stored("tool_call", "", { toolCalls: [{ callId: "c1", toolName: "bash", arguments: {} }] })]));
 
         const changes = apply(transcript, [
             { type: "tool_call_started", callId: "c1", toolName: "bash", arguments: {} },
@@ -95,10 +174,10 @@ describe("a transcript kept up by frames", () => {
     });
 
     it("keeps of a replayed turn only what is still being written", () => {
-        const transcript = Transcript.of([
+        const transcript = Transcript.of(conversation([
             stored("tool_call", "Let me look.", { toolCalls: [{ callId: "c1", toolName: "bash", arguments: {} }] }),
             stored("tool_result", "ok", { metadata: { callId: "c1" } }),
-        ]);
+        ]));
 
         apply(transcript, [
             { type: "token", text: "Let me look." },
@@ -127,7 +206,7 @@ describe("a transcript kept up by frames", () => {
         ].flatMap(event => transcript.apply(event));
 
         expect(ops(changes)).toEqual(["append:subAgent", "append:tool", "update:subAgent"]);
-        expect(changes[1]).toMatchObject({ into: { taskId: "t1" } });
+        expect(changes[1]).toMatchObject({ into: { subSessionId: "s2" } });
         const subAgent = transcript.entries[0] as SubAgentEntry;
         expect(subAgent).toMatchObject({ running: false, answer: "Found it.", children: [{ callId: "c9" }] });
         expect(transcript.entries).toHaveLength(1);

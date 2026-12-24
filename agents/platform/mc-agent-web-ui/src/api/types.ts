@@ -11,6 +11,8 @@ export interface SessionSummary {
     id: string;
     userId: string;
     parentId?: string | null;
+    /** The call of the parent that started this session as a sub-agent's. */
+    parentToolCallId?: string | null;
     agentId?: string | null;
     title?: string | null;
     type: string;
@@ -18,12 +20,14 @@ export interface SessionSummary {
     createdAt: string;
     turnId?: string | null;
     turnStatus?: "queued" | "running" | "waiting" | "interrupted" | null;
+    agentChangedInSession?: boolean;
 }
 
 export interface ContentPart {
     kind: "text" | "image" | "audio" | "document";
     text?: string;
     name?: string;
+    source?: { kind: "url" | "file" | "inline"; fileId?: string; url?: string };
 }
 
 export interface ToolCall {
@@ -181,4 +185,31 @@ export interface MenuContribution {
     href?: string | null;
     icon?: string | null;
     children: MenuContribution[];
+}
+
+/** A message that waits to be taken up: said into the running turn, or for a turn of its own. */
+export interface WaitingMessage {
+    id: string;
+    kind: "steering" | "follow_up";
+    content: ContentPart[];
+}
+
+/** A file attached to a session. */
+export interface AttachedFile {
+    fileId?: string | null;
+    name: string;
+    mediaType?: string | null;
+    sizeBytes: number;
+}
+
+/** What the model is given of a session, counted in tokens. */
+export interface WorkingMemory {
+    totalTokens: number;
+    contextWindowTokens?: number | null;
+}
+
+/** A part of a message to send that is a stored file. */
+export interface FilePart {
+    kind: "image" | "file";
+    fileId: string;
 }

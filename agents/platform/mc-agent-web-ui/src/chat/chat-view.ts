@@ -1,41 +1,71 @@
-import type { SuiEventBus } from "@mindconnect-ai/mc-semantic-ui-core/eventbus";
+import type { BehaviorContext, SuiEventBus } from "@mindconnect-ai/mc-semantic-ui-core/eventbus";
 import type { UiNode, UiPatchOperation } from "@mindconnect-ai/mc-semantic-ui-core/model";
 import type { Api } from "../api/api";
 import { ApiError } from "../api/http";
 import type { FrameStream } from "../api/sse";
-import type { Interruption, StreamFrame } from "../api/types";
-import { childListId, EntryRenderer } from "./entry-node";
+import type {
+    AttachedFile, FilePart, Interruption, ManagedAgent, SessionSummary, StreamFrame, WaitingMessage, WorkingMemory,
+} from "../api/types";
+import {
+    ATTACH_HANDLER, attachmentList, ATTACHMENTS, DETACH_HANDLER, FORM, form, QUEUE, QUEUE_HANDLER, SEND_HANDLER, STOP,
+    STOP_HANDLER, tokenUsage, WAITING, waitingList, WITHDRAW_HANDLER,
+} from "./composer-node";
+import { ConversationReader } from "./conversation-reader";
+import { childListId, DELETE_HANDLER, DOWNLOAD_HANDLER, EntryRenderer, REGENERATE_HANDLER } from "./entry-node";
 import { ANSWER_HANDLER, answerOf, cardId, interruptionCard } from "./interruption-node";
-import { type Change, type Entry, Transcript } from "./transcript";
+import { type Change, type Entry, type SaidEntry, Transcript } from "./transcript";
 
 const MESSAGES = "chat-messages";
 const QUESTIONS = "chat-questions";
-const FORM = "chat-form";
-const STOP = "chat-stop";
-const SEND_HANDLER = "chat.send";
-const STOP_HANDLER = "chat.stop";
+/** How long after it was sent a message that waits for its turn is in the session's list of them. */
+const QUEUED_AFTER_MILLIS = 400;
 
 /**
- * The conversation of one session, drawn in the browser: its stored messages as a list, kept up by the
+ * The conversation of one session, drawn in the browser: what the session stores as a list, kept up by the
  * session's stream while a turn runs, with the questions a turn waits on and the form that sends a message.
  */
 export class ChatView {
 
+    private readonly conversationReader: ConversationReader;
     private transcript = new Transcript();
     private entryRenderer = new EntryRenderer("Assistant");
     private readonly questions = new Map<string, Interruption>();
+    private session?: SessionSummary;
+    private agent?: ManagedAgent | null;
+    private agentName = "Assistant";
+    private memory: WorkingMemory | null = null;
+    private waiting: WaitingMessage[] = [];
+    private attachments: AttachedFile[] = [];
     private stream?: FrameStream;
-    /** Frames are taken in one after the other, also while the messages are being read again. */
+    /** Frames are taken in one after the other, also while the session is being read again. */
     private work: Promise<void> = Promise.resolve();
     private latestSequence = 0;
     private liveTurnId?: string;
     private busy = false;
-    private said = 0;
+    private drawn = 0;
 
     constructor(private readonly api: Api, private readonly bus: SuiEventBus, private readonly sessionId: string) {
-        bus.registerClientHandler(SEND_HANDLER, ctx => this.send(String(ctx.payload?.["message"] ?? "")));
-        bus.registerClientHandler(STOP_HANDLER, () => this.api.cancelTurn(this.sessionId));
-        bus.registerClientHandler(ANSWER_HANDLER, ctx => this.answer(ctx.trigger.url ?? "", ctx.payload));
+        this.conversationReader = new ConversationReader(api);
+        const text = (ctx: BehaviorContext) => String(ctx.payload?.["message"] ?? "");
+        const handlers: Record<string, (ctx: BehaviorContext) => Promise<unknown>> = {
+            [SEND_HANDLER]: ctx => this.send(text(ctx), this.busy ? "steer" : "turn"),
+            [QUEUE_HANDLER]: ctx => this.send(text(ctx), "turn"),
+            [STOP_HANDLER]: () => this.api.cancelTurn(this.sessionId),
+            [ANSWER_HANDLER]: ctx => this.answer(ctx.trigger.url ?? "", ctx.payload),
+            [WITHDRAW_HANDLER]: ctx => this.api.withdrawWaitingMessage(this.sessionId, ctx.trigger.url ?? "")
+                .finally(() => this.refreshWaiting()),
+            [ATTACH_HANDLER]: ctx => Promise.all((ctx.files ?? []).map(file => this.api.attach(this.sessionId, file)))
+                .finally(() => this.refreshAttachments()),
+            [DETACH_HANDLER]: ctx => this.api.detach(this.sessionId, ctx.trigger.url ?? "")
+                .finally(() => this.refreshAttachments()),
+            [DELETE_HANDLER]: ctx => this.deleteFrom(Number(ctx.trigger.url)),
+            [REGENERATE_HANDLER]: ctx => this.regenerate(Number(ctx.trigger.url)),
+            [DOWNLOAD_HANDLER]: async ctx => this.download(ctx.trigger.url ?? ""),
+        };
+        // Whatever the server refuses is said to the user; nothing else is changed by it.
+        for (const [name, handler] of Object.entries(handlers)) {
+            bus.registerClientHandler(name, ctx => handler(ctx).then(() => undefined, error => this.refused(error)));
+        }
     }
 
     /** The page before anything is read; {@link #open} fills it. */
@@ -44,17 +74,12 @@ export class ChatView {
             type: "stack", id: "chat-conversation", cssClass: "chat-conversation",
             children: [
                 { type: "stack", id: "chat-feed", cssClass: "chat-feed", children: [this.messages(), this.questionList()] },
-                this.form(),
+                waitingList(this.waiting), attachmentList(this.attachments), form(this.busy),
             ],
         };
     }
 
-    async open(): Promise<void> {
-        const session = await this.api.session(this.sessionId);
-        if (session.agentId) {
-            const agent = await this.api.agents.get(session.agentId).catch(() => null);
-            if (agent) this.entryRenderer = new EntryRenderer(agent.definition.name);
-        }
+    open(): void {
         this.stream = this.api.sessionStream(this.sessionId, {
             frame: frame => {
                 this.work = this.work.then(() => this.take(frame)).catch(error => console.error("frame not drawn", error));
@@ -85,6 +110,7 @@ export class ChatView {
                 return this.patch([{ op: "REPLACE", targetId: QUESTIONS, node: this.questionList() }]);
             case "interruption_resolved":
                 this.questions.delete(event.interruptionId!);
+                this.transcript.apply(event, replayed);
                 return this.patch([{ op: "REMOVE", targetId: cardId(event.interruptionId!) }]);
             case "done":
             case "error":
@@ -95,23 +121,54 @@ export class ChatView {
                 } else if (event.status === "cancelled") {
                     this.notice("Cancelled", "The turn was cancelled.");
                 }
+                // A message that waited for this turn to end starts the next one, whose frames say so.
                 return this.setBusy(false);
             default:
+                // A turn that begins took its message out of those that wait.
+                if (!replayed && !this.busy && this.waiting.length) await this.refreshWaiting();
                 if (!replayed) this.setBusy(true);
-                this.patch(this.transcript.apply(event, replayed).flatMap(change => this.drawn(change)));
+                this.patch(this.transcript.apply(event, replayed).flatMap(change => this.redrawn(change)));
+                if (event.type === "steered") await this.refreshWaiting();
         }
     }
 
-    /** Reads the messages again and draws them all: what the frames built is replaced by what is stored. */
+    /** Reads the session again and draws it all: what the frames built is replaced by what is stored. */
     private async reload(): Promise<void> {
-        this.transcript = Transcript.of(await this.api.messages(this.sessionId));
+        const [session, conversation, memory, waiting, attachments] = await Promise.all([
+            this.api.session(this.sessionId), this.conversationReader.read(this.sessionId),
+            this.api.workingMemory(this.sessionId).catch(() => null), this.api.waitingMessages(this.sessionId),
+            this.api.attachments(this.sessionId),
+        ]);
+        if (this.agent === undefined) {
+            this.agent = session.agentId ? await this.api.agents.get(session.agentId).catch(() => null) : null;
+            const running = await this.api.sessionAgent(this.sessionId).catch(() => null);
+            this.agentName = running?.name ?? this.agent?.definition.name ?? "Assistant";
+            this.entryRenderer = new EntryRenderer(this.agentName);
+        }
+        this.session = session;
+        this.memory = memory;
+        this.waiting = waiting;
+        this.attachments = attachments;
+        this.transcript = Transcript.of(conversation);
         this.patch([
             { op: "REPLACE", targetId: MESSAGES, node: this.messages() },
             { op: "REPLACE", targetId: QUESTIONS, node: this.questionList() },
+            { op: "REPLACE", targetId: WAITING, node: waitingList(waiting) },
+            { op: "REPLACE", targetId: ATTACHMENTS, node: attachmentList(attachments) },
         ]);
     }
 
-    private drawn(change: Change): UiPatchOperation[] {
+    private async refreshWaiting(): Promise<void> {
+        this.waiting = await this.api.waitingMessages(this.sessionId);
+        this.patch([{ op: "REPLACE", targetId: WAITING, node: waitingList(this.waiting) }]);
+    }
+
+    private async refreshAttachments(): Promise<void> {
+        this.attachments = await this.api.attachments(this.sessionId);
+        this.patch([{ op: "REPLACE", targetId: ATTACHMENTS, node: attachmentList(this.attachments) }]);
+    }
+
+    private redrawn(change: Change): UiPatchOperation[] {
         switch (change.op) {
             case "append":
                 return [this.appended(change.entry, change.into ? childListId(change.into) : MESSAGES)];
@@ -128,34 +185,61 @@ export class ChatView {
     }
 
     private notice(label: string, text: string, failed = false): void {
-        this.patch([this.appended({ kind: "notice", id: `notice-${++this.said}`, label, text, failed }, MESSAGES)]);
+        this.patch([this.appended({ kind: "notice", id: `notice-${++this.drawn}`, label, text, failed }, MESSAGES)]);
     }
 
-    private async send(text: string): Promise<void> {
+    /** Sends what was typed: into the running turn, or as a turn of its own, which waits while another runs. */
+    private async send(text: string, as: "steer" | "turn", parts: FilePart[] = []): Promise<void> {
         const message = text.trim();
         if (!message) return;
-        try {
-            if (this.busy) {
-                await this.api.steer(this.sessionId, message);
-            } else {
-                await this.api.sendMessage(this.sessionId, message);
-                this.patch([this.appended({ kind: "user", id: `said-${++this.said}`, text: message }, MESSAGES)]);
-                this.setBusy(true);
-            }
-            this.patch([{ op: "REPLACE", targetId: FORM, node: this.form() }]);
-        } catch (error) {
-            this.refused(error);
+        const waits = this.busy;
+        if (as === "steer") {
+            await this.api.steer(this.sessionId, message);
+        } else {
+            // A message sent while a turn runs is answered only when its own turn begins: until then it waits.
+            const sent = this.api.sendMessage(this.sessionId, message, parts);
+            await (waits ? Promise.race([sent, new Promise(shown => setTimeout(shown, QUEUED_AFTER_MILLIS))]) : sent);
+            sent.catch(error => this.refused(error));
         }
+        this.patch([{ op: "REPLACE", targetId: FORM, node: form(this.busy) }]);
+        if (waits) return this.refreshWaiting();
+        this.patch([this.appended({ kind: "user", id: `said-${++this.drawn}`, text: message }, MESSAGES)]);
+        this.setBusy(true);
+        // The files attached so far went along with the message.
+        await this.refreshAttachments();
     }
 
     private async answer(url: string, payload: Record<string, unknown> | null): Promise<void> {
         const { interruptionId, approved, remember } = answerOf(url);
         const text = typeof payload?.["text"] === "string" ? payload["text"] : undefined;
-        try {
-            await this.api.answerInterruption(this.sessionId, interruptionId, { approved, remember, text });
-        } catch (error) {
-            this.refused(error);
-        }
+        await this.api.answerInterruption(this.sessionId, interruptionId, { approved, remember, text });
+    }
+
+    private async deleteFrom(sequence: number): Promise<void> {
+        await this.api.deleteMessagesFrom(this.sessionId, sequence);
+        await this.reload();
+    }
+
+    /** Drops the message and what followed it, and sends it again as it was, its pictures and documents included. */
+    private async regenerate(sequence: number): Promise<void> {
+        const said = this.transcript.entries.find((entry): entry is SaidEntry =>
+            entry.kind === "user" && entry.sequence === sequence);
+        if (!said) return;
+        await this.deleteFrom(sequence);
+        const parts = (said.media ?? []).filter(media => media.fileId)
+            .map((media): FilePart => ({ kind: media.image ? "image" : "file", fileId: media.fileId! }));
+        await this.send(said.text, "turn", parts);
+    }
+
+    /** Hands the whole result of a tool call to the browser as a file. */
+    private download(entryId: string): void {
+        const entry = this.transcript.find(entryId);
+        if (entry?.kind !== "tool" || entry.result === undefined) return;
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(new Blob([entry.result], { type: "text/plain" }));
+        link.download = `${entry.toolName}-result.txt`;
+        link.click();
+        URL.revokeObjectURL(link.href);
     }
 
     private refused(error: unknown): void {
@@ -166,7 +250,7 @@ export class ChatView {
     private setBusy(busy: boolean): void {
         if (this.busy === busy) return;
         this.busy = busy;
-        this.patch([{ op: "MERGE", targetId: STOP, attributes: { enabled: busy } }]);
+        this.patch([STOP, QUEUE].map(id => ({ op: "MERGE", targetId: id, attributes: { enabled: busy } })));
     }
 
     private patch(patches: UiPatchOperation[]): void {
@@ -174,13 +258,25 @@ export class ChatView {
     }
 
     private messages(): UiNode {
-        const items = this.transcript.entries.map(entry => this.entryRenderer.item(entry));
+        const title = this.session?.title?.trim();
+        const badge = [title ? this.agentName : null, this.session?.agentChangedInSession ? "changed in this chat" : null]
+            .filter(Boolean).join(" · ");
         return {
-            type: "list", id: MESSAGES, cssClass: "chat-container",
-            items: items.length ? items : [{
-                type: "item", id: "empty", label: "No messages yet",
-                description: "Type a message below to start the conversation.",
-            }],
+            type: "list", id: MESSAGES, cssClass: "chat-container", title: title || this.agentName,
+            icon: this.agent?.icon || "bot",
+            headerExtra: {
+                type: "stack", id: `${MESSAGES}-tools`, direction: "HORIZONTAL", cssClass: "chat-header-tools",
+                children: [
+                    ...(badge ? [{ type: "text", id: `${MESSAGES}-agent`, text: badge, cssClass: "chat-agent-badge" } as UiNode] : []),
+                    ...tokenUsage(`${MESSAGES}-tok`, this.memory),
+                ],
+            },
+            items: this.transcript.entries.length ? this.transcript.entries.map(entry => this.entryRenderer.item(entry))
+                : [this.agent?.welcomeMessage?.trim()
+                    ? { type: "item", id: "welcome", label: this.agentName,
+                        content: { type: "markdown", id: "welcome-md", content: this.agent.welcomeMessage } as unknown as UiNode }
+                    : { type: "item", id: "empty", label: "No messages yet",
+                        description: "Type a message below to start the conversation." }],
         };
     }
 
@@ -188,20 +284,6 @@ export class ChatView {
         return {
             type: "list", id: QUESTIONS, cssClass: "chat-container chat-questions",
             items: [...this.questions.values()].map(interruptionCard),
-        };
-    }
-
-    private form(): UiNode {
-        return {
-            type: "form", id: FORM, cssClass: "chat-form",
-            fields: [{ type: "field", id: "message", label: "Message", fieldType: "TEXTAREA", editable: true,
-                placeholder: "Type a message…" }],
-            actions: [
-                { type: "action", id: STOP, label: "Stop", icon: "stop", appearance: "ICON", style: "DANGER",
-                    enabled: this.busy, onClick: { behavior: "INVOKE", handler: STOP_HANDLER } },
-                { type: "action", id: "chat-send", label: "Send", icon: "send", appearance: "ICON", style: "PRIMARY",
-                    onClick: { behavior: "INVOKE", handler: SEND_HANDLER, payload: FORM } },
-            ],
         };
     }
 }

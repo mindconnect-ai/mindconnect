@@ -30,15 +30,25 @@ export class HttpClient {
         return this.json<void>("DELETE", path);
     }
 
+    /** Sends a file as the multipart field `file`. */
+    async upload<T>(path: string, file: File): Promise<T> {
+        const form = new FormData();
+        form.append("file", file, file.name);
+        return (await this.send("POST", path, {}, form)).json();
+    }
+
     /** The raw response, for an event stream; the caller reads and closes the body. */
-    async open(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
-        const headers: Record<string, string> = { Accept: "text/event-stream, application/json" };
-        if (body !== undefined) headers["Content-Type"] = "application/json";
+    open(method: string, path: string, body?: unknown, signal?: AbortSignal): Promise<Response> {
+        return this.send(method, path, body === undefined ? {} : { "Content-Type": "application/json" },
+            body === undefined ? undefined : JSON.stringify(body), signal);
+    }
+
+    private async send(method: string, path: string, contentHeaders: Record<string, string>, body?: BodyInit,
+                       signal?: AbortSignal): Promise<Response> {
+        const headers: Record<string, string> = { Accept: "text/event-stream, application/json", ...contentHeaders };
         const namespace = this.namespace();
         if (namespace) headers["X-Mindconnect-Namespace"] = namespace;
-        const response = await fetch(path, {
-            method, headers, signal, body: body === undefined ? undefined : JSON.stringify(body),
-        });
+        const response = await fetch(path, { method, headers, signal, body });
         if (!response.ok) throw await refusal(response);
         return response;
     }

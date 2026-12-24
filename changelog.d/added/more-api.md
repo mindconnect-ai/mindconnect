@@ -54,3 +54,4 @@
   for who oversees it; `GET /api/about` answers the build the server runs with its changelog section.
 - **agents:** `GET /api/tools` lists the tools that start sub-agents too, in the group `agents`.
 - **agents:** `POST /api/sessions/{id}/sub-agents/{agentName}/test` tries an agent as a sub-agent of a chat.
+- **agents:** A session the REST API answers names the tool call that started it as a sub-agent's session, `parentToolCallId`.

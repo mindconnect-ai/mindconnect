@@ -1,8 +1,8 @@
 import { ApiError, HttpClient } from "./http";
 import { FrameStream, type FrameStreamListener } from "./sse";
 import type {
-    ApiList, Interruption, InterruptionAnswer, LlmConfig, LlmProvider, LlmTestResult, ManagedAgent, ManagedMessage,
-    MenuContribution, SessionSummary,
+    AgentDefinition, ApiList, AttachedFile, FilePart, Interruption, InterruptionAnswer, LlmConfig, LlmProvider,
+    LlmTestResult, ManagedAgent, ManagedMessage, MenuContribution, SessionSummary, WaitingMessage, WorkingMemory,
 } from "./types";
 
 /** The four calls every stored entity answers; what a generic list, detail and form work against. */
@@ -78,6 +78,45 @@ export class Api {
         return (await this.http.get<ApiList<ManagedMessage>>(`/api/sessions/${sessionId}/messages`)).data;
     }
 
+    /** Drops the messages from `fromSequence` on; the API counts sequences in 32 bits. */
+    deleteMessagesFrom(sessionId: string, fromSequence: number): Promise<void> {
+        return this.http.delete(
+            `/api/sessions/${sessionId}/messages?fromSequence=${fromSequence}&toSequence=${2 ** 31 - 1}`);
+    }
+
+    async children(sessionId: string): Promise<SessionSummary[]> {
+        return (await this.http.get<ApiList<SessionSummary>>(`/api/sessions/${sessionId}/children`)).data;
+    }
+
+    /** The agent a session runs: its own copy of the definition. */
+    sessionAgent(sessionId: string): Promise<AgentDefinition> {
+        return this.http.get(`/api/sessions/${sessionId}/agent`);
+    }
+
+    workingMemory(sessionId: string): Promise<WorkingMemory> {
+        return this.http.get(`/api/sessions/${sessionId}/working-memory`);
+    }
+
+    async waitingMessages(sessionId: string): Promise<WaitingMessage[]> {
+        return (await this.http.get<ApiList<WaitingMessage>>(`/api/sessions/${sessionId}/waiting-messages`)).data;
+    }
+
+    withdrawWaitingMessage(sessionId: string, messageId: string): Promise<void> {
+        return this.http.delete(`/api/sessions/${sessionId}/waiting-messages/${encodeURIComponent(messageId)}`);
+    }
+
+    async attachments(sessionId: string): Promise<AttachedFile[]> {
+        return (await this.http.get<ApiList<AttachedFile>>(`/api/sessions/${sessionId}/attachments`)).data;
+    }
+
+    attach(sessionId: string, file: File): Promise<unknown> {
+        return this.http.upload(`/api/sessions/${sessionId}/attachments`, file);
+    }
+
+    detach(sessionId: string, name: string): Promise<void> {
+        return this.http.delete(`/api/sessions/${sessionId}/attachments/${encodeURIComponent(name)}`);
+    }
+
     async interruptions(sessionId: string): Promise<Interruption[]> {
         return (await this.http.get<ApiList<Interruption>>(`/api/sessions/${sessionId}/interruptions`)).data;
     }
@@ -90,8 +129,9 @@ export class Api {
      * Submits a message. The answer is the turn's own event stream, which is not read: the
      * session stream carries the same frames and goes on after an interruption.
      */
-    async sendMessage(sessionId: string, message: string): Promise<void> {
-        const response = await this.http.open("POST", `/api/sessions/${sessionId}/chat`, { message });
+    async sendMessage(sessionId: string, message: string, parts: FilePart[] = []): Promise<void> {
+        const response = await this.http.open("POST", `/api/sessions/${sessionId}/chat`,
+            parts.length ? { message, parts } : { message });
         void response.body?.cancel();
     }
 

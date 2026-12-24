@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.api.service.session;
 
+import ai.mindconnect.agent.session.domain.Session;
+import java.util.HashMap;
+import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
@@ -47,6 +50,17 @@ class SessionSummaryTest {
 
         assertThat(answered.agentOutdated()).isEqualTo(SessionAgent.Outdated.AGENT_CHANGED);
         assertThat(answered.agentChangedInSession()).isTrue();
+    }
+
+    @Test
+    void a_sub_agents_session_names_the_call_that_started_it_and_no_other_session_does() {
+        Map<String, Object> metadata = new HashMap<>(session.metadata());
+        metadata.put(Session.PARENT_TOOL_CALL_ID, "call_1");
+        ManagedSession started = new ManagedSession(session.id(), session.userId(), session.parentId(), session.agent(),
+                session.title(), session.type(), session.status(), session.directories(), session.createdAt(), metadata);
+
+        assertThat(SessionSummary.of(started, Optional.empty()).parentToolCallId()).isEqualTo("call_1");
+        assertThat(SessionSummary.of(session, Optional.empty()).parentToolCallId()).isNull();
     }
 
     @Test

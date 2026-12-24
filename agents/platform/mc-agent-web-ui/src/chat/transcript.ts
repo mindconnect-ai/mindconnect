@@ -1,4 +1,4 @@
-import type { ManagedMessage, ToolCall, TurnEvent } from "../api/types";
+import type { ContentPart, ManagedMessage, ToolCall, TurnEvent } from "../api/types";
 
 /** One thing a conversation shows: what was said, what the model thought, a tool call, a sub-agent's run. */
 export type Entry = SaidEntry | ThinkingEntry | ToolEntry | SubAgentEntry | NoticeEntry;
@@ -8,8 +8,19 @@ export interface SaidEntry {
     id: string;
     text: string;
     sentAt?: string;
+    /** Where the message stands among the stored ones; absent while it is only on the screen. */
+    sequence?: number;
+    /** Who said it where that is neither the user nor the agent: a sub-agent that reported back. */
+    speaker?: string;
     /** Said into a running turn. */
     steering?: boolean;
+    /** The names of the files announced with the message, and of those taken away with it. */
+    attached?: string[];
+    detached?: string[];
+    /** The pictures and documents sent in the message itself. */
+    media?: { image: boolean; name: string; fileId?: string }[];
+    /** The round cap the answer was given at. */
+    roundCap?: number;
 }
 
 export interface ThinkingEntry {
@@ -28,6 +39,8 @@ export interface ToolEntry {
     arguments: unknown;
     running: boolean;
     failed?: boolean;
+    /** Nobody answered the approval the call asked for. */
+    approvalTimedOut?: boolean;
     result?: string;
     durationMillis?: number;
 }
@@ -35,11 +48,11 @@ export interface ToolEntry {
 export interface SubAgentEntry {
     kind: "subAgent";
     id: string;
-    taskId: string;
     agentName: string;
-    subSessionId?: string;
+    subSessionId: string;
     running: boolean;
     failed?: boolean;
+    input?: string;
     answer?: string;
     children: Entry[];
 }
@@ -50,6 +63,20 @@ export interface NoticeEntry {
     label: string;
     text: string;
     failed?: boolean;
+}
+
+/** What a session holds when it is read: its messages and the sessions its sub-agent calls started. */
+export interface StoredConversation {
+    messages: ManagedMessage[];
+    subAgents: StoredSubAgent[];
+}
+
+export interface StoredSubAgent {
+    callId: string;
+    sessionId: string;
+    agentName: string;
+    running: boolean;
+    conversation: StoredConversation;
 }
 
 /** What a frame did to the transcript, so a view redraws that and nothing else. */
@@ -66,10 +93,13 @@ interface Scope {
 }
 
 const SUB_AGENT_TOOLS = new Set(["run_agent", "run_agents"]);
+const FROM_SUB_AGENT = /^\[(?:sub-agent session|Message from sub-session) ([^\]\n]+)]\n+/;
+/** How the result of a call begins that the user did not approve. */
+export const REFUSAL_START = "The user did not approve this call";
 
 /**
- * A session's conversation as entries: read from its stored messages, then kept up by the frames of its
- * stream. A turn that ends is read from the messages again, so what the frames built only has to hold until
+ * A session's conversation as entries: read from what the session stores, then kept up by the frames of its
+ * stream. A turn that ends is read from the store again, so what the frames built only has to hold until
  * then.
  */
 export class Transcript {
@@ -77,45 +107,96 @@ export class Transcript {
     readonly entries: Entry[] = [];
     private readonly tools = new Map<string, ToolEntry>();
     private readonly subAgents = new Map<string, SubAgentEntry>();
+    /** A sub-agent's card by the task its frames name; filled when its start is told. */
+    private readonly tasks = new Map<string, SubAgentEntry>();
     private readonly scopes = new Map<string, Scope>();
     private live = 0;
 
-    static of(messages: ManagedMessage[]): Transcript {
+    static of(conversation: StoredConversation): Transcript {
         const transcript = new Transcript();
-        [...messages].sort((a, b) => a.sequence - b.sequence).forEach(stored => transcript.read(stored));
+        transcript.read(conversation, transcript.entries, false);
         return transcript;
     }
 
-    private read(stored: ManagedMessage): void {
-        const message = stored.message;
-        const text = message.content.map(part => part.text ?? "").join("");
-        switch (message.type) {
-            case "user":
-                this.entries.push({
-                    kind: "user", id: stored.id, text, sentAt: stored.sentAt,
-                    steering: message.metadata["steering"] === true,
-                });
-                break;
-            case "assistant":
-            case "tool_call": {
-                const thought = storedThought(stored);
-                if (thought) this.entries.push(thought);
-                if (message.type === "assistant" || text.trim()) {
-                    this.entries.push({ kind: "assistant", id: stored.id, text, sentAt: stored.sentAt });
+    /** The entry a row was drawn from, wherever it stands. */
+    find(id: string, among: Entry[] = this.entries): Entry | undefined {
+        for (const entry of among) {
+            if (entry.id === id) return entry;
+            const below = entry.kind === "subAgent" ? this.find(id, entry.children) : undefined;
+            if (below) return below;
+        }
+        return undefined;
+    }
+
+    /** Reads a session's messages into {@code target}; of a sub-agent's session only what it did, not what it said. */
+    private read(conversation: StoredConversation, target: Entry[], cardsOnly: boolean): void {
+        for (const stored of [...conversation.messages].sort((a, b) => a.sequence - b.sequence)) {
+            const message = stored.message;
+            const text = textOf(message.content);
+            switch (message.type) {
+                case "user":
+                    if (!cardsOnly) target.push(userEntry(stored, text));
+                    break;
+                case "assistant":
+                case "tool_call": {
+                    const thought = storedThought(stored);
+                    if (thought) target.push(thought);
+                    if (!cardsOnly && (message.type === "assistant" || text.trim())) {
+                        const cap = message.metadata["roundCap"];
+                        target.push({
+                            kind: "assistant", id: stored.id, text, sentAt: stored.sentAt, sequence: stored.sequence,
+                            roundCap: typeof cap === "number" ? cap : undefined,
+                        });
+                    }
+                    for (const call of message.toolCalls ?? []) this.readCall(call, conversation, target);
+                    break;
                 }
-                for (const call of message.toolCalls ?? []) this.addTool(call, this.entries);
-                break;
-            }
-            case "tool_result": {
-                const tool = this.tools.get(String(message.metadata["callId"] ?? ""));
-                if (!tool) break;
-                tool.running = false;
-                tool.result = text;
-                tool.failed = message.metadata["failed"] === true || text.startsWith("Error:");
-                tool.durationMillis = stored.durationMillis ?? undefined;
-                break;
+                case "interruption": {
+                    const asking = this.tools.get(String(message.metadata["callId"] ?? ""));
+                    if (asking && message.metadata["timedOut"] === true) asking.approvalTimedOut = true;
+                    break;
+                }
+                case "tool_result":
+                    this.readResult(stored, text);
+                    break;
             }
         }
+    }
+
+    /** A call that started sub-agent sessions is drawn as their cards, every other call as its own. */
+    private readCall(call: ToolCall, conversation: StoredConversation, target: Entry[]): void {
+        const started = conversation.subAgents.filter(subAgent => subAgent.callId === call.callId);
+        if (!started.length) {
+            this.addTool(call, target);
+            return;
+        }
+        for (const stored of started) {
+            const subAgent: SubAgentEntry = {
+                kind: "subAgent", id: `sub-${stored.sessionId}`, agentName: stored.agentName,
+                subSessionId: stored.sessionId, running: stored.running, children: [],
+            };
+            this.read(stored.conversation, subAgent.children, true);
+            const said = stored.conversation.messages.filter(message => message.message.type !== "tool_call")
+                .sort((a, b) => a.sequence - b.sequence);
+            subAgent.input = said.filter(message => message.message.type === "user")
+                .map(message => textOf(message.message.content))[0];
+            if (!stored.running) {
+                subAgent.answer = said.filter(message => message.message.type === "assistant")
+                    .map(message => textOf(message.message.content)).pop();
+                subAgent.failed = !subAgent.answer?.trim();
+            }
+            this.subAgents.set(stored.sessionId, subAgent);
+            target.push(subAgent);
+        }
+    }
+
+    private readResult(stored: ManagedMessage, text: string): void {
+        const tool = this.tools.get(String(stored.message.metadata["callId"] ?? ""));
+        if (!tool) return;
+        tool.running = false;
+        tool.result = text;
+        tool.failed = stored.message.metadata["failed"] === true || text.startsWith("Error:");
+        tool.durationMillis = stored.durationMillis ?? undefined;
     }
 
     private addTool(call: ToolCall, target: Entry[]): ToolEntry {
@@ -131,8 +212,8 @@ export class Transcript {
     }
 
     /**
-     * Takes one frame of a turn in. A replayed frame tells of something that happened before the messages
-     * were read: what it closes is in the messages already, so it is taken away instead of kept.
+     * Takes one frame of a turn in. A replayed frame tells of something that happened before the session
+     * was read: what it closes is in the store already, so it is taken away instead of kept.
      */
     apply(event: TurnEvent, replayed = false, scopeKey = ""): Change[] {
         const scope = this.scope(scopeKey);
@@ -161,31 +242,25 @@ export class Transcript {
                 tool.durationMillis = event.durationMillis;
                 return [{ op: "update", entry: tool }];
             }
+            case "interruption_resolved": {
+                const asking = this.tools.get(event.interruptionId!);
+                if (asking && event.status === "timed_out") asking.approvalTimedOut = true;
+                return [];
+            }
             case "steered": {
                 const said: SaidEntry = { kind: "user", id: event.messageId!, text: event.text ?? "", steering: true };
                 this.entries.push(said);
                 return [{ op: "append", entry: said }];
             }
-            case "sub_agent_started": {
-                // A run that began before the messages were read stands there as its call.
-                if (replayed || this.subAgents.has(event.taskId!)) return [];
-                const subAgent: SubAgentEntry = {
-                    kind: "subAgent", id: `sub-${event.taskId}`, taskId: event.taskId!,
-                    agentName: event.agentName ?? "sub-agent", subSessionId: event.subSessionId,
-                    running: true, children: [],
-                };
-                this.subAgents.set(subAgent.taskId, subAgent);
-                this.scopes.set(subAgent.taskId, { into: subAgent });
-                this.entries.push(subAgent);
-                return [{ op: "append", entry: subAgent }];
-            }
+            case "sub_agent_started":
+                return this.started(event, replayed);
             case "sub_agent_event":
-                return this.subAgents.has(event.taskId!) && event.event
+                return this.tasks.has(event.taskId!) && event.event
                     ? this.apply(event.event, replayed, event.taskId) : [];
             case "sub_agent_done": {
-                const subAgent = this.subAgents.get(event.taskId!);
+                const subAgent = this.tasks.get(event.taskId!);
                 if (!subAgent) return [];
-                const closed = this.close(this.scope(subAgent.taskId), replayed);
+                const closed = this.close(this.scope(event.taskId!), replayed);
                 subAgent.running = false;
                 subAgent.failed = event.status === "failed";
                 subAgent.answer = subAgent.failed ? `Error: ${event.error ?? ""}` : event.text ?? "";
@@ -194,6 +269,26 @@ export class Transcript {
             default:
                 return [];
         }
+    }
+
+    /**
+     * A sub-agent began. The card its session was read into is the one its frames go on in; a run that
+     * began before the session was read and is not in it yet stands there as its call.
+     */
+    private started(event: TurnEvent, replayed: boolean): Change[] {
+        if (this.tasks.has(event.taskId!)) return [];
+        const known = this.subAgents.get(event.subSessionId!);
+        if (!known && replayed) return [];
+        const subAgent: SubAgentEntry = known ?? {
+            kind: "subAgent", id: `sub-${event.subSessionId}`, agentName: event.agentName ?? "sub-agent",
+            subSessionId: event.subSessionId!, running: true, children: [],
+        };
+        this.tasks.set(event.taskId!, subAgent);
+        this.scopes.set(event.taskId!, { into: subAgent });
+        if (known) return [];
+        this.subAgents.set(subAgent.subSessionId, subAgent);
+        this.entries.push(subAgent);
+        return [{ op: "append", entry: subAgent }];
     }
 
     private scope(key: string): Scope {
@@ -240,6 +335,31 @@ export class Transcript {
         from.splice(from.indexOf(entry), 1);
         return { op: "remove", entry };
     }
+}
+
+function textOf(content: ContentPart[]): string {
+    return content.map(part => part.text ?? "").join("");
+}
+
+function userEntry(stored: ManagedMessage, text: string): Entry {
+    const metadata = stored.message.metadata;
+    if (metadata["insertedBy"] === "view_attachment") {
+        return {
+            kind: "notice", id: stored.id, label: "",
+            text: `*${String(metadata["attachment"] ?? "attachment")}* shown to the assistant again`,
+        };
+    }
+    const fromSubAgent = FROM_SUB_AGENT.exec(text);
+    const names = (key: string) => (Array.isArray(metadata[key]) ? (metadata[key] as unknown[]).map(String) : undefined);
+    return {
+        kind: "user", id: stored.id, sentAt: stored.sentAt, sequence: stored.sequence,
+        text: fromSubAgent ? text.slice(fromSubAgent[0].length) : text,
+        speaker: fromSubAgent ? `↳ ${fromSubAgent[1].trim()}` : undefined,
+        steering: metadata["steering"] === true,
+        attached: names("attachments"), detached: names("detached"),
+        media: stored.message.content.filter(part => part.kind === "image" || part.kind === "document")
+            .map(part => ({ image: part.kind === "image", name: part.name ?? "", fileId: part.source?.fileId })),
+    };
 }
 
 function storedThought(stored: ManagedMessage): ThinkingEntry | null {

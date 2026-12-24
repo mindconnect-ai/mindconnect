@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.api.service.session;
 
+import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.management.port.in.ManagedSessionHandle;
 import ai.mindconnect.agent.session.port.in.TurnHandle;
 import java.nio.file.Path;
@@ -22,6 +23,8 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
  * {@code ManagedSession}, keyed by its Java names.
  *
  * @param parentId the session that opened this one; {@code null} for a chat
+ * @param parentToolCallId the call of the parent that started this session as a sub-agent's, so a client
+ *                   draws the session where the call stands; {@code null} for every other session
  * @param agentId    the stored agent it runs; {@code null} for a session on a definition of its own
  * @param turnId     the turn that has not ended in the session; {@code null} when it is idle
  * @param turnStatus where that turn stands — {@code queued}, {@code running} and {@code waiting}
@@ -34,7 +37,8 @@ import ai.mindconnect.agent.management.domain.SessionAgent;
  * @param agentChangedInSession whether the session's copy was changed in the session — its model,
  *                   prompt, tools or sub-agents — since it began
  */
-public record SessionSummary(String id, String userId, String parentId, String agentId, String title, String type,
+public record SessionSummary(String id, String userId, String parentId, String parentToolCallId, String agentId,
+                             String title, String type,
                              SessionStatus status, String workingDirectory, List<String> additionalDirectories,
                              Instant createdAt,
                              String turnId, TurnStatus turnStatus, SessionAgent.Outdated agentOutdated,
@@ -50,6 +54,7 @@ public record SessionSummary(String id, String userId, String parentId, String a
         return new SessionSummary(session.id().value(),
                 session.userId() == null ? null : session.userId().value(),
                 session.parentId().map(SessionId::value).orElse(null),
+                session.metadata().get(Session.PARENT_TOOL_CALL_ID) instanceof String callId ? callId : null,
                 session.agentId().map(AgentId::value).orElse(null),
                 session.title().orElse(null), session.type(),
                 session.status(),

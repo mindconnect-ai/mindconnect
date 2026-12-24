@@ -37,7 +37,7 @@ async function show(): Promise<void> {
     }
     chat = new ChatView(api, bus, sessionId);
     renderer.mount(chat.page());
-    await chat.open();
+    chat.open();
 }
 
 // A link of the list changes the address only; the bus is not asked to fetch a page for it.
