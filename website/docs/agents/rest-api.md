@@ -921,7 +921,11 @@ ambiguous — and `filters` — `{"key": …, "op": "eq"|"in"|"gte"|"lte", "valu
 and lists only on metadata fields declared for the entity type (400 otherwise).
 Hits and entries name their entry as the selector does: `id`, `type`, `source`, `container`; a hit
 adds `chunkId`, `ordinal`, `text`, `metadata` and `score`, an entry `userId` — whom it belongs to —,
-`version` and `chunks`. A store answers the `template` it was made from — the key
+`version` and `chunks`.
+`GET …/chunks?entry=&q=&page=&size=` pages through the chunks the index holds of the store's entries, counted
+from 0: `{items, page, size, total}`, each item `{entityType, entityId, entryName, chunkId, ordinal, text,
+metadata}`; `entry` narrows to one entry, `q` to chunks whose text contains it.
+A store answers the `template` it was made from — the key
 `POST /api/vector-stores/stores` takes — and its `userId`.
 `PUT /api/vector-stores/templates/{name}` and `PUT /api/vector-stores/indexes/{name}` create or
 replace the template or index of that name; a `name` in the body is the path's or left out.

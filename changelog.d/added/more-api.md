@@ -48,3 +48,4 @@
   that the namespace lacks or holds differently and applies an update, one field of it, or all of them.
   Registries, extensions and initial data updates answer only an admin of the namespace.
 - **agents:** `GET /api/sessions/{id}/traces` answers what each call cost.
+- **agents:** `GET /api/vector-stores/stores/{name}/chunks` pages through the chunks a store's index holds.
