@@ -34,6 +34,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * neighbours stay closed: the rest of the API, any other method on the path, any path below it.
  */
 @SpringBootTest(properties = {
+        // The admin's own frame and sign-in, which the app shell replaces where it is on.
+        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=true",
         // A client registration that is never called: nobody signs in here.

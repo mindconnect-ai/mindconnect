@@ -298,6 +298,7 @@ See [Authentication](./authentication.md) for what the modes mean.
 |----------|---------|-------|
 | `MC_AUTH_ENABLED` | `false` | Property `mindconnect.auth.enabled`. `false` (default) runs the Admin UI without Keycloak. Keycloak login is enabled via the **`keycloak` Spring profile** (which sets this itself) — setting the variable alone is not enough. The agent server (`mc-agent-api-app`) has no login and is switched on by this variable alone: every request then needs a bearer token. |
 | `MC_DEV_USER` | `mc_user` | Property `mindconnect.auth.dev-user`. Auto-login username used when auth is disabled |
+| `MC_SHELL_ENABLED` | `true` | Property `shell.enabled`. The Admin UI runs in the app shell: an app bar with Chat, Agents, LLM configs and Settings, the sign-in page `/shell/sign-in`, "My account" and "People". `false` brings back the Admin UI's own frame and its `/login` page |
 | `KC_ISSUER_URI` | `http://localhost:8180/realms/mindconnect` | Property `mindconnect.auth.jwt.issuer-uri`. Keycloak realm issuer — the browser login (only with the `keycloak` profile) and the issuer bearer JWTs on `/api/**` and `/v1/**` are checked against. Agent server: no default; without it only API tokens are accepted. |
 | `MC_JWT_AUDIENCES` | _(empty)_ | Property `mindconnect.auth.jwt.audiences`. Comma-separated; when set, a bearer JWT must carry one of these audiences |
 | `KC_CLIENT_ID` | `mc-admin-ui` | OIDC client id |

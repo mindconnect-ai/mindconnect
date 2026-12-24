@@ -24,6 +24,7 @@ public final class NamespaceAccessGuard {
             "/api/sessions", "/api/users", "/api/directories", "/api/files", "/api/memories", "/api/voice",
             "GET /api/agents", "/v1/responses", "/v1/files",
             "/admin/logout", "/logout", "/login",
+            "/shell/account", "/shell/stream", "/shell/sign-in", "/shell/sign-out",
             "/no-access", "/error", "/favicon.ico",
             "/css/", "/js/", "/sui/", "/sui-ext/", "/img/", "/branding/", "/webjars/",
             "/.well-known/");

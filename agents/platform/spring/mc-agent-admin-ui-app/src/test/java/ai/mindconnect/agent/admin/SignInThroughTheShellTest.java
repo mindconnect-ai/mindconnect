@@ -1,5 +1,10 @@
 package ai.mindconnect.agent.admin;
 
+import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
+import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.namespace.domain.NamespaceRole;
+import ai.mindconnect.namespace.port.in.NamespaceService;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
 import jakarta.servlet.http.Cookie;
@@ -56,6 +61,9 @@ class SignInThroughTheShellTest {
     @Autowired
     private ShellApiTokenService tokens;
 
+    @Autowired
+    private LocalManagementRuntime runtime;
+
     @Test
     void aBrowserThatNobodySignedInWithLandsOnTheShellsSignInPage() throws Exception {
         mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML))
@@ -105,5 +113,35 @@ class SignInThroughTheShellTest {
         mvc.perform(get("/api/shell/viewer").header("Authorization", "Bearer mct_unknown"))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/v1/models")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aMemberWhoIsNoAdminHasTheChatAndTheOwnAccountButNoneOfTheAdminsScreens() throws Exception {
+        NamespaceService namespaces = runtime.namespaceService();
+        Namespace guild = new Namespace("guild");
+        if (namespaces.findNamespace(guild).isEmpty()) {
+            namespaces.create(guild.value(), "Guild", UserId.of("ada"));
+            namespaces.invite(guild, UserId.of("ada"), namespaces.address("bob"), NamespaceRole.USER);
+        }
+        RequestPostProcessor bob = oidcLogin().idToken(token -> token
+                .claim("preferred_username", "bob").claim("name", "Bob"));
+
+        for (String open : List.of("/chat", "/shell/account")) {
+            mvc.perform(get(open).header("X-Mindconnect-Namespace", guild.value()).with(bob)
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.node.id").value("shell"));
+        }
+        for (String closed : List.of("/admin/agents", "/admin/tools", "/shell/users")) {
+            mvc.perform(get(closed).header("X-Mindconnect-Namespace", guild.value()).with(bob)
+                            .accept(MediaType.APPLICATION_JSON))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    void theAdminsAddressStillLeadsToTheAgents() throws Exception {
+        mvc.perform(get("/admin").accept(MediaType.APPLICATION_JSON).with(ADA))
+                .andExpect(header().string("Location", "/admin/agents"));
     }
 }

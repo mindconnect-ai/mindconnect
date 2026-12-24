@@ -36,6 +36,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code adminLayout} and {@code chatRefusalAsToast}; they keep those names here.
  */
 @SpringBootTest(properties = {
+        // The admin's own frame and sign-in, which the app shell replaces where it is on.
+        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=false"
 })

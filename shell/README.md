@@ -89,13 +89,13 @@ issued it (`GET /api/shell/viewer` says who that is).
 
 ## mindconnect in the shell
 
-The admin application (`agents/platform/spring/mc-agent-admin-ui-app`) runs in the shell where
-`shell.enabled` is set: Chat, Agents, LLM configs and Settings sit in the app bar, the admin's menu
-is the navigation, and sign-in is the shell's. Without the switch nothing changes: the admin layout
-frames the screens and `SecurityConfig` signs people in.
+The admin application (`agents/platform/spring/mc-agent-admin-ui-app`) runs in the shell: Chat,
+Agents, LLM configs and Settings sit in the app bar, the admin's menu is the navigation, and sign-in
+is the shell's. `MC_SHELL_ENABLED=false` (`shell.enabled`) brings back the admin layout as the frame
+and `SecurityConfig` as the sign-in.
 
 ```bash
-MC_SHELL_ENABLED=true MINDCONNECT_ENCRYPTION_SECRET_KEY=<32 chars> \
+MINDCONNECT_ENCRYPTION_SECRET_KEY=<32 chars> \
   mvn -f agents/platform/spring/mc-agent-admin-ui-app/pom.xml spring-boot:run   # port 9090
 ```
 
@@ -150,12 +150,15 @@ How it hangs in, and what each seam showed:
 
 - **Sign-in against a real provider.** The redirects, the 401, the CSRF check and the viewer of an
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
-- **Two ways to run the admin application.** The shell is off by default. Until the default flips,
-  `SecurityConfig` and the shell's security both exist, `ConfiguredUserFilter` repeats
-  `DevUserFilter`, and the admin layout stays as the second frame; the tests of the admin
-  application that look at the admin layout are written against that frame. The shell's sign-in
-  page wears the shell's one title and logo, where the admin's `/login` is branded per host
-  (`mindconnect.branding.hosts`) with the installation's style sheet. The Quarkus host has no shell.
+- **Two ways to run the admin application.** The shell is the default; the admin's own frame is
+  kept behind `shell.enabled=false`, and with it `SecurityConfig`, `DevUserFilter` beside
+  `ConfiguredUserFilter`, and the admin layout as a second frame. The tests that describe that
+  frame (`AdminUiEndpointsOverHttpTest`, `ChatUiEndpointsOverHttpTest`, `UiRouterRoutesTest`,
+  `BrandHostSignInTest`, `ApiVersionWithoutSignInTest`) set the switch; what they hold for the
+  shell's frame is held only in part by `AdminUiInTheShellTest` and `SignInThroughTheShellTest`.
+  The shell's sign-in page wears the shell's one title and logo, where the admin's `/login` is
+  branded per host (`mindconnect.branding.hosts`) with the installation's style sheet. "People"
+  shows in the navigation of a member who is no admin and is refused. The Quarkus host has no shell.
 - **The direction of the dependency.** The admin application now depends on the shell area; that
   is a decision for `doc/decisions/`, not yet written down.
 - **The lost-stream notice.** `js/lost-stream-notice.js` is installed by mindconnect, asks

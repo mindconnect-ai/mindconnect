@@ -17,8 +17,8 @@ modes.
 
 With authentication on, a few things besides `GET /api/version`
 (`{"version": "…", "api": 2}`) are still open, none of them data: in the Admin
-UI the start and login page (`/`, `/login`) with its scripts and stylesheets,
-`/branding/**` and the *no access* page; on the agent server the OpenAPI
+UI the sign-in page (`/shell/sign-in`) with the logo it shows (`/branding/**`,
+`/img/**`) and the *no access* page; on the agent server the OpenAPI
 description and Swagger UI (`/v3/api-docs/**`, `/swagger-ui/**`); on both
 `/.well-known/mc-virtual-env/jwks.json`. Neither app has a health endpoint —
 they bring no Spring Boot Actuator.
@@ -34,6 +34,14 @@ tokens stay on the server; the browser holds an `HttpOnly` session cookie, and
 writing requests carry the `X-XSRF-TOKEN` header the UI sends on its own. See
 [Admin UI → Keycloak login](./admin-ui/deploying.md#optional-keycloak-login-for-deployments)
 for setting up the realm.
+
+Signing in is the app shell's, which frames the Admin UI: a browser nobody is
+signed in with lands on `/shell/sign-in` and signs in with a click there, so a
+sign-in the provider refuses ends on that page with a note. `/shell/sign-out`
+and `/admin/logout` both sign out, at the provider too. With
+`MC_SHELL_ENABLED=false` the Admin UI frames itself and signs in as it did
+before the shell: its own `/login` page, branded per host, with `/`, `/js/**`
+and `/css/**` open.
 
 ## Programs: a bearer token
 

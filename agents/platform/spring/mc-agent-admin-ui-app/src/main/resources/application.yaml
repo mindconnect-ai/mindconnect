@@ -27,7 +27,7 @@ logging:
 # The app shell. Off: the admin UI frames itself and signs people in itself. On: the shell does both, with
 # the settings below taken from mindconnect's own.
 shell:
-  enabled: ${MC_SHELL_ENABLED:false}
+  enabled: ${MC_SHELL_ENABLED:true}
   branding:
     title: ${mindconnect.branding.title}
     logo: ${mindconnect.branding.logo}

@@ -52,6 +52,8 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
  * limits comes back as a toast.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
+        // The admin's own frame and sign-in, which the app shell replaces where it is on.
+        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=false",
         "server.address=127.0.0.1",

@@ -93,6 +93,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * controllers gave them, and refusals answer as the controllers' did — 503 and 413 with their reason.
  */
 @SpringBootTest(properties = {
+        // The admin's own frame and sign-in, which the app shell replaces where it is on.
+        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=true",
         // A client registration that is never called: the sessions below are made by the test.

@@ -15,7 +15,10 @@ import ai.mindconnect.shell.identity.ShellApiTokenService;
 import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.shell.starter.ShellApiAuthentication;
 import ai.mindconnect.shell.starter.ShellSecurityCustomizer;
+import ai.mindconnect.agent.admin.ui.agent.AgentListPage;
 import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.spring.UiEndpointFilter;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import ai.mindconnect.user.port.in.ApiTokenService;
@@ -36,6 +39,8 @@ import java.util.List;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = AdminUiConfig.FRAMED_BY_A_SHELL, havingValue = "true")
 public class AdminShellConfig {
+
+    private static final String ADMIN = "/admin";
 
     /** The admin UI by a provider, because it is built after the shell that this module is part of. */
     @Bean
@@ -66,7 +71,7 @@ public class AdminShellConfig {
 
     /**
      * The admin's screens inside the shell's frame. The entry screen stays out: where a browser lands first is the
-     * shell's to say.
+     * shell's to say, and so is the sign-in page. Its address that leads to the agents is kept.
      */
     @Bean
     UiRouterCustomizer adminScreensInTheShell(AdminUi adminUi, Shell shell,
@@ -79,6 +84,7 @@ public class AdminShellConfig {
                 filters.addAll(UiEndpointFilterSelection.filtersAround(endpointFilters).apply(type));
                 return filters;
             });
+            router.handle(UiRoute.get(ADMIN), request -> UiResponse.navigate(AgentListPage.NAVIGATE));
             AdminUi.answerRefusals(router);
         };
     }

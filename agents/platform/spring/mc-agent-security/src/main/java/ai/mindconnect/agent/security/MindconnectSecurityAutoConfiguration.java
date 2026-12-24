@@ -45,7 +45,7 @@ import java.util.List;
  *       audiences: mc-api                                          # optional
  * </pre>
  */
-@AutoConfiguration
+@AutoConfiguration(afterName = "ai.mindconnect.shell.starter.ShellSecurityAutoConfiguration")
 @ConditionalOnClass(HttpSecurity.class)
 @ConditionalOnUserStore
 public class MindconnectSecurityAutoConfiguration {
@@ -82,7 +82,8 @@ public class MindconnectSecurityAutoConfiguration {
      * API's own CORS mapping says.
      *
      * <p>Only beside a chain that is there already: a chain here alone would take the place of Spring Boot's
-     * default chain, which guards everything of a host that brings none.
+     * default chain, which guards everything of a host that brings none. The app shell's chains come from an
+     * auto-configuration, which therefore runs before this one.
      */
     @Bean
     @Order(Ordered.HIGHEST_PRECEDENCE)
