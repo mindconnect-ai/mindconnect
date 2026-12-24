@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>ai.mindconnect</groupId>
+        <artifactId>mc-java-parent</artifactId>
+        <version>${revision}${sha1}${changelist}</version>
+        <relativePath>../mc-java-parent/pom.xml</relativePath>
+    </parent>
+
+    <artifactId>mc-shell-aggregator</artifactId>
+    <version>${revision}${sha1}${changelist}</version>
+    <packaging>pom</packaging>
+    <description>Multi-module build for the app shell spike</description>
+
+    <properties>
+        <maven.deploy.skip>true</maven.deploy.skip>
+    </properties>
+
+    <modules>
+        <!-- the parent imports it: the versions of the mindconnect modules -->
+        <module>../mc-bom</module>
+        <module>mc-shell-parent</module>
+        <module>../common/mc-initial-data</module>
+        <module>mc-shell-api</module>
+        <module>mc-shell</module>
+        <module>mc-shell-demo-crm</module>
+        <module>mc-shell-demo-issues</module>
+        <module>mc-shell-demo-app</module>
+    </modules>
+</project>

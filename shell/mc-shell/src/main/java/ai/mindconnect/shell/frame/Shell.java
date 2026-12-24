@@ -1,0 +1,92 @@
+package ai.mindconnect.shell.frame;
+
+import ai.mindconnect.initialdata.InitialData;
+import ai.mindconnect.shell.contribution.InitialDataSet;
+import ai.mindconnect.shell.contribution.ShellModule;
+import ai.mindconnect.shell.contribution.ShellViewer;
+import ai.mindconnect.shell.contribution.StreamSource;
+import ai.mindconnect.shell.stream.ShellStream;
+import ai.mindconnect.shell.stream.ShellStreamBinding;
+import ai.mindconnect.shell.stream.ShellStreamUiService;
+import ai.mindconnect.ui.endpoint.UiEndpoints;
+import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiResponse;
+import ai.mindconnect.ui.endpoint.UiRoute;
+import ai.mindconnect.ui.endpoint.UiRouter;
+
+import java.util.List;
+import java.util.ServiceLoader;
+
+/**
+ * The app shell of one host, made of the modules it is handed: mounts their screens on the host's router inside
+ * the frame, answers a browser with the document, attaches their stream sources to the one live stream and
+ * installs the data they bundle. The host puts a {@link ShellViewer} on every request.
+ */
+public final class Shell implements AutoCloseable {
+
+    public static final String HOME = "/";
+
+    private final List<ShellModule> modules;
+    private final ShellLayout layout;
+    private final ShellDocument document;
+    private final ShellStream stream;
+
+    public Shell(ShellBranding branding, List<ShellModule> modules) {
+        this.modules = List.copyOf(modules);
+        this.layout = new ShellLayout(branding, modules);
+        this.document = new ShellDocument(branding, home());
+        this.stream = new ShellStream(sources());
+    }
+
+    /** The modules the jars on the class path declare under {@code META-INF/services}. */
+    public static List<ShellModule> modulesOnClasspath() {
+        return ServiceLoader.load(ShellModule.class).stream().map(ServiceLoader.Provider::get).toList();
+    }
+
+    public void mountOn(UiRouter router) {
+        router.shell((request, page) -> UiResponse.html(document.html()));
+        router.handle(UiRoute.get(HOME), request -> UiResponse.html(document.html()));
+        UiFilter frame = (request, next) -> {
+            UiResponse response = next.handle(request);
+            return response instanceof UiResponse.Page page
+                    ? UiResponse.page(layout.withLayout(page.page(), viewer(request.value(ShellViewer.class))))
+                    : response;
+        };
+        for (ShellModule module : modules) {
+            for (UiEndpoints screens : module.screens()) {
+                router.add(screens, frame);
+            }
+        }
+        router.add(ShellStreamBinding.bind(new ShellStreamUiService(stream)));
+    }
+
+    /** Installs what the modules bundle and the store does not have yet. */
+    public void seed() {
+        for (ShellModule module : modules) {
+            for (InitialDataSet bundled : module.initialData()) {
+                bundled.installer().install(InitialData.onClasspath(bundled.locationPattern()));
+            }
+        }
+    }
+
+    @Override
+    public void close() {
+        stream.close();
+    }
+
+    private String home() {
+        return modules.stream().flatMap(module -> module.apps().stream()).findFirst()
+                .orElseThrow(() -> new IllegalStateException("No module puts an application into the app bar")).home();
+    }
+
+    private List<StreamSource> sources() {
+        return modules.stream().flatMap(module -> module.streamSources().stream()).toList();
+    }
+
+    private static ShellViewer viewer(ShellViewer onRequest) {
+        if (onRequest == null) {
+            throw new IllegalStateException("The host put no ShellViewer on the request");
+        }
+        return onRequest;
+    }
+}

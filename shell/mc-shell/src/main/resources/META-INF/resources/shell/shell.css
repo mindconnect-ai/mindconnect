@@ -1,0 +1,7 @@
+.shell-app { padding: 4px 10px; border-radius: 6px; }
+.shell-app.active { font-weight: 600; background: var(--sui-color-surface-alt, rgba(0, 0, 0, 0.08)); }
+.shell-main { align-items: flex-start; }
+.shell-screen { flex: 1 1 auto; min-width: 0; }
+.shell-side { flex: 0 0 320px; box-sizing: border-box; padding: 0 16px; border-left: 1px solid var(--sui-color-border, #ddd); }
+.shell-side-title { font-weight: 600; }
+.shell-status { padding: 4px 16px; font-size: 12px; opacity: 0.75; border-top: 1px solid var(--sui-color-border, #ddd); }
