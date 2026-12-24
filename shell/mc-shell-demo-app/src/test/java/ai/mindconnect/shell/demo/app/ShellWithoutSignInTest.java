@@ -25,4 +25,11 @@ class ShellWithoutSignInTest {
                 .andExpect(jsonPath("$.node.header.user.name").value("grace"))
                 .andExpect(jsonPath("$.node.header.extras[?(@.id == 'shell-sign-out')]").isEmpty());
     }
+
+    @Test
+    void theOneUserEverybodyIsCountsAsSignedIn() throws Exception {
+        mvc.perform(get("/shell/users").accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.node.content.rows[0].data.name").value("grace"));
+    }
 }

@@ -6,6 +6,7 @@ import ai.mindconnect.shell.contribution.ShellModule;
 import ai.mindconnect.shell.contribution.ShellSubject;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.contribution.SidePanel;
+import ai.mindconnect.shell.identity.AccountUiService;
 import ai.mindconnect.shell.stream.ShellStream;
 import ai.mindconnect.ui.model.UiAction;
 import ai.mindconnect.ui.model.UiAppShell;
@@ -94,7 +95,8 @@ public final class ShellLayout {
         if (host.signInRequired()) {
             header.extra(UiLink.of(SIGN_OUT_ID, Shell.SIGN_OUT, "Sign out"));
         }
-        header.user(UiHeader.User.of(viewer.name(), viewer.name().substring(0, 1).toUpperCase(), null));
+        header.user(UiHeader.User.of(viewer.name(), viewer.name().substring(0, 1).toUpperCase(),
+                AccountUiService.PAGE));
         return header;
     }
 

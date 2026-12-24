@@ -1,17 +1,21 @@
 package ai.mindconnect.shell.starter;
 
 import ai.mindconnect.shell.frame.Shell;
+import ai.mindconnect.shell.identity.ShellApiTokenService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.oidc.web.logout.OidcClientInitiatedLogoutSuccessHandler;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
@@ -24,14 +28,31 @@ import org.springframework.security.web.util.matcher.RequestMatcher;
 /**
  * Sign-in for every host of the shell, so no application brings its own. With {@code shell.auth.enabled} the
  * OpenID Connect flow runs here and the browser rides a server-side session, so tokens never reach it; without
- * it nothing is asked for. An application that wants other chains declares them ahead of these.
+ * it nothing is asked for. A script calls {@code /api/**} with a personal API token. An application that wants other chains declares them ahead of these.
  */
 @AutoConfiguration(beforeName = {
         "org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration",
         "org.springframework.boot.autoconfigure.security.oauth2.client.servlet.OAuth2ClientWebSecurityAutoConfiguration"})
 public class ShellSecurityAutoConfiguration {
 
+    /** The REST APIs of the applications take a personal API token and nothing else, so they need no CSRF token. */
     @Bean
+    @Order(1)
+    @ConditionalOnProperty(name = "shell.auth.enabled", havingValue = "true")
+    SecurityFilterChain shellApiFilterChain(HttpSecurity http, ShellApiTokenService tokens) throws Exception {
+        return http
+                .securityMatcher("/api/**")
+                .authorizeHttpRequests(requests -> requests.anyRequest().authenticated())
+                .addFilterBefore(new ApiTokenFilter(tokens), AuthorizationFilter.class)
+                .exceptionHandling(handling -> handling
+                        .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(AbstractHttpConfigurer::disable)
+                .build();
+    }
+
+    @Bean
+    @Order(2)
     @ConditionalOnProperty(name = "shell.auth.enabled", havingValue = "true")
     SecurityFilterChain shellSignInFilterChain(HttpSecurity http, ClientRegistrationRepository registrations)
             throws Exception {

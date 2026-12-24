@@ -4,6 +4,10 @@ import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.frame.Shell;
 import ai.mindconnect.shell.frame.ShellBranding;
 import ai.mindconnect.shell.frame.ShellHost;
+import ai.mindconnect.shell.identity.InMemoryShellApiTokenService;
+import ai.mindconnect.shell.identity.InMemoryShellUserService;
+import ai.mindconnect.shell.identity.ShellApiTokenService;
+import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import org.springframework.beans.factory.annotation.Value;
@@ -13,9 +17,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.annotation.Bean;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+import java.time.Clock;
+
 /**
  * The shell of a Spring Boot host, from its configuration and the modules on the class path: mounted on the
- * router, seeded at start, and told on every request who is looking.
+ * router, seeded at start, told on every request who is looking, and with the users and API tokens of the
+ * installation, in memory unless the host brings its own {@link ShellUserService} and {@link ShellApiTokenService}.
  *
  * <pre>
  * shell:
@@ -30,12 +37,35 @@ import org.springframework.security.core.context.SecurityContextHolder;
 @AutoConfiguration
 public class ShellAutoConfiguration {
 
+    @Bean
+    @ConditionalOnMissingBean
+    ShellUserService shellUserService() {
+        return new InMemoryShellUserService(Clock.systemUTC());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    ShellApiTokenService shellApiTokenService() {
+        return new InMemoryShellApiTokenService(Clock.systemUTC());
+    }
+
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean
     Shell shell(@Value("${shell.branding.title}") String title, @Value("${shell.branding.logo:#{null}}") String logo,
-                @Value("${shell.auth.enabled:false}") boolean signIn) {
+                @Value("${shell.auth.enabled:false}") boolean signIn, ShellUserService users,
+                ShellApiTokenService tokens) {
         return new Shell(new ShellHost(new ShellBranding(title, logo),
-                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE), Shell.modulesOnClasspath());
+                signIn ? ShellHost.SignIn.REQUIRED : ShellHost.SignIn.NONE), users, tokens, Shell.modulesOnClasspath());
+    }
+
+    @Bean
+    SignInRecorder shellSignInRecorder(ShellUserService users) {
+        return new SignInRecorder(users);
+    }
+
+    @Bean
+    ShellViewerController shellViewerController() {
+        return new ShellViewerController();
     }
 
     @Bean
@@ -53,8 +83,14 @@ public class ShellAutoConfiguration {
                 : everybody);
     }
 
+    /** Seeds what the modules bundle; while sign-in is off, the one user everybody is counts as signed in. */
     @Bean
-    ApplicationRunner shellSeeding(Shell shell) {
-        return arguments -> shell.seed();
+    ApplicationRunner shellStart(Shell shell, ShellUserService users,
+                                 @Value("${shell.auth.enabled:false}") boolean signIn,
+                                 @Value("${shell.auth.dev-user:shell_user}") String devUser) {
+        return arguments -> {
+            shell.seed();
+            if (!signIn) users.recordSignIn(new ShellViewer(devUser, devUser), null);
+        };
     }
 }

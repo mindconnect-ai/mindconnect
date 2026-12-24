@@ -5,6 +5,9 @@ import ai.mindconnect.shell.contribution.InitialDataSet;
 import ai.mindconnect.shell.contribution.ShellModule;
 import ai.mindconnect.shell.contribution.ShellViewer;
 import ai.mindconnect.shell.contribution.StreamSource;
+import ai.mindconnect.shell.identity.AccountShellModule;
+import ai.mindconnect.shell.identity.ShellApiTokenService;
+import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.shell.stream.ShellStream;
 import ai.mindconnect.shell.stream.ShellStreamBinding;
 import ai.mindconnect.shell.stream.ShellStreamUiService;
@@ -16,9 +19,10 @@ import ai.mindconnect.ui.endpoint.UiRouter;
 
 import java.util.List;
 import java.util.ServiceLoader;
+import java.util.stream.Stream;
 
 /**
- * The app shell of one host, made of the modules it is handed: mounts their screens on the host's router inside
+ * The app shell of one host, made of the modules it is handed and its own account screens: mounts their screens on the host's router inside
  * the frame, answers a browser with the document, attaches their stream sources to the one live stream and
  * installs the data they bundle. The host signs people in and puts the {@link ShellViewer} on every request.
  */
@@ -34,8 +38,8 @@ public final class Shell implements AutoCloseable {
     private final ShellDocument document;
     private final ShellStream stream;
 
-    public Shell(ShellHost host, List<ShellModule> modules) {
-        this.modules = List.copyOf(modules);
+    public Shell(ShellHost host, ShellUserService users, ShellApiTokenService tokens, List<ShellModule> applications) {
+        this.modules = Stream.concat(applications.stream(), Stream.of(new AccountShellModule(users, tokens))).toList();
         this.layout = new ShellLayout(host, modules);
         this.document = new ShellDocument(host.branding(), home());
         this.stream = new ShellStream(sources());

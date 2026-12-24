@@ -1,5 +1,7 @@
 package ai.mindconnect.shell.demo.app;
 
+import ai.mindconnect.shell.contribution.ShellViewer;
+import ai.mindconnect.shell.identity.ShellApiTokenService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -7,6 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -31,6 +34,9 @@ class ShellSignInTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ShellApiTokenService tokens;
 
     @Test
     void aBrowserThatNobodySignedInWithIsSentToTheProvider() throws Exception {
@@ -65,5 +71,37 @@ class ShellSignInTest {
         mvc.perform(post("/issues").contentType(MediaType.APPLICATION_JSON).content(issue)
                         .accept(MediaType.APPLICATION_JSON).with(oidcLogin()).with(csrf().asHeader()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void aScriptCallsTheApiAsTheOwnerOfItsToken() throws Exception {
+        String secret = tokens.issue(new ShellViewer("ada", "Ada Lovelace"), "nightly export").secret();
+
+        mvc.perform(get("/api/shell/viewer").header("Authorization", "Bearer " + secret))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Ada Lovelace"));
+        mvc.perform(get("/api/shell/viewer").header("Authorization", "Bearer sht_unknown"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/shell/viewer")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void theAccountShowsTheSecretOfANewTokenOnceAndRevokesIt() throws Exception {
+        var konrad = oidcLogin().idToken(token -> token.claim("preferred_username", "konrad").claim("name", "Konrad Zuse"));
+
+        mvc.perform(post("/shell/account/tokens").contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"ci\"}")
+                        .accept(MediaType.APPLICATION_JSON).with(konrad).with(csrf().asHeader()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$..fields[?(@.id == 'account-issued-secret')].value").isNotEmpty());
+        ShellViewer viewer = new ShellViewer("konrad", "Konrad Zuse");
+        String id = tokens.list(viewer).get(0).id();
+        mvc.perform(get("/shell/account").accept(MediaType.APPLICATION_JSON).with(konrad))
+                .andExpect(jsonPath("$..fields[?(@.id == 'account-issued-secret')]").isEmpty());
+
+        mvc.perform(post("/shell/account/tokens/" + id + "/revoke").accept(MediaType.APPLICATION_JSON)
+                        .with(konrad).with(csrf().asHeader()))
+                .andExpect(status().isOk());
+
+        assertThat(tokens.list(viewer)).isEmpty();
     }
 }
