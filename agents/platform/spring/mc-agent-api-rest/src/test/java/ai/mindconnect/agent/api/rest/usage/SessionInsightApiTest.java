@@ -3,6 +3,7 @@ package ai.mindconnect.agent.api.rest.usage;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ACME;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.ALICE;
 import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.BOB;
+import static ai.mindconnect.agent.api.rest.controller.ApiRuntime.CAROL;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -117,6 +118,13 @@ class SessionInsightApiTest {
         mvc.perform(get("/api/sessions/{id}/traces", bobs)).andExpect(status().isNotFound());
         mvc.perform(get("/api/sessions/{id}/todos", bobs)).andExpect(status().isNotFound());
         mvc.perform(delete("/api/sessions/{id}/todos", bobs)).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void whoMayReadButNotWriteASessionDoesNotClearItsTodoList() throws Exception {
+        api.actAs(CAROL);
+
+        mvc.perform(delete("/api/sessions/{id}/todos", session.id().value())).andExpect(status().isNotFound());
     }
 
     private LlmCallTrace traced(SessionId sessionId) throws Exception {

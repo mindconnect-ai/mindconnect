@@ -1,5 +1,7 @@
 package ai.mindconnect.agent.api.service.llm;
 
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.management.port.in.ManagementRuntime;
 import ai.mindconnect.common.NotFoundException;
 import ai.mindconnect.llm.management.domain.LlmConfig;
@@ -23,12 +25,14 @@ public final class LlmModelApiService {
     static final String NOT_LISTED = "This provider's models cannot be listed";
 
     private final LlmConfigService llmConfigService;
+    private final ManagementRuntime runtime;
     private final ModelListingProbe providerListing;
     private final LmStudioModelCatalog lmStudioCatalog;
 
     public LlmModelApiService(LlmConfigService llmConfigService, ManagementRuntime runtime, OkHttpClient httpClient,
                               ObjectMapper json) {
         this.llmConfigService = llmConfigService;
+        this.runtime = runtime;
         this.providerListing = new ModelListingProbe(new ProviderModelCatalog(httpClient, json),
                 runtime.get(SecretResolver.class));
         this.lmStudioCatalog = new LmStudioModelCatalog(httpClient, json);
@@ -46,12 +50,17 @@ public final class LlmModelApiService {
         return LlmModelListingView.ofProvider(providerListing.stored(config));
     }
 
-    /** The models a provider serves as {@code query} describes it, before anything is saved. */
+    /**
+     * The models a provider serves as {@code query} describes it, before anything is saved. It makes the server
+     * call a base URL the caller names, so only who manages the namespace, and so sets up its configs, may ask.
+     */
     public LlmModelListingView findModels(LlmModelQuery query) {
         LlmModelProvider provider = query.provider();
         if (provider == null) {
             throw new IllegalArgumentException("A provider is needed to list its models");
         }
+        runtime.accessGuard().require(AccessAction.MANAGE,
+                AccessResource.Namespace.of(runtime.scope().namespace().value()));
         if (provider == StandardLlmModelProvider.LM_STUDIO) {
             return LlmModelListingView.ofLmStudio(lmStudioCatalog.fetch(query.baseUrl()));
         }

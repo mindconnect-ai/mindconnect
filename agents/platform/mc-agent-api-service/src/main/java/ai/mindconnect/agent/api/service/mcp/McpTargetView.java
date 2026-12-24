@@ -13,7 +13,8 @@ import com.fasterxml.jackson.annotation.JsonInclude;
  * Where an MCP server runs, read and written in one shape: {@code type} {@code docker} ({@code image},
  * {@code mounts}, {@code env}, {@code runFlags}, {@code command}), {@code process} ({@code command}, {@code env})
  * or {@code http} ({@code url}, {@code headers}). The values of {@code env} and {@code headers} may carry a token:
- * they are answered as {@link #MASK}, and a value sent back as the mask keeps the stored one.
+ * they are answered as {@link #MASK}, and a value sent back as the mask keeps the stored one, as long as the target
+ * still goes where the stored one does: a stored token is never sent to another image, command or URL.
  */
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public record McpTargetView(String type, String image, List<McpTarget.Mount> mounts, Map<String, String> env,
@@ -45,12 +46,23 @@ public record McpTargetView(String type, String image, List<McpTarget.Mount> mou
     /** The target this describes; {@code stored} is the server's current one, whose secrets a mask stands for. */
     McpTarget toTarget(McpTarget stored) {
         return switch (type == null ? "" : type) {
-            case "docker" -> new McpTarget.Docker(image, mounts, unmasked(env, stored), runFlags, command);
-            case "process" -> new McpTarget.Process(command, unmasked(env, stored));
-            case "http" -> new McpTarget.Http(uri(), unmasked(headers, stored));
+            case "docker" -> new McpTarget.Docker(image, mounts, unmasked(env, receiving(stored)), runFlags, command);
+            case "process" -> new McpTarget.Process(command, unmasked(env, receiving(stored)));
+            case "http" -> new McpTarget.Http(uri(), unmasked(headers, receiving(stored)));
             default -> throw new IllegalArgumentException(
                     "A target needs a type: docker, process or http");
         };
+    }
+
+    /** The stored target if this one goes where it does, else none: only then may a mask stand for its secrets. */
+    private McpTarget receiving(McpTarget stored) {
+        boolean same = switch (stored) {
+            case null -> false;
+            case McpTarget.Docker docker -> "docker".equals(type) && docker.image().equals(image);
+            case McpTarget.Process process -> "process".equals(type) && process.command().equals(command);
+            case McpTarget.Http http -> "http".equals(type) && http.url().toString().equals(url);
+        };
+        return same ? stored : null;
     }
 
     private URI uri() {
@@ -77,7 +89,8 @@ public record McpTargetView(String type, String image, List<McpTarget.Mount> mou
                 } else if (kept.containsKey(name)) {
                     values.put(name, kept.get(name));
                 } else {
-                    throw new IllegalArgumentException("\"" + name + "\" is masked, and the server stores no value for it");
+                    throw new IllegalArgumentException("\"" + name + "\" is masked, and the server stores no value for it "
+                            + "that may go to this target");
                 }
             });
         }

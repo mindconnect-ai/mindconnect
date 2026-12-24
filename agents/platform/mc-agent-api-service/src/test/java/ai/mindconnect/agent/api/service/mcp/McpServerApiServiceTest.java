@@ -137,6 +137,24 @@ class McpServerApiServiceTest {
     }
 
     @Test
+    void aStoredSecretIsNeitherProbedNorSavedToAnotherTarget() {
+        servers.save("github", github("Bearer s3cret", "gh"));
+        Map<String, String> masked = Map.of("Authorization", McpTargetView.MASK);
+        McpServerView elsewhere = new McpServerView(null, null, null, null, null, new McpTargetView("http", null,
+                null, null, null, null, "https://elsewhere.example/mcp", masked), null, null);
+        McpServerView asProcess = new McpServerView(null, null, null, null, null, new McpTargetView("process", null,
+                null, masked, null, List.of("env"), null, null), null, null);
+
+        assertThatThrownBy(() -> servers.probe("github", elsewhere))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("masked");
+        assertThatThrownBy(() -> servers.probe("github", asProcess))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("masked");
+        assertThatThrownBy(() -> servers.save("github", elsewhere))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("masked");
+        assertThat(probed).isEmpty();
+    }
+
+    @Test
     void aServerThereIsNoneOfIsNotFoundAndARegisteredOneListsItsToolsAndIsRemoved() {
         assertThatThrownBy(() -> servers.getServer("github")).isInstanceOf(RequestRefusedException.class);
         assertThatThrownBy(() -> servers.getTools("github")).isInstanceOf(RequestRefusedException.class);
