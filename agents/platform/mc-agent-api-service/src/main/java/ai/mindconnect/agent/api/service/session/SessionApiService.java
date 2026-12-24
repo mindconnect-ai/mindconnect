@@ -1,6 +1,7 @@
 package ai.mindconnect.agent.api.service.session;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.AgentId;
@@ -53,6 +54,16 @@ public class SessionApiService {
         return runtime.sessionManagement().getChildSessions(existing(sessionId)).stream()
                 .map(child -> SessionSummary.of(child, runtime.turnService().findUnfinishedTurn(child.id())))
                 .toList();
+    }
+
+    /** What clients keep about the session under keys of their own, such as the section a chat is filed in. */
+    public Map<String, Object> getMetadata(SessionId sessionId) {
+        return runtime.sessionManagement().findSession(sessionId)
+                .orElseThrow(RequestRefusedException::noSuchSession).metadata();
+    }
+
+    public Map<String, Object> setMetadata(SessionId sessionId, String key, Object value) {
+        return runtime.sessionManagement().setMetadata(existing(sessionId), key, value).metadata();
     }
 
     public List<SessionSummary> getOwnSessions() {

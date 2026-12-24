@@ -14,6 +14,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -46,6 +47,20 @@ public class SessionDirectoryApiController {
     public WorkingDirectoryListing listDirectories(
             @RequestParam(required = false) String path) {
         return sessionDirectoryApiService.listDirectories(path == null ? "" : path);
+    }
+
+    /** What {@code POST /api/directories} takes: the folder to create and the directory to create it in. */
+    public record NewDirectory(String parent, String name) {
+    }
+
+    @Operation(tags = "Sessions", summary = "Create a directory the caller may work in",
+            description = "Body {parent?, name}: creates `name` inside `parent`, the root without one, and "
+                    + "answers the new directory as a listing; one already there is answered as it is. 400 "
+                    + "where choosing is switched off, for a parent outside the root or a name that is not one "
+                    + "plain segment.")
+    @PostMapping("/directories")
+    public WorkingDirectoryListing createDirectory(@RequestBody NewDirectory directory) {
+        return sessionDirectoryApiService.createDirectory(directory.parent(), directory.name());
     }
 
     @Operation(tags = "Sessions", summary = "Change a session's working directory",

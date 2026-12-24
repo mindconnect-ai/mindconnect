@@ -23,6 +23,11 @@ public class SessionDirectoryApiService {
         return runtime.workingDirectoryBrowser().list(path);
     }
 
+    /** Creates the folder {@code name} inside {@code parent}, the root without one, and answers what it holds. */
+    public WorkingDirectoryListing createDirectory(String parent, String name) {
+        return runtime.workingDirectoryBrowser().list(runtime.workingDirectoryBrowser().create(parent, name).toString());
+    }
+
     public SessionSummary changeDirectories(SessionId sessionId, ChangeDirectoriesRequest request) {
         ManagedSession session = runtime.sessionManagement().findSession(sessionId)
                 .orElseThrow(RequestRefusedException::noSuchSession);

@@ -31,3 +31,7 @@
   `/api/agents/{id}/usage` answer tokens and cost, `/api/sessions/{id}/traces` the traced model calls,
   `/api/sessions/{id}/todos` the agent's todo list, and `/api/sessions/{id}/children` the sessions under a
   session.
+- **agents:** **A session's own agent, its metadata and new directories over REST.**
+  `/api/sessions/{id}/agent` reads and patches the copy of the agent a session runs on (model, instructions,
+  tools, sub-agents) without touching the stored agent, `/api/sessions/{id}/metadata` keeps a client's own
+  entries such as the chat section, and `POST /api/directories` creates a directory to work in.

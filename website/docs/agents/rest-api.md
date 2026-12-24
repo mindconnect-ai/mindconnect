@@ -986,6 +986,10 @@ at `/v3/api-docs`, the Swagger UI at `/swagger-ui.html`; both are open without s
 | `POST /api/namespaces/{id}/select`, `POST …/{id}/leave` | make it the namespace of the caller's requests that name none; leave it |
 | `DELETE /api/namespaces/{id}` | remove it with everything in it — agents, sessions, files, workflows, vector stores, MCP servers; only its creator may, and the default namespace stays (400 `invalid`) |
 | `GET /api/namespaces/{id}/variables`; `PUT`, `DELETE …/variables/{name}` | the namespace's variables, for its admins — names only, a value (`{value}`) goes in and never comes back |
+| `GET /api/sessions/{id}/agent` | the agent the session runs on: its own copy of a definition, in the shape of an agent's `definition` |
+| `PATCH /api/sessions/{id}/agent` | change that copy by [merge patch](#changing-by-merge-patch) — `modelSettings.model`, `instructions`, `tools`, `subAgents`; only this session changes, the stored agent stays, and the session answers `agentChangedInSession` from then on |
+| `GET /api/sessions/{id}/metadata`, `PUT /api/sessions/{id}/metadata/{key}` | what clients keep about a session under keys of their own; `PUT` takes `{value}` and answers the metadata. The chat files a session in a section as `chatSection` |
+| `POST /api/directories` | create a directory to work in from `{parent?, name}`; answers it as `GET /api/directories` lists one |
 | `GET /api/sessions/{id}/children` | the sessions directly under a session, as a list shows them: its forks as a child and the sessions of its sub-agents |
 | `GET /api/sessions/{id}/usage` | what the session used and cost, its sub-agent sessions included: `{usage, cost, costByModel}` — `usage` the tokens in `total` and `byModel`, `cost` the `amountByCurrency` and the `unpriced` usage no price covers, `costByModel` one cost per entry of `usage.byModel` |
 | `GET /api/agents/{id}/usage` | the same over the caller's own sessions of an agent |
