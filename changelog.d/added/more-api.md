@@ -41,3 +41,6 @@
 - **agents:** **Notifications and extensions over REST.** `/api/notifications` lists the caller's open
   notifications with the unread count, marks them read and dismisses them; `/api/extensions` lists the
   extensions as the namespace sees them and switches one on or off for the namespace or its brand.
+- **agents:** **Registries over REST.** `/api/registries` manages the repositories a namespace installs from,
+  lists what one offers with whether it is installed already, and installs or removes an entry, answering the
+  import report item by item.
