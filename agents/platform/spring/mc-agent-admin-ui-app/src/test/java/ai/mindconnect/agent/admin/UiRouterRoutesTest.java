@@ -2,6 +2,7 @@ package ai.mindconnect.agent.admin;
 
 import ai.mindconnect.agent.admin.ui.AdminUi;
 import ai.mindconnect.agent.chat.ui.ChatUi;
+import ai.mindconnect.shell.frame.Shell;
 import ai.mindconnect.ui.endpoint.UiFilter;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -36,8 +37,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * {@code adminLayout} and {@code chatRefusalAsToast}; they keep those names here.
  */
 @SpringBootTest(properties = {
-        // The admin's own frame and sign-in, which the app shell replaces where it is on.
-        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=false"
 })
@@ -64,7 +63,7 @@ class UiRouterRoutesTest {
         expected.sort(null);
         actual.sort(null);
 
-        assertThat(actual).hasSize(298).containsExactlyElementsOf(expected);
+        assertThat(actual).hasSize(301).containsExactlyElementsOf(expected);
     }
 
     private List<String> routesWithFilters() throws ReflectiveOperationException {
@@ -72,6 +71,7 @@ class UiRouterRoutesTest {
         Map<String, UiFilter> filters = new LinkedHashMap<>();
         context.getBeansOfType(UiEndpointFilter.class).forEach((name, filter) -> filters.put(name, filter.filter()));
         filters.put("adminLayout", context.getBean(AdminUi.class).adminLayout());
+        filters.put("shellFrame", context.getBean(Shell.class).frame());
         filters.put("chatRefusalAsToast", context.getBean(ChatUi.class).refusalAsToast());
         Field handlers = UiRouter.class.getDeclaredField("handlers");
         handlers.setAccessible(true);

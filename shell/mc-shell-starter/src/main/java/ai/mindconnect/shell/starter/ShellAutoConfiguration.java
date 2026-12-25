@@ -10,6 +10,7 @@ import ai.mindconnect.shell.identity.InMemoryShellUserService;
 import ai.mindconnect.shell.identity.ShellApiTokenService;
 import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.ui.endpoint.spring.UiRequestCustomizer;
+import ai.mindconnect.ui.endpoint.UiAppShell;
 import ai.mindconnect.ui.endpoint.spring.UiRouterCustomizer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
@@ -75,6 +76,13 @@ public class ShellAutoConfiguration {
     @Bean
     ShellViewerController shellViewerController() {
         return new ShellViewerController();
+    }
+
+    /** The shell's document for the screens of the host's own controllers, which do not pass the router. */
+    @Bean
+    @ConditionalOnMissingBean
+    UiAppShell shellDocument(Shell shell) {
+        return shell.appShell();
     }
 
     @Bean

@@ -11,8 +11,11 @@ import ai.mindconnect.shell.identity.ShellUserService;
 import ai.mindconnect.shell.stream.ShellStream;
 import ai.mindconnect.shell.stream.ShellStreamBinding;
 import ai.mindconnect.shell.stream.ShellStreamUiService;
+import ai.mindconnect.ui.endpoint.UiAppShell;
 import ai.mindconnect.ui.endpoint.UiEndpoints;
 import ai.mindconnect.ui.endpoint.UiFilter;
+import ai.mindconnect.ui.endpoint.UiHandler;
+import ai.mindconnect.ui.endpoint.UiRequest;
 import ai.mindconnect.ui.endpoint.UiResponse;
 import ai.mindconnect.ui.endpoint.UiRoute;
 import ai.mindconnect.ui.endpoint.UiRouter;
@@ -35,12 +38,14 @@ public final class Shell implements AutoCloseable {
 
     private final List<ShellModule> modules;
     private final ShellLayout layout;
+    private final UiFilter frame;
     private final ShellDocument document;
     private final ShellStream stream;
 
     public Shell(ShellHost host, ShellUserService users, ShellApiTokenService tokens, List<ShellModule> applications) {
         this.modules = Stream.concat(applications.stream(), Stream.of(new AccountShellModule(users, tokens))).toList();
         this.layout = new ShellLayout(host, modules);
+        this.frame = this::framed;
         this.document = new ShellDocument(host, modules, home());
         this.stream = new ShellStream(sources());
     }
@@ -51,7 +56,7 @@ public final class Shell implements AutoCloseable {
     }
 
     public void mountOn(UiRouter router) {
-        router.shell((request, page) -> UiResponse.html(document.html()));
+        router.shell(appShell());
         router.handle(UiRoute.get(HOME), request -> UiResponse.html(document.html()));
         for (ShellModule module : modules) {
             for (UiEndpoints screens : module.screens()) {
@@ -61,17 +66,24 @@ public final class Shell implements AutoCloseable {
         router.add(ShellStreamBinding.bind(new ShellStreamUiService(stream)));
     }
 
+    /** The document a browser gets where it asks for a screen, also for one a controller of the host serves. */
+    public UiAppShell appShell() {
+        return (request, page) -> UiResponse.html(document.html());
+    }
+
     /**
      * Puts the shell around a page. A module whose screens are mounted by a facade of their own hands that facade
      * this filter in place of returning the screens from {@link ShellModule#screens()}.
      */
     public UiFilter frame() {
-        return (request, next) -> {
-            UiResponse response = next.handle(request);
-            return response instanceof UiResponse.Page page
-                    ? UiResponse.page(layout.withLayout(page.page(), viewer(request.value(ShellViewer.class))))
-                    : response;
-        };
+        return frame;
+    }
+
+    private UiResponse framed(UiRequest request, UiHandler next) throws Exception {
+        UiResponse response = next.handle(request);
+        return response instanceof UiResponse.Page page
+                ? UiResponse.page(layout.withLayout(page.page(), viewer(request.value(ShellViewer.class))))
+                : response;
     }
 
     /** Installs what the modules bundle and the store does not have yet. */

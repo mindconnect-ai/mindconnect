@@ -152,10 +152,9 @@ How it hangs in, and what each seam showed:
   OIDC login are tested with Spring Security's test support; no round trip with a provider has run.
 - **Two ways to run the admin application.** The shell is the default; the admin's own frame is
   kept behind `shell.enabled=false`, and with it `SecurityConfig`, `DevUserFilter` beside
-  `ConfiguredUserFilter`, and the admin layout as a second frame. The tests that describe that
-  frame (`AdminUiEndpointsOverHttpTest`, `ChatUiEndpointsOverHttpTest`, `UiRouterRoutesTest`,
-  `BrandHostSignInTest`, `ApiVersionWithoutSignInTest`) set the switch; what they hold for the
-  shell's frame is held only in part by `AdminUiInTheShellTest` and `SignInThroughTheShellTest`.
+  `ConfiguredUserFilter`, and the admin layout as a second frame. The admin application's tests
+  hold the shell's frame; `AdminUiInItsOwnFrameTest` holds that the switch still gives the admin's
+  own. The entry screen's `/auth/callback`, which nothing linked to, is not in the shell.
   The shell's sign-in page wears the shell's one title and logo, where the admin's `/login` is
   branded per host (`mindconnect.branding.hosts`) with the installation's style sheet. "People"
   shows in the navigation of a member who is no admin and is refused. The Quarkus host has no shell.

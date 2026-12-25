@@ -33,8 +33,6 @@ import org.springframework.test.web.servlet.MockMvc;
  * are not in: the address bar decides, so {@code GET /} works in the brand's namespace and is no 403.
  */
 @SpringBootTest(properties = {
-        // The admin's own frame and sign-in, which the app shell replaces where it is on.
-        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=true",
         "spring.security.oauth2.client.registration.keycloak.client-id=mc-test",
@@ -80,8 +78,7 @@ class BrandHostSignInTest {
                     request.setServerName("erni.example.com");
                     return request;
                 }).session(session).header(HttpHeaders.ACCEPT, BROWSER))
-                .andExpect(status().isSeeOther())
-                .andExpect(redirectedUrl("/chat"))
+                .andExpect(status().isOk())
                 .andExpect(header().string("X-Mindconnect-Namespace", "erni"));
     }
 

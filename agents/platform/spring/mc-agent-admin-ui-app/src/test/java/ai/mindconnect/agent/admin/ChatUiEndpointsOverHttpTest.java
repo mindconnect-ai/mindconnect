@@ -52,8 +52,6 @@ import ai.mindconnect.agent.ui.shared.SessionOwnership;
  * limits comes back as a toast.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-        // The admin's own frame and sign-in, which the app shell replaces where it is on.
-        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=false",
         "server.address=127.0.0.1",
@@ -92,7 +90,7 @@ class ChatUiEndpointsOverHttpTest {
     void the_chat_home_comes_in_the_admin_shell() {
         ResponseEntity<String> home = rest.getForEntity("/chat", String.class);
         assertThat(home.getStatusCode().value()).isEqualTo(200);
-        assertThat(home.getBody()).contains("admin-layout", "chat-");
+        assertThat(home.getBody()).contains("\"id\":\"shell\"", "chat-");
     }
 
     @Test
@@ -154,7 +152,7 @@ class ChatUiEndpointsOverHttpTest {
     void the_chat_home_answers_the_same_with_a_trailing_slash() {
         ResponseEntity<String> home = rest.getForEntity("/chat/", String.class);
         assertThat(home.getStatusCode().value()).isEqualTo(200);
-        assertThat(home.getBody()).contains("admin-layout", "chat-");
+        assertThat(home.getBody()).contains("\"id\":\"shell\"", "chat-");
     }
 
     @Test

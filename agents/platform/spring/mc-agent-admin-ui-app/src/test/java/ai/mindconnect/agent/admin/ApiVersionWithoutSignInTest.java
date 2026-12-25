@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrlPattern;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.io.IOException;
@@ -34,8 +34,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * neighbours stay closed: the rest of the API, any other method on the path, any path below it.
  */
 @SpringBootTest(properties = {
-        // The admin's own frame and sign-in, which the app shell replaces where it is on.
-        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=true",
         // A client registration that is never called: nobody signs in here.
@@ -115,7 +113,7 @@ class ApiVersionWithoutSignInTest {
                 .andExpect(jsonPath("$.status").doesNotExist());
         mvc.perform(get("/admin/agents").accept(MediaType.TEXT_HTML))
                 .andExpect(status().isFound())
-                .andExpect(redirectedUrlPattern("**/login"));
+                .andExpect(redirectedUrl("/shell/sign-in"));
         mvc.perform(get("/api/version")).andExpect(status().isOk());
     }
 

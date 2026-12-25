@@ -93,8 +93,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * controllers gave them, and refusals answer as the controllers' did — 503 and 413 with their reason.
  */
 @SpringBootTest(properties = {
-        // The admin's own frame and sign-in, which the app shell replaces where it is on.
-        "shell.enabled=false",
         "mindconnect.encryption.secret-key=test-key-32-characters-long-abcd",
         "mindconnect.auth.enabled=true",
         // A client registration that is never called: the sessions below are made by the test.
@@ -154,7 +152,8 @@ class AdminUiEndpointsOverHttpTest {
             "GET /admin/sessions/{sessionId}/traces/{traceId}", "GET /admin/sessions/{sessionId}/usage",
             "GET /admin/about",
             "GET /",
-            "GET /login",
+            "GET /shell/account", "POST /shell/account/tokens", "POST /shell/account/tokens/{id}/revoke",
+            "GET /shell/stream",
             "GET /admin/notifications", "POST /admin/notifications/{id}/dismiss",
             "POST /admin/notifications/dismiss-all",
             "GET /admin/tasks", "POST /admin/tasks/{taskId}/cancel",
@@ -289,7 +288,7 @@ class AdminUiEndpointsOverHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_JSON))
                 .andExpect(jsonPath("$.type").value("page"))
-                .andExpect(jsonPath("$.node.id").value("admin-layout"))
+                .andExpect(jsonPath("$.node.id").value("shell"))
                 .andExpect(jsonPath("$.node.header.user.name").value("ann"));
 
         assertThat(Probe.SCOPE_SEEN.get()).as("ScopeBindingFilter bound the namespace the request named")
@@ -305,7 +304,7 @@ class AdminUiEndpointsOverHttpTest {
         mvc.perform(inAcme(get("/admin/memories")).session(signedIn("ann")).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("page"))
-                .andExpect(jsonPath("$.node.id").value("admin-layout"))
+                .andExpect(jsonPath("$.node.id").value("shell"))
                 .andExpect(jsonPath("$.node.menu").exists());
     }
 
@@ -325,7 +324,7 @@ class AdminUiEndpointsOverHttpTest {
                 .andExpect(status().isForbidden());
         mvc.perform(inAcme(get("/admin/profile")).session(signedIn("bob")).header(HttpHeaders.ACCEPT, BROWSER))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/js/app.js")));
+                .andExpect(content().string(containsString("/js/mindconnect-installer.js")));
     }
 
     @Test
@@ -345,7 +344,7 @@ class AdminUiEndpointsOverHttpTest {
             mvc.perform(inAcme(get(screen)).session(session).header(HttpHeaders.ACCEPT, BROWSER))
                     .andExpect(status().isOk())
                     .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                    .andExpect(content().string(containsString("/js/app.js")))
+                    .andExpect(content().string(containsString("/js/mindconnect-installer.js")))
                     .andExpect(content().string(containsString("<title>")));
         }
         mvc.perform(inAcme(get(CONTROLLER_SCREEN)).session(session).accept(MediaType.APPLICATION_JSON))
@@ -355,20 +354,15 @@ class AdminUiEndpointsOverHttpTest {
 
     @Test
     void theEntryAddressesAnswerSignedOut() throws Exception {
-        mvc.perform(get("/").header(HttpHeaders.ACCEPT, BROWSER))
-                .andExpect(status().isSeeOther())
-                .andExpect(header().string(HttpHeaders.LOCATION, "/chat"));
-        mvc.perform(get("/login").header(HttpHeaders.ACCEPT, BROWSER))
+        for (String entry : List.of("/", "/admin", "/admin/agents")) {
+            mvc.perform(get(entry).header(HttpHeaders.ACCEPT, BROWSER))
+                    .andExpect(status().isFound())
+                    .andExpect(header().string(HttpHeaders.LOCATION, "/shell/sign-in"));
+        }
+        mvc.perform(get("/shell/sign-in").header(HttpHeaders.ACCEPT, BROWSER))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.TEXT_HTML))
-                .andExpect(content().string(containsString("<title>Sign in \u2014 ")))
-                .andExpect(content().string(containsString("id=\"brand-title\"")));
-        mvc.perform(get("/admin/agents").header(HttpHeaders.ACCEPT, BROWSER))
-                .andExpect(status().isFound())
-                .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
-        mvc.perform(get("/auth/callback").header(HttpHeaders.ACCEPT, "text/html"))
-                .andExpect(status().isFound())
-                .andExpect(header().string(HttpHeaders.LOCATION, containsString("/login")));
+                .andExpect(content().string(containsString("href=\"/oauth2/authorization/keycloak\"")));
     }
 
     @Test
@@ -460,7 +454,7 @@ class AdminUiEndpointsOverHttpTest {
                 .andExpect(jsonPath("$.type").value("page"));
         mvc.perform(inAcme(get("/chat")).session(bob).header(HttpHeaders.ACCEPT, BROWSER))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("/js/app.js")));
+                .andExpect(content().string(containsString("/js/mindconnect-installer.js")));
     }
 
     @Test
@@ -534,7 +528,7 @@ class AdminUiEndpointsOverHttpTest {
         mvc.perform(withCsrf(inAcme(multipart("/admin/vector-stores/files/upload").file(upload))).session(session)
                         .accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.node.id").value("admin-layout"));
+                .andExpect(jsonPath("$.node.id").value("shell"));
 
         StoredFile stored = ((ThreadBoundScopeSupplier) scope).runIn(Scope.of(ACME, UserId.of("ann")),
                 () -> fileStore.list()).stream().filter(f -> f.name().equals("notes.txt")).findFirst().orElseThrow();
@@ -607,7 +601,7 @@ class AdminUiEndpointsOverHttpTest {
         }
         mvc.perform(inAcme(get("/mcp-gateway/")).session(session).accept(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.node.id").value("admin-layout"));
+                .andExpect(jsonPath("$.node.id").value("shell"));
     }
 
     private static MockHttpServletRequestBuilder inAcme(MockHttpServletRequestBuilder request) {
