@@ -30,14 +30,34 @@ In the order a turn passes them:
 | `INSTRUCTIONS` | before each model call of the turn | `AgentContext` (session, agent, turn id) → `String` | `after`: add to the instructions | `DateTimePlugin`, `SkillPlugin`, `MemoryPlugin`, `UserMemoryPlugin`, `DirectoryPromptPlugin`, `AttachmentPlugin` | — |
 | `TOOL_OFFER` | before each model call of the turn | `AgentContext` → `List<ToolDefinition>`, starting from the tools the agent names | `after`: take tools away or add its own; then the runtime removes what a permission rule denies and keeps the turn's answer tool | `SkillPlugin`, `ToolSearchPlugin`, `SubAgentPlugin`, `ToolResultPlugin`, `AttachmentPlugin`, `ProjectWorkflowPlugin`, `AccessPlugin` (`ToolAccessHook`) | `ToolBindingDemo` |
 | `MODEL_CALL` | at every model call the session makes: each round of a turn, and the calls plugins make on their own (`ModelCall.purpose()`: `turn`, `session-title`, `memory`, `response-review`) | `ModelCall` (context, prompt, purpose, listener) → `LlmAnswer` | `before`: rewrite the prompt the model is sent, not what the session keeps; `around`: change the prompt, the answer and the streamed pieces | `MemoryPlugin`, `ToolResultPlugin`, `AttachmentPlugin` | `ModelCallHookDemo`, `RedactionDemo`, `CompanyPolicyDemo` |
-| `TOOL_CALL` | at each tool run; a rejected call reaches none | `ToolInvocation` (context, call, approving answer) → `ToolOutput` | `before`: stop with an output of its own, which the model reads as the tool's result; `after`: change or act on the output | `PermissionPlugin`, `AccessPlugin` (`ToolAccessHook`) (`before`), `SkillPlugin`, `TodoPlugin` (`after`) | `BashGuardDemo`, `CompanyHarnessDemo` |
+| `TOOL_CALL` | at each tool run; a rejected call reaches none | `ToolInvocation` (context, call, approving answer) → `ToolOutput` | `before`: stop with an output of its own, which the model reads as the tool's result; `after`: change or act on the output | `PermissionPlugin` (`before`), `SkillPlugin`, `TodoPlugin` (`after`) | `BashGuardDemo`, `CompanyHarnessDemo` |
 | `INTERRUPTION_ANSWER` | once a question of a tool call has the answer that counts — approval, rejection, reply or the time limit's rejection — after it is written onto the question | `AnsweredInterruption` (context, question, answer, who, timed out, when) → `TurnMessage` (the stored question) | listen only: nothing here changes the answer, and a failing hook is logged while the answer stands; the place a rejection is seen | — | — |
 | `ANSWER` | when a round ends with the turn's final answer, before it is stored | `AgentContext` → `TurnMessage` | `after`: replace the answer | `OutputGuardPlugin` | `GuardDemo` (`outputGuard`) |
 | `TURN_END` | once the turn is over, whether it answered, failed or was cancelled | `AgentContext` → `Turn` | listen only: the turn has ended | `SessionTitleGeneratorPlugin` | — |
 
+`TOOL_CALL` runs inside [the point of every tool call](#the-point-of-every-tool-call), `ToolHook.CALL`:
+a call stopped there reaches no `TOOL_CALL` hook.
+
 The demos are in `agents/demo`: the session ones in `mc-agent-session-demo`, `ToolBindingDemo` in
 `mc-agent-management-demo`, `CompanyPolicyDemo` and `CompanyHarnessDemo` in
 `mc-agent-directory-demo`, `UserMcpDemo` in `mc-agent-mcp-demo`.
+
+## The point of every tool call
+
+`ToolHook.CALL` (`mc-agent-tool-api`) is of the **tools** level: it is run around a tool call whoever
+makes it, a turn of a session or a caller that has no conversation. A turn runs it around `TOOL_CALL`,
+so its `before` hooks decide first.
+
+| Point | Fires | Receives → returns | A hook may | Used by |
+|---|---|---|---|---|
+| `ToolHook.CALL` | at each tool run, outside `TOOL_CALL` | `ToolExecution` (call, binding, `ToolCallScope`: user, session id, agent id, directories) → `ToolOutput` | `before`: stop with an output of its own; `around`, `after`: change or act on the output | `AccessPlugin` (`ToolAccessHook`, `before`) |
+
+Which of the two a hook belongs to follows from what it reads. A guard that must hold for every caller
+and needs only the call, the user and the directories registers at `ToolHook.CALL`. What needs the
+session, the agent or the turn — a question to the user, the turn's skills — registers at
+`SessionHook.TOOL_CALL`, and does not run for a call outside a turn. The session id of a
+`ToolCallScope` is the key of what tools keep between calls; outside a turn no stored session need
+have it.
 
 ## The four kinds of hook
 

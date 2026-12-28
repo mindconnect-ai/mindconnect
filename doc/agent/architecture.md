@@ -331,7 +331,9 @@ the thing to grep for.
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings
   (`mc-agent-plugin-llm`, `-filestore`, `-jtokkit`, `-toolregistry`). The session builder installs
   them; the Spring starter (`mc-agent-starter-session`) builds the runtime with it and exports
-  its beans.
+  its beans. A tool call has two hook points: `ToolHook.CALL` (`mc-agent-tool-api`) for every call,
+  whoever makes it, and inside it `SessionHook.TOOL_CALL` for what needs the session or the turn
+  (decision [0012](../decisions/0012-tool-hook-for-every-tool-call.md)).
 - **Installers live with the entity.** A registry installer is contributed by the module
   that owns the entity (the workflow one is `mc-agent-registry-workflow`, so the registry does not
   bring the engine).
