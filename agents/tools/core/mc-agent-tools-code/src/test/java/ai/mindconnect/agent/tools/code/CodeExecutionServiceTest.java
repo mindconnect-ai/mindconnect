@@ -328,6 +328,15 @@ class CodeExecutionServiceTest {
     }
 
     @Test
+    void withNothingToRunCodeInTheFactoryBuildsNoToolInsteadOfFailing() {
+        var factory = new CodeExecuteToolFactory();
+        factory.bind(env(Map.of("codeExecRuntime", dir.resolve("missing").toString())));
+
+        // What a screen asks when it only describes the tool: no caller, so no workspace either.
+        assertThat(factory.create(ToolRequest.of(ToolBinding.of("code_execute")))).isEmpty();
+    }
+
+    @Test
     void factoryIsUnavailableWithoutContainerRuntimeAndBindsWithOne() throws IOException {
         Path stub = stub(0, "");
 
