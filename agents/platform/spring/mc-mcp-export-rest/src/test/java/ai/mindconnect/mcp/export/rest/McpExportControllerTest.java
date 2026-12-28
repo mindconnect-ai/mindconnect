@@ -21,7 +21,7 @@ import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.mcp.export.servicerpc.McpExportJsonRpcAdapter;
+import ai.mindconnect.mcp.export.adapter.jsonrpc.McpExportJsonRpcAdapter;
 import ai.mindconnect.mcp.export.domain.McpExportedTool;
 import ai.mindconnect.mcp.export.domain.UnknownMcpExportException;
 import ai.mindconnect.mcp.export.port.in.McpExportService;

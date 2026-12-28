@@ -1,4 +1,4 @@
-package ai.mindconnect.mcp.export.servicerpc;
+package ai.mindconnect.mcp.export.adapter.jsonrpc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

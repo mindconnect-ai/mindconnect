@@ -1,4 +1,4 @@
-package ai.mindconnect.mcp.export.servicerpc;
+package ai.mindconnect.mcp.export.adapter.jsonrpc;
 
 import java.util.LinkedHashMap;
 import java.util.List;
