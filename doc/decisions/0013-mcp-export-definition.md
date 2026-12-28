@@ -31,5 +31,6 @@ Whoever puts a tool into an export allows it for every client of its users; the 
 says so. `PermissionRuleSource.rules` takes user and directories in place of a `Session`.
 The modules lie under `agents/tools/mcp/` without Spring; the protocol is answered there on
 parsed JSON, without the MCP SDK, whose server transport is a servlet and lists one set of
-tools for all, so a host adds a route only (`agents/platform/`). `bash` runs in the foreground only. Asking by MCP
+tools for all, so a host adds a route only (`agents/platform/`). `bash` runs in the foreground
+only. Asking by MCP
 elicitation, and agents as tools that take a handle to go on, are decisions of their own.
