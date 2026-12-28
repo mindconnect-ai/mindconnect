@@ -169,6 +169,8 @@
         <module>management/mc-agent-registry-workflow</module>
         <module>tools/mcp/mc-mcp-proxy</module>
         <module>tools/mcp/mc-mcp-gateway-api</module>
+        <module>tools/mcp/mc-mcp-export-api</module>
+        <module>tools/mcp/mc-mcp-export</module>
         <module>tools/mcp/mc-mcp-gateway</module>
         <module>platform/spring/mc-agent-starter-mcp</module>
         <module>platform/spring/mc-agent-starter-virtual-env</module>

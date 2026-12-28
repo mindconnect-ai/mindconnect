@@ -162,6 +162,10 @@ their dependencies.
       without Spring (registrations on disk, discovery cache, Docker catalog, its plugins; Postgres:
       `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
+    - `mc-mcp-export-api` / `mc-mcp-export`: our own tools served over MCP, the other direction: an
+      `McpExportDefinition` names the tools, `McpExportService` lists and calls them for a caller with
+      no session and no question (decision [0013](../decisions/0013-mcp-export-definition.md)); the
+      endpoint itself belongs to the platform
     - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).

@@ -35,21 +35,23 @@ In the order a turn passes them:
 | `ANSWER` | when a round ends with the turn's final answer, before it is stored | `AgentContext` → `TurnMessage` | `after`: replace the answer | `OutputGuardPlugin` | `GuardDemo` (`outputGuard`) |
 | `TURN_END` | once the turn is over, whether it answered, failed or was cancelled | `AgentContext` → `Turn` | listen only: the turn has ended | `SessionTitleGeneratorPlugin` | — |
 
-`TOOL_CALL` runs inside [the point of every tool call](#the-point-of-every-tool-call), `ToolHook.CALL`:
+`TOOL_CALL` runs inside [the point of every tool call](#the-points-of-every-tool-call), `ToolHook.CALL`:
 a call stopped there reaches no `TOOL_CALL` hook.
 
 The demos are in `agents/demo`: the session ones in `mc-agent-session-demo`, `ToolBindingDemo` in
 `mc-agent-management-demo`, `CompanyPolicyDemo` and `CompanyHarnessDemo` in
 `mc-agent-directory-demo`, `UserMcpDemo` in `mc-agent-mcp-demo`.
 
-## The point of every tool call
+## The points of every tool call
 
 `ToolHook.CALL` (`mc-agent-tool-api`) is of the **tools** level: it is run around a tool call whoever
 makes it, a turn of a session or a caller that has no conversation. A turn runs it around `TOOL_CALL`,
-so its `before` hooks decide first.
+so its `before` hooks decide first. `ToolHook.LISTING` is what `TOOL_OFFER` is in a turn, for a caller
+without one.
 
 | Point | Fires | Receives → returns | A hook may | Used by |
 |---|---|---|---|---|
+| `ToolHook.LISTING` | when tools are listed for a caller outside a turn, which has `TOOL_OFFER` | `ToolCallScope` → `List<ToolDefinition>` | `after`: take tools away | `AccessPlugin` (`ToolAccessHook`) |
 | `ToolHook.CALL` | at each tool run, outside `TOOL_CALL` | `ToolExecution` (call, binding, `ToolCallScope`: user, session id, agent id, directories) → `ToolOutput` | `before`: stop with an output of its own; `around`, `after`: change or act on the output | `AccessPlugin` (`ToolAccessHook`, `before`) |
 
 Which of the two a hook belongs to follows from what it reads. A guard that must hold for every caller

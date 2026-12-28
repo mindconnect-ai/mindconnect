@@ -16,7 +16,6 @@ import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
@@ -62,27 +61,28 @@ public final class ToolAccessHook {
     /**
      * The filter on {@code registry}'s policy, principals and tools: the tools the session's user may not use
      * are taken from the offer after every plugin has added its own, and a call of one, which the model was
-     * not offered, is answered in the tool's place before anything else is asked — at the hook of every tool
-     * call, so it holds for a caller without a session too.
+     * not offered, is answered in the tool's place before anything else is asked — at the hooks of every tool
+     * call and listing, so both hold for a caller without a session too.
      */
     public static void hookInto(PluginRegistry registry, Supplier<Scope> scope) {
         ToolAccessHook filter = new ToolAccessHook(scope, () -> registry.get(PrincipalResolver.class),
                 () -> registry.get(AccessPolicy.class), () -> registry.find(ToolRegistry.class));
         // After-hooks run the highest order first: at the first order, the filter runs after every other.
-        registry.after(SessionHook.TOOL_OFFER, filter::offered, Ordered.FIRST);
+        registry.after(SessionHook.TOOL_OFFER,
+                (context, offered) -> filter.offered(Optional.ofNullable(context.session().userId()), offered), Ordered.FIRST);
+        registry.after(ToolHook.LISTING, (listedFor, listed) -> filter.offered(listedFor.userId(), listed), Ordered.FIRST);
         registry.before(ToolHook.CALL, execution -> filter.allows(execution.scope().userId(), execution.call().toolName())
                 ? BeforeOutcome.proceed(execution)
                 : BeforeOutcome.stop(ToolOutput.failed("Error: " + execution.call().toolName()
                         + " is not permitted for this user")), Ordered.FIRST);
     }
 
-    /** {@code offered} without the tools the session's user may not use. */
-    public List<ToolDefinition> offered(AgentContext context, List<ToolDefinition> offered) {
-        UserId user = context.session().userId();
-        if (user == null || offered.isEmpty()) {
+    /** {@code offered} without the tools {@code user} may not use. */
+    public List<ToolDefinition> offered(Optional<UserId> user, List<ToolDefinition> offered) {
+        if (user.isEmpty() || offered.isEmpty()) {
             return offered;
         }
-        AccessPrincipal who = principalOf(user);
+        AccessPrincipal who = principalOf(user.get());
         Optional<ToolRegistry> registry = toolRegistry.get();
         Map<String, String> groups = groupsByTool(registry);
         return offered.stream().filter(tool -> uses(who, tool.name(), groups, registry)).toList();
