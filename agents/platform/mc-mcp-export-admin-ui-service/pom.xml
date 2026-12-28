@@ -16,8 +16,8 @@
     <packaging>jar</packaging>
     <description>
         The admin screen of the MCP exports: the list and the form that says
-        which tools an endpoint of ours offers. No Spring: a host serves the
-        @UiEndpoint it contributes.
+        which tools an endpoint of ours offers, and what adds both to the admin
+        UI of a host. No framework: a host makes the contributions its beans.
     </description>
 
     <dependencies>
@@ -32,6 +32,19 @@
         <dependency>
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-agent-ui-shared</artifactId>
+        </dependency>
+        <!-- The admin UI's contracts for a module's screens and menu entries. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-admin-ui-service</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-tool-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-plugin</artifactId>
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>

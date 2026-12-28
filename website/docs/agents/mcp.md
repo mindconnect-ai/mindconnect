@@ -215,7 +215,8 @@ registry.get(McpExportAdmin.class).save(new McpExportDefinition("office", "Offic
         List.of(ToolBinding.of("web_search"), ToolBinding.of("read_file")), McpExportWorkspace.PER_USER));
 ```
 
-With `mc-mcp-export-rest` on the classpath (the Admin UI app and the API app bring it) the export is
+With `mc-mcp-export-rest` on the classpath (the Admin UI app and the API app bring it; in the
+[Quarkus](./quarkus.md) application `mc-agent-quarkus-mcp-export`) the export is
 served at `POST /api/mcp/office`, in a namespace at `/ns/{namespace}/api/mcp/office`, over streamable
 HTTP. A client signs in like every caller of the REST API, with a bearer token.
 

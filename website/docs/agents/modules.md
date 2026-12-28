@@ -197,7 +197,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
 | `mc-agent-registry-admin-ui-service` | The *Registry* screen without Spring: its UI services, pages and components. | — |
-| `mc-mcp-export-admin-ui-service` | The *MCP Exports* screen without Spring: its UI service, list and form. | — |
+| `mc-mcp-export-admin-ui-service` | The *MCP Exports* screen without a framework: its UI service, list and form, and what adds them to the admin UI of a host. | — |
 | `mc-mcp-gateway-admin-ui-service` | The *MCP Servers* screen without Spring: its UI service, pages and form parts. | Jackson |
 | `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to, assembled by `ChatUi` from the `ManagementRuntime` and what the host hands in (`ChatUiInput`). | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
@@ -255,6 +255,7 @@ and none there knows one of these; Quarkus, Vert.x and CDI are used nowhere else
 | `mc-agent-quarkus-namespace` | Namespaces for a server: the `/ns/{namespace}` prefix, the scope bound around every call, a strict scope supplier. The counterpart of `mc-agent-starter-namespace`. | Quarkus |
 | `mc-agent-quarkus-chat-ui` | The chat screens as beans, mounted on the application's router. The counterpart of `mc-agent-chat-ui-rest`. | Quarkus |
 | `mc-agent-quarkus-workflow` | The workflow admin as beans: its service on the runtime's stores, the request's scope on a run's thread, its screens as endpoints of the Admin UI. The counterpart of `mc-agent-starter-workflow`. | Quarkus |
+| `mc-agent-quarkus-mcp-export` | The MCP endpoint of our own tools, `POST /api/mcp/{name}`, and the *MCP Exports* screen with its menu entry. The counterpart of `mc-mcp-export-rest` and `mc-mcp-export-admin-ui-rest`. | Quarkus, Vert.x |
 | `mc-agent-quarkus-admin-ui` | The Admin UI as beans: `AdminUi`, its guards around every call, the branding assets, the *Registry* screen. The counterpart of `mc-agent-admin-ui-rest`. | Quarkus, OkHttp |
 | `mc-agent-quarkus-admin-ui-app` | Application: the Admin UI on Quarkus with the chat, the workflow screens and the mail and calendar tools, port 9090, stores on files or in Postgres, no sign-in. | Quarkus |
 

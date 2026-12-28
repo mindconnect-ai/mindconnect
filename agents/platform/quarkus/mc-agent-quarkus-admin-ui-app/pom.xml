@@ -253,6 +253,12 @@
             <artifactId>mc-vector-store-pgvector</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- Tools of this installation served over MCP (/api/mcp/{name}), and the screen that says which. -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-quarkus-mcp-export</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The workflow admin: its beans, the workflows as tools and steps of the runtime, the script engine of code steps, the example workflows. -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

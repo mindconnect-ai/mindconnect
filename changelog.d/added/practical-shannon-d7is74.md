@@ -15,3 +15,6 @@
   use it (`AccessResource.McpExport`). The store `mcp-exports` is kept as the installation's
   persistence says: files in `<data>/<namespace>/system/mcp-exports`, or the table `mc_mcp_export`
   (`mc-mcp-export-pg`).
+- **agents:** **the Quarkus application serves MCP exports too.** `mc-agent-quarkus-mcp-export` adds
+  `POST /api/mcp/{name}` and the *MCP Exports* screen; as that application knows no sign-in, every
+  caller is the development user.

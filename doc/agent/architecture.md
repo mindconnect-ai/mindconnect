@@ -231,7 +231,7 @@ their dependencies.
     as a shell command on `ManagementRuntimeBuilder`)
     - `quarkus/`, one flat folder per module, named after its Spring counterpart
       (`mc-agent-quarkus-session`, `-security`, `-namespace`, `-chat-ui`, `-admin-ui`,
-      `-admin-ui-app`): CDI producers and Vert.x routes only, every rule in the modules above.
+      `-mcp-export`, `-admin-ui-app`): CDI producers and Vert.x routes only, every rule in the modules above.
       `mc-agent-quarkus-ui-endpoint` serves a `UiRouter` on Vert.x Web
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
