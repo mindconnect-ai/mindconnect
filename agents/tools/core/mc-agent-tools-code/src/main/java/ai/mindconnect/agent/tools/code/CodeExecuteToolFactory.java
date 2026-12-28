@@ -112,7 +112,9 @@ public final class CodeExecuteToolFactory implements ToolProvider {
             }
         }
         if (service == null) {
-            throw new IllegalStateException("code_execute has no container runtime and no workspace provider for this call");
+            // Nothing to run code in for this request: an unavailable tool, which the registry reports,
+            // and which a screen that only describes the agent's tools reads as "not here".
+            return Optional.empty();
         }
         String network = request.binding() == null ? defaultNetwork
                 : networkOrDefault(String.valueOf(request.binding().overrides().getOrDefault("network", "")), defaultNetwork);
