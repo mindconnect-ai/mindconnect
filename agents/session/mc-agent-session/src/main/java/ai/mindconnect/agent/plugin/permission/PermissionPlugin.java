@@ -1,5 +1,6 @@
 package ai.mindconnect.agent.plugin.permission;
 
+import java.util.Optional;
 import ai.mindconnect.agent.session.port.out.SessionStore;
 import java.time.Duration;
 import java.util.List;
@@ -108,7 +109,8 @@ public final class PermissionPlugin implements Plugin {
     private static ToolPermission.Decision decision(PluginRegistry registry, String name, AgentContext context,
                                                     BooleanSupplier toolChangesThings) {
         return ToolPermission.decide(registry.all(PermissionRuleSource.class).stream()
-                        .flatMap(source -> source.rules(context.session()).stream()).toList(),
+                        .flatMap(source -> source.rules(Optional.ofNullable(context.session().userId()),
+                                context.session().directories()).stream()).toList(),
                 registry.getSetting(PERMISSION_MODE), context.agent().binding(name).orElse(ToolBinding.of(name)),
                 toolChangesThings);
     }

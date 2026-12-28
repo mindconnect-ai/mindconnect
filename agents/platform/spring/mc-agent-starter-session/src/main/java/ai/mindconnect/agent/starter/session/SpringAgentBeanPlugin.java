@@ -54,7 +54,7 @@ final class SpringAgentBeanPlugin implements Plugin {
     @Override
     public void install(PluginRegistry registry) {
         registry.contribute(ToolProviderSource.class, tools::get);
-        registry.contribute(PermissionRuleSource.class, session -> rules.get(), Ordered.FIRST);
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> rules.get(), Ordered.FIRST);
         registry.contribute(SessionSkillResolver.class, session -> skills.get(), Ordered.FIRST);
         registry.contribute(SessionAgentResolver.class, session -> agents.get(), Ordered.FIRST);
     }

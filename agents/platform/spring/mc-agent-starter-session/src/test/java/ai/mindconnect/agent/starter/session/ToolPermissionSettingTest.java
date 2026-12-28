@@ -143,7 +143,7 @@ class ToolPermissionSettingTest {
                         registry.provide(ModelGateway.class, () -> model);
                         registry.contribute(ToolProvider.class, ToolProvider.of(clock));
                         registry.contribute(ToolProvider.class, ToolProvider.of(deploy));
-                        registry.contribute(PermissionRuleSource.class, session -> applicationRules);
+                        registry.contribute(PermissionRuleSource.class, (user, directories) -> applicationRules);
                     }
                 })
                 .run(context -> {

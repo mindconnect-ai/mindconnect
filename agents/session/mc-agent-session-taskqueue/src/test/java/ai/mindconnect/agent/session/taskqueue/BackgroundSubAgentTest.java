@@ -138,7 +138,7 @@ class BackgroundSubAgentTest {
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash()))));
         registry.add(new SubAgentPlugin());
         registry.add(new PermissionPlugin());
-        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
         sessions = registry.get(SessionService.class);
         turns = registry.get(TurnService.class);

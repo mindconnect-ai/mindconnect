@@ -97,14 +97,14 @@ class SettingsFilesTest {
     void a_session_without_a_working_directory_has_the_users_file_only() throws IOException {
         write(home.resolve("settings.json"), "{\"permissions\": {\"ask\": [\"bash\"]}}");
 
-        assertThat(files.rules(session(null))).containsExactly(PermissionRule.ask("bash"));
+        assertThat(rules(session(null))).containsExactly(PermissionRule.ask("bash"));
     }
 
     @Test
     void a_missing_or_empty_file_says_nothing() throws IOException {
         write(project.resolve(".mindconnect/settings.json"), "  \n");
 
-        assertThat(files.rules(session(project))).isEmpty();
+        assertThat(rules(session(project))).isEmpty();
         assertThat(files.layers(session(project))).containsOnly(ModelSettings.NONE);
     }
 
@@ -113,7 +113,7 @@ class SettingsFilesTest {
         Path file = home.resolve("settings.json");
         write(file, "{\"permissions\": ");
 
-        assertThatThrownBy(() -> files.rules(session(null)))
+        assertThatThrownBy(() -> rules(session(null)))
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining(file.toString());
     }
 
@@ -126,9 +126,9 @@ class SettingsFilesTest {
 
         assertThatThrownBy(() -> files.layers(session(null))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(file.toString()).hasMessageContaining("'temperature'");
-        assertThatThrownBy(() -> files.rules(session(null))).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> rules(session(null))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(file.toString()).hasMessageContaining("'permissions.allow'");
-        assertThatThrownBy(() -> files.rules(session(project))).isInstanceOf(IllegalStateException.class)
+        assertThatThrownBy(() -> rules(session(project))).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining(projectFile.toString()).hasMessageContaining("'permissions.deny'");
     }
 
@@ -177,8 +177,12 @@ class SettingsFilesTest {
 
     private PermissionEffect effect(Session session, String toolName) {
         // The strongest rule of the files that covers the tool; ask where none does.
-        return files.rules(session).stream().filter(rule -> rule.covers(toolName)).map(PermissionRule::effect)
+        return rules(session).stream().filter(rule -> rule.covers(toolName)).map(PermissionRule::effect)
                 .max(Comparator.naturalOrder()).orElse(PermissionEffect.ASK);
+    }
+
+    private List<PermissionRule> rules(Session session) {
+        return files.rules(Optional.ofNullable(session.userId()), session.directories());
     }
 
     private Session session(Path workingDirectory) {

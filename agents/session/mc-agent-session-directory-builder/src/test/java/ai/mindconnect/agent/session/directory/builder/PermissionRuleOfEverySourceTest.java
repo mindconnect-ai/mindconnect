@@ -87,7 +87,7 @@ class PermissionRuleOfEverySourceTest {
 
             @Override
             public void install(PluginRegistry registry) {
-                registry.contribute(PermissionRuleSource.class, session -> List.of(rules), order);
+                registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(rules), order);
             }
         };
     }

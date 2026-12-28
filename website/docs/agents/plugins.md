@@ -131,7 +131,7 @@ variable provider — and every plugin's is kept. `contribute(type, value)` adds
 them. From `CompanyPolicyDemo`:
 
 ```java
-return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, session -> rules));
+return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, (user, directories) -> rules));
 ```
 
 Contributions and hooks stand in an **order**: a number, the lower first, and of one number the one

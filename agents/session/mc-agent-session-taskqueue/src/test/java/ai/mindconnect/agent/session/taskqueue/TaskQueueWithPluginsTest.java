@@ -204,7 +204,7 @@ class TaskQueueWithPluginsTest {
         registry.add(new OutputGuardPlugin());
         registry.add(new ResponseReviewPlugin());
         registry.add(new SessionTitleGeneratorPlugin());
-        registry.contribute(PermissionRuleSource.class, any -> List.of(
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
         sessions = registry.get(SessionService.class);

@@ -156,7 +156,7 @@ class SessionTreeApprovalTest {
         registry.contribute(SessionToolResolver.class, SessionToolResolver.of(ToolResolver.of(List.of(bash(), pause(), hold()))));
         registry.add(new SubAgentPlugin());
         registry.add(new PermissionPlugin());
-        registry.contribute(PermissionRuleSource.class, any -> {
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> {
             awaitLeadParked();
             return List.of(new PermissionRule("bash", PermissionEffect.ASK));
         });

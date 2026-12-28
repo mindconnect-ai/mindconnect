@@ -206,7 +206,7 @@ class InterruptionMessageTest {
             }
             return next.apply(invocation);
         });
-        registry.contribute(PermissionRuleSource.class, any -> List.of(askFirst).stream()
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(askFirst).stream()
                 .map(name -> new PermissionRule(name, PermissionEffect.ASK)).toList());
         registry.set(PermissionPlugin.APPROVAL_TIME_LIMIT, approvalTimeLimit);
         registry.start();

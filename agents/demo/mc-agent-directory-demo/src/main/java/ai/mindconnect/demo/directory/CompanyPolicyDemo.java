@@ -56,7 +56,7 @@ public final class CompanyPolicyDemo {
     /** The company's rules, from a file shaped like {@code settings.json}, weighed with those of the settings files. */
     static Plugin companyPolicy(Path file) {
         List<PermissionRule> rules = SettingsFilePlugin.permissionRules(file);
-        return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, session -> rules));
+        return Plugin.of("company-policy", registry -> registry.contribute(PermissionRuleSource.class, (user, directories) -> rules));
     }
 
     public static void main(String[] args) throws IOException {

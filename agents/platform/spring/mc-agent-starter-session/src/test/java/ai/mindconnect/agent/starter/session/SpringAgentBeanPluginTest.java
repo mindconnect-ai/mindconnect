@@ -2,6 +2,7 @@ package ai.mindconnect.agent.starter.session;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Optional;
 import java.nio.file.Path;
 
 import org.junit.jupiter.api.Test;
@@ -119,7 +120,7 @@ class SpringAgentBeanPluginTest {
 
                     assertThat(registry.get(ToolRegistry.class).toolNames()).contains("in_stock", "echo");
                     assertThat(registry.all(PermissionRuleSource.class).stream()
-                            .flatMap(source -> source.rules(session).stream())).contains(rule);
+                            .flatMap(source -> source.rules(Optional.ofNullable(session.userId()), session.directories()).stream())).contains(rule);
                     assertThat(registry.all(SessionSkillResolver.class).stream()
                             .flatMap(resolver -> resolver.forSession(session).resolve("stocktaking").stream()))
                             .isNotEmpty();
