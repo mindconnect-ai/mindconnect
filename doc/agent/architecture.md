@@ -165,7 +165,8 @@ their dependencies.
     - `mc-mcp-export-api` / `mc-mcp-export`: our own tools served over MCP, the other direction: an
       `McpExportDefinition` names the tools, `McpExportService` lists and calls them for a caller with
       no session and no question (decision [0013](../decisions/0013-mcp-export-definition.md)); the
-      protocol is `McpExportJsonRpcAdapter` on parsed JSON, the route `platform/spring/mc-mcp-export-rest`
+      protocol is `McpExportJsonRpcAdapter` on parsed JSON, the route `platform/spring/mc-mcp-export-rest`;
+      exports are changed through `McpExportAdmin`, which asks the access guard, and kept as files
     - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).
@@ -238,7 +239,8 @@ their dependencies.
         (the OpenAI Responses API shape)
       - screens: `mc-agent-admin-ui-rest` (the admin UI as a library), `mc-agent-chat-ui-rest`
         (the chat), `mc-agent-registry-admin-ui-rest` (`/registry`),
-        `mc-mcp-gateway-admin-ui-rest` (`/mcp-gateway`), each embedded by the admin app
+        `mc-mcp-gateway-admin-ui-rest` (`/mcp-gateway`), `mc-mcp-export-admin-ui-rest`
+        (`/mcp-exports`), each embedded by the admin app
       - `mc-agent-security`: the login and API-token security both apps share
       - the starters `mc-agent-starter-*` (above)
       - `mc-agent-cli`: terminal REPL client

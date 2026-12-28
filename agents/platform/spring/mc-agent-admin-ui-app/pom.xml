@@ -39,6 +39,11 @@
             <groupId>ai.mindconnect</groupId>
             <artifactId>mc-mcp-export-rest</artifactId>
         </dependency>
+        <!-- The screen that says which tools an MCP export offers (/mcp-exports). -->
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-mcp-export-admin-ui-rest</artifactId>
+        </dependency>
         <!-- Spoken conversations with an agent over a WebSocket (/api/voice). -->
         <dependency>
             <groupId>ai.mindconnect</groupId>

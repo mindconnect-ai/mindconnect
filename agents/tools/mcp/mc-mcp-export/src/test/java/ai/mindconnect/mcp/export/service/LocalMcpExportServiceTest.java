@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.access.domain.AccessAction;
+import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.PermissionRule;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
@@ -198,6 +201,31 @@ class LocalMcpExportServiceTest {
                 .contains(area.resolve("mcp-exports").resolve("office").resolve("shared"))
                 .isEqualTo(resolvedFor.get(1).directories().workingDirectory());
         assertThat(resolvedFor.get(2).directories().workingDirectory()).isEmpty();
+    }
+
+    @Test
+    void an_export_a_caller_may_not_use_answers_as_one_that_is_not_there() {
+        registry.provide(AccessGuard.class, () -> new AccessGuard() {
+            @Override
+            public boolean allows(AccessAction action, AccessResource what) {
+                return false;
+            }
+
+            @Override
+            public boolean allows(UserId user, AccessAction action, AccessResource what) {
+                return user.equals(ADA) && action == AccessAction.USE && what.equals(AccessResource.McpExport.of("office"));
+            }
+
+            @Override
+            public void require(AccessAction action, AccessResource what) {
+            }
+        });
+        export(McpExportWorkspace.NONE, ToolBinding.of("echo"));
+
+        assertThat(listed(ADA)).containsExactly("echo");
+        assertThatThrownBy(() -> exports.tools("office", BOB)).isInstanceOf(UnknownMcpExportException.class);
+        assertThatThrownBy(() -> exports.call("office", BOB, ToolCall.of("c1", "echo", Map.of())))
+                .isInstanceOf(UnknownMcpExportException.class);
     }
 
     @Test

@@ -15,9 +15,13 @@ import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.scope.Namespace;
+import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportWorkspace;
+import ai.mindconnect.plugin.PluginRegistry;
+import ai.mindconnect.plugin.setting.SharedSetting;
 
 /**
  * Whose call a call of an export is and where it works. The same caller of the same export gets the
@@ -34,12 +38,24 @@ final class McpExportCallScope {
     static final String SHARED_DIRECTORY = "shared";
 
     private final Supplier<Namespace> namespace;
-    private final Supplier<Optional<Path>> area;
+    private final Supplier<Path> area;
 
-    /** @param area the namespace's area on disk; empty where the installation confines no tool to one */
-    McpExportCallScope(Supplier<Namespace> namespace, Supplier<Optional<Path>> area) {
+    /** @param area the area on disk of the namespace the current call works in */
+    McpExportCallScope(Supplier<Namespace> namespace, Supplier<Path> area) {
         this.namespace = namespace;
         this.area = area;
+    }
+
+    /**
+     * The scopes of {@code registry}'s runtime. A workspace lies in the area the namespace's tools are
+     * confined to, and in its folder of the data directory where the installation confines no tool,
+     * as on one's own machine.
+     */
+    static McpExportCallScope in(PluginRegistry registry) {
+        Supplier<Namespace> namespace = () -> registry.get(ScopeSupplier.class).namespace();
+        return new McpExportCallScope(namespace, () -> registry.find(ToolPathConfinement.class)
+                .map(ToolPathConfinement::area)
+                .orElseGet(() -> registry.getSetting(SharedSetting.DATA_DIRECTORY).resolve(namespace.get().value())));
     }
 
     ToolCallScope of(McpExportDefinition export, UserId caller) {
@@ -53,10 +69,7 @@ final class McpExportCallScope {
         if (export.workspace() == McpExportWorkspace.NONE) {
             return SessionDirectories.NONE;
         }
-        Path exportDirectory = area.get()
-                .orElseThrow(() -> new IllegalStateException("The MCP export '" + export.name()
-                        + "' has a workspace, and this installation names no area for it"))
-                .resolve(WORKSPACES_DIRECTORY).resolve(export.name());
+        Path exportDirectory = area.get().resolve(WORKSPACES_DIRECTORY).resolve(export.name());
         Path directory = exportDirectory.resolve(
                 export.workspace() == McpExportWorkspace.SHARED ? SHARED_DIRECTORY : callerKey);
         try {

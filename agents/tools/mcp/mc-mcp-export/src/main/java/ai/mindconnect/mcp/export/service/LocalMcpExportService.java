@@ -12,19 +12,15 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
-import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
 import ai.mindconnect.agent.tool.domain.ToolExecution;
 import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
-import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportedTool;
-import ai.mindconnect.mcp.export.domain.UnknownMcpExportException;
 import ai.mindconnect.mcp.export.port.in.McpExportService;
-import ai.mindconnect.mcp.export.port.out.McpExportRepository;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
@@ -34,26 +30,24 @@ import ai.mindconnect.plugin.PluginRegistry;
  */
 public final class LocalMcpExportService implements McpExportService {
 
-    private final McpExportRepository repository;
+    private final McpExportAccess access;
     private final McpExportCallScope callScope;
     private final PluginRegistry registry;
 
-    private LocalMcpExportService(McpExportRepository repository, McpExportCallScope callScope, PluginRegistry registry) {
-        this.repository = repository;
+    private LocalMcpExportService(McpExportAccess access, McpExportCallScope callScope, PluginRegistry registry) {
+        this.access = access;
         this.callScope = callScope;
         this.registry = registry;
     }
 
     /** The service over what {@code registry} holds when a call comes: its exports, tools, rules and hooks. */
     public static LocalMcpExportService in(PluginRegistry registry) {
-        return new LocalMcpExportService(registry.get(McpExportRepository.class),
-                new McpExportCallScope(() -> registry.get(ScopeSupplier.class).namespace(),
-                        () -> registry.find(ToolPathConfinement.class).map(ToolPathConfinement::area)), registry);
+        return new LocalMcpExportService(new McpExportAccess(registry), McpExportCallScope.in(registry), registry);
     }
 
     @Override
     public List<McpExportedTool> tools(String exportName, UserId caller) {
-        McpExportDefinition export = export(exportName);
+        McpExportDefinition export = access.usableBy(caller, exportName);
         ToolCallScope scope = callScope.of(export, caller);
         List<PermissionRule> rules = rules(scope);
         List<McpExportedTool> exported = new ArrayList<>();
@@ -70,7 +64,7 @@ public final class LocalMcpExportService implements McpExportService {
 
     @Override
     public ToolOutput.Completed call(String exportName, UserId caller, ToolCall call) {
-        McpExportDefinition export = export(exportName);
+        McpExportDefinition export = access.usableBy(caller, exportName);
         ToolCallScope scope = callScope.of(export, caller);
         Optional<ToolBinding> binding = export.tools().stream()
                 .filter(bound -> bound.name().equals(call.toolName())).findFirst()
@@ -87,10 +81,6 @@ public final class LocalMcpExportService implements McpExportService {
 
     private static ToolOutput.Completed failed(String why) {
         return new ToolOutput.Completed("Error: " + why, true);
-    }
-
-    private McpExportDefinition export(String name) {
-        return repository.findByName(name).orElseThrow(() -> new UnknownMcpExportException(name));
     }
 
     private Optional<Tool> tool(ToolBinding binding, ToolCallScope scope) {

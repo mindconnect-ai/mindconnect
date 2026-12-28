@@ -17,8 +17,9 @@
     <description>
         The service behind an MCP endpoint of our own: which tools of an
         McpExportDefinition a caller is listed, and one call of them, with the
-        hooks of every tool call around it. Definitions in memory;
-        McpExportPlugin for a plugin host. No Spring, no MCP SDK.
+        hooks of every tool call around it. Definitions in memory or as
+        files; McpExportPlugin and FileMcpExportStorePlugin for a plugin
+        host. No Spring, no MCP SDK.
     </description>
 
     <dependencies>
@@ -52,7 +53,23 @@
         </dependency>
         <dependency>
             <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-agent-access-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
             <artifactId>mc-plugin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>ai.mindconnect</groupId>
+            <artifactId>mc-common</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
         </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>

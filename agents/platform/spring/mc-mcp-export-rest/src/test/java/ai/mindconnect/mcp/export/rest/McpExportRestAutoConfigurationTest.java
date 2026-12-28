@@ -91,4 +91,26 @@ class McpExportRestAutoConfigurationTest {
                     assertThat(context).hasSingleBean(McpExportController.class);
                 });
     }
+
+    @Test
+    void an_export_with_a_workspace_works_in_the_namespaces_folder_where_no_tool_is_confined() {
+        new WebApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SessionAutoConfiguration.class, McpExportRestAutoConfiguration.class))
+                .withPropertyValues("mindconnect.data.base-dir=" + dataDirectory, "mindconnect.persistence=memory")
+                .withBean(ScopeSupplier.class, () -> ScopeSupplier.withHome(new Namespace("test")))
+                .withBean(JsonMapperCustomizer.class, () -> mapper -> mapper.addModule(new JavaTimeModule()))
+                .withBean("testModel", Plugin.class, () -> Plugin.of("test-model", registry ->
+                        registry.provide(LlmChatGateway.class, () -> (request, handler, cancellation, listener) -> { })))
+                .withBean("echo", Tool.class, () -> tool("echo"))
+                .run(context -> {
+                    context.getBean(PluginRegistry.class).get(McpExportRepository.class).save(new McpExportDefinition(
+                            "office", "Office tools.", List.of(ToolBinding.of("echo")), McpExportWorkspace.SHARED));
+
+                    Map<String, Object> listed = context.getBean(McpExportJsonRpcAdapter.class).answer("office", ADA,
+                            Map.of("jsonrpc", "2.0", "id", 1, "method", "tools/list")).orElseThrow();
+
+                    assertThat(listed.get("result")).asString().contains("name=echo");
+                    assertThat(dataDirectory.resolve("test/mcp-exports/office/shared")).isDirectory();
+                });
+    }
 }

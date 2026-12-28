@@ -186,6 +186,8 @@
         <module>platform/spring/mc-agent-security</module>
         <module>platform/spring/mc-agent-api-responses-rest</module>
         <module>platform/spring/mc-mcp-export-rest</module>
+        <module>platform/mc-mcp-export-admin-ui-service</module>
+        <module>platform/spring/mc-mcp-export-admin-ui-rest</module>
         <module>platform/spring/mc-agent-api-app</module>
         <module>platform/spring/mc-agent-voice-websocket</module>
         <module>platform/spring/mc-agent-starter-voice</module>

@@ -8,5 +8,9 @@
   makes ask is left out.
 - **agents:** **mindconnect serves tools over MCP: `POST /api/mcp/{name}`.** With `mc-mcp-export-rest` (in
   the Admin UI app and the API app) an export is an MCP server over streamable HTTP for a caller signed
-  in with a bearer token: tools only, no session, protocol revisions 2025-03-26 to 2025-11-25. Exports
-  are made in code and kept in memory so far.
+  in with a bearer token: tools only, no session, protocol revisions 2025-03-26 to 2025-11-25.
+- **agents:** **MCP exports are made in the Admin UI and kept as files.** *Settings → Tools → MCP
+  Exports* (`mc-mcp-export-admin-ui-service`, `mc-mcp-export-admin-ui-rest`) lists the exports and
+  edits one: name, tools, workspace. Who manages the namespace may change an export, every user may
+  use it (`AccessResource.McpExport`). Stored in `<data>/<namespace>/system/mcp-exports`; in memory
+  where persistence is not `file`.

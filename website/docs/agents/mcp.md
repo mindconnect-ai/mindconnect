@@ -206,10 +206,12 @@ Gmail ships as a bundled, **disabled** registration running
 
 The other direction: an **MCP export** offers tools of this installation to an MCP client — a coding
 assistant, another agent framework. An export is an `McpExportDefinition` (`mc-mcp-export-api`): a name,
-the tools as an agent would bind them, and a workspace.
+the tools as an agent would bind them, and a workspace. In the Admin UI it is made under
+**Settings → Tools → MCP Exports**: a name, the tools ticked from the installation's, the workspace.
+In code it is saved through `McpExportAdmin`:
 
 ```java
-registry.get(McpExportRepository.class).save(new McpExportDefinition("office", "Office tools.",
+registry.get(McpExportAdmin.class).save(new McpExportDefinition("office", "Office tools.",
         List.of(ToolBinding.of("web_search"), ToolBinding.of("read_file")), McpExportWorkspace.PER_USER));
 ```
 
@@ -225,11 +227,15 @@ HTTP. A client signs in like every caller of the REST API, with a bearer token.
   denies or makes ask is not listed, and a tool that asks back fails. Each tool says whether it only
   reads (`readOnlyHint`), which a client asks its own user by. So whoever puts a tool into an export
   allows it for every client of the export's users.
-- **Who may.** A caller is listed and may call the tools they may [use](./permissions.md); guards at
+- **Who may.** Every user of the namespace may use an export, and who manages the namespace makes,
+  changes and deletes it (`AccessResource.McpExport`; a grant cannot name one yet). A caller is listed
+  and may call the tools they may [use](./permissions.md); guards at
   `ToolHook.CALL` ([hook points](./hook-points.md#the-points-of-every-tool-call)) hold as in a turn,
   hooks at `SessionHook.TOOL_CALL` do not run.
 
-Exports are kept in memory and made in code so far: there is no screen for them and no store yet. Tools
+An export is a file, `<data>/<namespace>/system/mcp-exports/<name>.json`, where the store
+`mcp-exports` is kept on files (`mindconnect.persistence=file`, the default); with any other
+persistence exports are kept in memory, as there is no Postgres store for them yet. Tools
 only — agents and the tools plugins add to a turn (`ask_user`, `run_agent`) are not part of an export.
 The endpoint answers the revisions 2025-03-26 to 2025-11-25 of the protocol with tools alone: no
 resources, no prompts, no stream.

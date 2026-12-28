@@ -48,7 +48,7 @@ boolean allows(AccessPrincipal who, AccessAction action, AccessResource what);
   `Session(id, owner)` (also `Session.ofOwner(user)`, the sessions of one user, and `Session.any()`,
   every user's), `Agent(name, owner)`, `Tool(name, group)`, `McpServer(name, transport)` with
   `PROCESS`, `DOCKER` or `REMOTE`, `VectorStore(name, scope, owner)`, `Skill(name)`, `LlmConfig(name)`,
-  `Workflow(id)`, `Namespace(id)` (and `Namespace.toBeCreated()`, a namespace somebody wants to create).
+  `McpExport(name)`, `Workflow(id)`, `Namespace(id)` (and `Namespace.toBeCreated()`, a namespace somebody wants to create).
 
 What a refusal looks like depends on the action. A session or an agent the principal may not
 **read** does not exist for it: it is missing from every list, a find is empty, and a call that needs
