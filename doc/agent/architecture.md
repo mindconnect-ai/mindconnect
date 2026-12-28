@@ -167,6 +167,7 @@ their dependencies.
       no session and no question (decision [0013](../decisions/0013-mcp-export-definition.md)); the
       protocol is `McpExportJsonRpcAdapter` on parsed JSON, the route `platform/spring/mc-mcp-export-rest`;
       exports are changed through `McpExportAdmin`, which asks the access guard, and kept as files
+      or in Postgres (`tools/mcp/mc-mcp-export-pg`)
     - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).

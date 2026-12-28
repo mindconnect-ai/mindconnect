@@ -233,9 +233,9 @@ HTTP. A client signs in like every caller of the REST API, with a bearer token.
   `ToolHook.CALL` ([hook points](./hook-points.md#the-points-of-every-tool-call)) hold as in a turn,
   hooks at `SessionHook.TOOL_CALL` do not run.
 
-An export is a file, `<data>/<namespace>/system/mcp-exports/<name>.json`, where the store
-`mcp-exports` is kept on files (`mindconnect.persistence=file`, the default); with any other
-persistence exports are kept in memory, as there is no Postgres store for them yet. Tools
+The store `mcp-exports` follows the installation's [persistence](./persistence/index.md): on files an
+export is `<data>/<namespace>/system/mcp-exports/<name>.json`, in Postgres a row of `mc_mcp_export`
+(`mc-mcp-export-pg`, part of the Postgres bundle), in memory it is gone with the process. Tools
 only — agents and the tools plugins add to a turn (`ask_user`, `run_agent`) are not part of an export.
 The endpoint answers the revisions 2025-03-26 to 2025-11-25 of the protocol with tools alone: no
 resources, no prompts, no stream.

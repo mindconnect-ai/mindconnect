@@ -19,6 +19,8 @@ datasource-hikari ai.mindconnect.jdbc.plugin.HikariDataSourcePlugin
 files-pg ai.mindconnect.agent.session.pg.PgFileStorePlugin
 llm-configs-file ai.mindconnect.llm.management.adapter.file.plugin.FileLlmConfigPlugin
 llm-configs-pg ai.mindconnect.llm.management.adapter.pg.plugin.PgLlmConfigPlugin
+mcp-export-store-file ai.mindconnect.mcp.export.adapter.file.FileMcpExportStorePlugin
+mcp-export-store-pg ai.mindconnect.mcp.export.adapter.pg.PgMcpExportStorePlugin
 migrations-file ai.mindconnect.agent.migration.adapter.file.FileMigrationPlugin
 migrations-postgres ai.mindconnect.agent.migration.adapter.pg.PgMigrationPlugin
 namespaces-file ai.mindconnect.namespace.adapter.file.FileNamespacePlugin
@@ -166,6 +168,7 @@ ai.mindconnect.llm.management.port.out.LlmConfigRepository <- llm-configs
 ai.mindconnect.llm.management.port.out.LlmPriceRepository <- llm-configs
 ai.mindconnect.llm.management.port.out.LlmRepositoryFactory <- llm-configs-pg
 ai.mindconnect.llm.model.port.out.LlmModelBundle <- model-bundles
+ai.mindconnect.mcp.export.port.out.McpExportRepository <- mcp-export-store-pg
 ai.mindconnect.namespace.plugin.NamespaceRepositoryFactory <- namespaces-pg
 ai.mindconnect.namespace.port.in.NamespaceService <- namespaces
 ai.mindconnect.namespace.port.out.NamespaceRepository <- namespaces
@@ -316,6 +319,8 @@ persistence.llm-configs.datasource
 persistence.llm-configs.kind
 persistence.llm-traces.datasource
 persistence.llm-traces.kind
+persistence.mcp-exports.datasource
+persistence.mcp-exports.kind
 persistence.migrations.datasource
 persistence.migrations.kind
 persistence.namespaces.datasource

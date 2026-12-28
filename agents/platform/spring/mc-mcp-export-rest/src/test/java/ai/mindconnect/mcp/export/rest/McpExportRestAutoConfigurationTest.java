@@ -25,7 +25,7 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.starter.session.SessionAutoConfiguration;
 import ai.mindconnect.jackson.plugin.JsonMapperCustomizer;
 import ai.mindconnect.llm.gateway.port.in.LlmChatGateway;
-import ai.mindconnect.mcp.export.adapter.jsonrpc.McpExportJsonRpcAdapter;
+import ai.mindconnect.mcp.export.servicerpc.McpExportJsonRpcAdapter;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportWorkspace;
 import ai.mindconnect.mcp.export.port.out.McpExportRepository;

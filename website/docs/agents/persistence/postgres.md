@@ -87,6 +87,7 @@ same JSON the file store would have written, rendered by the runtime's `ObjectMa
 | `mc_embedding`, `mc_embedding_field` | the embedding index, where the database has pgvector | `mc-vector-store-pgvector` |
 | `mc_embedding_chat`, `mc_embedding_chat_field` | the index of the files attached to chats, apart from the rest | `mc-vector-store-pgvector` |
 | `mc_mcp_server`, `mc_mcp_schema_cache`, `mc_mcp_server_import` | registered MCP servers, the tool lists read from them, the one-time import from files | `mc-mcp-gateway-pg` |
+| `mc_mcp_export` | the MCP exports: which tools an endpoint of our own offers | `mc-mcp-export-pg` |
 | `mc_registry_source` | the configured registries | `mc-agent-registry-pg` |
 | `mc_extension_activation`, `mc_extension_brand_activation` | which extensions a namespace, or a brand, switched on or off | `mc-extension-pg` |
 | `mc_installed_seed` | which initial data a namespace had | `mc-extension-pg` |

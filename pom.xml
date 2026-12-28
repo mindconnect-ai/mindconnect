@@ -252,6 +252,7 @@
         <module>agents/tools/mcp/mc-mcp-gateway-api</module>
         <module>agents/tools/mcp/mc-mcp-export-api</module>
         <module>agents/tools/mcp/mc-mcp-export</module>
+        <module>agents/tools/mcp/mc-mcp-export-pg</module>
         <module>agents/tools/mcp/mc-mcp-gateway</module>
         <module>agents/platform/spring/mc-agent-starter-mcp</module>
         <module>agents/platform/spring/mc-agent-starter-virtual-env</module>

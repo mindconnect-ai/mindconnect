@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -17,6 +16,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.common.file.AtomicFiles;
+import ai.mindconnect.mcp.export.service.McpExportJsonConverter;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.port.out.McpExportRepository;
 
@@ -33,11 +33,13 @@ public final class FileMcpExportRepository implements McpExportRepository {
     private final Path storageDir;
     private final ScopeSupplier scope;
     private final ObjectMapper mapper;
+    private final McpExportJsonConverter converter;
 
     public FileMcpExportRepository(Path storageDir, ScopeSupplier scope, ObjectMapper mapper) {
         this.storageDir = storageDir.toAbsolutePath();
         this.scope = scope;
         this.mapper = mapper;
+        this.converter = new McpExportJsonConverter(mapper);
     }
 
     private Path directory() {
@@ -67,7 +69,7 @@ public final class FileMcpExportRepository implements McpExportRepository {
 
     private Optional<McpExportDefinition> read(Path file) {
         try {
-            return Optional.of(McpExportJsonConverter.toExport(mapper.readValue(file.toFile(), Map.class)));
+            return Optional.of(converter.toExport(mapper.readTree(file.toFile())));
         } catch (IOException | IllegalArgumentException e) {
             log.warn("MCP export in {} is not readable and is left out: {}", file, e.getMessage());
             return Optional.empty();
@@ -79,7 +81,7 @@ public final class FileMcpExportRepository implements McpExportRepository {
         Path file = directory().resolve(export.name() + ".json");
         try {
             AtomicFiles.write(file, out -> mapper.writerWithDefaultPrettyPrinter()
-                    .writeValue(out, McpExportJsonConverter.toDocument(export)));
+                    .writeValue(out, converter.toDocument(export)));
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot save the MCP export '" + export.name() + "'", e);
         }

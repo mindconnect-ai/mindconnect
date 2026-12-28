@@ -12,5 +12,6 @@
 - **agents:** **MCP exports are made in the Admin UI and kept as files.** *Settings → Tools → MCP
   Exports* (`mc-mcp-export-admin-ui-service`, `mc-mcp-export-admin-ui-rest`) lists the exports and
   edits one: name, tools, workspace. Who manages the namespace may change an export, every user may
-  use it (`AccessResource.McpExport`). Stored in `<data>/<namespace>/system/mcp-exports`; in memory
-  where persistence is not `file`.
+  use it (`AccessResource.McpExport`). The store `mcp-exports` is kept as the installation's
+  persistence says: files in `<data>/<namespace>/system/mcp-exports`, or the table `mc_mcp_export`
+  (`mc-mcp-export-pg`).

@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ai.mindconnect.agent.api.rest.auth.RequestCaller;
 import ai.mindconnect.agent.scope.ScopeSupplier;
-import ai.mindconnect.mcp.export.adapter.jsonrpc.McpExportJsonRpcAdapter;
+import ai.mindconnect.mcp.export.servicerpc.McpExportJsonRpcAdapter;
 import ai.mindconnect.mcp.export.domain.UnknownMcpExportException;
 
 /**
