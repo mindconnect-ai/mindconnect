@@ -15,6 +15,9 @@
   use it (`AccessResource.McpExport`). The store `mcp-exports` is kept as the installation's
   persistence says: files in `<data>/<namespace>/system/mcp-exports`, or the table `mc_mcp_export`
   (`mc-mcp-export-pg`).
+- **agents:** **an MCP export without a workspace serves no tool that works in a directory, and `bash`
+  runs in the foreground only.** Saving such an export with a file tool, `bash` or `code_execute` is
+  refused with the tools named; `bash` over MCP has no `background` parameter.
 - **agents:** **the Quarkus application serves MCP exports too.** `mc-agent-quarkus-mcp-export` adds
   `POST /api/mcp/{name}` and the *MCP Exports* screen; as that application knows no sign-in, every
   caller is the development user.

@@ -32,9 +32,12 @@ public final class LocalMcpExportService implements McpExportService {
 
     private final McpExportAccess access;
     private final McpExportCallScope callScope;
+    private final McpExportToolPolicy policy;
     private final PluginRegistry registry;
 
-    private LocalMcpExportService(McpExportAccess access, McpExportCallScope callScope, PluginRegistry registry) {
+    private LocalMcpExportService(McpExportAccess access, McpExportCallScope callScope, McpExportToolPolicy policy,
+                                  PluginRegistry registry) {
+        this.policy = policy;
         this.access = access;
         this.callScope = callScope;
         this.registry = registry;
@@ -42,7 +45,8 @@ public final class LocalMcpExportService implements McpExportService {
 
     /** The service over what {@code registry} holds when a call comes: its exports, tools, rules and hooks. */
     public static LocalMcpExportService in(PluginRegistry registry) {
-        return new LocalMcpExportService(new McpExportAccess(registry), McpExportCallScope.in(registry), registry);
+        return new LocalMcpExportService(new McpExportAccess(registry), McpExportCallScope.in(registry),
+                new McpExportToolPolicy(() -> registry.get(ToolRegistry.class)), registry);
     }
 
     @Override
@@ -51,7 +55,7 @@ public final class LocalMcpExportService implements McpExportService {
         ToolCallScope scope = callScope.of(export, caller);
         List<PermissionRule> rules = rules(scope);
         List<McpExportedTool> exported = new ArrayList<>();
-        for (ToolBinding binding : export.tools()) {
+        for (ToolBinding binding : served(export)) {
             if (runsUnasked(rules, binding)) {
                 tool(binding, scope).ifPresent(tool -> exported.add(
                         new McpExportedTool(tool.definition(), binding.needsApproval() || tool.needsApproval())));
@@ -66,7 +70,7 @@ public final class LocalMcpExportService implements McpExportService {
     public ToolOutput.Completed call(String exportName, UserId caller, ToolCall call) {
         McpExportDefinition export = access.usableBy(caller, exportName);
         ToolCallScope scope = callScope.of(export, caller);
-        Optional<ToolBinding> binding = export.tools().stream()
+        Optional<ToolBinding> binding = served(export).stream()
                 .filter(bound -> bound.name().equals(call.toolName())).findFirst()
                 .filter(bound -> runsUnasked(rules(scope), bound));
         Optional<Tool> tool = binding.flatMap(bound -> tool(bound, scope));
@@ -81,6 +85,10 @@ public final class LocalMcpExportService implements McpExportService {
 
     private static ToolOutput.Completed failed(String why) {
         return new ToolOutput.Completed("Error: " + why, true);
+    }
+
+    private List<ToolBinding> served(McpExportDefinition export) {
+        return export.tools().stream().flatMap(binding -> policy.served(export, binding).stream()).toList();
     }
 
     private Optional<Tool> tool(ToolBinding binding, ToolCallScope scope) {

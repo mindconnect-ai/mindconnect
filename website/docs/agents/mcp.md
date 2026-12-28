@@ -223,7 +223,11 @@ HTTP. A client signs in like every caller of the REST API, with a bearer token.
 - **No session.** Every call stands alone. What a tool keeps between calls it keeps for the caller
   of this export: the same user works in the same directory at every call.
 - **Workspace.** `NONE`, `PER_USER` (a directory of the caller's own) or `SHARED`, below the
-  namespace's area in `mcp-exports/<export>`.
+  namespace's area in `mcp-exports/<export>`. A tool that can be rooted in a directory (the file
+  and document tools, `bash`, `code_execute`: the ones with a `baseDir` or `mountDir` override) is
+  not saved into an export with `NONE` and not served by one.
+- **`bash` in the foreground.** A command an export runs is never started in the background: the
+  parameter is fixed and not offered to the client.
 - **The server never asks.** What an export lists runs. A tool a [permission rule](./approvals.md)
   denies or makes ask is not listed, and a tool that asks back fails. Each tool says whether it only
   reads (`readOnlyHint`), which a client asks its own user by. So whoever puts a tool into an export

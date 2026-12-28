@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +26,7 @@ import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.loop.tool.BoundToolResolver;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.port.out.PermissionRuleSource;
@@ -34,6 +36,7 @@ import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.domain.ToolRequest;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.agent.tool.service.ToolPathConfinement;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportWorkspace;
 import ai.mindconnect.mcp.export.domain.McpExportedTool;
@@ -74,6 +77,8 @@ class LocalMcpExportServiceTest {
                 return switch (request.binding().toolName()) {
                     case "echo" -> Optional.of(tool(request.binding().name(), false, ToolOutput.ok("echoed")));
                     case "write" -> Optional.of(tool(request.binding().name(), true, ToolOutput.ok("written")));
+                    case "file_read" -> Optional.of(tool(request.binding().name(), false, ToolOutput.ok("read")));
+                    case "bash" -> Optional.of(BoundToolResolver.bind(request.binding(), commandTool()));
                     case "ask" -> Optional.of(tool(request.binding().name(), false, ToolOutput.interrupt("question", Map.of())));
                     default -> Optional.empty();
                 };
@@ -81,7 +86,13 @@ class LocalMcpExportServiceTest {
 
             @Override
             public Set<String> toolNames() {
-                return Set.of("echo", "write", "ask");
+                return Set.of("echo", "write", "ask", "file_read", "bash");
+            }
+
+            @Override
+            public Optional<Schema> overridesSchema(String toolName) {
+                return Set.of("file_read", "bash").contains(toolName)
+                        ? Optional.of(Schema.object().prop("baseDir", Schema.string())) : Optional.empty();
             }
         });
         registry.add(new McpExportPlugin());
@@ -91,6 +102,22 @@ class LocalMcpExportServiceTest {
 
     private void export(McpExportWorkspace workspace, ToolBinding... tools) {
         registry.get(McpExportRepository.class).save(new McpExportDefinition("office", "Office tools.", List.of(tools), workspace));
+    }
+
+    /** Answers with the arguments it was run with, as the registry of an installation hands it out bound. */
+    private static Tool commandTool() {
+        return new Tool() {
+            @Override
+            public ToolDefinition definition() {
+                return new ToolDefinition("bash", "Runs a command.", Map.of("type", "object", "properties",
+                        Map.of("command", Map.of("type", "string"), "background", Map.of("type", "boolean"))));
+            }
+
+            @Override
+            public ToolOutput execute(ToolCall call) {
+                return ToolOutput.ok(new TreeMap<>(call.arguments()).toString());
+            }
+        };
     }
 
     private static Tool tool(String name, boolean changesThings, ToolOutput output) {
@@ -226,6 +253,32 @@ class LocalMcpExportServiceTest {
         assertThatThrownBy(() -> exports.tools("office", BOB)).isInstanceOf(UnknownMcpExportException.class);
         assertThatThrownBy(() -> exports.call("office", BOB, ToolCall.of("c1", "echo", Map.of())))
                 .isInstanceOf(UnknownMcpExportException.class);
+    }
+
+    @Test
+    void a_tool_that_works_in_a_directory_is_served_only_by_an_export_with_a_workspace() {
+        export(McpExportWorkspace.NONE, ToolBinding.of("echo"), ToolBinding.of("file_read"));
+
+        assertThat(listed(ADA)).containsExactly("echo");
+        assertThat(exports.call("office", ADA, ToolCall.of("c1", "file_read", Map.of())).failed()).isTrue();
+
+        export(McpExportWorkspace.PER_USER, ToolBinding.of("echo"), ToolBinding.of("file_read"));
+
+        assertThat(listed(ADA)).containsExactly("echo", "file_read");
+        assertThat(exports.call("office", ADA, ToolCall.of("c2", "file_read", Map.of())).text()).isEqualTo("read");
+    }
+
+    @Test
+    void a_command_runs_in_the_foreground_whatever_the_client_asks_for() {
+        export(McpExportWorkspace.SHARED, ToolBinding.of("bash"));
+
+        McpExportedTool bash = exports.tools("office", ADA).getFirst();
+        ToolOutput.Completed run = exports.call("office", ADA,
+                ToolCall.of("c1", "bash", Map.of("command", "sleep 600", "background", true)));
+
+        assertThat(bash.definition().parametersSchema().get("properties")).asString()
+                .contains("command").doesNotContain("background");
+        assertThat(run.text()).isEqualTo("{background=false, command=sleep 600}");
     }
 
     @Test

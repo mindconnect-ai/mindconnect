@@ -13,6 +13,10 @@ import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
+import ai.mindconnect.agent.loop.port.out.Tool;
+import ai.mindconnect.agent.tool.domain.ToolRequest;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
+import ai.mindconnect.schema.Schema;
 import ai.mindconnect.mcp.export.adapter.memory.InMemoryMcpExportRepository;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportWorkspace;
@@ -23,6 +27,20 @@ class LocalMcpExportAdminTest {
 
     private static final McpExportDefinition OFFICE = new McpExportDefinition("office", "Office tools.",
             List.of(ToolBinding.of("echo")), McpExportWorkspace.NONE);
+
+    /** Knows {@code file_read} as a tool that can be rooted in a directory. */
+    private static final ToolRegistry TOOLS = new ToolRegistry() {
+        @Override
+        public Optional<Tool> resolve(ToolRequest request) {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Schema> overridesSchema(String toolName) {
+            return toolName.equals("file_read")
+                    ? Optional.of(Schema.object().prop("baseDir", Schema.string())) : Optional.empty();
+        }
+    };
 
     /** Lets the caller read, and manage where {@code manages} says so. */
     private static AccessGuard guard(boolean manages) {
@@ -50,7 +68,7 @@ class LocalMcpExportAdminTest {
 
     @Test
     void who_manages_the_export_saves_and_deletes_it() {
-        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, () -> Optional.of(guard(true)));
+        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, () -> Optional.of(guard(true)), () -> TOOLS);
 
         admin.save(OFFICE);
         assertThat(admin.all()).containsExactly(OFFICE);
@@ -62,7 +80,7 @@ class LocalMcpExportAdminTest {
     @Test
     void who_does_not_manage_it_sees_it_and_changes_nothing() {
         repository.save(OFFICE);
-        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, () -> Optional.of(guard(false)));
+        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, () -> Optional.of(guard(false)), () -> TOOLS);
 
         assertThat(admin.all()).containsExactly(OFFICE);
         assertThatThrownBy(() -> admin.save(OFFICE))
@@ -73,10 +91,22 @@ class LocalMcpExportAdminTest {
 
     @Test
     void without_a_guard_the_one_user_of_the_installation_may() {
-        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, Optional::empty);
+        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, Optional::empty, () -> TOOLS);
 
         admin.save(OFFICE);
 
         assertThat(repository.findAll()).containsExactly(OFFICE);
+    }
+
+    @Test
+    void an_export_without_a_workspace_is_not_saved_with_a_tool_that_works_in_a_directory() {
+        LocalMcpExportAdmin admin = new LocalMcpExportAdmin(repository, Optional::empty, () -> TOOLS);
+        List<ToolBinding> tools = List.of(ToolBinding.of("echo"), ToolBinding.of("read").forTool("file_read"));
+
+        assertThatThrownBy(() -> admin.save(new McpExportDefinition("office", "", tools, McpExportWorkspace.NONE)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("read").hasMessageContaining("workspace");
+        admin.save(new McpExportDefinition("office", "", tools, McpExportWorkspace.PER_USER));
+
+        assertThat(repository.findAll()).hasSize(1);
     }
 }

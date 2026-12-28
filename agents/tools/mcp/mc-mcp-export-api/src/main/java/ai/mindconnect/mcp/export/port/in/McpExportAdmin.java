@@ -16,7 +16,11 @@ public interface McpExportAdmin {
 
     Optional<McpExportDefinition> find(String name);
 
-    /** Creates the export or replaces the one of its name; refused unless the caller manages it. */
+    /**
+     * Creates the export or replaces the one of its name; refused unless the caller manages it.
+     *
+     * @throws IllegalArgumentException for an export without a workspace that names a tool working in a directory
+     */
     void save(McpExportDefinition export);
 
     /** Removes the export; refused unless the caller manages it. A missing one is not an error. */

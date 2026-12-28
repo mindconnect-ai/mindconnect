@@ -3,6 +3,7 @@ package ai.mindconnect.mcp.export.plugin;
 import java.util.List;
 
 import ai.mindconnect.agent.access.port.in.AccessGuard;
+import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.mcp.export.adapter.memory.InMemoryMcpExportRepository;
 import ai.mindconnect.mcp.export.port.in.McpExportAdmin;
 import ai.mindconnect.mcp.export.port.in.McpExportService;
@@ -30,6 +31,6 @@ public final class McpExportPlugin implements Plugin {
         registry.provideDefault(McpExportRepository.class, () -> new InMemoryMcpExportRepository(List.of()));
         registry.provide(McpExportService.class, () -> LocalMcpExportService.in(registry));
         registry.provide(McpExportAdmin.class, () -> new LocalMcpExportAdmin(registry.get(McpExportRepository.class),
-                () -> registry.find(AccessGuard.class)));
+                () -> registry.find(AccessGuard.class), () -> registry.get(ToolRegistry.class)));
     }
 }

@@ -66,7 +66,8 @@ final class McpExportFormPage {
         form.field(UiField.select("workspace", "Workspace", draft.workspace(), workspaceOptions())
                 .asEditable()
                 .hint("Where the tools work on disk: nowhere, in a directory of each user's own that stays "
-                        + "between calls, or in one directory all users of the export share."));
+                        + "between calls, or in one directory all users of the export share. A tool that works "
+                        + "in a directory, as the file tools and bash do, needs one of the two."));
 
         form.action(UiAction.primary("save", "Save").icon("save")
                         .onClick(isNew ? McpExportRoutes.save(FORM_ID) : McpExportRoutes.saveExport(FORM_ID, draft.name())))
