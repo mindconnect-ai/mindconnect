@@ -124,7 +124,8 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway` | The in-process gateway: registrations and discovery cache on files or in memory, the Docker catalog, `McpGatewayPlugin`, `FileMcpStorePlugin`. | Jackson (with YAML) |
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
 | `mc-mcp-export-api` | The contracts of serving tools over MCP: `McpExportDefinition`, `McpExportService`, `McpExportRepository`. | — |
-| `mc-mcp-export` | The service behind an MCP endpoint of our own: an export's tools listed and called for a caller, exports in memory, `McpExportPlugin`. | — |
+| `mc-mcp-export` | The service behind an MCP endpoint of our own: an export's tools listed and called for a caller, exports in memory, the protocol on parsed JSON (`McpExportJsonRpcAdapter`), `McpExportPlugin`. | — |
+| `mc-mcp-export-rest` | The MCP endpoint of our own tools: `POST /api/mcp/{name}`, streamable HTTP without a session. | Spring Web |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
 | `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `ToolProvider`. | — |
 | `mc-agent-tools-vector` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`, over the runtime's `VectorStoreService`. | — |

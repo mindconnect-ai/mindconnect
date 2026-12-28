@@ -10,7 +10,7 @@ client asks its user. An approval kept by the server would need a session of its
 with a lifetime and a memory, for a question most clients cannot show.
 
 ## Decision
-A `McpExportDefinition` is a definition of the namespace, served at `/mcp/{name}`: name,
+A `McpExportDefinition` is a definition of the namespace, served at `/api/mcp/{name}`: name,
 description, `List<ToolBinding>` and a workspace. "Export", because `McpServer` and
 `McpEndpoint` name the servers we call. It lists tools of the `ToolRegistry` only; agents
 and plugin tools (`ask_user`, `run_agent`) are not part of it.
@@ -29,7 +29,7 @@ and plugin tools (`ask_user`, `run_agent`) are not part of it.
 ## Consequences
 Whoever puts a tool into an export allows it for every client of its users; the form
 says so. `PermissionRuleSource.rules` takes user and directories in place of a `Session`.
-The modules lie under `agents/tools/mcp/` without Spring, the endpoint under
-`agents/platform/`, shared by Spring and Quarkus, on the SDK's stateless transport with a
-handler that lists per caller. `bash` runs in the foreground only. Asking by MCP
+The modules lie under `agents/tools/mcp/` without Spring; the protocol is answered there on
+parsed JSON, without the MCP SDK, whose server transport is a servlet and lists one set of
+tools for all, so a host adds a route only (`agents/platform/`). `bash` runs in the foreground only. Asking by MCP
 elicitation, and agents as tools that take a handle to go on, are decisions of their own.

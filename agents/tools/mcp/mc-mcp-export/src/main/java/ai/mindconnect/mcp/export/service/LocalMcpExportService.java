@@ -69,7 +69,7 @@ public final class LocalMcpExportService implements McpExportService {
     }
 
     @Override
-    public ToolOutput call(String exportName, UserId caller, ToolCall call) {
+    public ToolOutput.Completed call(String exportName, UserId caller, ToolCall call) {
         McpExportDefinition export = export(exportName);
         ToolCallScope scope = callScope.of(export, caller);
         Optional<ToolBinding> binding = export.tools().stream()
@@ -77,12 +77,16 @@ public final class LocalMcpExportService implements McpExportService {
                 .filter(bound -> runsUnasked(rules(scope), bound));
         Optional<Tool> tool = binding.flatMap(bound -> tool(bound, scope));
         if (tool.isEmpty()) {
-            return ToolOutput.failed("Error: " + call.toolName() + " is not a tool of " + export.name());
+            return failed(call.toolName() + " is not a tool of " + export.name());
         }
         ToolOutput output = registry.run(ToolHook.CALL, new ToolExecution(call, binding.get(), scope),
                 execution -> tool.get().execute(execution.call()));
-        return output instanceof ToolOutput.Completed ? output
-                : ToolOutput.failed("Error: " + call.toolName() + " asks back, which a call over MCP cannot answer");
+        return output instanceof ToolOutput.Completed completed ? completed
+                : failed(call.toolName() + " asks back, which a call over MCP cannot answer");
+    }
+
+    private static ToolOutput.Completed failed(String why) {
+        return new ToolOutput.Completed("Error: " + why, true);
     }
 
     private McpExportDefinition export(String name) {

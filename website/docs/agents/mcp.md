@@ -1,6 +1,6 @@
 ---
 title: MCP servers
-description: Give an agent the tools of Model Context Protocol servers — named in code, registered once in an installation and switched on per user, or registered in the Admin UI.
+description: Give an agent the tools of Model Context Protocol servers — named in code, registered once in an installation and switched on per user, or registered in the Admin UI — and serve our own tools to an MCP client.
 ---
 
 # MCP servers
@@ -201,3 +201,35 @@ Gmail ships as a bundled, **disabled** registration running
 `@gongrzhe/server-gmail-autoauth-mcp` via `npx`. Run
 `npx @gongrzhe/server-gmail-autoauth-mcp auth` once, then enable it in the admin UI.
 
+
+## Our own tools, served over MCP
+
+The other direction: an **MCP export** offers tools of this installation to an MCP client — a coding
+assistant, another agent framework. An export is an `McpExportDefinition` (`mc-mcp-export-api`): a name,
+the tools as an agent would bind them, and a workspace.
+
+```java
+registry.get(McpExportRepository.class).save(new McpExportDefinition("office", "Office tools.",
+        List.of(ToolBinding.of("web_search"), ToolBinding.of("read_file")), McpExportWorkspace.PER_USER));
+```
+
+With `mc-mcp-export-rest` on the classpath (the Admin UI app and the API app bring it) the export is
+served at `POST /api/mcp/office`, in a namespace at `/ns/{namespace}/api/mcp/office`, over streamable
+HTTP. A client signs in like every caller of the REST API, with a bearer token.
+
+- **No session.** Every call stands alone. What a tool keeps between calls it keeps for the caller
+  of this export: the same user works in the same directory at every call.
+- **Workspace.** `NONE`, `PER_USER` (a directory of the caller's own) or `SHARED`, below the
+  namespace's area in `mcp-exports/<export>`.
+- **The server never asks.** What an export lists runs. A tool a [permission rule](./approvals.md)
+  denies or makes ask is not listed, and a tool that asks back fails. Each tool says whether it only
+  reads (`readOnlyHint`), which a client asks its own user by. So whoever puts a tool into an export
+  allows it for every client of the export's users.
+- **Who may.** A caller is listed and may call the tools they may [use](./permissions.md); guards at
+  `ToolHook.CALL` ([hook points](./hook-points.md#the-points-of-every-tool-call)) hold as in a turn,
+  hooks at `SessionHook.TOOL_CALL` do not run.
+
+Exports are kept in memory and made in code so far: there is no screen for them and no store yet. Tools
+only — agents and the tools plugins add to a turn (`ask_user`, `run_agent`) are not part of an export.
+The endpoint answers the revisions 2025-03-26 to 2025-11-25 of the protocol with tools alone: no
+resources, no prompts, no stream.

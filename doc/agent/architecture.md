@@ -165,7 +165,7 @@ their dependencies.
     - `mc-mcp-export-api` / `mc-mcp-export`: our own tools served over MCP, the other direction: an
       `McpExportDefinition` names the tools, `McpExportService` lists and calls them for a caller with
       no session and no question (decision [0013](../decisions/0013-mcp-export-definition.md)); the
-      endpoint itself belongs to the platform
+      protocol is `McpExportJsonRpcAdapter` on parsed JSON, the route `platform/spring/mc-mcp-export-rest`
     - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).

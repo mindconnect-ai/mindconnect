@@ -5,4 +5,8 @@
 - **agents:** **the service behind an MCP endpoint of our own: `mc-mcp-export-api` and `mc-mcp-export`.** An
   `McpExportDefinition` names tools and a workspace; `McpExportService` lists and calls them for a
   signed-in caller, with no session and no question to the caller. A tool a permission rule denies or
-  makes ask is left out. The endpoint that serves it over MCP is not part of this yet.
+  makes ask is left out.
+- **agents:** **mindconnect serves tools over MCP: `POST /api/mcp/{name}`.** With `mc-mcp-export-rest` (in
+  the Admin UI app and the API app) an export is an MCP server over streamable HTTP for a caller signed
+  in with a bearer token: tools only, no session, protocol revisions 2025-03-26 to 2025-11-25. Exports
+  are made in code and kept in memory so far.

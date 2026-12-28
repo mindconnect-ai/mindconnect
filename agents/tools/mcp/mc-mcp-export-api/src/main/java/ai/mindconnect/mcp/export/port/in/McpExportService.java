@@ -22,9 +22,10 @@ public interface McpExportService {
     List<McpExportedTool> tools(String export, UserId caller);
 
     /**
-     * Runs one tool of the export. A tool the caller is not listed answers as a failed call.
+     * Runs one tool of the export. A tool the caller is not listed answers as a failed call, and so
+     * does one that asks back or hands on to an agent: nobody is there to go on with either.
      *
      * @throws UnknownMcpExportException for a name no export has
      */
-    ToolOutput call(String export, UserId caller, ToolCall call);
+    ToolOutput.Completed call(String export, UserId caller, ToolCall call);
 }
