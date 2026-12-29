@@ -53,6 +53,7 @@ for each.
 | `mc-agent-quarkus-namespace` | `mc-agent-starter-namespace` |
 | `mc-agent-quarkus-chat-ui` | `mc-agent-chat-ui-rest` |
 | `mc-agent-quarkus-workflow` | `mc-agent-starter-workflow` |
+| `mc-agent-quarkus-mcp-export` | `mc-mcp-export-rest`, `mc-mcp-export-admin-ui-rest` |
 | `mc-agent-quarkus-admin-ui` | `mc-agent-admin-ui-rest` |
 | `mc-agent-quarkus-admin-ui-app` | `mc-agent-admin-ui-app` |
 
@@ -66,7 +67,9 @@ The Quarkus application is for one trusted user on their own machine.
 - **No tool path confinement**: `mindconnect.tools.namespace-confined` is not read.
 - **No REST or Responses API, no voice**, no screens of the in-process MCP gateway, no OAuth
   sign-in at a provider. The menu's **API** entry leads nowhere. The workflow screens are
-  there (`/workflow-admin`); the workflow REST API (`/api/workflows`) is not.
+  there (`/workflow-admin`); the workflow REST API (`/api/workflows`) is not. Of the API only
+  the [MCP exports](./mcp.md#our-own-tools-served-over-mcp) are served (`/api/mcp/{name}`),
+  to every caller as the development user.
 - **No LLM configs from properties**, no branding per host name, no registry sources from
   properties; of the seeds, the agents, tools and skills of `mc-agent-seeds` and the
   workflows of `mc-agent-seeds-workflow`.

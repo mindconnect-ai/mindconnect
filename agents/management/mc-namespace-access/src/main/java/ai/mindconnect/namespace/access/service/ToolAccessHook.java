@@ -16,21 +16,21 @@ import ai.mindconnect.agent.access.port.in.PrincipalResolver;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
 import ai.mindconnect.agent.scope.Scope;
-import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.SessionHook;
+import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.plugin.hook.BeforeOutcome;
 import ai.mindconnect.plugin.Ordered;
 import ai.mindconnect.plugin.PluginRegistry;
 
 /**
- * The tools a session's user may {@link AccessAction#USE use}: what the model is offered, and what a call
- * may run. A tool is asked about by its name and the group it is registered in; one of an MCP server — the
- * group {@value #MCP_GROUP}, the server its subgroup — needs the server as well, and one that runs a stored
- * workflow — {@code workflow_<id>} in the group {@value #WORKFLOW_GROUP} — the workflow. A session acts for its
- * user, in the namespace of the scope it runs in, and so does each sub-agent's session for the same user:
- * what its agent names and its user may, both. A session without a user is the system's, and keeps every
- * tool.
+ * The tools a user may {@link AccessAction#USE use}: what the model is offered in a session, and what a call
+ * may run, in a turn or outside one. A tool is asked about by its name and the group it is registered in; one
+ * of an MCP server — the group {@value #MCP_GROUP}, the server its subgroup — needs the server as well, and one
+ * that runs a stored workflow — {@code workflow_<id>} in the group {@value #WORKFLOW_GROUP} — the workflow. A
+ * session acts for its user, in the namespace of the scope it runs in, and so does each sub-agent's session for
+ * the same user: what its agent names and its user may, both. A call without a user is the system's, and keeps
+ * every tool.
  */
 public final class ToolAccessHook {
 
@@ -61,39 +61,41 @@ public final class ToolAccessHook {
     /**
      * The filter on {@code registry}'s policy, principals and tools: the tools the session's user may not use
      * are taken from the offer after every plugin has added its own, and a call of one, which the model was
-     * not offered, is answered in the tool's place before anything else is asked.
+     * not offered, is answered in the tool's place before anything else is asked — at the hooks of every tool
+     * call and listing, so both hold for a caller without a session too.
      */
     public static void hookInto(PluginRegistry registry, Supplier<Scope> scope) {
         ToolAccessHook filter = new ToolAccessHook(scope, () -> registry.get(PrincipalResolver.class),
                 () -> registry.get(AccessPolicy.class), () -> registry.find(ToolRegistry.class));
         // After-hooks run the highest order first: at the first order, the filter runs after every other.
-        registry.after(SessionHook.TOOL_OFFER, filter::offered, Ordered.FIRST);
-        registry.before(SessionHook.TOOL_CALL, invocation -> filter.allows(invocation.context(), invocation.call().toolName())
-                ? BeforeOutcome.proceed(invocation)
-                : BeforeOutcome.stop(ToolOutput.failed("Error: " + invocation.call().toolName()
+        registry.after(SessionHook.TOOL_OFFER,
+                (context, offered) -> filter.offered(Optional.ofNullable(context.session().userId()), offered), Ordered.FIRST);
+        registry.after(ToolHook.LISTING, (listedFor, listed) -> filter.offered(listedFor.userId(), listed), Ordered.FIRST);
+        // Asked by the tool's own name: a binding that offers it under another one names no tool the policy knows.
+        registry.before(ToolHook.CALL, execution -> filter.allows(execution.scope().userId(), execution.binding().toolName())
+                ? BeforeOutcome.proceed(execution)
+                : BeforeOutcome.stop(ToolOutput.failed("Error: " + execution.call().toolName()
                         + " is not permitted for this user")), Ordered.FIRST);
     }
 
-    /** {@code offered} without the tools the session's user may not use. */
-    public List<ToolDefinition> offered(AgentContext context, List<ToolDefinition> offered) {
-        UserId user = context.session().userId();
-        if (user == null || offered.isEmpty()) {
+    /** {@code offered} without the tools {@code user} may not use. */
+    public List<ToolDefinition> offered(Optional<UserId> user, List<ToolDefinition> offered) {
+        if (user.isEmpty() || offered.isEmpty()) {
             return offered;
         }
-        AccessPrincipal who = principalOf(user);
+        AccessPrincipal who = principalOf(user.get());
         Optional<ToolRegistry> registry = toolRegistry.get();
         Map<String, String> groups = groupsByTool(registry);
         return offered.stream().filter(tool -> uses(who, tool.name(), groups, registry)).toList();
     }
 
-    /** Whether the session's user may use {@code toolName}: the second line, for a call the offer did not make. */
-    public boolean allows(AgentContext context, String toolName) {
-        UserId user = context.session().userId();
-        if (user == null) {
+    /** Whether {@code user} may use {@code toolName}: the second line, for a call the offer did not make. */
+    public boolean allows(Optional<UserId> user, String toolName) {
+        if (user.isEmpty()) {
             return true;
         }
         Optional<ToolRegistry> registry = toolRegistry.get();
-        return uses(principalOf(user), toolName, groupsByTool(registry), registry);
+        return uses(principalOf(user.get()), toolName, groupsByTool(registry), registry);
     }
 
     private boolean uses(AccessPrincipal who, String toolName, Map<String, String> groups, Optional<ToolRegistry> registry) {

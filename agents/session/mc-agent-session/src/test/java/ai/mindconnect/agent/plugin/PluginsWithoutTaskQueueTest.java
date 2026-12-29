@@ -102,7 +102,7 @@ class PluginsWithoutTaskQueueTest {
         registry.add(new ToolSearchPlugin());
         registry.add(new SubAgentPlugin());
         registry.add(new PermissionPlugin());
-        registry.contribute(PermissionRuleSource.class, session -> List.of(
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
         registry.get(SessionStore.class).insert(SESSION);
@@ -174,7 +174,7 @@ class PluginsWithoutTaskQueueTest {
 
     @Test
     void a_denied_tool_is_not_offered() {
-        registry.contribute(PermissionRuleSource.class, session -> List.of(
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(
                 new PermissionRule("web_search", PermissionEffect.DENY)));
 
         assertThat(offeredNames()).doesNotContain("web_search").contains("bash");

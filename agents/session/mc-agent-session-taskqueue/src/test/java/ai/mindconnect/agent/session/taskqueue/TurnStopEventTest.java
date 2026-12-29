@@ -132,7 +132,7 @@ class TurnStopEventTest {
             }
             return ToolResolver.of(List.of(bash));
         });
-        registry.contribute(PermissionRuleSource.class, any -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
         turns = registry.get(TurnService.class);
         SessionService sessions = registry.get(SessionService.class);

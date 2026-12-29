@@ -58,6 +58,9 @@ import ai.mindconnect.agent.session.domain.SessionHook;
 import ai.mindconnect.agent.session.domain.SessionSpec;
 import ai.mindconnect.agent.session.domain.SessionStatus;
 import ai.mindconnect.agent.session.domain.Steering;
+import ai.mindconnect.agent.tool.domain.ToolExecution;
+import ai.mindconnect.agent.tool.domain.ToolHook;
+import ai.mindconnect.plugin.hook.BeforeOutcome;
 import ai.mindconnect.agent.session.domain.Turn;
 import ai.mindconnect.agent.session.domain.TurnAdmission;
 import ai.mindconnect.agent.session.domain.TurnEvent;
@@ -201,7 +204,7 @@ class TaskQueueWithPluginsTest {
         registry.add(new OutputGuardPlugin());
         registry.add(new ResponseReviewPlugin());
         registry.add(new SessionTitleGeneratorPlugin());
-        registry.contribute(PermissionRuleSource.class, any -> List.of(
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> List.of(
                 new PermissionRule("bash", PermissionEffect.ASK)));
         registry.start();
         sessions = registry.get(SessionService.class);
@@ -255,6 +258,30 @@ class TaskQueueWithPluginsTest {
         // That the turn goes on is told with the answer, before the tool has run and the model is asked again.
         assertThat(heard).extracting(TurnEvent::kind)
                 .containsSubsequence("resumed", "tool_call_result", "asking_llm", "done");
+    }
+
+    @Test
+    void a_hook_of_every_tool_call_stands_before_the_sessions_own_and_reads_whose_call_it_is() throws InterruptedException {
+        List<ToolExecution> seen = new CopyOnWriteArrayList<>();
+        registry.before(ToolHook.CALL, execution -> {
+            seen.add(execution);
+            return BeforeOutcome.stop(ToolOutput.failed("Error: not here"));
+        });
+        model.script.add(call("c1", "bash", Map.of()));
+        model.script.add(TurnMessage.assistant("Done."));
+
+        TurnId turnId = turns.submit(TurnRequest.text(session.id(), "Run it"), TurnListener.NOBODY);
+        Turn ended = awaitRest(turnId);
+
+        // bash asks first, at the session's hook: stopped before it, the call neither asks nor runs.
+        assertThat(ended.status()).isEqualTo(TurnStatus.COMPLETED);
+        assertThat(toolResults(turnId)).containsExactly("Error: not here");
+        assertThat(calls).noneMatch(call -> call.startsWith("tool_call"));
+        ToolExecution execution = seen.get(0);
+        assertThat(execution.call().toolName()).isEqualTo("bash");
+        assertThat(execution.binding()).isEqualTo(ToolBinding.of("bash"));
+        assertThat(execution.scope().userId()).contains(UserId.of("ada"));
+        assertThat(execution.scope().sessionId()).contains(session.id());
     }
 
     @Test

@@ -1,5 +1,8 @@
 package ai.mindconnect.agent.session.directory;
 
+import java.util.Optional;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.UserId;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -37,10 +40,11 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
     }
 
     @Override
-    public List<PermissionRule> rules(Session session) {
+    public List<PermissionRule> rules(Optional<UserId> caller, SessionDirectories directories) {
         SettingsFile user = user();
-        SettingsFile project = project(session);
-        String scope = projectKey(session);
+        Path working = directories.workingDirectory().orElse(null);
+        SettingsFile project = project(working);
+        String scope = projectKey(working);
         List<PermissionRule> rules = new ArrayList<>();
         for (String list : List.of("deny", "askEveryTime", "ask", "allow")) {
             List<String> tools = new ArrayList<>(user.projectPermissions(scope, list));
@@ -63,19 +67,13 @@ final class SettingsFiles implements PermissionRuleSource, ModelSettingsResolver
         return SettingsFile.read(userFile, json.get());
     }
 
-    /** The project's file, or {@code null} for a session without a working directory. */
-    private SettingsFile project(Session session) {
-        Path working = workingDirectory(session);
+    /** The project's file, or {@code null} without a working directory. */
+    private SettingsFile project(Path working) {
         return working == null ? null : SettingsFile.read(working.resolve(SettingsFilePlugin.PROJECT_SETTINGS), json.get());
     }
 
     /** The absolute working directory, the key of the project in the user's file; {@code null} without one. */
-    private static String projectKey(Session session) {
-        Path working = workingDirectory(session);
+    private static String projectKey(Path working) {
         return working == null ? null : working.toAbsolutePath().normalize().toString();
-    }
-
-    private static Path workingDirectory(Session session) {
-        return session.directories().workingDirectory().orElse(null);
     }
 }

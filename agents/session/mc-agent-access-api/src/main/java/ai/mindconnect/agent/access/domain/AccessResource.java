@@ -175,6 +175,17 @@ public sealed interface AccessResource {
     }
 
     /**
+     * Tools of the namespace served over MCP, by the name the endpoint is served under: to use it is to
+     * connect a client to it, to manage it to decide which tools it offers.
+     */
+    record McpExport(String name) implements AccessResource {
+
+        public static McpExport of(String name) {
+            return new McpExport(name);
+        }
+    }
+
+    /**
      * An LLM config, by the name a user picks it by — an alias's own name, not the config it points to. Asked
      * where a user chooses a model; the model of a stored agent's own definition and the system's calls are
      * not asked about.

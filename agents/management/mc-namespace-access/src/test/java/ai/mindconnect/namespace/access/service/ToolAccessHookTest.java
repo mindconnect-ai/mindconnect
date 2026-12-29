@@ -20,6 +20,8 @@ import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.agent.access.port.out.AccessRule;
 import ai.mindconnect.agent.access.port.out.GroupProvider;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -28,7 +30,9 @@ import ai.mindconnect.agent.loop.port.out.Tool;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.ToolInvocation;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolExecution;
+import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.plugin.DefaultPluginRegistry;
 import ai.mindconnect.plugin.PluginRegistry;
@@ -95,8 +99,9 @@ class ToolAccessHookTest {
     }
 
     private static ToolOutput call(PluginRegistry registry, UserId user, String toolName) {
-        return registry.run(SessionHook.TOOL_CALL, new ToolInvocation(sessionOf(user),
-                ToolCall.of("c1", toolName, Map.of()), Optional.empty()), running -> ToolOutput.ok("ran"));
+        return registry.run(ToolHook.CALL, new ToolExecution(ToolCall.of("c1", toolName, Map.of()),
+                ToolBinding.of(toolName), new ToolCallScope(Optional.ofNullable(user), Optional.empty(),
+                        Optional.empty(), Optional.empty(), SessionDirectories.NONE)), running -> ToolOutput.ok("ran"));
     }
 
     @Test
@@ -105,6 +110,17 @@ class ToolAccessHookTest {
 
         assertThat(offeredTo(registry, ADA)).containsExactly("bank_transfer", "bank_balance", "web_search", "ask_user");
         assertThat(offeredTo(registry, BOB)).containsExactly("web_search", "ask_user");
+    }
+
+    @Test
+    void a_tool_offered_under_another_name_is_asked_about_by_its_own() {
+        PluginRegistry registry = registry();
+        ToolExecution aliased = new ToolExecution(ToolCall.of("c1", "pay", Map.of()),
+                ToolBinding.of("pay").forTool("bank_transfer"), new ToolCallScope(Optional.of(BOB), Optional.empty(),
+                        Optional.empty(), Optional.empty(), SessionDirectories.NONE));
+
+        assertThat(registry.run(ToolHook.CALL, aliased, running -> ToolOutput.ok("ran")))
+                .isEqualTo(ToolOutput.failed("Error: pay is not permitted for this user"));
     }
 
     @Test

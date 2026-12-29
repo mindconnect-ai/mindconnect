@@ -123,6 +123,10 @@ ones do: [Built-in tools](./built-in-tools.md).
 | `mc-mcp-gateway-api` | The contracts of MCP access: `McpGateway`, `McpRegistryAdmin`, `McpCatalog`, the stores, `McpServerRegistration`. | — |
 | `mc-mcp-gateway` | The in-process gateway: registrations and discovery cache on files or in memory, the Docker catalog, `McpGatewayPlugin`, `FileMcpStorePlugin`. | Jackson (with YAML) |
 | `mc-mcp-gateway-pg` | The gateway's registrations and discovery cache on Postgres. | — |
+| `mc-mcp-export-api` | The contracts of serving tools over MCP: `McpExportDefinition`, `McpExportService`, `McpExportAdmin`, `McpExportRepository`. | — |
+| `mc-mcp-export` | The service behind an MCP endpoint of our own: an export's tools listed and called for a caller, exports in memory or as files (`FileMcpExportStorePlugin`), the protocol on parsed JSON (`McpExportJsonRpcAdapter`), `McpExportPlugin`. | Jackson |
+| `mc-mcp-export-pg` | The MCP exports in Postgres (`mc_mcp_export`). | — |
+| `mc-mcp-export-rest` | The MCP endpoint of our own tools: `POST /api/mcp/{name}`, streamable HTTP without a session. | Spring Web |
 | `mc-mcp-proxy` | One MCP server over stdio or streamable HTTP. | MCP Java SDK, Jackson |
 | `mc-agent-tools-mcp` | Every registered server's tools as agent tools, one `ToolProvider`. | — |
 | `mc-agent-tools-vector` | The `knowledge` tool group: `vector_upsert`, `vector_search`, `vector_delete_file`, `vector_ingest_file`, over the runtime's `VectorStoreService`. | — |
@@ -193,6 +197,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-ui-shared` | What the Admin UI and the chat screens both use, without Spring: the form body, the component contract, the tool picker, the connection chips, whose session a chat is. | — |
 | `mc-agent-admin-ui-service` | The [Admin UI](./admin-ui/index.md) without Spring: the UI services behind the screens' endpoints, pages, components, routes, and the services behind them. | Jackson |
 | `mc-agent-registry-admin-ui-service` | The *Registry* screen without Spring: its UI services, pages and components. | — |
+| `mc-mcp-export-admin-ui-service` | The *MCP Exports* screen without a framework: its UI service, list and form, and what adds them to the admin UI of a host. | — |
 | `mc-mcp-gateway-admin-ui-service` | The *MCP Servers* screen without Spring: its UI service, pages and form parts. | Jackson |
 | `mc-agent-chat-ui-service` | The chat screens without Spring: the UI services behind the chat's endpoints, pages, components, routes and the streams a page listens to, assembled by `ChatUi` from the `ManagementRuntime` and what the host hands in (`ChatUiInput`). | Jackson |
 | `mc-agent-protocol-openai` | The protocol against the OpenAI Responses and Conversations API. | Jackson |
@@ -225,6 +230,7 @@ See [Knowledge (vector stores)](./knowledge.md).
 | `mc-agent-voice-websocket` | [Voice conversations](./voice.md) as a library: the conversation, its protocol, the WebSocket handler and the handshake check. No Spring wiring. | Spring WebSocket, Jackson |
 | `mc-agent-starter-voice` | Registers the voice endpoint (`/api/voice`, and `/chat/voice` for the server's own pages); a server adds it as a dependency and the endpoint registers itself. The Admin UI app has it. | Spring Boot |
 | `mc-agent-registry-admin-ui-rest` | Adds the *Registry* screen to the admin UI of a Spring host. | Spring Boot |
+| `mc-mcp-export-admin-ui-rest` | Adds the *MCP Exports* screen and its menu entry to the admin UI of a Spring host. | Spring Boot |
 | `mc-mcp-gateway-admin-ui-rest` | Adds the *MCP Servers* screen to the admin UI of a Spring host. | Spring Boot |
 | `mc-agent-api-app` | Application: the agent server, REST and SSE. | Spring Boot, Jackson, OkHttp |
 | `mc-agent-admin-ui-app` | Application: the Admin UI, port 9090, with the mail and calendar tools. | Spring Boot, Spring Security, OAuth2 client |
@@ -249,6 +255,7 @@ and none there knows one of these; Quarkus, Vert.x and CDI are used nowhere else
 | `mc-agent-quarkus-namespace` | Namespaces for a server: the `/ns/{namespace}` prefix, the scope bound around every call, a strict scope supplier. The counterpart of `mc-agent-starter-namespace`. | Quarkus |
 | `mc-agent-quarkus-chat-ui` | The chat screens as beans, mounted on the application's router. The counterpart of `mc-agent-chat-ui-rest`. | Quarkus |
 | `mc-agent-quarkus-workflow` | The workflow admin as beans: its service on the runtime's stores, the request's scope on a run's thread, its screens as endpoints of the Admin UI. The counterpart of `mc-agent-starter-workflow`. | Quarkus |
+| `mc-agent-quarkus-mcp-export` | The MCP endpoint of our own tools, `POST /api/mcp/{name}`, and the *MCP Exports* screen with its menu entry. The counterpart of `mc-mcp-export-rest` and `mc-mcp-export-admin-ui-rest`. | Quarkus, Vert.x |
 | `mc-agent-quarkus-admin-ui` | The Admin UI as beans: `AdminUi`, its guards around every call, the branding assets, the *Registry* screen. The counterpart of `mc-agent-admin-ui-rest`. | Quarkus, OkHttp |
 | `mc-agent-quarkus-admin-ui-app` | Application: the Admin UI on Quarkus with the chat, the workflow screens and the mail and calendar tools, port 9090, stores on files or in Postgres, no sign-in. | Quarkus |
 

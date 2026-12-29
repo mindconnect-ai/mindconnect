@@ -62,7 +62,7 @@ class UiRouterRoutesTest {
         expected.sort(null);
         actual.sort(null);
 
-        assertThat(actual).hasSize(298).containsExactlyElementsOf(expected);
+        assertThat(actual).hasSize(304).containsExactlyElementsOf(expected);
     }
 
     private List<String> routesWithFilters() throws ReflectiveOperationException {

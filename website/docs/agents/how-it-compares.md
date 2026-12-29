@@ -31,7 +31,7 @@ framework centred on Gemini and Google Cloud. All four are Apache-2.0.
 | Sub-agents | `run_agent`, `run_agents`, `send_to_agent`; each sub-agent in a session of its own, in the foreground or background | sequential, loop, parallel, conditional, supervisor and more in the agentic module [1] | not in core; sub-agents in the community project `spring-ai-agent-utils` [9] | `SequentialAgent`, `ParallelAgent`, `LoopAgent`, sub-agent transfer, agent as tool [3] |
 | Tool approval (human in the loop) | a tool declares it changes things and asks by default; permission rules from code, settings files and a company source, strongest wins; approvals of a whole session tree, with a time limit | `@HumanInTheLoop` in the agentic module [1]; per-tool approval not verified | `@Tool(requiresConfirmation = true)`, resumed with `ToolCallDecisions` (2.1) [11] | tool confirmation (`toolContext.requestConfirmation`); the docs show Java examples [12] |
 | A waiting turn after a restart | yes with the file or Postgres task queue (memory by default) | not verified | not verified | not verified |
-| MCP | client (stdio processes, Docker, HTTP), per-user servers through a gateway; no MCP server | client (stdio, HTTP, WebSocket, Docker) [15]; server not verified | client and server starters [16] | client (stdio, SSE, streamable HTTP); server not verified [17] |
+| MCP | client (stdio processes, Docker, HTTP), per-user servers through a gateway; server for tools (exports made in code) | client (stdio, HTTP, WebSocket, Docker) [15]; server not verified | client and server starters [16] | client (stdio, SSE, streamable HTTP); server not verified [17] |
 | A2A | none | client [1] | separate project `spring-ai-a2a` [18] | client and server in its `a2a` module [19] |
 | Streaming events | text deltas, tool calls, approvals, sub-agent start and end, turn end on one session stream; REST SSE | `TokenStream` with tool callbacks; Reactor `Flux` [20] | `Flux` of tokens or responses; tool events in the stream not verified [2] | `Flowable<Event>` with model, tool-call and tool-response events [3] |
 | Structured output (typed result) | records and simple classes: `loop.ask(…, Type.class)`, `TurnRequest.withAnswerType(Type.class)` | POJO, enum, boolean return types [20] | `entity(Class<T>)` [2] | `outputSchema` as a GenAI `Schema`; mapping to a POJO not verified [21] |
@@ -57,7 +57,7 @@ framework centred on Gemini and Google Cloud. All four are Apache-2.0.
   published by Google. Mindconnect is a small independent project.
 - **Protocols.** ADK and LangChain4j speak A2A, Spring AI and LangChain4j
   have MCP clients in a large ecosystem, and Spring AI also builds MCP
-  servers; Mindconnect has an MCP client and no A2A.
+  servers; Mindconnect has an MCP client, serves its tools over MCP and has no A2A.
 
 ## Where Mindconnect differs
 

@@ -12,6 +12,8 @@ and the rule it violates.
 
 Namespace admins are trusted by the operator: an installation that hosts parties who do not trust each other needs one installation per party until the gaps below are closed.
 
+- [ ] **agents/management/mc-namespace-access** `ToolAccessHook` takes tools from a turn's offer (`SessionHook.TOOL_OFFER`) by the name the agent's binding offers them under, so a tool bound under another name is offered to a user who may not use it; the call is still refused, since `ToolHook.CALL` asks by the tool's own name.
+  Found 2026-12-29 in claude/practical-shannon-d7is74 by the agent, reviewing the MCP export. Size: small. Rule: –.
 - [ ] **llm/mc-llm-management, mc-llm-gateway** The default `environment.allowed-variables` contains the provider API keys, so a namespace admin can point a config at another base URL with `${OPENAI_API_KEY}` and receive the key. Tie installation keys to their provider's host, or advise namespace variables per namespace.
   Found 2026-12-09 in fix/admin-ui-security. Size: small. Rule: secrets go only where they belong.
 - [ ] **llm/mc-llm-management** "The stored key only for the base URL it was saved with" (`DefaultLlmConfigService.save`, `LlmConfig.sendsTo`) compares the unresolved base URL, so a namespace variable can redirect a `${VAR}` base URL after the save.

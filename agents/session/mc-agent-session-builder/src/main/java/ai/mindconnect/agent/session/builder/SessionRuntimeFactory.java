@@ -63,7 +63,7 @@ final class SessionRuntimeFactory {
             registry.provide(DefaultModel.class, () -> new DefaultModel(defaultModel));
         }
         List<PermissionRule> given = List.copyOf(part.permissionRules);
-        registry.contribute(PermissionRuleSource.class, session -> given);
+        registry.contribute(PermissionRuleSource.class, (user, directories) -> given);
         part.toolResolvers.forEach(resolver ->
                 registry.contribute(SessionToolResolver.class, new BoundSessionToolResolver(resolver)));
         // The built-in tools read their settings as they are made: once every plugin is installed and

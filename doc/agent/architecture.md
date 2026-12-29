@@ -162,6 +162,12 @@ their dependencies.
       without Spring (registrations on disk, discovery cache, Docker catalog, its plugins; Postgres:
       `tools/mcp/mc-mcp-gateway-pg`; Spring Boot wiring: `platform/spring/mc-agent-starter-mcp`)
     - `mc-mcp-proxy`: one server over stdio or streamable HTTP, on the MCP Java SDK
+    - `mc-mcp-export-api` / `mc-mcp-export`: our own tools served over MCP, the other direction: an
+      `McpExportDefinition` names the tools, `McpExportService` lists and calls them for a caller with
+      no session and no question (decision [0013](../decisions/0013-mcp-export-definition.md)); the
+      protocol is `McpExportJsonRpcAdapter` on parsed JSON, the route `platform/spring/mc-mcp-export-rest`;
+      exports are changed through `McpExportAdmin`, which asks the access guard, and kept as files
+      or in Postgres (`tools/mcp/mc-mcp-export-pg`)
     - `mc-agent-tools-mcp`: the `ToolProvider` exposing registered servers' tools
   - `vectorstore/` — the knowledge layer: named stores as member lists of entity refs over an
     `EmbeddingIndex` (one per namespace for everything with text, keyed by `EntityRef`).
@@ -225,7 +231,7 @@ their dependencies.
     as a shell command on `ManagementRuntimeBuilder`)
     - `quarkus/`, one flat folder per module, named after its Spring counterpart
       (`mc-agent-quarkus-session`, `-security`, `-namespace`, `-chat-ui`, `-admin-ui`,
-      `-admin-ui-app`): CDI producers and Vert.x routes only, every rule in the modules above.
+      `-mcp-export`, `-admin-ui-app`): CDI producers and Vert.x routes only, every rule in the modules above.
       `mc-agent-quarkus-ui-endpoint` serves a `UiRouter` on Vert.x Web
     - `spring/`, one flat folder per module:
       - apps: `mc-agent-api-app` (agent server, streaming via SSE), `mc-agent-admin-ui-app`
@@ -234,7 +240,8 @@ their dependencies.
         (the OpenAI Responses API shape)
       - screens: `mc-agent-admin-ui-rest` (the admin UI as a library), `mc-agent-chat-ui-rest`
         (the chat), `mc-agent-registry-admin-ui-rest` (`/registry`),
-        `mc-mcp-gateway-admin-ui-rest` (`/mcp-gateway`), each embedded by the admin app
+        `mc-mcp-gateway-admin-ui-rest` (`/mcp-gateway`), `mc-mcp-export-admin-ui-rest`
+        (`/mcp-exports`), each embedded by the admin app
       - `mc-agent-security`: the login and API-token security both apps share
       - the starters `mc-agent-starter-*` (above)
       - `mc-agent-cli`: terminal REPL client
@@ -331,7 +338,9 @@ the thing to grep for.
   out in `mc-agent-plugins-standard`, and one module per dependency a plugin brings
   (`mc-agent-plugin-llm`, `-filestore`, `-jtokkit`, `-toolregistry`). The session builder installs
   them; the Spring starter (`mc-agent-starter-session`) builds the runtime with it and exports
-  its beans.
+  its beans. A tool call has two hook points: `ToolHook.CALL` (`mc-agent-tool-api`) for every call,
+  whoever makes it, and inside it `SessionHook.TOOL_CALL` for what needs the session or the turn
+  (decision [0012](../decisions/0012-tool-hook-for-every-tool-call.md)).
 - **Installers live with the entity.** A registry installer is contributed by the module
   that owns the entity (the workflow one is `mc-agent-registry-workflow`, so the registry does not
   bring the engine).

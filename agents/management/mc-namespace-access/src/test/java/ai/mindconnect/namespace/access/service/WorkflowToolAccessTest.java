@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.loop.domain.AgentDefinition;
+import ai.mindconnect.agent.loop.domain.SessionDirectories;
+import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.loop.domain.ToolCall;
 import ai.mindconnect.agent.loop.domain.ToolDefinition;
 import ai.mindconnect.agent.loop.domain.ToolOutput;
@@ -23,8 +25,10 @@ import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.session.domain.AgentContext;
 import ai.mindconnect.agent.session.domain.Session;
 import ai.mindconnect.agent.session.domain.SessionHook;
-import ai.mindconnect.agent.session.domain.ToolInvocation;
 import ai.mindconnect.agent.tool.domain.ToolRequest;
+import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.agent.tool.domain.ToolExecution;
+import ai.mindconnect.agent.tool.domain.ToolHook;
 import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.namespace.access.plugin.AccessPlugin;
 import ai.mindconnect.namespace.adapter.memory.InMemoryNamespaceRepository;
@@ -105,8 +109,9 @@ class WorkflowToolAccessTest {
     }
 
     private ToolOutput call(UserId user, String toolName) {
-        return registry.run(SessionHook.TOOL_CALL, new ToolInvocation(sessionOf(user),
-                ToolCall.of("c1", toolName, Map.of()), Optional.empty()), running -> ToolOutput.ok("ran"));
+        return registry.run(ToolHook.CALL, new ToolExecution(ToolCall.of("c1", toolName, Map.of()),
+                ToolBinding.of(toolName), new ToolCallScope(Optional.ofNullable(user), Optional.empty(),
+                        Optional.empty(), Optional.empty(), SessionDirectories.NONE)), running -> ToolOutput.ok("ran"));
     }
 
     @Test

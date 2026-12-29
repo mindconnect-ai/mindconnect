@@ -81,7 +81,7 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
         return new AccessGrant(kind, nameOf(what), grantees, action);
     }
 
-    /** The name a grant knows {@code what} by; null for a session or a namespace, which are no definitions. */
+    /** The name a grant knows {@code what} by; null for a session, a namespace or an MCP export, which no grant names. */
     public static String nameOf(AccessResource what) {
         return switch (what) {
             case AccessResource.Agent agent -> agent.name();
@@ -93,6 +93,7 @@ public record AccessGrant(Kind kind, String name, Set<String> grantees, AccessAc
             case AccessResource.Workflow workflow -> workflow.id();
             case AccessResource.Session ignored -> null;
             case AccessResource.Namespace ignored -> null;
+            case AccessResource.McpExport ignored -> null;
         };
     }
 

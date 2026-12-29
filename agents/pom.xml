@@ -169,6 +169,9 @@
         <module>management/mc-agent-registry-workflow</module>
         <module>tools/mcp/mc-mcp-proxy</module>
         <module>tools/mcp/mc-mcp-gateway-api</module>
+        <module>tools/mcp/mc-mcp-export-api</module>
+        <module>tools/mcp/mc-mcp-export</module>
+        <module>tools/mcp/mc-mcp-export-pg</module>
         <module>tools/mcp/mc-mcp-gateway</module>
         <module>platform/spring/mc-agent-starter-mcp</module>
         <module>platform/spring/mc-agent-starter-virtual-env</module>
@@ -183,6 +186,9 @@
         <module>platform/spring/mc-agent-api-rest</module>
         <module>platform/spring/mc-agent-security</module>
         <module>platform/spring/mc-agent-api-responses-rest</module>
+        <module>platform/spring/mc-mcp-export-rest</module>
+        <module>platform/mc-mcp-export-admin-ui-service</module>
+        <module>platform/spring/mc-mcp-export-admin-ui-rest</module>
         <module>platform/spring/mc-agent-api-app</module>
         <module>platform/spring/mc-agent-voice-websocket</module>
         <module>platform/spring/mc-agent-starter-voice</module>
@@ -198,6 +204,7 @@
         <module>platform/quarkus/mc-agent-quarkus-namespace</module>
         <module>platform/quarkus/mc-agent-quarkus-chat-ui</module>
         <module>platform/quarkus/mc-agent-quarkus-workflow</module>
+        <module>platform/quarkus/mc-agent-quarkus-mcp-export</module>
         <module>platform/quarkus/mc-agent-quarkus-admin-ui</module>
         <module>platform/quarkus/mc-agent-quarkus-admin-ui-app</module>
         <module>platform/spring/mc-agent-starter-scripted-model</module>
