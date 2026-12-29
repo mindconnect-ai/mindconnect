@@ -46,6 +46,9 @@ Namespace admins are trusted by the operator: an installation that hosts parties
 
 ### Other
 
+- [ ] **agents/platform/mc-agent-api-service** A namespace deleted through `DELETE /api/namespaces/{id}` is not told to `NamespaceSeeding` (`deleted`), which the admin UI builds and the runtime does not offer: a namespace created under the same id in the same process counts as seeded and gets no bundled content until an extension is switched or the process restarts. The screens tell it (`NamespaceMemberService.delete`). The namespace service has no hook for a deletion that both could hang on.
+  Found 2026-12-29 in feature/more-api by the agent. Size: small once the hook exists. Rule: a business rule lives once.
+
 - [ ] **agents/platform/mc-agent-api-service** `SessionApiService.RUNTIME_KEYS` lists the metadata keys the runtime keeps for itself (`ManagedSession`, `Session`) so the metadata API neither answers nor sets them; a key added to the runtime later is open until it is added there too. The session should say which entries are its own.
   Found 2026-12-24 in feature/more-api by the agent. Size: small. Rule: one rule, enforced once where it is stored.
 - [ ] **agents/platform/mc-agent-chat-ui-service** `ChatTurnDrawingTest.a_message_sent_while_a_turn_runs_is_drawn_as_the_next_turn_after_the_first_ended` depends on timing: it fails in most runs on a loaded machine, either in `eventually` (two `done` frames within ten seconds) or because the queued message is drawn one frame before the first turn's `done`, so the order it asserts is a race between the two stream writes.

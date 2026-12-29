@@ -103,6 +103,7 @@ class NamespaceApiControllerTest {
                 .andExpect(jsonPath("$.code").value("invalid"));
         mvc.perform(delete("/api/namespaces/{id}", "elsewhere")).andExpect(status().isNotFound());
         assertThat(api.runtime.namespaceService().findNamespace(new Namespace("acme"))).isPresent();
+        mvc.perform(post("/api/namespaces/{id}/select", "acme")).andExpect(status().isOk());
 
         api.actAs(CAROL);
         mvc.perform(post("/api/namespaces/{id}/select", "acme")).andExpect(status().isOk());
@@ -110,6 +111,8 @@ class NamespaceApiControllerTest {
 
         assertThat(api.runtime.namespaceService().findNamespace(new Namespace("acme"))).isEmpty();
         assertThat(api.runtime.userService().activeNamespace(CAROL))
+                .contains(api.runtime.namespaceService().defaultNamespace());
+        assertThat(api.runtime.userService().activeNamespace(ALICE))
                 .contains(api.runtime.namespaceService().defaultNamespace());
         mvc.perform(delete("/api/namespaces/{id}", "acme")).andExpect(status().isNotFound());
     }

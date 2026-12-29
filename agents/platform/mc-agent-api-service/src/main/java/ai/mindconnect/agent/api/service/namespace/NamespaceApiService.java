@@ -49,23 +49,16 @@ public final class NamespaceApiService {
     }
 
     public void leave(String id) {
-        NamespaceDefinition left = own(id);
-        namespaces().leave(left.id(), caller());
-        selectDefaultInsteadOf(left.id());
+        departure().leave(own(id).id(), caller());
     }
 
     /** Removes the namespace with everything every store keeps for it; only its creator may. */
     public void delete(String id) {
-        NamespaceDefinition deleted = own(id);
-        namespaces().delete(deleted.id(), caller());
-        selectDefaultInsteadOf(deleted.id());
+        departure().delete(own(id).id(), caller());
     }
 
-    /** Who had selected a namespace they are no longer in works in the default one from then on. */
-    private void selectDefaultInsteadOf(Namespace gone) {
-        if (selected().filter(gone::equals).isPresent()) {
-            runtime.userService().selectNamespace(caller(), namespaces().defaultNamespace());
-        }
+    private NamespaceDeparture departure() {
+        return new NamespaceDeparture(namespaces(), runtime.userService());
     }
 
     public List<VariableView> getVariables(String id) {

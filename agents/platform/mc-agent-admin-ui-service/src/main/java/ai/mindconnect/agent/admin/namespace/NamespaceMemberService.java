@@ -1,23 +1,20 @@
 package ai.mindconnect.agent.admin.namespace;
 
-import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Supplier;
 
 import ai.mindconnect.agent.UserId;
 import ai.mindconnect.agent.access.domain.AccessDeniedException;
+import ai.mindconnect.agent.api.service.namespace.NamespaceDeparture;
 import ai.mindconnect.agent.management.initialdata.NamespaceSeeding;
 import ai.mindconnect.agent.management.port.in.AccessManagement;
 import ai.mindconnect.agent.management.port.in.LocalManagementRuntime;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.Scope;
 import ai.mindconnect.namespace.domain.Email;
-import ai.mindconnect.namespace.domain.NamespaceDefinition;
 import ai.mindconnect.namespace.domain.NamespaceRole;
 import ai.mindconnect.namespace.port.in.NamespaceService;
-import ai.mindconnect.user.domain.User;
-import ai.mindconnect.user.port.in.UserService;
 
 /**
  * Membership as the screens change it: inviting somebody by e-mail address in a
@@ -37,17 +34,17 @@ import ai.mindconnect.user.port.in.UserService;
 public class NamespaceMemberService {
 
     private final NamespaceService namespaceService;
-    private final UserService userService;
     /** Where the members are changed: checked and audited as the access plugin says, where it is installed. */
     private final LocalManagementRuntime runtime;
     /** Told when a namespace is gone. */
     private final NamespaceSeeding seeding;
+    private final NamespaceDeparture departure;
 
     public NamespaceMemberService(LocalManagementRuntime runtime, NamespaceSeeding seeding) {
         this.runtime = Objects.requireNonNull(runtime, "runtime");
         this.namespaceService = runtime.namespaceService();
-        this.userService = runtime.userService();
         this.seeding = Objects.requireNonNull(seeding, "seeding");
+        this.departure = new NamespaceDeparture(namespaceService, runtime.userService());
     }
 
     /**
@@ -108,21 +105,18 @@ public class NamespaceMemberService {
                 return address;
             });
         }
-        forget(namespace, Set.of(address));
+        departure.forget(namespace, Set.of(address));
     }
 
     /** {@code actor} leaves; the creator cannot, only delete. */
     public void leave(Namespace namespace, UserId actor) {
-        namespaceService.leave(namespace, actor);
-        forget(namespace, Set.of(namespaceService.actor(actor).email()));
+        departure.leave(namespace, actor);
     }
 
     /** Deletes the namespace with everything in it; every member's remembered choice moves on. */
     public void delete(Namespace namespace, UserId actor) {
-        Set<Email> listed = namespaceService.findNamespace(namespace).map(NamespaceMemberService::everyone).orElse(Set.of());
-        namespaceService.delete(namespace, actor);
+        departure.delete(namespace, actor);
         seeding.deleted(namespace);
-        forget(namespace, listed);
     }
 
     /** The members of {@code namespace} as {@code actor} may change them: checked by the access policy, audited. */
@@ -149,30 +143,5 @@ public class NamespaceMemberService {
             throw new IllegalArgumentException("Enter the e-mail address of the person to invite");
         }
         return namespaceService.address(email);
-    }
-
-    private static Set<Email> everyone(NamespaceDefinition ns) {
-        Set<Email> all = new LinkedHashSet<>(ns.admins());
-        all.addAll(ns.users());
-        return all;
-    }
-
-    /**
-     * Whoever is listed under {@code entries} and remembers {@code gone} as the
-     * namespace they work in goes back to the default one. An address nobody has
-     * signed in under yet has nothing to forget.
-     *
-     * <p>An account is matched through the same {@code actor} the namespace
-     * service asks — so an account without a stored address, listed under its id
-     * at the installation's domain, is found as well.
-     */
-    public void forget(Namespace gone, Set<Email> entries) {
-        if (entries.isEmpty()) return;
-        for (User user : userService.getUsers()) {
-            if (!entries.contains(namespaceService.actor(user.id()).email())) continue;
-            if (userService.activeNamespace(user.id()).filter(gone::equals).isPresent()) {
-                userService.selectNamespace(user.id(), namespaceService.defaultNamespace());
-            }
-        }
     }
 }
