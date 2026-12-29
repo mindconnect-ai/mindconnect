@@ -8,9 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.UserId;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.api.service.session.WritableSessionResolver;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.loop.domain.ToolBinding;
 import ai.mindconnect.agent.management.directory.SessionFileBrowser;
@@ -77,12 +75,7 @@ public final class SessionWorkspaceApiService {
     }
 
     private SessionFileBrowser browser(SessionId sessionId) {
-        UserId caller = runtime.scope().user();
-        ManagedSession session = runtime.sessionManagement().findSession(sessionId)
-                .filter(found -> runtime.accessGuard().allows(caller, AccessAction.WRITE,
-                        AccessResource.Session.of(found.id(), found.userId())))
-                .orElseThrow(RequestRefusedException::noSuchSession);
-        return browserOf(session, runtime.find(UserHome.class).orElseGet(UserHome::none));
+        return browserOf(new WritableSessionResolver(runtime).resolve(sessionId), runtime.find(UserHome.class).orElseGet(UserHome::none));
     }
 
     /**

@@ -1,8 +1,7 @@
 package ai.mindconnect.agent.api.service.subagent;
 
 import ai.mindconnect.agent.SessionId;
-import ai.mindconnect.agent.access.domain.AccessAction;
-import ai.mindconnect.agent.access.domain.AccessResource;
+import ai.mindconnect.agent.api.service.session.WritableSessionResolver;
 import ai.mindconnect.agent.api.service.auth.RequestRefusedException;
 import ai.mindconnect.agent.management.domain.ManagedAgent;
 import ai.mindconnect.agent.management.domain.ManagedSession;
@@ -25,10 +24,7 @@ public final class SubAgentTestApiService {
         if (message == null || message.isBlank()) {
             throw new IllegalArgumentException("A test needs a message");
         }
-        ManagedSession chat = runtime.sessionManagement().findSession(sessionId)
-                .filter(session -> runtime.accessGuard().allows(runtime.scope().user(), AccessAction.WRITE,
-                        AccessResource.Session.of(session.id(), session.userId())))
-                .orElseThrow(RequestRefusedException::noSuchSession);
+        ManagedSession chat = new WritableSessionResolver(runtime).resolve(sessionId);
         ManagedAgent agent = runtime.agentManagement().findAgentByName(agentName)
                 .orElseThrow(() -> new RequestRefusedException(RequestRefusedException.Reason.NOT_FOUND,
                         "No such agent: " + agentName));
