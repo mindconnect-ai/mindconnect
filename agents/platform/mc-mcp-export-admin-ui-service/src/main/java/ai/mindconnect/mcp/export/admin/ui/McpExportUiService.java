@@ -21,6 +21,9 @@ import ai.mindconnect.ui.model.UiPage;
 @UiEndpoint(name = "McpExport", value = McpExportListPage.BASE)
 public class McpExportUiService {
 
+    /** The one name the pattern allows and no export can have here: its page would be the empty form. */
+    private static final String RESERVED_NAME = "new";
+
     private final McpExportAdmin admin;
     private final Supplier<Set<String>> toolNames;
 
@@ -48,6 +51,9 @@ public class McpExportUiService {
     @UiPost("/api/save")
     public UiPage save(Map<String, Object> body) {
         McpExportDraft draft = draft(new FormBody(body).str("name"), body);
+        if (RESERVED_NAME.equals(draft.name())) {
+            return form(draft, true, "'" + RESERVED_NAME + "' is the address of this form; choose another name");
+        }
         if (admin.find(draft.name()).isPresent()) {
             return form(draft, true, "An MCP export named '" + draft.name() + "' is there already");
         }

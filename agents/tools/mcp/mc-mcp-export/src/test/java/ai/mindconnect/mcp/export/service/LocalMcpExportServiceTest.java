@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import ai.mindconnect.agent.UserId;
+import ai.mindconnect.agent.SessionId;
 import ai.mindconnect.agent.access.domain.AccessAction;
 import ai.mindconnect.agent.access.domain.AccessResource;
 import ai.mindconnect.agent.access.port.in.AccessGuard;
@@ -64,6 +65,7 @@ class LocalMcpExportServiceTest {
     private final PluginRegistry registry = new DefaultPluginRegistry();
     /** The scope each tool was resolved for, by the tool's name. */
     private final List<ToolCallScope> resolvedFor = new CopyOnWriteArrayList<>();
+    private final List<SessionId> released = new CopyOnWriteArrayList<>();
     private McpExportService exports;
 
     @BeforeEach
@@ -79,6 +81,17 @@ class LocalMcpExportServiceTest {
                     case "write" -> Optional.of(tool(request.binding().name(), true, ToolOutput.ok("written")));
                     case "file_read" -> Optional.of(tool(request.binding().name(), false, ToolOutput.ok("read")));
                     case "bash" -> Optional.of(BoundToolResolver.bind(request.binding(), commandTool()));
+                    case "broken" -> Optional.of(new Tool() {
+                        @Override
+                        public ToolDefinition definition() {
+                            return new ToolDefinition("broken", "Throws.", Map.of("type", "object"));
+                        }
+
+                        @Override
+                        public ToolOutput execute(ToolCall call) {
+                            throw new IllegalStateException("the disk is full");
+                        }
+                    });
                     case "ask" -> Optional.of(tool(request.binding().name(), false, ToolOutput.interrupt("question", Map.of())));
                     default -> Optional.empty();
                 };
@@ -86,7 +99,12 @@ class LocalMcpExportServiceTest {
 
             @Override
             public Set<String> toolNames() {
-                return Set.of("echo", "write", "ask", "file_read", "bash");
+                return Set.of("echo", "write", "ask", "file_read", "bash", "broken");
+            }
+
+            @Override
+            public void releaseSession(SessionId sessionId) {
+                released.add(sessionId);
             }
 
             @Override
@@ -279,6 +297,54 @@ class LocalMcpExportServiceTest {
         assertThat(bash.definition().parametersSchema().get("properties")).asString()
                 .contains("command").doesNotContain("background");
         assertThat(run.text()).isEqualTo("{background=false, command=sleep 600}");
+    }
+
+    @Test
+    void a_tool_that_throws_answers_as_a_failed_call() {
+        export(McpExportWorkspace.NONE, ToolBinding.of("broken"));
+
+        ToolOutput.Completed run = exports.call("office", ADA, ToolCall.of("c1", "broken", Map.of()));
+
+        assertThat(run.failed()).isTrue();
+        assertThat(run.text()).contains("the disk is full");
+    }
+
+    @Test
+    void the_hooks_read_a_tool_by_its_own_name_whatever_name_the_export_offers_it_under() {
+        List<String> asked = new CopyOnWriteArrayList<>();
+        registry.after(ToolHook.LISTING, (listedFor, tools) -> {
+            tools.forEach(tool -> asked.add(tool.name()));
+            return tools.stream().filter(tool -> !tool.name().equals("write")).toList();
+        });
+        registry.before(ToolHook.CALL, execution -> {
+            asked.add(execution.binding().toolName());
+            return BeforeOutcome.proceed(execution);
+        });
+        export(McpExportWorkspace.NONE, ToolBinding.of("say").forTool("echo"), ToolBinding.of("save").forTool("write"));
+
+        assertThat(listed(ADA)).containsExactly("say");
+        exports.call("office", ADA, ToolCall.of("c1", "say", Map.of()));
+
+        assertThat(asked).containsExactly("echo", "write", "echo");
+    }
+
+    @Test
+    void what_the_tools_hold_for_a_call_is_let_go_after_it() {
+        export(McpExportWorkspace.PER_USER, ToolBinding.of("echo"));
+
+        exports.tools("office", ADA);
+        exports.call("office", ADA, ToolCall.of("c1", "echo", Map.of()));
+
+        assertThat(released).hasSize(2).containsOnly(resolvedFor.getFirst().sessionId().orElseThrow());
+    }
+
+    @Test
+    void a_rule_is_not_read_from_the_workspace_the_exports_tools_write_to() {
+        registry.contribute(PermissionRuleSource.class, (user, directories) ->
+                directories.workingDirectory().isPresent() ? List.of(PermissionRule.deny("*")) : List.of());
+        export(McpExportWorkspace.SHARED, ToolBinding.of("echo"));
+
+        assertThat(listed(ADA)).containsExactly("echo");
     }
 
     @Test

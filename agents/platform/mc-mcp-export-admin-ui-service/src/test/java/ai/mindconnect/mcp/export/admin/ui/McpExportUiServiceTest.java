@@ -73,6 +73,14 @@ class McpExportUiServiceTest {
     }
 
     @Test
+    void the_name_of_the_empty_forms_address_is_refused_since_its_export_could_not_be_opened() {
+        String page = json(screen.save(form("new", List.of("echo"), "NONE")));
+
+        assertThat(exports.all()).isEmpty();
+        assertThat(page).contains("New MCP Export").contains("choose another name");
+    }
+
+    @Test
     void a_name_no_export_can_have_shows_the_form_again_as_it_was_sent_and_saves_nothing() {
         String page = json(screen.save(form("My Office", List.of("echo"), "NONE")));
 

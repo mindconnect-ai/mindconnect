@@ -212,7 +212,7 @@ In code it is saved through `McpExportAdmin`:
 
 ```java
 registry.get(McpExportAdmin.class).save(new McpExportDefinition("office", "Office tools.",
-        List.of(ToolBinding.of("web_search"), ToolBinding.of("read_file")), McpExportWorkspace.PER_USER));
+        List.of(ToolBinding.of("web_search"), ToolBinding.of("file_read")), McpExportWorkspace.PER_USER));
 ```
 
 With `mc-mcp-export-rest` on the classpath (the Admin UI app and the API app bring it; in the
@@ -220,17 +220,20 @@ With `mc-mcp-export-rest` on the classpath (the Admin UI app and the API app bri
 served at `POST /api/mcp/office`, in a namespace at `/ns/{namespace}/api/mcp/office`, over streamable
 HTTP. A client signs in like every caller of the REST API, with a bearer token.
 
-- **No session.** Every call stands alone. What a tool keeps between calls it keeps for the caller
-  of this export: the same user works in the same directory at every call.
+- **No session.** Every call stands alone. The same user works in the same directory at every call;
+  what a tool holds in memory for a call, such as a started container, is let go when the call ends.
 - **Workspace.** `NONE`, `PER_USER` (a directory of the caller's own) or `SHARED`, below the
   namespace's area in `mcp-exports/<export>`. A tool that can be rooted in a directory (the file
   and document tools, `bash`, `code_execute`: the ones with a `baseDir` or `mountDir` override) is
-  not saved into an export with `NONE` and not served by one.
+  not saved into an export with `NONE` and not served by one. Deleting an export removes its
+  workspaces.
 - **`bash` in the foreground.** A command an export runs is never started in the background: the
   parameter is fixed and not offered to the client.
 - **The server never asks.** What an export lists runs. A tool a [permission rule](./approvals.md)
-  denies or makes ask is not listed, and a tool that asks back fails. Each tool says whether it only
-  reads (`readOnlyHint`), which a client asks its own user by. So whoever puts a tool into an export
+  denies or makes ask is not listed, and a tool that asks back fails. The rules are the user's and
+  the installation's: a settings file in the workspace is no project's and is not read. Each tool
+  says whether it only reads (`readOnlyHint`), which a client asks its own user by. So whoever puts
+  a tool into an export
   allows it for every client of the export's users.
 - **Who may.** Every user of the namespace may use an export, and who manages the namespace makes,
   changes and deletes it (`AccessResource.McpExport`; a grant cannot name one yet). A caller is listed

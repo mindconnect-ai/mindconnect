@@ -113,6 +113,17 @@ class ToolAccessHookTest {
     }
 
     @Test
+    void a_tool_offered_under_another_name_is_asked_about_by_its_own() {
+        PluginRegistry registry = registry();
+        ToolExecution aliased = new ToolExecution(ToolCall.of("c1", "pay", Map.of()),
+                ToolBinding.of("pay").forTool("bank_transfer"), new ToolCallScope(Optional.of(BOB), Optional.empty(),
+                        Optional.empty(), Optional.empty(), SessionDirectories.NONE));
+
+        assertThat(registry.run(ToolHook.CALL, aliased, running -> ToolOutput.ok("ran")))
+                .isEqualTo(ToolOutput.failed("Error: pay is not permitted for this user"));
+    }
+
+    @Test
     void a_call_of_a_tool_the_user_may_not_use_is_answered_in_its_place() {
         PluginRegistry registry = registry();
 

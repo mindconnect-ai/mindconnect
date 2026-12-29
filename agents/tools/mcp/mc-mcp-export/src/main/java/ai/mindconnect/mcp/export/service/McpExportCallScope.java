@@ -17,6 +17,7 @@ import ai.mindconnect.agent.loop.domain.SessionDirectories;
 import ai.mindconnect.agent.scope.Namespace;
 import ai.mindconnect.agent.scope.ScopeSupplier;
 import ai.mindconnect.agent.tool.domain.ToolCallScope;
+import ai.mindconnect.common.file.FileTrees;
 import ai.mindconnect.agent.tool.service.ToolPathConfinement;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.domain.McpExportWorkspace;
@@ -78,6 +79,16 @@ final class McpExportCallScope {
             throw new UncheckedIOException("Cannot create the workspace " + directory, e);
         }
         return SessionDirectories.of(directory);
+    }
+
+    /** Removes the workspaces of an export that is deleted, so that a later export of its name starts empty. */
+    void forget(McpExportDefinition export) {
+        Path exportDirectory = area.get().resolve(WORKSPACES_DIRECTORY).resolve(export.name());
+        try {
+            FileTrees.deleteRecursively(exportDirectory);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Cannot remove the workspaces in " + exportDirectory, e);
+        }
     }
 
     private static String key(String of) {

@@ -71,7 +71,8 @@ public final class ToolAccessHook {
         registry.after(SessionHook.TOOL_OFFER,
                 (context, offered) -> filter.offered(Optional.ofNullable(context.session().userId()), offered), Ordered.FIRST);
         registry.after(ToolHook.LISTING, (listedFor, listed) -> filter.offered(listedFor.userId(), listed), Ordered.FIRST);
-        registry.before(ToolHook.CALL, execution -> filter.allows(execution.scope().userId(), execution.call().toolName())
+        // Asked by the tool's own name: a binding that offers it under another one names no tool the policy knows.
+        registry.before(ToolHook.CALL, execution -> filter.allows(execution.scope().userId(), execution.binding().toolName())
                 ? BeforeOutcome.proceed(execution)
                 : BeforeOutcome.stop(ToolOutput.failed("Error: " + execution.call().toolName()
                         + " is not permitted for this user")), Ordered.FIRST);

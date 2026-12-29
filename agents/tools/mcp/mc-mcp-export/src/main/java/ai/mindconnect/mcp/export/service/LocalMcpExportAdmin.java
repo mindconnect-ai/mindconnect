@@ -11,6 +11,7 @@ import ai.mindconnect.agent.tool.port.out.ToolRegistry;
 import ai.mindconnect.mcp.export.domain.McpExportDefinition;
 import ai.mindconnect.mcp.export.port.in.McpExportAdmin;
 import ai.mindconnect.mcp.export.port.out.McpExportRepository;
+import ai.mindconnect.plugin.PluginRegistry;
 
 /**
  * The exports of this process, changed by who may {@link AccessAction#MANAGE manage} them: whoever
@@ -22,16 +23,21 @@ public final class LocalMcpExportAdmin implements McpExportAdmin {
     private final McpExportRepository repository;
     private final Supplier<Optional<AccessGuard>> guard;
     private final McpExportToolPolicy policy;
+    private final McpExportCallScope callScope;
 
-    /**
-     * @param guard the installation's access guard, if there is one, looked up at each call
-     * @param tools the runtime's tools, asked what a saved export may name
-     */
-    public LocalMcpExportAdmin(McpExportRepository repository, Supplier<Optional<AccessGuard>> guard,
-                               Supplier<ToolRegistry> tools) {
+    /** @param guard the installation's access guard, if there is one, looked up at each call */
+    LocalMcpExportAdmin(McpExportRepository repository, Supplier<Optional<AccessGuard>> guard,
+                        McpExportToolPolicy policy, McpExportCallScope callScope) {
         this.repository = repository;
         this.guard = guard;
-        this.policy = new McpExportToolPolicy(tools);
+        this.policy = policy;
+        this.callScope = callScope;
+    }
+
+    /** The admin over what {@code registry} holds when a call comes: its exports, guard, tools and area on disk. */
+    public static LocalMcpExportAdmin in(PluginRegistry registry) {
+        return new LocalMcpExportAdmin(registry.get(McpExportRepository.class), () -> registry.find(AccessGuard.class),
+                new McpExportToolPolicy(() -> registry.get(ToolRegistry.class)), McpExportCallScope.in(registry));
     }
 
     @Override
@@ -58,7 +64,11 @@ public final class LocalMcpExportAdmin implements McpExportAdmin {
     @Override
     public void delete(String name) {
         requireManage(name);
-        repository.deleteByName(name);
+        // Looked up first: only the name of an export that is there names a directory.
+        repository.findByName(name).ifPresent(export -> {
+            repository.deleteByName(name);
+            callScope.forget(export);
+        });
     }
 
     private boolean readable(McpExportDefinition export) {

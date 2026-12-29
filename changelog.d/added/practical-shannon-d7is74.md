@@ -21,3 +21,8 @@
 - **agents:** **the Quarkus application serves MCP exports too.** `mc-agent-quarkus-mcp-export` adds
   `POST /api/mcp/{name}` and the *MCP Exports* screen; as that application knows no sign-in, every
   caller is the development user.
+- **agents:** **an MCP export holds up under its edges.** A tool that throws answers as a failed call,
+  not as HTTP 500; a tool offered under another name is checked against the caller's rights by its
+  own; exports kept in memory belong to their namespace; deleting an export removes its workspaces;
+  what a tool holds in memory for a call is released when the call ends; permission rules are not read
+  from an export's workspace; the name `new` is refused for an export made in the Admin UI.

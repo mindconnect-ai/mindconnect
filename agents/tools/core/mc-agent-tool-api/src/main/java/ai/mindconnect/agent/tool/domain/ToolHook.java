@@ -17,8 +17,9 @@ public final class ToolHook {
     public static final HookPoint<ToolExecution, ToolOutput> CALL = HookPoint.of("tool.execution");
 
     /**
-     * Tools are listed for a caller outside a turn, which has its own offer. An {@code after} hook
-     * takes away what the caller may not use.
+     * Tools are listed for a caller outside a turn, which has its own offer, each under its own name
+     * whatever name the caller offers it under. An {@code after} hook takes away what the caller may
+     * not use.
      */
     public static final HookPoint<ToolCallScope, List<ToolDefinition>> LISTING = HookPoint.of("tool.listing");
 
